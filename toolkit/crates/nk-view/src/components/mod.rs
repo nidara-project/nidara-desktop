@@ -38,9 +38,7 @@ mod slider_end;
 pub use slider_end::SliderRow;
 mod slider;
 pub use slider::SliderControl;
-mod field;
-mod password;
-pub use field::DisplayField;
+pub(crate) mod password;
 pub(crate) use password::{PasswordEntry, PasswordSubmit, Peek, SubmitButton};
 mod time_field;
 pub use time_field::{TimeField, parse_time};
@@ -57,12 +55,9 @@ pub use surface::Surface;
 mod context;
 pub use context::*;
 mod adaptive;
-mod badge;
 mod control_area;
-mod count_badge;
-mod empty_state;
-mod feedback;
-pub use feedback::{FeedbackKind, InlineFeedback};
+mod custom;
+pub use custom::{CustomPart, CustomValue, Foreign};
 mod combo_box;
 mod level_bar;
 mod link;
@@ -72,39 +67,27 @@ mod separator;
 mod shape;
 mod shortcut_hint;
 mod structure;
-mod toast;
 pub use adaptive::{Adaptive, WidthClass};
-pub use toast::{Timer, ToastOverlay, ToastSpec, ToastTimeout};
 mod spinner;
-pub use empty_state::{EmptyArt, EmptyState};
 #[cfg(test)]
 pub(crate) use spinner::phase as spinner_phase;
 mod button;
 pub(crate) mod calendar;
 mod check;
 mod color_plane;
-mod cropper;
 mod painted;
 mod picture;
 mod picture_grid;
 mod segmented;
 pub use segmented::SegmentedRow;
-mod swatches;
-pub use swatches::SwatchRow;
 mod segment;
-mod swatch;
 mod switch;
-mod tab_overview;
 mod tabs;
-mod window_chooser;
-pub use badge::Badge;
 pub use button::{Button, ButtonAppearance};
 pub use check::Check;
 pub use color_plane::{ColorPlane, Hsv};
 pub use combo_box::{ComboArrow, ComboBox};
 pub use control_area::{ControlArea, ControlRange};
-pub use count_badge::CountBadge;
-pub use cropper::{Crop, CropArea, Cropper};
 #[cfg(test)]
 pub(crate) use level_bar::Level;
 pub use level_bar::{LevelBar, LevelMarks};
@@ -120,11 +103,15 @@ pub use shape::{Shape, hand_over};
 pub use shortcut_hint::ShortcutHint;
 pub use spinner::Spinner;
 pub use structure::{ActionBar, FlowBox};
-pub use swatch::Swatch;
 pub use switch::Switch;
-pub use tab_overview::{TabButton, TabCard, TabCardSpec, TabGrid, thumbnail_id};
-pub use tabs::{TabClose, TabItem, TabKeys, TabPreviews, TabSpec, TabStrip};
-pub use window_chooser::{WindowChooser, WindowEntry, WindowTile};
+pub use tabs::{TabClose, TabItem, TabKeys, TabPreviews, TabSpec, TabStrip, thumbnail_id};
+
+pub(crate) mod made {
+    pub use super::button::answer;
+    pub use super::menu_row::{ROW_CORNER, filled, lit_fill};
+    pub use super::rect;
+    pub use super::tabs::tab_close;
+}
 
 /// Tokens and type scale belong to the same window appearance. Never infer a font scale
 /// from geometry tokens or keep an expanded body across a look rebuild.
@@ -133,7 +120,24 @@ pub struct ComponentContext<'a> {
     pub tokens: &'a Tokens,
     pub types: &'a TypeScale,
 }
+impl<'a> ComponentContext<'a> {
+    /// The look of what lies on glass of `kind`.
+    pub fn on(self, kind: crate::GlassKind) -> Self {
+        Self {
+            tokens: self.tokens.on(kind),
+            ..self
+        }
+    }
+}
 impl Tokens {
+    /// What lies on glass of `kind` is drawn from these: the Control Center's kind is dark in
+    /// both modes.
+    pub fn on(&self, kind: crate::GlassKind) -> &Tokens {
+        match kind {
+            crate::GlassKind::Panel => self,
+            crate::GlassKind::ControlCenter => self.dark.as_deref().unwrap_or(self),
+        }
+    }
     pub fn with_types<'a>(&'a self, types: &'a TypeScale) -> ComponentContext<'a> {
         ComponentContext {
             tokens: self,
@@ -161,6 +165,8 @@ pub struct Build<'a> {
     pub state: Option<&'a dyn Any>,
     /// The width of the view being expanded: what an adaptive form is chosen by (§24).
     pub width: f64,
+    /// Whether the control itself answers: its rows are off with it.
+    pub enabled: bool,
 }
 impl Build<'_> {
     pub fn key(&self, suffix: &str) -> Key {
@@ -233,7 +239,11 @@ pub enum Membership {
 /// another selected wash or draw the focus ring through the mark.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Glass {
+    /// Its priority and the colour asked of Hyalo, at a strength.
     pub lit: Option<(u8, [f64; 4])>,
+    /// The colour is exactly that one: what lies on glass, or is on or chosen. Otherwise the
+    /// glass is tinted with it, and what is behind still shows in it (toolkit/GLASS.md).
+    pub solid: bool,
 }
 /// Effects compose: a later host component can change a value, redraw and capture in one
 /// event. Input borrows only its own state and effects, never the whole ViewState.
@@ -256,6 +266,10 @@ pub struct Input<'a> {
     pub effects: &'a mut Outcome,
     pub context: Option<Read<'a>>,
     pub(crate) capture_origin: Option<(f64, f64)>,
+    /// The instant laid out last: what a component that moves by itself measures from.
+    pub now: std::time::Instant,
+    /// Reduced motion: nothing glides.
+    pub reduced: bool,
 }
 /// What a group needs from the previous layout, before bodies are expanded.
 /// The group and page keys survive changes to the source and focus node keys.
@@ -270,6 +284,10 @@ pub struct PreviewGroup<'a> {
 }
 
 pub trait Component: Any {
+    /// What it opened (its list, its popover) is still open: it shows as held until it closes.
+    fn open(&self, _state: Option<&dyn Any>) -> bool {
+        false
+    }
     fn previews(&self, _tokens: &Tokens) -> Option<PreviewGroup<'_>> {
         None
     }
@@ -293,7 +311,7 @@ pub trait Component: Any {
     fn pointer_motion(&self, _cx: &mut Input<'_>, _at: (f64, f64)) {}
     fn pointer_leave(&self, _cx: &mut Input<'_>) {}
     fn cursor(&self, _captured: bool) -> crate::CursorShape {
-        if self.edit_behavior().is_some() || self.owner_edits() {
+        if self.edit_behavior().is_some() {
             crate::CursorShape::Text
         } else {
             crate::CursorShape::Default
@@ -335,6 +353,11 @@ pub trait Component: Any {
     /// distributes any remaining deficit. Explicit sizes take precedence.
     fn row_width_limit(&self, _available: f64) -> f64 {
         f64::INFINITY
+    }
+    /// The width it takes where there is room and nothing else says one; between it and
+    /// `frame`'s least it gives way. 0: what its content takes.
+    fn preferred_width(&self, _look: ComponentContext<'_>) -> f64 {
+        0.
     }
     fn frame(&self, _look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec::default()
@@ -507,15 +530,6 @@ pub trait Component: Any {
     fn content_ink(&self, _cx: &Read<'_>, _at: Rect, ink: Color) -> Color {
         ink
     }
-    fn owner_edits(&self) -> bool {
-        false
-    }
-    fn caret(&self, _cx: &Read<'_>) -> Option<Rect> {
-        None
-    }
-    fn selection(&self, _cx: &Read<'_>) -> Vec<Rect> {
-        Vec::new()
-    }
     fn value(&self, _state: Option<&dyn Any>) -> Option<Value> {
         None
     }
@@ -555,7 +569,7 @@ pub trait Component: Any {
     }
     /// A countdown the view keeps for it while it is placed (a toast's): the view reports its
     /// action when it ends (`ViewState::due`).
-    fn timer(&self) -> Option<Timer> {
+    fn timer(&self, _tokens: &Tokens) -> Option<Timer> {
         None
     }
     /// What a reader is told, politely, when it changes (a toast's message).
@@ -570,16 +584,13 @@ pub enum Part {
     ArrangementRect(ArrangementRect),
     Button(Button),
     Segment(Segment),
-    Swatch(Swatch),
     ColorPlane(ColorPlane),
     Switch(Switch),
     Check(Check),
     SegmentedControl(SegmentedRow),
-    ColorSwatches(SwatchRow),
     Surface(Surface),
     Slider(SliderControl),
     SliderRow(SliderRow),
-    Field(DisplayField),
     Dropdown(Dropdown),
     MenuRow(MenuRow),
     MenuButton(MenuButton),
@@ -594,26 +605,15 @@ pub enum Part {
     Search(Search),
     SearchClear(Clear),
     Number(NumberField),
-    Feedback(InlineFeedback),
     NumberStep(number_field::NumberStep),
     CalendarDay(calendar::Day),
-    Badge(Badge),
     ShortcutHint(ShortcutHint),
     Spinner(Spinner),
     Painted(Painted),
     TabStrip(TabStrip),
     TabItem(TabItem),
     TabClose(TabClose),
-    TabGrid(TabGrid),
-    TabCard(TabCard),
-    TabButton(TabButton),
-    WindowChooser(WindowChooser),
-    WindowTile(WindowTile),
-    EmptyState(EmptyState),
-    ToastOverlay(ToastOverlay),
     Adaptive(Adaptive),
-    CropArea(CropArea),
-    Cropper(Cropper),
     Picture(Picture),
     PictureGrid(PictureGrid),
     PictureTile(PictureTile),
@@ -627,8 +627,9 @@ pub enum Part {
     ComboArrow(ComboArrow),
     ActionBar(ActionBar),
     FlowBox(FlowBox),
-    CountBadge(CountBadge),
     ControlArea(ControlArea),
+    /// A component of another crate.
+    Custom(CustomPart),
 }
 impl Part {
     pub fn configured(&self, property: Configure) -> Self {
@@ -650,16 +651,13 @@ impl Part {
             Self::ArrangementRect(c) => c,
             Self::Button(c) => c,
             Self::Segment(c) => c,
-            Self::Swatch(c) => c,
             Self::ColorPlane(c) => c,
             Self::Switch(c) => c,
             Self::Check(c) => c,
             Self::SegmentedControl(c) => c,
-            Self::ColorSwatches(c) => c,
             Self::Surface(c) => c,
             Self::Slider(c) => c,
             Self::SliderRow(c) => c,
-            Self::Field(c) => c,
             Self::Dropdown(c) => c,
             Self::MenuRow(c) => c,
             Self::MenuButton(c) => c,
@@ -674,26 +672,15 @@ impl Part {
             Self::Search(c) => c,
             Self::SearchClear(c) => c,
             Self::Number(c) => c,
-            Self::Feedback(c) => c,
             Self::NumberStep(c) => c,
             Self::CalendarDay(c) => c,
-            Self::Badge(c) => c,
             Self::ShortcutHint(c) => c,
             Self::Spinner(c) => c,
             Self::Painted(c) => c,
             Self::TabStrip(c) => c,
             Self::TabItem(c) => c,
             Self::TabClose(c) => c,
-            Self::TabGrid(c) => c,
-            Self::TabCard(c) => c,
-            Self::TabButton(c) => c,
-            Self::WindowChooser(c) => c,
-            Self::WindowTile(c) => c,
-            Self::EmptyState(c) => c,
-            Self::ToastOverlay(c) => c,
             Self::Adaptive(c) => c,
-            Self::CropArea(c) => c,
-            Self::Cropper(c) => c,
             Self::Picture(c) => c,
             Self::PictureGrid(c) => c,
             Self::PictureTile(c) => c,
@@ -707,8 +694,8 @@ impl Part {
             Self::ComboArrow(c) => c,
             Self::ActionBar(c) => c,
             Self::FlowBox(c) => c,
-            Self::CountBadge(c) => c,
             Self::ControlArea(c) => c,
+            Self::Custom(c) => c.component(),
         }
     }
 }
@@ -798,6 +785,8 @@ impl StateStore {
             effects,
             context: None,
             capture_origin: None,
+            now: std::time::Instant::now(),
+            reduced: false,
         });
     }
     pub fn input_context(
@@ -806,6 +795,7 @@ impl StateStore {
         effects: &mut Outcome,
         context: Read<'_>,
         capture_origin: Option<(f64, f64)>,
+        (now, reduced): (std::time::Instant, bool),
         f: impl FnOnce(&mut Input<'_>),
     ) {
         let state = self
@@ -817,6 +807,8 @@ impl StateStore {
             effects,
             context: Some(context),
             capture_origin,
+            now,
+            reduced,
         });
     }
     pub fn cancel(&mut self, key: &Key) {
@@ -888,9 +880,9 @@ impl StateStore {
                 let component = part.component();
                 store.see(&n.key, component);
                 live.keys.insert(n.key.clone());
-                let child = match &n.kind {
-                    Kind::Control(c) => &*c.child,
-                    Kind::Drawing(d) => &*d.child,
+                let (child, enabled) = match &n.kind {
+                    Kind::Control(c) => (&*c.child, c.enabled),
+                    Kind::Drawing(d) => (&*d.child, true),
                     _ => unreachable!(),
                 };
                 let entry = store.entries.get_mut(&n.key).unwrap();
@@ -920,6 +912,7 @@ impl StateStore {
                     child,
                     state: store.get(&n.key),
                     width: store.width,
+                    enabled,
                 });
                 match &mut n.kind {
                     Kind::Control(c) => *c.child = body,
@@ -1024,7 +1017,7 @@ pub(crate) fn part(n: &Node) -> Option<&Part> {
         _ => None,
     }
 }
-pub(crate) fn rect(r: &Rect) -> nk_text::Rect {
+pub fn rect(r: &Rect) -> nk_text::Rect {
     nk_text::Rect {
         x: r[0] as f32,
         y: r[1] as f32,

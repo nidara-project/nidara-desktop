@@ -225,17 +225,15 @@ impl Audio {
                 .nodes
                 .iter()
                 .filter(|node| node.kind == kind)
-                .map(|node| node_rows(graph, node, default, icon, types, exports))
+                .map(|node| node_rows(graph, node, default, icon, exports))
                 .collect::<Result<Vec<_>, String>>()?;
             if !nodes.is_empty() {
                 rows.push(
                     crate::section::section(
-                        format!("audio/group/{kind}"),
                         exports.text(title)?,
                         format!("audio/{kind}"),
                         format!("audio/{kind}/rows"),
                         nodes,
-                        types,
                     )
                     .into(),
                 );
@@ -251,7 +249,6 @@ impl Audio {
                     &choices,
                     &device.name,
                     &device.name,
-                    types,
                     exports,
                 ))
             })
@@ -259,12 +256,10 @@ impl Audio {
         if !profiles.is_empty() {
             rows.push(
                 crate::section::section(
-                    "audio/profiles/title",
                     exports.text("settings.audio.profiles")?,
                     "audio/profiles",
                     "audio/profiles/rows",
                     profiles,
-                    types,
                 )
                 .into(),
             );
@@ -430,11 +425,9 @@ fn choice_row(
     choices: &Choices<'_>,
     title: &str,
     context: &str,
-    types: &TypeScale,
     exports: &Exports,
 ) -> Result<Node, String> {
     let label = exports.text(choices.label)?;
-    let style = types.style(Type::Body, Weight::Regular);
     let key = choices.key(graph);
     let labels = choices
         .options
@@ -447,7 +440,7 @@ fn choice_row(
             }
         })
         .collect::<Result<Vec<_>, String>>()?;
-    Ok(nk::ListRow::new(format!("{key}/row"), title, style)
+    Ok(nk::ListRow::new(format!("{key}/row"), title)
         .trailing(
             nk::DropDown::new(
                 key,
@@ -470,31 +463,26 @@ fn node_rows(
     node: &audio::Node,
     default: &str,
     icon: &str,
-    types: &TypeScale,
     exports: &Exports,
 ) -> Result<Node, String> {
     let id = identity(graph, &node.path);
     let key = format!("audio/{id}");
-    let body = || types.style(Type::Body, Weight::Regular);
-    let image = if node.kind == "playback" && !node.icon.is_empty() {
-        nk::Image::new(format!("{key}/icon"), &node.icon, 24.).app_theme(icon)
+    let heading = nk::ListRow::new(format!("{key}/name"), &node.name);
+    let mut heading = if node.kind == "playback" && !node.icon.is_empty() {
+        // The application that plays, by its own icon.
+        heading.leading(nk::Image::new(format!("{key}/icon"), &node.icon, 24.).app_theme(icon))
     } else {
-        nk::Image::new(format!("{key}/icon"), icon, 18.)
+        heading.icon(icon)
     };
-    let mut heading = nk::ListRow::new(format!("{key}/name"), &node.name, body()).leading(image);
     let mut controls: Vec<Node> = Vec::new();
     if node.path == default {
-        heading = heading.subtitle(
-            exports.text("settings.audio.default")?,
-            types.style(Type::Small, Weight::Regular),
-        );
+        heading = heading.subtitle(exports.text("settings.audio.default")?);
     } else if graph.can_set_default && !default.is_empty() {
         controls.push(
             nk::Button::new(
                 format!("{key}/default"),
                 exports.text("settings.audio.btn.set-default")?,
                 format!("{PREFIX}default:{id}"),
-                body(),
             )
             .description(&node.name)
             .into(),
@@ -527,14 +515,13 @@ fn node_rows(
         );
         let range = range.unit("%").live();
         rows.push(
-            nk::ListRow::new(format!("{key}/volume-row"), volume, body())
+            nk::ListRow::new(format!("{key}/volume-row"), volume)
                 .trailing(
                     SliderEnd::new(
                         format!("{key}/volume"),
                         format!("{volume} · {}", node.name),
                         format!("{PREFIX}volume:{id}"),
                         range,
-                        body(),
                     )
                     .icons(["nd-audio-volume-low".into(), "nd-audio-volume-high".into()]),
                 )
@@ -549,14 +536,13 @@ fn node_rows(
         let range = SliderRange::new(-100., 100., 1., balance * 100.).live();
         let direction = exports.text("settings.audio.balance-direction")?;
         rows.push(
-            nk::ListRow::new(format!("{key}/balance-row"), label, body())
-                .subtitle(direction, types.style(Type::Small, Weight::Regular))
+            nk::ListRow::new(format!("{key}/balance-row"), label)
+                .subtitle(direction)
                 .trailing(SliderEnd::new(
                     format!("{key}/balance"),
                     format!("{label} · {} · {direction}", node.name),
                     format!("{PREFIX}balance:{id}"),
                     range,
-                    body(),
                 ))
                 .into(),
         );
@@ -568,7 +554,6 @@ fn node_rows(
                 &choices,
                 exports.text(choices.label)?,
                 &node.name,
-                types,
                 exports,
             )?);
         }

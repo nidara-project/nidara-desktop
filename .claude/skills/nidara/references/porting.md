@@ -59,7 +59,7 @@ Look the class up in `catalogue.json` by its `gtk` field. libadwaita rows map by
 | `Gtk.ColumnView` (its `ColumnViewColumn`s); `Gtk.TreeExpander` over a `Gtk.TreeListModel` | `nk::Table` over the rows the app holds in their current order: a `nk::TableColumn` per column (`.sortable()` where it has a sorter), `.sort(..)` with the app's `nk::TableSort`, `.opens(..)` for a tree whose open rows the app flattens; the expander is drawn by the table and its child becomes `TableSource::cell` (VIEW.md §25) |
 | `Gtk.DrawingArea` (and an app's subclass of it, `BaobabRingschart`) | `nk::DrawingArea::painted` at its `content-width`×`content-height` (`.grow()` where it expands): its draw func becomes the painter, its Cairo calls `nk-render`'s from `DrawingAreaFrame::origin`, its colours the frame's `ink`; give it a name and a description for readers (VIEW.md §12.3) |
 | `Adw.TabView` with its `Adw.TabBar`; `Gtk.Notebook` | `nk::TabView` of `nk::Tab`s: the tabs the app holds, the one on show with its page and the rest `lazy`, `.close(..)` when they close (a notebook's do not), the bar dropped because the strip is the view's; a notebook's tab labels become the tabs' titles. |
-| `Adw.TabOverview`, `Adw.TabButton` | `TabView::overview(nk::assemblies::TabOverview::new(open, toggle, name))` on the view it held, `.new_tab(..)` and `.search(..)` when it had them; `nk::TabButton::new(key, name, count, action)`. The app holds whether it is open and closes it when a tab is chosen; the pictures of the pages are the Kit's (VIEW.md §30) |
+| `Adw.TabOverview`, `Adw.TabButton` | `nk::assemblies::TabOverview::new(open, toggle, name).over(tab_view)` on the view it held, `.new_tab(..)` and `.search(..)` when it had them; `nk::TabButton::new(key, name, count, action)`. The app holds whether it is open and closes it when a tab is chosen; the pictures of the pages are the Kit's (VIEW.md §30) |
 | `Gtk.Stack`, `Adw.ViewStack` (and their `StackPage`s) | `nk::PageDeck` of `nk::DeckPage`s: the page on show with its content, the rest `lazy`; `visible-child-name` becomes a model field (VIEW.md §20) |
 | `Adw.ButtonContent`, `Adw.ButtonRow` | `nk::Button` (`with_child` for icon and label) |
 | `Adw.SplitButton` | `nk::MenuButton` |
@@ -102,9 +102,10 @@ so in the port's notes when the rounding moves something by more than 2 px. A co
 a font size in the source is dropped: the Kit's tokens decide them, and the user's appearance
 changes them.
 
-**Text style is chosen, not inherited.** Each `nk::Label` takes a `TextStyle`
-(`look().types.style(Type::Body, Weight::Regular)`). Map GTK's title classes and libadwaita's
-`title-*`/`heading`/`caption` to the matching `Type`. #1274 proposes inheriting it.
+**Only a label chooses its type.** Each `nk::Label` takes an `nk::TypeStyle`
+(`nk::TypeStyle::BODY`, or `(Type::Title2, Weight::Bold)`). Map GTK's title classes and
+libadwaita's `title-*`/`heading`/`caption` to the matching `Type`. Every other piece brings its
+own (`toolkit/VIEW.md` → "Every piece brings its type"): drop the classes a port finds on them.
 
 ## Signals and actions
 

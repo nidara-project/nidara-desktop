@@ -117,7 +117,9 @@ impl HostView {
         let width = probe.natural_size(text).0.clamp(1., span);
         probe.layout_in(tree, [room.0, at.1, width, 1.], scale, look, text, now);
         let height = probe.natural_size(text).1.max(1.);
-        let x = (at.0 - width / 2.).clamp(room.0, (room.1 - width).max(room.0));
+        // On a device pixel, where its panes land: an odd width would leave it half a one off.
+        let x = ((at.0 - width / 2.) * scale).round() / scale;
+        let x = x.clamp(room.0, (room.1 - width).max(room.0));
         self.show(tree, [x, at.1, width, height], scale, text)
     }
 
@@ -137,7 +139,8 @@ impl HostView {
     /// A frame of motion; Some when anything moved.
     pub fn tick(&mut self, text: &mut dyn nk_text::TextBackend) -> Option<Ticked> {
         let (tokens, types) = self.style.as_ref()?;
-        self.state.animating().then(|| {
+        let blinked = self.state.blink_caret(Instant::now());
+        (blinked || self.state.animating()).then(|| {
             self.state
                 .tick(tokens.with_types(types), text, Instant::now())
         })
@@ -304,6 +307,8 @@ struct Slot {
     lift: Option<Lift>,
     /// The layer one pane of it is drawn on, when only that pane is lifted (`Host::lift_pane`).
     pane: Option<PaneLift>,
+    /// The layers its panes over the surface's own content are drawn on (`Host::place_over`).
+    over: Vec<OverPane>,
     /// The layer all of it is drawn on, laid out where it is on the surface (`Host::float`).
     float: Option<Float>,
     /// Where it is in its appearing (a panel growing in, or fading out after it was hidden),
@@ -337,6 +342,13 @@ struct Float {
     layer: LayerId,
     /// Where the layer is on the surface.
     origin: (f64, f64),
+    raster: nk_render::RetainedFrame,
+}
+
+/// A pane over what its own surface draws, on its layer.
+struct OverPane {
+    key: Key,
+    layer: LayerId,
     raster: nk_render::RetainedFrame,
 }
 
@@ -471,6 +483,7 @@ impl Host {
             clip: None,
             lift: None,
             pane: None,
+            over: vec![],
             float: None,
             appear: None,
             transient: false,
@@ -799,6 +812,15 @@ impl Host {
             }
         }
         out
+    }
+
+    /// When a shown view's text cursor next shows or hides: the surface's loop wakes then
+    /// and calls `tick`.
+    pub fn caret_deadline(&self, now: Instant) -> Option<Instant> {
+        let shown = self.views.iter().filter(|s| s.shown);
+        shown
+            .filter_map(|s| s.view.state().caret_deadline(now))
+            .min()
     }
 
     /// Whether a shown view still moves.
@@ -1144,6 +1166,106 @@ impl Host {
                 |c| draw(c, state),
             )
         })
+    }
+
+    /// Gives a layer to each pane of a view that lies over the surface's own content
+    /// (`Frame::over_content`), under `below`, and takes back those of the panes gone. Before
+    /// the view's `frame`. A pane left without one is painted by the view on a solid ground.
+    pub fn place_over(
+        &mut self,
+        w: &mut Surface,
+        id: ViewId,
+        below: Option<LayerId>,
+    ) -> nk_wayland::Result<()> {
+        if !w.supports_layers() {
+            return Ok(());
+        }
+        let slot = &mut self.views[id.0];
+        let wanted = slot.view.state().over_panes();
+        let (kept, gone): (Vec<_>, Vec<_>) = std::mem::take(&mut slot.over)
+            .into_iter()
+            .partition(|o| wanted.contains(&o.key));
+        slot.over = kept;
+        for o in gone {
+            w.destroy_layer(o.layer)?;
+        }
+        for key in wanted {
+            if slot.over.iter().any(|o| o.key == key) {
+                continue;
+            }
+            let layer = match w.create_layer((1, 1)) {
+                Ok(layer) => layer,
+                Err(error) => {
+                    crate::diagnostics::warning(format!("no layer for {}: {error}", key.0));
+                    break;
+                }
+            };
+            if let Some(below) = below {
+                w.place_layer_below(layer, below)?;
+            }
+            // The surface under it takes the pointer: the view is one, in one space.
+            w.set_layer_input_region(layer, Some(&[]))?;
+            slot.over.push(OverPane {
+                key,
+                layer,
+                raster: nk_render::RetainedFrame::default(),
+            });
+        }
+        let on = slot.over.iter().map(|o| o.key.clone()).collect();
+        slot.view.state_mut().set_over(on);
+        Ok(())
+    }
+
+    /// Takes back every layer `place_over` gave a view.
+    pub fn drop_over(&mut self, w: &mut Surface, id: ViewId) {
+        let slot = &mut self.views[id.0];
+        for o in std::mem::take(&mut slot.over) {
+            if let Err(error) = w.destroy_layer(o.layer) {
+                crate::diagnostics::warning(format!("retire a pane's layer: {error}"));
+            }
+        }
+        slot.view.state_mut().set_over(Default::default());
+    }
+
+    /// Places those layers where the view laid their panes out, cut where the panes are (a
+    /// scrolled page), with their glass and washes, and paints the ones that changed. After
+    /// the view's `frame`. False when a layer's buffers are all in use: again next turn.
+    pub fn sync_over(
+        &mut self,
+        w: &mut Surface,
+        id: ViewId,
+        mut glass: impl FnMut(&Declaration) -> Option<Material>,
+        mut draw: impl FnMut(&mut Canvas, &ViewState, &Key) -> Result<(), String>,
+    ) -> nk_wayland::Result<bool> {
+        let slot = &mut self.views[id.0];
+        let state = slot.view.state();
+        let mut painted = true;
+        for o in &mut slot.over {
+            let (Some((r, clip)), Some(f)) = (state.over_rect(&o.key), state.over_glass(&o.key))
+            else {
+                continue;
+            };
+            w.set_position(o.layer, r[0], r[1])?;
+            w.set_layer_size(o.layer, (r[2] as u32, r[3] as u32))?;
+            let clip = clip.map(|c| {
+                let (x, y) = (c[0].round() as i32, c[1].round() as i32);
+                let right = (c[0] + c[2]).round() as i32;
+                let bottom = (c[1] + c[3]).round() as i32;
+                (x, y, (right - x).max(1), (bottom - y).max(1))
+            });
+            w.set_layer_parent_clip(o.layer, clip)?;
+            w.set_layer_material(o.layer, glass(f).as_ref())?;
+            let raster = &mut o.raster;
+            painted &= w.repaint_layer(o.layer, |frame| {
+                raster.repaint_at(
+                    (frame.pixel_width, frame.pixel_height),
+                    frame.scale,
+                    (r[0], r[1]),
+                    |c| draw(c, state, &o.key),
+                )
+            })?;
+        }
+        Ok(painted)
     }
 
     /// Paints a lifted view's layer when anything of it changed or moves: `draw` paints the
@@ -1579,7 +1701,7 @@ impl Host {
             content,
             crate::PopoverPlacement {
                 anchor: anchor_of(r),
-                side: nk_wayland::PopupSide::Below,
+                side: nk_wayland::PopupSide::BelowCentered,
                 grab: at.grab,
                 pointer: true,
                 align_end: false,
@@ -1647,7 +1769,7 @@ impl Host {
             return Ok(false);
         };
         popover.set_content(w, content, look, text)?;
-        popover.follow(w, anchor_of(r), nk_wayland::PopupSide::Below)?;
+        popover.follow(w, anchor_of(r), nk_wayland::PopupSide::BelowCentered)?;
         popover.sync(w, look, text, glyphs)
     }
 
@@ -1728,16 +1850,14 @@ impl Host {
         else {
             return;
         };
+        // One that points stands centred on what it names, as a popover does.
+        let side = if pointing {
+            nk_wayland::PopupSide::BelowCentered
+        } else {
+            nk_wayland::PopupSide::Below
+        };
         if self.tip.is_none() && due.as_ref() == Some(&key) {
-            match crate::Tooltip::open(
-                w,
-                look,
-                text,
-                &words,
-                anchor_of(rect),
-                nk_wayland::PopupSide::Below,
-                pointing,
-            ) {
+            match crate::Tooltip::open(w, look, text, &words, anchor_of(rect), side, pointing) {
                 Ok(tip) => {
                     self.tip = Some((tip, key));
                     self.tip_timing.shown();
@@ -1751,7 +1871,7 @@ impl Host {
         }
         if let Some((tip, _)) = self.tip.as_mut() {
             let result = tip
-                .follow(w, anchor_of(rect), nk_wayland::PopupSide::Below)
+                .follow(w, anchor_of(rect), side)
                 .and_then(|()| tip.sync(w, look));
             if let Err(error) = result {
                 crate::diagnostics::warning(format!("paint tooltip: {error}"));
@@ -1867,7 +1987,7 @@ mod tests {
         crate::Frame::new(
             format!("{key}/pane"),
             Corner::Pill,
-            crate::Button::new(format!("{key}/ok"), "OK", "ok", crate::tests::style(14.)),
+            crate::Button::new(format!("{key}/ok"), "OK", "ok"),
         )
         .glass()
         .into()
@@ -1907,7 +2027,7 @@ mod tests {
         );
         assert!(b[3] > 1., "its natural height: {b:?}");
         assert!(
-            (b[0] + b[2] / 2. - 500.).abs() < 0.5,
+            (b[0] + b[2] / 2. - 500.).abs() <= 0.5,
             "centred under the point: {b:?}"
         );
         assert_eq!(b[1], 40.);

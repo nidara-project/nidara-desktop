@@ -8,6 +8,20 @@ use unicode_segmentation::UnicodeSegmentation;
 /// A framed field's least width, in field heights: room for a few words even when it is
 /// empty, so a field at the end of a row never folds to its padding.
 pub(crate) const FIELD_LEAST: f64 = 5.;
+/// The width a framed field takes where there is room and the app says none, in field
+/// heights: a name, an address or a passphrase read without scrolling.
+const FIELD_PREFERRED: f64 = 7.5;
+pub(super) fn field_width(look: ComponentContext<'_>) -> f64 {
+    look.tokens.entry.min_height * FIELD_PREFERRED
+}
+/// What a field shows while it is empty: dimmed, and disabled with its field.
+pub(super) fn placeholder_ink(look: ComponentContext<'_>, enabled: bool) -> Color {
+    if enabled {
+        look.tokens.entry.dim
+    } else {
+        look.tokens.look.disabled
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EditableField {
@@ -25,6 +39,10 @@ pub struct EditableField {
     /// arrow, any of which it takes as its text; anything else may still be typed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options: Option<Vec<String>>,
+    /// The search glyph before the text, in this ink. It is part of the field: a press on it
+    /// is a press at the text's start, and a selection may begin there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_glyph: Option<crate::Ink>,
 }
 
 /// What a number field's input holds: a number from `min` to `max`, stepped by `step`, shown
@@ -74,6 +92,7 @@ impl EditableField {
             escape_clears: false,
             number: None,
             options: None,
+            search_glyph: None,
         }
     }
     pub(crate) fn node(
@@ -211,7 +230,12 @@ impl EditableField {
             .map(|e| e.text().to_owned())
             .unwrap_or_else(|| self.text.clone());
         let selected = options.iter().position(|o| *o == text);
-        Some(super::dropdown::options_list(cx.look, options, selected))
+        Some(super::dropdown::options_list(
+            cx.look,
+            options,
+            selected,
+            |n| Some(n) == selected,
+        ))
     }
     /// A number field set to `v`, within its range.
     fn set_number(&self, cx: &mut Input<'_>, v: f64) {
@@ -415,9 +439,24 @@ impl Component for EditableField {
         if self.chrome {
             let s = &cx.look.tokens.entry;
             viewport.margin_px(s.border, s.padding_x + s.border)
+        } else if let Some(ink) = self.search_glyph {
+            let s = &cx.look.tokens.entry;
+            Node::row(
+                cx.key("searching"),
+                vec![
+                    Node::row(cx.key("start"), vec![]).width(s.padding_x),
+                    Node::icon(cx.key("icon"), s.icon.clone(), s.icon_size).ink(ink),
+                    Node::row(cx.key("icon-gap"), vec![]).width(s.icon_gap),
+                    viewport.grow(),
+                ],
+            )
+            .align(crate::Align::Center)
         } else {
             viewport
         }
+    }
+    fn preferred_width(&self, look: ComponentContext<'_>) -> f64 {
+        if self.chrome { field_width(look) } else { 0. }
     }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         let s = &look.tokens.entry;
@@ -505,6 +544,16 @@ impl Component for EditableField {
         }
     }
     fn press(&self, cx: &mut Input<'_>, at: (f64, f64)) {
+        self.press_with_modifiers(cx, at, Default::default());
+    }
+    /// A press puts the cursor there, with Shift it carries the selection there, twice it
+    /// takes the word and three times the whole line, as GTK's entries.
+    fn press_with_modifiers(
+        &self,
+        cx: &mut Input<'_>,
+        at: (f64, f64),
+        modifiers: nk_wayland::PointerModifiers,
+    ) {
         let Some(read) = cx.context else { return };
         let Some(s) = cx.state.as_deref().and_then(|s| s.downcast_ref::<State>()) else {
             return;
@@ -514,16 +563,24 @@ impl Component for EditableField {
             x: at.0 as f32 - xy.0,
             y: at.1 as f32 - xy.1,
         };
-        let double = read.clicks == 2;
+        let clicks = read.clicks;
         self.edit(cx, |s| {
             let e = s.editor.as_mut().unwrap();
             s.dragging = true;
             s.finished_composition = false;
-            if double {
+            if clicks > 2 {
+                e.set_selection(
+                    Caret::default(),
+                    Caret {
+                        offset: e.text().len(),
+                        affinity: Affinity::Upstream,
+                    },
+                )
+            } else if clicks == 2 {
                 e.select_word_at(point)
             } else {
                 let c = e.layout().hit_test(point)?;
-                e.set_caret(c.offset, c.affinity, false)
+                e.set_caret(c.offset, c.affinity, modifiers.shift)
             }
         });
         cx.effects.capture = Capture::Take;
@@ -861,6 +918,12 @@ impl Component for EditableField {
             std::iter::once(0..e.text().len()).collect(),
         ));
     }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        if !self.chrome {
+            return Glass::default();
+        }
+        chrome_glass(cx)
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {
             return;
@@ -893,7 +956,7 @@ impl Component for EditableField {
                         viewport[0] as f32 + self.inset(viewport[2], p.measured_size().width),
                         xy.1,
                     ),
-                    cx.ink(t.dim),
+                    cx.ink(placeholder_ink(cx.look, cx.interaction.enabled)),
                 );
             }
         } else {
@@ -907,7 +970,8 @@ impl Component for EditableField {
                 let _ = cx.canvas.layout(e.layout(), xy, cx.ink(t.selection_text));
                 cx.canvas.pop_clip();
             }
-            if (!s.hide_preedit_caret || e.preedit().is_none())
+            if cx.caret
+                && (!s.hide_preedit_caret || e.preedit().is_none())
                 && let Ok(r) = e.caret_rect()
             {
                 cx.canvas.caret(nk_render::offset(r, xy), cx.ink(color));
@@ -924,12 +988,22 @@ pub(super) fn chrome_with_radius(cx: &mut Paint<'_>, radius: f64) {
     if cx.read.is_glass() {
         return;
     }
+    let over_glass = cx.read.over_glass();
     let t = &cx.look.tokens.entry;
     let r = cx.rect;
-    cx.canvas
-        .rounded_rect(rect(&r), radius, cx.ink(t.background));
+    if !over_glass {
+        cx.canvas
+            .rounded_rect(rect(&r), radius, cx.ink(t.background));
+    }
     cx.canvas
         .rounded_ring(rect(&r), radius, t.border, cx.ink(t.border_color));
+}
+/// A field's ground on glass: a part of that glass in its colour, asked of Hyalo.
+pub(super) fn chrome_glass(cx: &Read<'_>) -> Glass {
+    if cx.is_glass() || !cx.over_glass() {
+        return Glass::default();
+    }
+    super::menu_row::filled(3, cx.look.tokens.entry.background)
 }
 pub(super) fn intersection(a: Rect, b: Rect) -> Option<Rect> {
     let (x, y) = (a[0].max(b[0]), a[1].max(b[1]));

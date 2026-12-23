@@ -69,12 +69,12 @@ pub enum Value {
     Text(String),
     #[serde(skip)]
     Secret(Secret),
-    /// The square of a picture an image cropper keeps (`nk::ImageCropper`).
-    Crop(super::Crop),
     /// A table's column by position: a reader activating its header (`nk::Table`).
     Column(usize),
     /// A colour a colour editor holds (`nk::ColorEditor`).
     Color(super::Hsv),
+    /// What another crate's component reports (`Value::custom`).
+    Custom(super::CustomValue),
 }
 impl Value {
     pub fn number(&self) -> Option<f64> {
@@ -134,6 +134,8 @@ pub struct Read<'a> {
     pub clicks: u8,
     pub owns_mark: bool,
     pub fading: bool,
+    /// The whole view lies on one glass (a menu, a popover).
+    pub on_glass: bool,
     pub state: Option<&'a dyn Any>,
     pub placed: &'a [Placed],
     pub text: &'a TextCache,
@@ -142,10 +144,12 @@ impl Read<'_> {
     /// It lies on glass: a pane holds it, so its hover and press are Hyalo's states there and
     /// it paints none of its own.
     pub fn over_glass(&self) -> bool {
-        self.placed
-            .iter()
-            .find(|p| &p.key == self.key)
-            .is_some_and(|p| p.pane.is_some())
+        self.on_glass
+            || self
+                .placed
+                .iter()
+                .find(|p| &p.key == self.key)
+                .is_some_and(|p| p.pane.is_some())
     }
     /// It is glass itself (`Node::glass`): the pane it lies in has its very outline, so the
     /// glass stands for its fill and its border at rest.
@@ -273,4 +277,12 @@ pub trait RequestSink {
 pub struct RevealRect {
     pub region: Key,
     pub rect: Rect,
+}
+
+/// A component's countdown: its identity, how long, and what it reports at the end.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Timer {
+    pub id: String,
+    pub after: std::time::Duration,
+    pub action: String,
 }

@@ -85,7 +85,7 @@ enum Place {
     /// A popup of the host's window, shared with a popover.
     Popup(Box<Shell>),
     /// A layer of the surface, at this rect of it, for a surface with no popups.
-    Layer(LayerId, crate::Rect),
+    Layer(LayerId, crate::Rect, Option<Box<Material>>),
     /// An owner's list on a popup of its own below the owner (a window's dropdown): laid out
     /// in the size Hyalo configures, `size` the last, its glass by that size's short side.
     List {
@@ -105,6 +105,20 @@ pub struct PopupMenu {
 }
 
 impl PopupMenu {
+    /// The panel of a menu or of a list with `rows` in it, drawn in place and not opened: for
+    /// a page that shows what one looks like.
+    pub fn drawn(key: impl Into<Key>, rows: Vec<Node>, style: &crate::MenuStyle) -> crate::Frame {
+        let key = key.into();
+        let rows = Node::column(format!("{}/rows", key.0), rows);
+        let edge = style.edge();
+        crate::Frame::new(
+            key,
+            crate::Corner::Fixed(style.radius.round() as u32),
+            rows.margin_px(edge, edge),
+        )
+        .glass()
+    }
+
     /// Opens `rows` in a popup of `window`, its reader's ids from `first_id` on (the host
     /// keeps a range of its own for them). `title` is what a reader calls the menu.
     pub fn open(
@@ -301,7 +315,7 @@ impl PopupMenu {
         }
         from.set_expanded(Some(owner.clone()));
         Ok(Some(Self {
-            place: Place::Layer(layer, [x, y, w, h]),
+            place: Place::Layer(layer, [x, y, w, h], material.map(Box::new)),
             rows,
             owner: Some(owner),
             keys,
@@ -328,7 +342,7 @@ impl PopupMenu {
     /// The layer it is on, to route `Event::Layer` by; None on a popup.
     pub fn layer(&self) -> Option<LayerId> {
         match self.place {
-            Place::Layer(layer, _) => Some(layer),
+            Place::Layer(layer, _, _) => Some(layer),
             Place::Popup(_) | Place::List { .. } => None,
         }
     }
@@ -411,7 +425,7 @@ impl PopupMenu {
     pub fn close(self, window: &mut Surface) {
         match self.place {
             Place::Popup(shell) => (*shell).close(window),
-            Place::Layer(layer, _) => {
+            Place::Layer(layer, _, _) => {
                 let _ = window.destroy_layer(layer);
             }
             Place::List { id, .. } => window.close_menu_popup(id),
@@ -481,7 +495,7 @@ impl PopupMenu {
         let radius = self.rows.list.radius;
         let shell = match &mut self.place {
             Place::Popup(shell) => shell,
-            Place::Layer(layer, _) => {
+            Place::Layer(layer, _, _) => {
                 let layer = *layer;
                 return self.paint_layer(window, layer, look, text, None);
             }
@@ -499,8 +513,9 @@ impl PopupMenu {
         if !self.rows.dirty {
             return Ok(false);
         }
+        let states = self.rows.states(shell.on_glass(window), look);
         let view = &self.rows.view;
-        if shell.present(window, radius, self.rows.list.background, |c| {
+        if shell.present_with(window, radius, self.rows.list.background, states, |c| {
             view.paint(c, tokens, &mut |_, _| None, None)
         })? {
             self.rows.dirty = false;
@@ -515,7 +530,7 @@ impl PopupMenu {
     pub fn semantics(&mut self, window: &Surface) -> Option<Tree> {
         let (origin, size) = match &self.place {
             Place::Popup(shell) => (shell.origin(window)?, shell.size()),
-            Place::Layer(_, r) => ((r[0] as i32, r[1] as i32), (r[2] as u32, r[3] as u32)),
+            Place::Layer(_, r, _) => ((r[0] as i32, r[1] as i32), (r[2] as u32, r[3] as u32)),
             Place::List { id, size, .. } => (
                 window.menu_popup_origin(*id)?,
                 (size.0 as u32, size.1 as u32),
@@ -535,7 +550,7 @@ impl PopupMenu {
         glyphs: Option<&mut Glyphs>,
     ) -> Result<bool> {
         match self.place {
-            Place::Layer(layer, _) => self.paint_layer(window, layer, look, text, glyphs),
+            Place::Layer(layer, _, _) => self.paint_layer(window, layer, look, text, glyphs),
             Place::List { .. } => self.paint_list(window, look, text, glyphs),
             Place::Popup(_) => self.sync(window, look, text),
         }
@@ -658,6 +673,10 @@ impl PopupMenu {
         let Some(frame) = window.popup_overlay_frame(id)? else {
             return Ok(false);
         };
+        let states = rows.states(frame.material && material.is_some(), look);
+        if let Some(material) = material {
+            material.states = states;
+        }
         let style = &rows.list;
         let mut c = nk_render::Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale);
         let whole = nk_text::Rect {
@@ -701,6 +720,13 @@ impl PopupMenu {
         }
         if !self.rows.dirty {
             return Ok(false);
+        }
+        if let Place::Layer(_, _, material) = &mut self.place {
+            let states = self.rows.states(material.is_some(), look);
+            if let Some(material) = material {
+                material.states = states;
+                window.set_layer_material(layer, Some(&**material))?;
+            }
         }
         let style = &self.rows.list;
         let view = &self.rows.view;
@@ -800,6 +826,11 @@ impl Rows {
     }
 
     /// The rows laid out in `body`, the popup's place for them.
+    /// What its rows ask of the glass they lie on (`on`), or nothing: they paint it.
+    fn states(&mut self, on: bool, look: &WindowStyle) -> Vec<nk_wayland::StateRegion> {
+        self.view.set_on_glass(on);
+        self.view.frame(&look.tokens, Instant::now()).states
+    }
     fn lay_out(
         &mut self,
         body: [f64; 4],
@@ -822,7 +853,7 @@ impl Rows {
         );
         if let Some(f) = self.view.focus().cloned() {
             // The lit row in view, as the menu opens or is given another size.
-            self.view.request(&f, false);
+            self.view.focus_automatically(&f);
         }
         self.dirty = true;
     }

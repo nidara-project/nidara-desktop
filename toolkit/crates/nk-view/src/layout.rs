@@ -36,8 +36,8 @@ struct CachedFit {
     fitted: Fitted,
 }
 impl CachedFit {
-    fn matches(&self, text: &crate::view::Text) -> bool {
-        self.text == text.text && self.style == text.style && self.lines == text.lines
+    fn matches(&self, text: &crate::view::Text, style: &TextStyle) -> bool {
+        self.text == text.text && self.style == *style && self.lines == text.lines
     }
 }
 struct CachedRoom {
@@ -56,19 +56,20 @@ impl CachedText {
         &mut self,
         backend: &mut dyn TextBackend,
         text: &crate::view::Text,
+        style: &TextStyle,
         width: f32,
         shaped: &mut usize,
     ) -> Option<&mut CachedFit> {
         let fresh = self
             .fitted
             .as_ref()
-            .is_some_and(|entry| entry.matches(text) && entry.width == width);
+            .is_some_and(|entry| entry.matches(text, style) && entry.width == width);
         if !fresh {
-            let (fitted, layouts) = fit(backend, &text.text, &text.style, text.lines, width)?;
+            let (fitted, layouts) = fit(backend, &text.text, style, text.lines, width)?;
             *shaped += layouts;
             self.fitted = Some(CachedFit {
                 text: text.text.clone(),
-                style: text.style.clone(),
+                style: style.clone(),
                 lines: text.lines,
                 width,
                 narrowed_from: None,
@@ -134,12 +135,13 @@ impl TextCache {
         backend: &mut dyn TextBackend,
         key: &Key,
         text: &crate::view::Text,
+        style: &TextStyle,
         width: f32,
     ) -> (Option<&Fitted>, bool) {
         let e = self.entries.entry(key.clone()).or_default();
         if e.fitted
             .as_ref()
-            .is_some_and(|entry| entry.matches(text) && entry.narrowed_from == Some(width))
+            .is_some_and(|entry| entry.matches(text, style) && entry.narrowed_from == Some(width))
         {
             return (e.fitted.as_ref().map(|entry| &entry.fitted), false);
         }
@@ -147,13 +149,13 @@ impl TextCache {
         // Aligned text is fitted a second time in its own narrower box.
         // Remember the original constraint so a remeasurement can reuse that fit.
         let aligned = matches!(
-            text.style.alignment,
+            style.alignment,
             nk_text::Alignment::Center | nk_text::Alignment::End
         );
         let mut failed = false;
         let mut fit_width = width;
         if aligned {
-            if let Some(entry) = e.fit_at(backend, text, width, &mut self.shaped) {
+            if let Some(entry) = e.fit_at(backend, text, style, width, &mut self.shaped) {
                 let widest = entry
                     .fitted
                     .layout
@@ -167,7 +169,7 @@ impl TextCache {
             }
         }
         let fitted = e
-            .fit_at(backend, text, fit_width, &mut self.shaped)
+            .fit_at(backend, text, style, fit_width, &mut self.shaped)
             .map(|entry| {
                 entry.narrowed_from = (aligned && !failed).then_some(width);
                 &entry.fitted
@@ -181,6 +183,7 @@ impl TextCache {
         backend: &mut dyn TextBackend,
         key: &Key,
         text: &crate::view::Text,
+        style: &TextStyle,
     ) -> (f64, bool) {
         if text.room.is_empty() {
             return (0., false);
@@ -188,14 +191,14 @@ impl TextCache {
         let entry = self.entries.entry(key.clone()).or_default();
         if let Some(room) = &entry.room
             && room.samples == text.room
-            && room.style == text.style
+            && room.style == *style
         {
             return (room.width, false);
         }
         let mut width: f64 = 0.;
         let mut failed = false;
         for sample in &text.room {
-            match backend.layout(sample, &text.style, UNBOUNDED) {
+            match backend.layout(sample, style, UNBOUNDED) {
                 Ok(layout) => {
                     width = width.max(natural_width(&layout));
                     self.shaped += 1;
@@ -206,7 +209,7 @@ impl TextCache {
         if !failed {
             entry.room = Some(CachedRoom {
                 samples: text.room.clone(),
-                style: text.style.clone(),
+                style: style.clone(),
                 width,
             });
         }
@@ -404,8 +407,13 @@ pub struct Placed {
     pub what: What,
     pub progress: Option<f64>,
     pub parent: Option<usize>,
+    /// A pane over what its own surface draws: it says so (`Node::over_content`) or lies in a
+    /// painted card.
+    pub over: bool,
     /// The nearest pane this node lies in.
     pub pane: Option<usize>,
+    /// The kind of glass it is or lies in: whose colours it takes (`Tokens::on`).
+    pub glass_kind: crate::GlassKind,
     /// The nearest control this node lies in (itself for a control).
     pub control: Option<usize>,
     /// What of it may show: the reveals it lies in, intersected. None: all of it.
@@ -487,6 +495,7 @@ pub enum What {
 struct Ctx {
     parent: Option<usize>,
     pane: Option<usize>,
+    glass_kind: crate::GlassKind,
     control: Option<usize>,
     clip: Option<Rect>,
     focus_clip: Option<Rect>,
@@ -580,6 +589,9 @@ impl Layouter<'_> {
             .map(|p| p.component().frame(self.look))
             .unwrap_or_default()
     }
+    fn preferred(&self, part: Option<&crate::Part>) -> f64 {
+        part.map_or(0., |p| p.component().preferred_width(self.look))
+    }
     /// Lays the view out in a `size` box at the origin; returns every node placed, in tree
     /// order. Texts whose key left the view are dropped from the cache.
     pub(crate) fn run(
@@ -594,6 +606,7 @@ impl Layouter<'_> {
         let ctx = Ctx {
             parent: None,
             pane: None,
+            glass_kind: crate::GlassKind::Panel,
             control: None,
             clip: None,
             focus_clip: None,
@@ -617,13 +630,13 @@ impl Layouter<'_> {
         &mut self,
         body: &Node,
         width: f64,
-        f: FrameSpec,
+        (f, preferred): (FrameSpec, f64),
         previous: Option<Previous<'_>>,
     ) -> Measure {
         let c = self.measure(body, width, previous);
         let h = c.h.max(self.up(f.least.1));
         Measure {
-            w: c.w.max(self.up(f.least.0)),
+            w: c.w.max(self.up(f.least.0.max(preferred.min(width)))),
             h,
             first_line: c.first_line.map(|v| v + (h - c.h) / 2.),
             give: if f.least == (0., 0.) { c.give } else { 0. },
@@ -645,13 +658,17 @@ impl Layouter<'_> {
         match &n.kind {
             Kind::Group(g) => self.natural(&g.child),
             Kind::Text(t) => {
-                let own = self.cache.natural(self.text, &n.key, &t.text, &t.style);
+                let style = t.style.of(self.look.types);
+                let own = self.cache.natural(self.text, &n.key, &t.text, style);
                 own.max(self.room(&n.key, t))
             }
             Kind::Icon(i) => i.size,
             Kind::Spacer => 0.,
             Kind::Frame(p) => self.natural(&p.child),
-            Kind::Control(c) => self.natural(&c.child).max(self.control_frame(c).least.0),
+            Kind::Control(c) => self
+                .natural(&c.child)
+                .max(self.control_frame(c).least.0)
+                .max(self.preferred(c.part.as_deref())),
             Kind::Reveal(r) => self.natural(&r.child),
             Kind::Scroll(sc) => self.natural(&sc.child),
             Kind::Overlay(o) => self.natural(&o.base),
@@ -666,7 +683,9 @@ impl Layouter<'_> {
             Kind::Grid(g) => g.span(g.columns),
             Kind::Drawing(d) => {
                 let f = d.part.component().frame(self.look);
-                self.natural(&d.child).max(f.least.0)
+                self.natural(&d.child)
+                    .max(f.least.0)
+                    .max(self.preferred(Some(&d.part)))
             }
             Kind::Placeholder(_) => 0.,
             Kind::Stack(s) => {
@@ -677,7 +696,8 @@ impl Layouter<'_> {
         }
     }
     fn room(&mut self, key: &Key, text: &crate::view::Text) -> f64 {
-        let (width, failed) = self.cache.room(self.text, key, text);
+        let style = text.style.of(self.look.types);
+        let (width, failed) = self.cache.room(self.text, key, text, style);
         self.text_failed |= failed;
         width
     }
@@ -796,11 +816,17 @@ impl Layouter<'_> {
             Kind::Drawing(d) => self.measure_frame(
                 &d.child,
                 width,
-                d.part.component().frame(self.look),
+                (
+                    d.part.component().frame(self.look),
+                    self.preferred(Some(&d.part)),
+                ),
                 prior(0),
             ),
             Kind::Text(t) => {
-                let (fitted, failed) = self.cache.fit_text(self.text, &n.key, t, width as f32);
+                let style = t.style.of(self.look.types);
+                let (fitted, failed) =
+                    self.cache
+                        .fit_text(self.text, &n.key, t, style, width as f32);
                 self.text_failed |= failed;
                 let (w, h, first) = match fitted {
                     Some(f) => {
@@ -808,10 +834,10 @@ impl Layouter<'_> {
                         let line = f.layout.lines().first().map(|l| l.bounds);
                         let first = line.map(|l| (l.y + l.height / 2.) as f64);
                         // An empty label keeps its room too: a line of its style.
-                        let line_height = line.map_or(
-                            f64::from(t.style.size) * f64::from(t.style.line_height),
-                            |l| l.height as f64,
-                        );
+                        let line_height = line
+                            .map_or(f64::from(style.size) * f64::from(style.line_height), |l| {
+                                l.height as f64
+                            });
                         let reserved = line_height * t.reserve as f64;
                         let h = (size.height as f64).max(reserved);
                         (natural_width(&f.layout).max(0.), h, first)
@@ -917,7 +943,8 @@ impl Layouter<'_> {
                 }
             }
             Kind::Control(ctl) => {
-                self.measure_frame(&ctl.child, width, self.control_frame(ctl), prior(0))
+                let frame = (self.control_frame(ctl), self.preferred(ctl.part.as_deref()));
+                self.measure_frame(&ctl.child, width, frame, prior(0))
             }
 
             Kind::Constraints(g) => {
@@ -1053,6 +1080,24 @@ impl Layouter<'_> {
                         {
                             let limit = part.component().row_width_limit(available);
                             nat[i] = nat[i].min(limit.max(min[i]));
+                        }
+                    }
+                    // A field keeps its width while the words beside it can go on to another
+                    // line, so the fields of a form stay in one column: the words give way
+                    // first, down to a third of it.
+                    let look = self.look;
+                    let field = s.children.iter().any(|c| {
+                        c.width.is_none()
+                            && !c.grow
+                            && crate::components::part(c)
+                                .is_some_and(|p| p.component().preferred_width(look) > 0.)
+                    });
+                    if field {
+                        let mut over = (nat.iter().sum::<f64>() - available).max(0.);
+                        for i in (0..nat.len()).filter(|&i| s.children[i].grow) {
+                            let give = (nat[i] - min[i].max(available / 3.)).clamp(0., over);
+                            nat[i] -= give;
+                            over -= give;
                         }
                     }
                 }
@@ -1249,6 +1294,11 @@ impl Layouter<'_> {
             },
         };
         let rect = if ctx.exact { r } else { self.snap(r) };
+        // Glass inside a card the view paints lies over what this surface draws, whether or
+        // not it says so: the card would be laid over glass left under the surface.
+        let on_card = ctx.pane.is_none()
+            && std::iter::successors(ctx.parent, |&i| out[i].parent)
+                .any(|i| matches!(out[i].what, What::Frame(_) | What::Group));
         out.push(Placed {
             key: n.key.clone(),
             presentation: n.presentation,
@@ -1264,7 +1314,12 @@ impl Layouter<'_> {
                 .map(|t| self.reveals.get(&n.key).copied().unwrap_or(t)),
             what,
             parent: ctx.parent,
+            over: matches!(&n.kind, Kind::Frame(p) if p.glass && (p.over || on_card)),
             pane: ctx.pane,
+            glass_kind: match &n.kind {
+                Kind::Frame(p) if p.glass => p.kind,
+                _ => ctx.glass_kind,
+            },
             control: if matches!(n.kind, Kind::Control(_)) {
                 Some(index)
             } else {
@@ -1286,6 +1341,7 @@ impl Layouter<'_> {
             Kind::Frame(p) => {
                 if p.glass {
                     inner.pane = Some(index);
+                    inner.glass_kind = p.kind;
                 }
                 out[index].alpha *= p.opacity;
                 inner.alpha *= p.opacity;

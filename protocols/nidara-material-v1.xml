@@ -457,12 +457,14 @@
       <arg name="settle_ms" type="uint" summary="how long r and c take to reach a new value"/>
     </request>
     <request name="add_state_region">
-      <description summary="pending: a wash over the toned glass, within a rounded rectangle">
-        Surface-local, logical coordinates: the colour r, g, b (sRGB, 0..1)
-        laid over the glass at opacity a, inside the rectangle with circular
-        corners of corner_radius, and only where there is glass (the shapes).
-        It is what a button's hover or press is over glass: the backdrop
-        still shows through it.
+      <description summary="pending: a part of the glass takes a colour">
+        Surface-local, logical coordinates: inside the rectangle with circular
+        corners of corner_radius, and only where there is glass (the shapes),
+        the glass takes the colour r, g, b (sRGB, 0..1) at strength a. The
+        colour is never laid over the glass: at full strength it is a glass of
+        that colour, darker over a dark backdrop and lighter over a light one,
+        with the backdrop still showing. A faint one is a button's hover or
+        press. set_state_levels gives the exact levels of such a glass.
 
         id is the client's (a button's). When a committed state changes the
         wash of an id the compositor drew, the wash eases from what was shown
@@ -559,8 +561,10 @@
         destructive red). The region's r, g, b are then not used; its a > 0
         means the state is on (the levels at full strength), a = 0 off, and
         the change eases over its fade_ms both ways, keeping the levels it
-        had while it fades out. Without this request a region is the colour
-        laid over the glass at opacity a, as before. Clients without the
+        had while it fades out. Without this request the compositor takes the
+        levels from the region's colour and strength. With lift and gain the
+        same, the region is that very colour: what is on or chosen, or lies
+        on the glass. Clients without the
         compositor's glass still paint their own fallback from r, g, b, a.
       </description>
       <arg name="id" type="uint"/>

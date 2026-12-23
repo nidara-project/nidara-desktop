@@ -32,7 +32,7 @@ TITLE = 'Nidara Kit Gallery'
 PAGES = [('status', 'Status'), ('button', 'Button'), ('switch', 'Switch'),
          ('check', 'Checkbox and radio'), ('dropdown', 'Dropdown'),
          ('segmented', 'Segmented control'), ('swatches', 'Colour swatches'), ('row', 'List row'), ('slider', 'Slider'),
-         ('glass', 'Frames'), ('text', 'Text'), ('icons', 'Icons'), ('pictures', 'Pictures'),
+         ('glass', 'Glass and frames'), ('text', 'Text'), ('icons', 'Icons'), ('pictures', 'Pictures'),
          ('layout', 'Layout'), ('scroll', 'Scroll'), ('overlay', 'Overlay'), ('constraints', 'Constraint layout'), ('grid', 'Grid'),
          ('reveal', 'Reveal'), ('disclosure', 'Disclosure'), ('entry','Text field'), ('search','Search'), ('list','Long list')]
 INSPECT = os.environ.get('NK_GALLERY_INSPECT') == '1'
@@ -203,7 +203,10 @@ def run(directory, fault=None, shots=True, editor_only=False, list_only=False):
                 barrier(lambda: find(root, PAGES[0][1], Atspi.Role.TOGGLE_BUTTON) is None,
                         'sidebar no longer covers content')
 
+        entry_width = 0
+
         def entry_pixels(stage):
+            nonlocal entry_width
             node = find(root, 'Editable text', Atspi.Role.ENTRY)
             box = node.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
             win = next(w for w in ipc('windows')['windows'] if w['app_id'] == 'nidara-kit-gallery')
@@ -221,6 +224,7 @@ def run(directory, fault=None, shots=True, editor_only=False, list_only=False):
             y1 = int((win['y'] + box.y + box.height - 2) * scale)
             if not (0 <= x0 < x1 <= w and 0 <= y0 < y1 <= h):
                 raise InfrastructureError(f'entry screenshot outside output: {box}, {win}')
+            entry_width = x1 - x0
             rgb = b''.join(pixels[(y*w+x0)*3:(y*w+x1)*3] for y in range(y0,y1))
             def chunk(tag, data):
                 return struct.pack('!I',len(data)) + tag + data + struct.pack('!I',zlib.crc32(tag+data))
@@ -235,9 +239,11 @@ def run(directory, fault=None, shots=True, editor_only=False, list_only=False):
                 pixels = entry_pixels(stage)
                 if len(pixels) != len(reference):
                     raise InfrastructureError('entry extent changed during input')
-                different = sum(max(abs(pixels[j]-reference[j]) for j in range(i,i+3)) > 20
-                                for i in range(0,len(pixels),3))
-                return pixels if (different > 20 if changed else different < 5) else None
+                different = [i // 3 for i in range(0,len(pixels),3)
+                             if max(abs(pixels[j]-reference[j]) for j in range(i,i+3)) > 20]
+                # The cursor blinks: its few columns alone are not a change of the text.
+                columns = {i % entry_width for i in different}
+                return pixels if (len(columns) > 4 if changed else len(different) < 5) else None
             try:
                 pixels = barrier(sample, f'entry/{stage} pixels')
             except InfrastructureError as error:

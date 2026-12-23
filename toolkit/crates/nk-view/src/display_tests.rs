@@ -90,6 +90,35 @@ fn a_level_bar_fills_its_share_and_a_reader_hears_its_value() {
 }
 
 #[test]
+fn a_reader_hears_progress_with_its_share() {
+    let mut s = lay(&Node::column(
+        "page",
+        vec![crate::ProgressBar::new("copy", 0.4).name("Copying").into()],
+    ));
+    let tree = tree(&mut s);
+    assert!(said(&tree, nk_a11y::Role::LevelBar).is_empty());
+    let bars = said(&tree, nk_a11y::Role::ProgressBar);
+    assert_eq!(bars.len(), 1);
+    assert_eq!(bars[0].name, "Copying");
+    assert_eq!(bars[0].value.as_ref().unwrap().text, "40%");
+}
+
+/// Over a picture the control it belongs to says it, and it is as big as it was placed.
+#[test]
+fn progress_over_a_picture_is_silent_and_takes_its_rectangle() {
+    let base = Node::spacer("icon").width(48.).height(48.);
+    let mut s = lay(&Overlay::new("dock", base)
+        .layer_in(
+            [6., 40., 36., 4.],
+            crate::ProgressBar::new("copy", 0.4).over_picture([255; 4]),
+        )
+        .into());
+    let bar = s.placed().iter().find(|p| p.key.0 == "copy").unwrap().rect;
+    assert_eq!((bar[2], bar[3]), (36., 4.));
+    assert!(said(&tree(&mut s), nk_a11y::Role::ProgressBar).is_empty());
+}
+
+#[test]
 fn a_level_turns_warning_then_critical_past_its_marks_either_way() {
     use crate::components::{LevelBar, LevelMarks};
     let bar = |value, high| LevelBar {
@@ -120,7 +149,7 @@ fn a_level_turns_warning_then_critical_past_its_marks_either_way() {
 fn a_link_is_a_control_a_reader_hears_as_a_link_with_its_address() {
     let view = Node::column(
         "page",
-        vec![Link::new("site", "Nidara", "https://nidara.org", style(14.)).into()],
+        vec![Link::new("site", "Nidara", "https://nidara.org").into()],
     );
     let mut s = lay(&view);
     let tree = tree(&mut s);
@@ -136,62 +165,70 @@ fn a_link_is_a_control_a_reader_hears_as_a_link_with_its_address() {
     );
 }
 
+/// A piece names its step and the window's type scale sizes it, so one view follows the
+/// user's font size; a label is written in the step its app asks for.
 #[test]
-fn inline_feedback_takes_its_kinds_colour_and_an_error_marks_its_field_invalid() {
-    let field = || -> Node {
-        let mut f = crate::components::EditableField::new("ann@");
-        f.placeholder = "Address".into();
-        f.node("mail", "Email", "mail")
+fn a_piece_brings_its_type_and_follows_the_windows_scale() {
+    let view: Node = Column::new(
+        "root",
+        vec![
+            Button::new("own", "Restart now", "noop").into(),
+            Label::new("body", "Restart now", TypeStyle::BODY).into(),
+        ],
+    )
+    .align(Align::Start)
+    .into();
+    let width = |size: f32, key: &str| {
+        let (tokens, types) = (crate::tests::tokens(), crate::tests::types_with(size));
+        let mut s = ViewState::new(100);
+        s.layout(
+            &view,
+            (400., 200.),
+            1.,
+            tokens.with_types(&types),
+            &mut crate::tests::backend(),
+            Instant::now(),
+        );
+        let key: Key = key.into();
+        s.placed().iter().find(|p| p.key == key).unwrap().rect[2]
     };
-    let view = |feedback: InlineFeedback| -> Node {
-        Node::column("page", vec![field(), feedback.for_field("mail").into()])
-    };
-    let mut s = lay(&view(InlineFeedback::error(
-        "bad",
-        "This is not an address.",
-        style(12.),
-    )));
-    let glyph = s.placed().iter().find(|p| p.key.0 == "bad/glyph").unwrap();
-    assert!(matches!(&glyph.what, crate::layout::What::Icon(i) if i.ink == Ink::Danger));
-    let words = s.placed().iter().find(|p| p.key.0 == "bad/text").unwrap();
-    assert!(matches!(
-        &words.what,
-        crate::layout::What::Text {
-            ink: Ink::Danger,
-            ..
-        }
-    ));
-    let said_error = tree(&mut s);
-    let alert = said(&said_error, nk_a11y::Role::Alert);
-    assert_eq!(alert.len(), 1);
-    assert_eq!(alert[0].name, "This is not an address.");
-    let mail = said_error
-        .nodes
-        .values()
-        .find(|n| n.name == "Email")
-        .unwrap();
-    assert!(mail.states.invalid, "an error marks its field invalid");
-    assert_eq!(
-        mail.relations,
-        vec![nk_a11y::Relation::DescribedBy(alert[0].id)]
-    );
-    assert_eq!(
-        alert[0].relations,
-        vec![nk_a11y::Relation::DescriptionFor(mail.id)]
-    );
+    assert!(width(28., "own/label") > width(14., "own/label") * 1.8);
+    assert!(width(28., "body") > width(14., "body"));
+}
 
-    let mut s = lay(&view(InlineFeedback::info(
-        "note",
-        "We never share it.",
-        style(12.),
-    )));
-    let tree = tree(&mut s);
-    let mail = tree.nodes.values().find(|n| n.name == "Email").unwrap();
-    assert!(!mail.states.invalid, "a note is no error");
-    assert_eq!(mail.relations.len(), 1, "but it still describes the field");
-    assert!(said(&tree, nk_a11y::Role::Alert).is_empty());
+/// Every labelled button is written in the tokens' step, the dropdown's beside it, whatever its
+/// appearance; the icon one is as tall as they are, and square.
+#[test]
+fn buttons_share_one_type_and_one_height() {
+    let tokens = crate::tests::tokens();
     assert_eq!(
-        said(&tree, nk_a11y::Role::Label)[0].name,
-        "We never share it."
+        tokens.button.font,
+        (crate::Type::Small, crate::Weight::Medium)
     );
+    assert_eq!(tokens.button.font, tokens.dropdown.trigger.font);
+    let make = |key: &str| Button::new(key, "Restart", "go");
+    let mut s = lay(&crate::Row::new(
+        "root",
+        vec![
+            make("normal").into(),
+            make("default")
+                .appearance(crate::ButtonAppearance::Default)
+                .into(),
+            make("off").enabled(false).into(),
+            Button::icon("icon", "Search", "nd-system-search", "go").into(),
+        ],
+    )
+    .align(Align::Start)
+    .into());
+    let rect = |s: &ViewState, key: &str| s.placed().iter().find(|p| p.key.0 == key).unwrap().rect;
+    let normal = rect(&s, "normal");
+    assert_eq!(rect(&s, "default")[2..], normal[2..]);
+    assert_eq!(rect(&s, "off")[2..], normal[2..]);
+    assert_eq!(rect(&s, "icon")[2..], [normal[3]; 2]);
+    let tree = tree(&mut s);
+    let names: Vec<_> = said(&tree, nk_a11y::Role::Button)
+        .iter()
+        .map(|n| n.name.clone())
+        .collect();
+    assert_eq!(names, ["Restart", "Restart", "Restart", "Search"]);
 }

@@ -139,6 +139,13 @@ pub struct Kit {
     pub pictures: std::collections::HashMap<String, Arc<Raster>>,
 }
 
+impl Kit {
+    /// What a person's picture is supplied under, when they have one.
+    fn picture(&self, login: &str) -> Option<String> {
+        Some(picture_id(login)).filter(|id| self.pictures.contains_key(id))
+    }
+}
+
 /// What a person's picture is supplied to the view under.
 pub fn picture_id(login: &str) -> String {
     format!("avatar/{login}")
@@ -362,7 +369,6 @@ impl LockView {
         let mut host = nk::Host::new();
         let mut screen = nk::HostView::new(1);
         screen.state_mut().set_reduced_motion(false);
-        screen.state_mut().set_caret_blink(true);
         let screen = host.add(screen, nk::Takes::Bounds);
         host.focus(Some(screen));
         // A reader's request wakes the surface, so it is answered at once.
@@ -458,8 +464,8 @@ impl LockView {
             // picture and in words under the name.
             let open = shared.login && shared.open.contains(&user.login);
             children.push(
-                nk::Avatar::new(AVATAR, m.avatar)
-                    .picture(picture_id(&user.login))
+                nk::Avatar::new(AVATAR, &user.name, m.avatar)
+                    .picture(self.kit.picture(&user.login))
                     .mark(open)
                     .into(),
             );
@@ -536,13 +542,12 @@ impl LockView {
             ));
             // L1: the other people under the field, each their picture and name, a press away.
             if shared.login && shared.users.len() > 1 {
-                children.push(above(others(&shared, types, m), m.others_gap));
+                children.push(above(others(&shared, &self.kit, types), m.others_gap));
             }
             children.push(nk::Spacer::new("lock/below").into());
             if !shared.login {
                 let suspend: Node =
-                    nk::Button::new("lock/suspend", text("lock.suspend"), SUSPEND, body.clone())
-                        .into();
+                    nk::Button::new("lock/suspend", text("lock.suspend"), SUSPEND).into();
                 // D8: Switch user beside it, while the login manager can put a login
                 // screen up.
                 children.push(if shared.can_switch {
@@ -554,7 +559,6 @@ impl LockView {
                                 "lock/switch-user",
                                 text("lock.switch-user"),
                                 SWITCH_USER,
-                                body,
                             )
                             .into(),
                         ],
@@ -1227,7 +1231,8 @@ fn bar(shared: &crate::Shared, types: &nk::TypeScale) -> Node {
 /// The login screen's other people (L1): one button each, its picture over its name, in the
 /// order of their accounts. Its name to a reader is the person's, and that their session is
 /// open, when it is.
-fn others(shared: &crate::Shared, types: &nk::TypeScale, m: &Measures) -> Node {
+fn others(shared: &crate::Shared, kit: &Kit, types: &nk::TypeScale) -> Node {
+    let m = &kit.measures;
     let buttons = shared
         .users
         .iter()
@@ -1239,8 +1244,8 @@ fn others(shared: &crate::Shared, types: &nk::TypeScale, m: &Measures) -> Node {
             let face = nk::Column::new(
                 format!("{key}/face"),
                 vec![
-                    nk::Avatar::new(format!("{key}/avatar"), m.others)
-                        .picture(picture_id(&u.login))
+                    nk::Avatar::new(format!("{key}/avatar"), &u.name, m.others)
+                        .picture(kit.picture(&u.login))
                         .mark(open)
                         .into(),
                     nk::Label::new(
@@ -1279,7 +1284,7 @@ fn others(shared: &crate::Shared, types: &nk::TypeScale, m: &Measures) -> Node {
 }
 
 /// What is playing: the title, the artist, and previous / play or pause / next as the kit's
-/// icon buttons (the gallery's "Icon only"), each named for readers.
+/// icon buttons, each named for readers.
 fn media_view(now: &crate::media::Now, types: &nk::TypeScale, width: f64) -> Node {
     let line = |key: &str, text: &str, weight: Weight| -> Node {
         nk::Label::new(key, text.to_owned(), types.style(Type::Body, weight))
@@ -1288,18 +1293,9 @@ fn media_view(now: &crate::media::Now, types: &nk::TypeScale, width: f64) -> Nod
             .into()
     };
     let button = |key: &str, name: &str, action: &str, glyph: &str, on: bool| -> Node {
-        nk::Button::with_child(
-            key,
-            text(name),
-            action,
-            nk::Row::new(
-                format!("{key}/row"),
-                vec![nk::Image::new(format!("{key}/glyph"), glyph, 16.).into()],
-            )
-            .padding(nk::Padding::all(Space::S2)),
-        )
-        .enabled(on)
-        .into()
+        nk::Button::icon(key, text(name), glyph, action)
+            .enabled(on)
+            .into()
     };
     let play = if now.playing {
         "nd-media-playback-pause"

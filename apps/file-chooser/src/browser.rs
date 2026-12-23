@@ -764,7 +764,7 @@ impl Browser {
             entries,
             "cursor",
             "open-row",
-            body(),
+            &look.types,
             look.tokens.row_height,
         )
         .height(if self.grid {
@@ -778,7 +778,6 @@ impl Browser {
             &self.strings.name,
             &self.strings.size,
             &self.strings.modified,
-            look.types.style(Type::Caption, Weight::Medium),
         );
         if self.grid {
             list = list.grid(self.columns(), TILE_HEIGHT, &thumbnails);
@@ -801,19 +800,14 @@ impl Browser {
             .submit("location-go")
             .into()
         } else {
-            PathBar::new("chooser/path", &self.path, "breadcrumb", body()).into()
+            PathBar::new("chooser/path", &self.path, "breadcrumb").into()
         };
         let mut controls = vec![];
         if self.can_make_folders() {
             controls.push(
-                Button::new(
-                    "chooser/new-folder",
-                    &self.strings.new_folder,
-                    "new-folder",
-                    body(),
-                )
-                .enabled(self.new_folder.is_none())
-                .into(),
+                Button::new("chooser/new-folder", &self.strings.new_folder, "new-folder")
+                    .enabled(self.new_folder.is_none())
+                    .into(),
             );
         }
         controls.extend([
@@ -825,7 +819,7 @@ impl Browser {
                 usize::from(self.grid),
             )
             .into(),
-            nk::ListRow::new("chooser/hidden-row", &self.strings.hidden, body())
+            nk::ListRow::new("chooser/hidden-row", &self.strings.hidden)
                 .trailing(nk::Switch::new(
                     "chooser/hidden",
                     &self.strings.hidden,
@@ -917,14 +911,12 @@ impl Browser {
                             "chooser/new-folder-cancel",
                             &self.strings.cancel,
                             "new-folder-cancel",
-                            body(),
                         )
                         .into(),
                         Button::new(
                             "chooser/new-folder-go",
                             &self.strings.create,
                             "new-folder-go",
-                            body(),
                         )
                         .enabled(request::valid_name(std::ffi::OsStr::new(folder)))
                         .into(),
@@ -961,8 +953,8 @@ impl Browser {
             Row::new(
                 "chooser/responses",
                 vec![
-                    Button::new("chooser/cancel", &self.strings.cancel, "cancel", body()).into(),
-                    Button::new("chooser/accept", &self.accept, "accept", body())
+                    Button::new("chooser/cancel", &self.strings.cancel, "cancel").into(),
+                    Button::new("chooser/accept", &self.accept, "accept")
                         .enabled(self.can_accept())
                         .appearance(ButtonAppearance::Default)
                         .into(),
@@ -973,21 +965,14 @@ impl Browser {
             .into(),
         );
         WindowContent {
-            sidebar: PlacesSidebar::new(
-                "chooser/places",
-                &self.places,
-                "place",
-                body(),
-                look.types.style(Type::Caption, Weight::Medium),
-                look.frame.icon,
-            )
-            .headings([
-                &self.strings.places,
-                &self.strings.bookmarks,
-                &self.strings.drives,
-            ])
-            .current(&self.path)
-            .into(),
+            sidebar: PlacesSidebar::new("chooser/places", &self.places, "place")
+                .headings([
+                    &self.strings.places,
+                    &self.strings.bookmarks,
+                    &self.strings.drives,
+                ])
+                .current(&self.path)
+                .into(),
             content: Column::new("chooser/content", content)
                 .gap(Space::S3)
                 .padding(nk::Padding::all(Space::S3))

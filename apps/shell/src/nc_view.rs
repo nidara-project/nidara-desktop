@@ -650,7 +650,7 @@ impl View {
             .as_ref()?;
         let tokens = view.tokens()?;
         let across = self.width - 2. * tokens.spacing.px(Space::S3);
-        tokens.notification.hero_height(across, size)
+        tokens.notification().hero_height(across, size)
     }
 
     fn card(
@@ -697,11 +697,12 @@ impl View {
         let Some(tokens) = view.tokens() else {
             return nk::Placeholder::new(format!("{lead}{i}/pane"), self.card_guess).into();
         };
+        let style = tokens.notification();
         let mut card = nk::assemblies::NotificationCard::new(
             format!("{lead}{i}"),
             title.clone(),
             nc::age(b.notice.time, m.now),
-            &tokens.notification,
+            &style,
             m.text,
         )
         .body(body)
@@ -1033,7 +1034,7 @@ impl View {
             return (vec![], vec![]);
         };
         let frame = view.frame();
-        let radius = tokens.radii.px(tokens.notification.corner);
+        let radius = tokens.radii.px(tokens.notification().corner);
         let mut groups = vec![];
         for (key, list) in groups_of(&self.history) {
             if list.len() < 2 || self.groups_open.contains(&key) {
@@ -1192,11 +1193,11 @@ pub(crate) fn paint_artwork(
         let (corner, fit) = match slot {
             "app" => (0., ImageFit::Contain),
             "thumb" => (
-                tokens.notification.art * crate::geometry::ICON_CORNER,
+                tokens.notification().art * crate::geometry::ICON_CORNER,
                 ImageFit::Contain,
             ),
             _ => (
-                tokens.radii.px(tokens.notification.hero_corner),
+                tokens.radii.px(tokens.notification().hero_corner),
                 ImageFit::Cover,
             ),
         };

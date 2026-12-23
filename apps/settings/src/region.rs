@@ -286,24 +286,18 @@ impl Region {
         };
         let mut nodes = vec![
             crate::section::section(
-                "region/tz/title",
                 e.text("settings.region.tz.group")?,
                 "region/tz/group",
                 "region/tz/rows",
                 vec![
-                    nk::ListRow::new(
-                        "region/tz/active",
-                        e.text("settings.region.tz.active")?,
-                        body(),
-                    )
-                    .subtitle(subtitle, small())
-                    .trailing(
-                        nk::Label::new("region/tz/active/value", active, body())
-                            .ink(Ink::Secondary),
-                    )
-                    .into(),
+                    nk::ListRow::new("region/tz/active", e.text("settings.region.tz.active")?)
+                        .subtitle(subtitle)
+                        .trailing(
+                            nk::Label::new("region/tz/active/value", active, body())
+                                .ink(Ink::Secondary),
+                        )
+                        .into(),
                 ],
-                types,
             )
             .into(),
         ];
@@ -345,9 +339,7 @@ impl Region {
                         e.text("settings.region.tz.matches")?,
                         "region:tz-choose",
                         options,
-                        body(),
                     )
-                    .subtitle_style(small())
                     .enabled(writable),
                 )
                 .into(),

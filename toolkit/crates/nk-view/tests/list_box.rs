@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-use nk_text::TextStyle;
 use nk_view::{Key, ListBox, ListBoxOption, Node};
 
 #[test]
@@ -15,7 +14,6 @@ fn duplicate_keys_keep_options_in_index_mode() {
         "Notes",
         "activate",
         keyed_options,
-        TextStyle::default(),
         Some(&duplicate),
     ));
     let expected = Node::from(ListBox::new(
@@ -23,7 +21,6 @@ fn duplicate_keys_keep_options_in_index_mode() {
         "Notes",
         "activate",
         options().collect(),
-        TextStyle::default(),
     ));
     assert_eq!(actual, expected);
 }

@@ -111,6 +111,14 @@ impl TransitionState {
             s.bounds = self.rect(pivot, s.bounds);
             s.radius *= self.scale;
             s.wash[3] *= self.content;
+            // Levels are at full strength while the state is on: those of a state partly shown
+            // are that much of the way from the glass as it is.
+            if let Some(levels) = &mut s.levels {
+                for (i, v) in levels.iter_mut().enumerate() {
+                    let rest = if i < 3 { 0. } else { 1. };
+                    *v = rest + (*v - rest) * self.content;
+                }
+            }
             // Hyalo eases a wash over its `fade_ms` toward each new value: the motion sets it
             // every frame, so an ease would leave it behind the content (measured: the Control
             // Center's on discs still white on empty glass, its closing is that 150 ms long).

@@ -9,6 +9,9 @@ use std::{
     sync::atomic::{AtomicU32, Ordering},
 };
 
+/// One answer of a dialog or an alert. Made by what it does, which also places and colours
+/// it: `cancel` first, `accept` last in the accent, `destructive` in red.
+#[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DialogButton {
     pub id: String,
@@ -17,6 +20,44 @@ pub struct DialogButton {
     pub cancel: bool,
     pub destructive: bool,
     pub enabled: bool,
+}
+impl DialogButton {
+    /// An answer like any other.
+    pub fn new(id: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            default: false,
+            cancel: false,
+            destructive: false,
+            enabled: true,
+        }
+    }
+    /// Leaves everything as it was: also what Escape and the window's close answer.
+    pub fn cancel(id: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            cancel: true,
+            ..Self::new(id, label)
+        }
+    }
+    /// What the dialog is for: Enter answers it.
+    pub fn accept(id: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            default: true,
+            ..Self::new(id, label)
+        }
+    }
+    /// Loses something: never answered by Enter unless it is focused.
+    pub fn destructive(id: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            destructive: true,
+            ..Self::new(id, label)
+        }
+    }
+    pub fn enabled(mut self, on: bool) -> Self {
+        self.enabled = on;
+        self
+    }
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DialogAnswer {
@@ -108,6 +149,10 @@ pub trait DialogContent {
     fn activated(&mut self, action: Activated) -> Result<()>;
     /// The body manages its own scroll viewport and yields height to fixed controls.
     fn body_has_scroll(&self) -> bool {
+        false
+    }
+    /// It shows pictures or columns that need a page's width, not a form's.
+    fn wide(&self) -> bool {
         false
     }
     /// Called once after the first painted frame is committed to the compositor.
@@ -379,7 +424,8 @@ impl ModalFrame {
                 self.spec.title.clone(),
                 look.types.style(Type::Subtitle, Weight::Semibold),
             )
-            .lines(1)
+            // An alert's title is its question: whole, on more lines when it is long.
+            .lines(if self.alert { 3 } else { 1 })
             .grow(),
         ];
         if !self.alert {
@@ -406,27 +452,33 @@ impl ModalFrame {
             .ordered()
             .into_iter()
             .map(|b| {
-                Node::button(
+                crate::Button::new(
                     format!("dialog/response/{}", b.id),
                     b.label.clone(),
                     format!("dialog:response:{}", b.id),
-                    look.types.style(Type::Small, Weight::Medium),
                 )
                 .enabled(b.enabled)
-                .button_appearance(if b.destructive {
+                .appearance(if b.destructive {
                     crate::components::ButtonAppearance::Destructive
                 } else if b.default {
                     crate::components::ButtonAppearance::Default
                 } else {
                     crate::components::ButtonAppearance::Normal
                 })
+                .into()
             })
             .collect();
         let body = Node::column("dialog/content", vec![page.content.clone()]);
+        // The viewport reaches a step past the title and the responses, so the rings of the
+        // controls at its edges fit in it and what it holds still lines up with both.
+        let edge = Padding {
+            left: Some(Space::S1),
+            right: Some(Space::S1),
+            ..Padding::default()
+        };
         let body = if self.body_has_scroll {
-            body
+            body.margin(edge)
         } else {
-            // Leave space inside the viewport for the first and last controls' rings.
             Node::scroll("dialog/scroll", body.padding(Padding::all(Space::S1)))
         };
         Node::pane(
@@ -437,17 +489,19 @@ impl ModalFrame {
                 vec![
                     Node::row("dialog/header", header)
                         .gap(Space::S3)
-                        .align(crate::Align::Center),
+                        .align(crate::Align::Center)
+                        .margin(edge),
                     // Keep the footer at the bottom, including when the body
                     // supplies its own viewport. Natural and minimum sizes stay intact.
                     body.grow(),
                     Node::row("dialog/responses", responses)
                         .gap(Space::S2)
-                        .justify(crate::Justify::End),
+                        .justify(crate::Justify::End)
+                        .margin(edge),
                 ],
             )
             .gap(Space::S3)
-            .padding(Padding::all(Space::S3)),
+            .padding(Padding::symmetric(Space::S3, Space::S2)),
         )
     }
 }
@@ -1099,9 +1153,45 @@ fn prepare(
     });
     // A parent sizes its own viewport. Hyalo fits the child to the work area of
     // the output where it maps the child, including reserved panel edges.
-    let maximum = available.map_or((child.look.frame.content, f64::from(u16::MAX)), |(w, h)| {
-        (f64::from(w).min(child.look.frame.content), f64::from(h))
+    let frame = &child.look.frame;
+    let preferred = match (alert, model.wide()) {
+        (true, _) => frame.alert,
+        (_, true) => frame.content,
+        _ => frame.dialog,
+    };
+    let room = available.map_or((frame.content, f64::from(u16::MAX)), |(w, h)| {
+        (f64::from(w).min(frame.content), f64::from(h))
     });
+    let modal = child.modal_frame.as_ref().expect("modal host");
+    let chrome = WindowContent {
+        sidebar: Node::spacer("unused"),
+        content: Node::spacer("dialog/empty-measure"),
+        title: child.name.clone(),
+        can_back: false,
+        can_forward: false,
+    };
+    let root = modal.content(&chrome, &child.look, None);
+    let mut measured = ViewState::new(0);
+    let look = child.look.tokens.with_types(&child.look.types);
+    let now = Instant::now();
+    // Long answers, as some languages have, widen it: their row, laid with room to spare,
+    // between the pane's own insets.
+    measured.layout(&root, room, child.scale, look, child.text.as_mut(), now);
+    let inset = measured
+        .rect(&"dialog/responses".into())
+        .map_or(0., |r| r[0]);
+    let answers = modal
+        .spec
+        .buttons
+        .iter()
+        .filter_map(|b| measured.rect(&format!("dialog/response/{}", b.id).into()));
+    let (left, right) = answers.fold((f64::MAX, 0_f64), |(l, r), b| {
+        (l.min(b[0]), r.max(b[0] + b[2]))
+    });
+    let needed = (right - left + 2. * inset).ceil();
+    let maximum = (preferred.max(needed).min(room.0), room.1);
+    measured.layout(&root, maximum, child.scale, look, child.text.as_mut(), now);
+    let mut minimum = measured.natural_size(child.text.as_mut());
     child.size = maximum;
     let page = WindowContent {
         sidebar: Node::spacer("dialog/unused-sidebar"),
@@ -1117,24 +1207,6 @@ fn prepare(
         .state_mut()
         .size_metrics(child.text.as_mut());
     let modal = child.modal_frame.as_ref().expect("modal host");
-    let chrome = WindowContent {
-        sidebar: Node::spacer("unused"),
-        content: Node::spacer("dialog/empty-measure"),
-        title: child.name.clone(),
-        can_back: false,
-        can_forward: false,
-    };
-    let root = modal.content(&chrome, &child.look, None);
-    let mut measured = ViewState::new(0);
-    measured.layout(
-        &root,
-        maximum,
-        child.scale,
-        child.look.tokens.with_types(&child.look.types),
-        child.text.as_mut(),
-        Instant::now(),
-    );
-    let mut minimum = measured.natural_size(child.text.as_mut());
     if modal.body_has_scroll {
         minimum.1 = minimum.1.max(minimum_height);
     }
@@ -1281,7 +1353,8 @@ impl DialogContent for AlertContent<'_> {
                     detail.clone(),
                     host.look.types.style(Type::Small, Weight::Regular),
                 )
-                .lines(usize::MAX),
+                .lines(usize::MAX)
+                .ink(crate::Ink::Dim),
             );
         }
         if let AlertBody::Content(body) = &mut self.body {
@@ -1315,6 +1388,26 @@ impl DialogContent for AlertContent<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_response_is_made_by_what_it_does() {
+        let dialog = Dialog {
+            title: "Delete?".into(),
+            close_label: "Close".into(),
+            buttons: vec![
+                DialogButton::accept("ok", "OK"),
+                DialogButton::new("other", "Other"),
+                DialogButton::cancel("no", "Cancel"),
+            ],
+        };
+        dialog.validate().unwrap();
+        let order: Vec<_> = dialog.ordered().iter().map(|b| b.id.as_str()).collect();
+        assert_eq!(order, ["no", "other", "ok"]);
+        assert_eq!(dialog.initial_response().unwrap().id, "ok");
+        assert_eq!(dialog.answer("no"), Some(DialogAnswer::Cancel));
+        let red = DialogButton::destructive("delete", "Delete").enabled(false);
+        assert!(red.destructive && !red.default && !red.enabled);
+    }
+
     fn button(id: &str, default: bool, cancel: bool, destructive: bool) -> DialogButton {
         DialogButton {
             id: id.into(),
@@ -1481,7 +1574,7 @@ mod tests {
     }
     #[test]
     fn response_row_tracks_the_bottom_with_either_scroll_owner() {
-        let host = crate::window::tests::window();
+        let host = crate::testing::window();
         let mut frame = test_frame();
         let mut state = ViewState::new(1);
         let mut text = crate::tests::backend();
@@ -1516,6 +1609,41 @@ mod tests {
                 assert_eq!(state.rect(&"dialog/scroll".into()).is_none(), own);
             }
         }
+    }
+    #[test]
+    fn an_alert_is_narrower_than_a_form_and_only_long_answers_widen_them() {
+        struct Text(bool);
+        impl DialogContent for Text {
+            fn content(&mut self, _: &Window) -> Node {
+                let text = "word ".repeat(100);
+                Node::text("long", text, crate::tests::style(14.)).lines(20)
+            }
+            fn activated(&mut self, _: Activated) -> Result<()> {
+                Ok(())
+            }
+            fn wide(&self) -> bool {
+                self.0
+            }
+        }
+        let width = |kind: ModalKind, wide: bool, answer: &str| {
+            let mut child = crate::testing::window();
+            let mut confirm = button("confirm", true, false, false);
+            confirm.label = answer.into();
+            let spec = Dialog {
+                title: "Title".into(),
+                buttons: vec![confirm],
+                close_label: "Close".into(),
+            };
+            prepare(&mut child, spec, kind, &mut Text(wide), None, None).unwrap();
+            child.size.0
+        };
+        let alert = || ModalKind::Alert("Message".into(), None);
+        let frame = crate::testing::frame_style();
+        assert_eq!(width(alert(), false, "OK"), frame.alert);
+        assert_eq!(width(ModalKind::Dialog, false, "OK"), frame.dialog);
+        assert_eq!(width(ModalKind::Dialog, true, "OK"), frame.content);
+        let long = width(alert(), false, &"answer ".repeat(12));
+        assert!(long > frame.alert && long <= frame.content, "{long}");
     }
     #[test]
     fn automatic_dialog_focus_preserves_modality_including_late_fields() {

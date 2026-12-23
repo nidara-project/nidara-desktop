@@ -7,20 +7,19 @@
 //!
 //! Each type offers only the setters that mean something for it. The setters every piece has
 //! (its size and how it shares a stack's room) are `Widget`'s, in `nk::prelude`.
-use crate::assemblies::FontChoice;
+use crate::TypeStyle;
 pub use crate::components::Arrangement;
 use crate::components::{
     ButtonAppearance, Disclosure, EditableField, ListSource, LongList, RowMark, Search,
     TableColumn, TableMode, TableSort, TableSource,
 };
-pub use crate::components::{ControlArea, ControlRange, CountBadge, ProgressBar, Shape, hand_over};
+pub use crate::components::{ControlArea, ControlRange, Shape, hand_over};
 use crate::tokens::Space;
 use crate::view::{
     Align, Cell, Corner, FixedState, Ink, Justify, Key, Kind, Node, Padding, Role,
     SliderEnd as EndSpec, Wash,
 };
 use crate::{Part, Value};
-use nk_text::TextStyle;
 
 /// What every piece of the kit can be asked, whatever it is.
 pub trait Widget: Into<Node> + Sized {
@@ -215,109 +214,6 @@ impl PageDeck {
         self
     }
 }
-/// One page of a [NavigationStack]: its key, its title, and its content when it is on top.
-#[derive(Clone, Debug)]
-#[must_use]
-pub struct NavigationPage {
-    key: Key,
-    title: String,
-    page: Option<Node>,
-}
-impl NavigationPage {
-    pub fn new(key: impl Into<Key>, title: impl Into<String>, page: impl Into<Node>) -> Self {
-        Self {
-            key: key.into(),
-            title: title.into(),
-            page: Some(page.into()),
-        }
-    }
-    /// A page under the top one: not built, its retained state kept until it is popped.
-    pub fn lazy(key: impl Into<Key>, title: impl Into<String>) -> Self {
-        Self {
-            key: key.into(),
-            title: title.into(),
-            page: None,
-        }
-    }
-}
-widget!(
-    /// Pages pushed one over another, the top one on show (`Adw.NavigationView`, SwiftUI's
-    /// `NavigationStack`, VIEW.md §21). The app holds the path; pushing slides the new page
-    /// in from the end, popping brings the one under it back from the start with the state
-    /// it had. In a window, the frame's back button and title serve it (`Page { title,
-    /// can_back }`); in a dialog, [NavigationStack::header] draws its own.
-    NavigationStack
-);
-impl NavigationStack {
-    /// `path` is bottom first; its last page is on top and must carry its content. The window's
-    /// frame gives it a back button and a title.
-    pub fn new(key: impl Into<Key>, path: Vec<NavigationPage>) -> Self {
-        Self(Self::deck(key.into(), path).0)
-    }
-    /// The same, with its own header for where no frame gives one (a dialog): a back button
-    /// named after the page under the top one, which reports `back`, and the top page's title.
-    pub fn with_header(
-        key: impl Into<Key>,
-        path: Vec<NavigationPage>,
-        back: impl Into<String>,
-        title: TextStyle,
-        label: TextStyle,
-    ) -> Self {
-        let key = key.into();
-        let (deck, titles) = Self::deck(key.clone(), path);
-        let k = |s: &str| format!("{}/{s}", key.0);
-        let mut header = vec![];
-        if let [.., under, _] = titles.as_slice() {
-            header.push(
-                Button::with_child(
-                    k("back"),
-                    format!("Back to {under}"),
-                    back,
-                    Row::new(
-                        k("back/content"),
-                        vec![
-                            Image::new(k("back/glyph"), "nd-pan-start", 16.).into(),
-                            Label::new(k("back/label"), under.clone(), label).into(),
-                        ],
-                    )
-                    .gap(Space::S1)
-                    .align(crate::Align::Center),
-                )
-                .into(),
-            );
-        }
-        if let Some(top) = titles.last() {
-            header.push(Label::new(k("title"), top.clone(), title).lines(1).into());
-        }
-        let header = Row::new(k("header"), header)
-            .gap(Space::S3)
-            .align(crate::Align::Center);
-        Self(
-            Column::new(k("column"), vec![header.into(), deck.grow()])
-                .gap(Space::S3)
-                .into(),
-        )
-    }
-    fn deck(key: Key, path: Vec<NavigationPage>) -> (Node, Vec<String>) {
-        let Some(top) = path.last() else {
-            crate::diagnostics::critical(format!("navigation stack {} has no page", key.0));
-            return (Node::spacer(format!("{}/missing", key.0)), vec![]);
-        };
-        let visible = top.key.clone();
-        let titles = path.iter().map(|p| p.title.clone()).collect();
-        let pages = path
-            .into_iter()
-            .map(|p| DeckPage {
-                key: p.key,
-                page: p.page,
-            })
-            .collect();
-        (
-            PageDeck::new(key, visible, pages).slide(true).into(),
-            titles,
-        )
-    }
-}
 /// One tab of a [TabView]: its key, its title, and its page when it is the one on show.
 #[derive(Clone, Debug)]
 #[must_use]
@@ -374,102 +270,13 @@ pub struct TabView {
     choose: String,
     close: Option<(String, String)>,
     enabled: bool,
-    overview: Option<TabOverview>,
+    cover: Option<TabCover>,
 }
-/// The overview of a [TabView]'s tabs (`Adw.TabOverview`, VIEW.md §30): every tab as a card in
-/// a grid, its page as last seen above its title, in the view's place while it is open. The
-/// app holds whether it is open, and opens it with a [TabButton]. A card chosen reports the
-/// view's choose action with the tab's key, as the strip does, and the app closes the
-/// overview then; Escape on a card reports `toggle` with `Value::Bool(false)`.
+/// What takes the place of a [TabView]'s pages, and where the focus goes as it opens.
 #[derive(Clone, Debug)]
-#[must_use]
-pub struct TabOverview {
-    open: bool,
-    toggle: String,
-    name: String,
-    new_tab: Option<(String, String)>,
-    /// The search: its action, what is typed, its name and its clear button's.
-    search: Option<(String, String, String, String)>,
-    no_matches: String,
-}
-impl TabOverview {
-    /// `open` is whether it shows; `toggle` is what Escape on a card reports, with
-    /// `Value::Bool(false)`. `name` is what a reader calls the grid ("Open tabs").
-    pub fn new(open: bool, toggle: impl Into<String>, name: impl Into<String>) -> Self {
-        Self {
-            open,
-            toggle: toggle.into(),
-            name: name.into(),
-            new_tab: None,
-            search: None,
-            no_matches: "No tabs found".into(),
-        }
-    }
-    /// A button over the grid that reports `action` (`Adw.TabOverview:enable-new-tab`).
-    pub fn new_tab(mut self, action: impl Into<String>, label: impl Into<String>) -> Self {
-        self.new_tab = Some((action.into(), label.into()));
-        self
-    }
-    /// A search over the tabs' titles (`Adw.TabOverview:enable-search`): `action` reports what
-    /// is typed, which the app hands back as `query`; the grid keeps the tabs whose title has
-    /// every word.
-    pub fn search(
-        mut self,
-        action: impl Into<String>,
-        query: impl Into<String>,
-        label: impl Into<String>,
-        clear_label: impl Into<String>,
-    ) -> Self {
-        self.search = Some((
-            action.into(),
-            query.into(),
-            label.into(),
-            clear_label.into(),
-        ));
-        self
-    }
-    /// What shows when no tab matches the search.
-    pub fn no_matches(mut self, text: impl Into<String>) -> Self {
-        self.no_matches = text.into();
-        self
-    }
-    /// Whether `title` has every word of `query`, in any case and order.
-    pub(crate) fn matches(query: &str, title: &str) -> bool {
-        let title = title.to_lowercase();
-        query
-            .split_whitespace()
-            .all(|w| title.contains(&w.to_lowercase()))
-    }
-}
-widget!(
-    /// The button that opens a [TabOverview] (`Adw.TabButton`): the number of tabs in a
-    /// rounded square, `∞` past 99. It reports its action; the app opens the overview.
-    TabButton
-);
-impl TabButton {
-    /// `name` is what a reader calls it ("View open tabs"); `count` the tabs there are.
-    pub fn new(
-        key: impl Into<Key>,
-        name: impl Into<String>,
-        count: usize,
-        action: impl Into<String>,
-    ) -> Self {
-        let key = key.into();
-        let mut n = Node::control(
-            key.clone(),
-            name,
-            action,
-            Node::spacer(format!("{}/body", key.0)),
-        )
-        .role(Role::Button);
-        if let Kind::Control(c) = &mut n.kind {
-            c.part = Some(Box::new(Part::TabButton(crate::components::TabButton {
-                count,
-            })));
-        }
-        Self(n)
-    }
-    control_setters!();
+pub struct TabCover {
+    pub page: Node,
+    pub focus: Option<Key>,
 }
 impl TabView {
     /// `selected` is the key of the tab on show, which must be one of `tabs` and carry its
@@ -490,17 +297,48 @@ impl TabView {
             choose: choose.into(),
             close: None,
             enabled: true,
-            overview: None,
+            cover: None,
         }
     }
-    /// The overview of its tabs, in its place while open (VIEW.md §30).
-    pub fn overview(mut self, overview: TabOverview) -> Self {
-        self.overview = Some(overview);
+    /// Something in the pages' place, the strip out of the way: an overview of the tabs
+    /// (VIEW.md §30).
+    pub fn cover(mut self, cover: TabCover) -> Self {
+        self.cover = Some(cover);
         self
     }
-    /// The overview's page key, under the view's `key`.
-    pub fn overview_key(key: &Key) -> Key {
+    /// The cover's page key, under the view's `key`.
+    pub fn cover_key(key: &Key) -> Key {
         format!("{}/overview", key.0).into()
+    }
+    pub fn key(&self) -> &Key {
+        &self.key
+    }
+    /// What its strip shows and reports, for what covers it.
+    pub fn strip(&self) -> crate::components::TabStrip {
+        let (close, close_label) = self.close.clone().unzip();
+        crate::components::TabStrip {
+            previews: None,
+            name: self.name.clone(),
+            tabs: self
+                .tabs
+                .iter()
+                .map(|t| crate::components::TabSpec {
+                    key: t.key.clone(),
+                    title: t.title.clone(),
+                    icon: t.icon.clone(),
+                    closable: t.closable,
+                })
+                .collect(),
+            selected: self
+                .tabs
+                .iter()
+                .position(|t| t.key == self.selected)
+                .unwrap_or(0),
+            choose: self.choose.clone(),
+            close,
+            close_label: close_label.unwrap_or_default(),
+            enabled: self.enabled,
+        }
     }
     /// Tabs with a close button, which reports `action` with the tab's key, as Delete on the
     /// strip does for the chosen one. `label` is what a reader calls the button before the
@@ -520,102 +358,45 @@ impl TabView {
 }
 impl From<TabView> for Node {
     fn from(v: TabView) -> Node {
-        let selected = match v.tabs.iter().position(|t| t.key == v.selected) {
-            Some(i) => i,
-            None => {
-                if !v.tabs.is_empty() {
-                    crate::diagnostics::critical(format!(
-                        "tab view {} shows {}, which is not one of its tabs",
-                        v.key.0, v.selected.0
-                    ));
-                }
-                0
-            }
-        };
-        let (close, close_label) = v.close.map_or((None, String::new()), |(a, l)| (Some(a), l));
+        if !v.tabs.is_empty() && v.tabs.iter().all(|t| t.key != v.selected) {
+            crate::diagnostics::critical(format!(
+                "tab view {} shows {}, which is not one of its tabs",
+                v.key.0, v.selected.0
+            ));
+        }
+        let mut shown_strip = v.strip();
+        let selected = shown_strip.selected;
         let pages_key: Key = format!("{}/pages", v.key.0).into();
-        let mut focus = None;
-        let overview = v.overview.filter(|o| o.open).map(|o| {
-            let query = o.search.as_ref().map_or("", |s| s.1.as_str());
-            let cards: Vec<_> = v
-                .tabs
-                .iter()
-                .enumerate()
-                .filter(|(_, t)| TabOverview::matches(query, &t.title))
-                .map(|(i, t)| crate::components::TabCardSpec {
-                    key: t.key.clone(),
-                    title: t.title.clone(),
-                    icon: t.icon.clone(),
-                    closable: t.closable,
-                    current: i == selected,
-                    picture: crate::components::thumbnail_id(&v.key, &t.key),
-                })
-                .collect();
-            let grid: Key = format!("{}/grid", TabView::overview_key(&v.key).0).into();
-            focus = cards
-                .iter()
-                .position(|c| c.current)
-                .map(|i| crate::components::TabGrid::card_key(&grid, i));
-            Node::drawing(
-                grid,
-                Part::TabGrid(crate::components::TabGrid {
-                    name: o.name.clone(),
-                    cards,
-                    choose: v.choose.clone(),
-                    close: close.clone(),
-                    close_label: close_label.clone(),
-                    toggle: o.toggle.clone(),
-                    search: o.search.clone(),
-                    new_tab: o.new_tab.clone(),
-                    no_matches: o.no_matches.clone(),
-                }),
-            )
-        });
-        let open = overview.is_some();
+        let open = v.cover.is_some();
+        let (cover, focus) = v.cover.map(|c| (c.page, c.focus)).unzip();
+        shown_strip.previews = Some(Box::new(crate::components::TabPreviews {
+            group: v.key.clone(),
+            source: pages_key.clone(),
+            open,
+            focus: focus.flatten(),
+        }));
         let strip_key = TabView::strip_key(&v.key);
         let mut strip = Node::control(
             strip_key.clone(),
-            v.name.clone(),
-            v.choose.clone(),
+            v.name,
+            v.choose,
             Node::spacer(format!("{}/body", strip_key.0)),
         )
         .enabled(v.enabled);
         if let Kind::Control(c) = &mut strip.kind {
-            c.part = Some(Box::new(Part::TabStrip(crate::components::TabStrip {
-                previews: Some(Box::new(crate::components::TabPreviews {
-                    group: v.key.clone(),
-                    source: pages_key.clone(),
-                    open,
-                    focus,
-                })),
-                name: v.name,
-                tabs: v
-                    .tabs
-                    .iter()
-                    .map(|t| crate::components::TabSpec {
-                        key: t.key.clone(),
-                        title: t.title.clone(),
-                        icon: t.icon.clone(),
-                        closable: t.closable,
-                    })
-                    .collect(),
-                selected,
-                choose: v.choose.clone(),
-                close: close.clone(),
-                close_label: close_label.clone(),
-                enabled: v.enabled,
-            })));
+            c.part = Some(Box::new(Part::TabStrip(shown_strip)));
             // Its tabs and close buttons take the pointer and the keys; the strip is a reader's
             // tab list only.
             c.pointer = false;
             c.keys = false;
         }
-        let pages = if v.tabs.is_empty() && overview.is_none() {
+        let pages = if v.tabs.is_empty() && !open {
             Node::spacer(pages_key)
         } else {
-            let shown = match &overview {
-                Some(_) => TabView::overview_key(&v.key),
-                None => v.tabs[selected].key.clone(),
+            let shown = if open {
+                TabView::cover_key(&v.key)
+            } else {
+                v.tabs[selected].key.clone()
             };
             let mut pages: Vec<DeckPage> = v
                 .tabs
@@ -625,79 +406,21 @@ impl From<TabView> for Node {
                     page: t.page,
                 })
                 .collect();
-            if let Some(o) = overview {
+            if let Some(page) = cover {
                 pages.push(DeckPage {
-                    key: TabView::overview_key(&v.key),
-                    page: Some(o),
+                    key: TabView::cover_key(&v.key),
+                    page: Some(page),
                 });
             }
             // A tab's page comes at once, as GTK's do: the strip already says which it is. So
-            // does the overview, with the focus on the card of the tab that was on show.
+            // does a cover, with the focus on the card of the tab that was on show.
             PageDeck::new(pages_key, shown, pages).fade(false).into()
         };
-        // While the overview is open the strip is out of the way: every tab is in the grid.
+        // While something covers the pages the strip is out of the way.
         let strip = Node::reveal(format!("{}/reveal", strip_key.0), !open, strip);
         Column::new(v.key, vec![strip, pages.grow()])
             .gap(Space::S2)
             .into()
-    }
-}
-widget!(
-    /// An app's windows, each its picture over its title, to choose one (the dock's window
-    /// chooser; GNOME's and macOS's windows of an app, VIEW.md §31). At most the tokens' columns
-    /// across, then rows, scrolling when it is given less height. Choosing window `n` reports
-    /// `action` with `Value::Index(n)`. Usually the content of a popover pointing at the app.
-    WindowChooser
-);
-impl WindowChooser {
-    /// `name` is what a reader calls the list (the app's name); `icon` the picture identifier
-    /// of the app's icon, shown for a window with no picture of its own.
-    pub fn new(
-        key: impl Into<Key>,
-        name: impl Into<String>,
-        action: impl Into<String>,
-        windows: Vec<crate::components::WindowEntry>,
-        icon: Option<String>,
-    ) -> Self {
-        Self(Node::drawing(
-            key,
-            Part::WindowChooser(crate::components::WindowChooser {
-                name: name.into(),
-                action: action.into(),
-                windows,
-                icon,
-                marks: false,
-                chosen: None,
-                across: None,
-            }),
-        ))
-    }
-    /// At most `n` across (`Gtk.FlowBox`'s max-children-per-line), for a place narrower than
-    /// the view that holds it: the chooser sees only the view's width.
-    pub fn columns(mut self, n: usize) -> Self {
-        if let Kind::Drawing(d) = &mut self.0.kind
-            && let Part::WindowChooser(c) = d.part.as_mut()
-        {
-            c.across = Some(n);
-        }
-        self
-    }
-    /// It marks its choice instead of taking it, `chosen` the marked window: a share
-    /// dialog's first step, whose own button takes it (#1194). Choosing still reports
-    /// `action` with `Value::Index(n)`; the app marks `n`.
-    pub fn marking(mut self, chosen: Option<usize>) -> Self {
-        if let Kind::Drawing(d) = &mut self.0.kind
-            && let Part::WindowChooser(c) = d.part.as_mut()
-        {
-            c.marks = true;
-            c.chosen = chosen;
-        }
-        self
-    }
-    /// How wide it asks to be with `windows` windows: for a popover's `widest`.
-    pub fn width(tokens: &crate::Tokens, windows: usize) -> f64 {
-        let t = tokens.chooser;
-        windows.clamp(1, t.columns) as f64 * (t.picture.0 + 2. * t.padding)
     }
 }
 widget!(
@@ -797,39 +520,6 @@ widget!(
     /// A card on the window's own background that groups rows (`nk::ListRow`), in any app.
     Group
 );
-widget!(
-    /// A heading over a group of rows and an optional note under it, both aligned with the
-    /// text of plain list rows (`Adw.PreferencesGroup`, SwiftUI's `Section`). Its parts sit
-    /// close together; sections stand [`Section::SPACING`] apart in their stack, so each
-    /// heading and note reads with its own group.
-    Section
-);
-impl Section {
-    /// The gap between sections in a stack: twice the gap inside one.
-    pub const SPACING: Space = Space::S6;
-    /// The gap between a section's heading, group and note.
-    const INNER: Space = Space::S2;
-    pub fn new(key: impl Into<Key>, title: Label, group: Group) -> Self {
-        Self(Node::column(key, vec![section_text(title), group.into()]).gap(Self::INNER))
-    }
-    /// A note under the group (a footer). It wraps to the section's width and lines up with
-    /// the heading, so a long note never widens the section.
-    pub fn footer(mut self, note: Label) -> Self {
-        if let Kind::Stack(stack) = &mut self.0.kind {
-            stack.children.push(section_text(note.wrap()));
-        }
-        self
-    }
-}
-/// A section's heading or note, inset to the rows' text.
-fn section_text(label: Label) -> Node {
-    let inset = Some(crate::view::ROW_INSET);
-    label.0.margin(Padding {
-        left: inset,
-        right: inset,
-        ..Padding::default()
-    })
-}
 impl Group {
     /// The radius of a group's card: `components.json` `common.groupRadius` is this step.
     pub const CORNER: Corner = Corner::Token(crate::Radius::Md);
@@ -866,6 +556,12 @@ impl Frame {
         notice(name: impl Into<String>, description: impl Into<String>, alert: bool);
         /// One piece of Hyalo glass, in place of its painted background and border.
         glass();
+        /// Glass of this kind; `glass()` is `GlassKind::Panel`. What lies on it takes the
+        /// colours that kind asks for, whatever the appearance.
+        glass_kind(kind: crate::GlassKind);
+        /// With `glass`, over what its own surface draws: a toolbar on a picture, a map's
+        /// buttons. The glass then shows that content.
+        over_content();
     }
 }
 widget!(
@@ -892,7 +588,7 @@ widget!(
     Label
 );
 impl Label {
-    pub fn new(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
+    pub fn new(key: impl Into<Key>, text: impl Into<String>, style: impl Into<TypeStyle>) -> Self {
         Self(Node::text(key, text, style))
     }
     /// Wrap the whole label, including individual long words when needed.
@@ -940,28 +636,6 @@ impl Image {
     }
 }
 widget!(
-    /// A fact about what it sits beside, in a pill: "Sandboxed", "Custom icon" (a status badge;
-    /// GTK composes one from a label, AppKit from a text field). Never a control: no pointer,
-    /// no Tab stop, no hover, and neutral, since the accent marks selection and never a status.
-    /// Its text is read where it stands, or as part of the activatable row it lies in.
-    Badge
-);
-impl Badge {
-    /// `text` in `style`: the type scale's Caption at Medium weight, as the kit's own are.
-    pub fn new(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
-        Self(Node::badge(key, text, style))
-    }
-    /// A glyph before its text, by its `nd-` name, when the fact has a symbol of its own.
-    pub fn icon(mut self, name: impl Into<String>) -> Self {
-        if let Kind::Drawing(d) = &mut self.0.kind
-            && let Part::Badge(b) = d.part.as_mut()
-        {
-            b.icon = Some(name.into());
-        }
-        self
-    }
-}
-widget!(
     /// The keys of a keyboard shortcut, each on a keycap: Ctrl, Shift, N (`Gtk.ShortcutLabel`;
     /// a menu's key equivalent in AppKit). Never a control. A reader hears it once, as
     /// "Ctrl+Shift+N" (VIEW.md §29).
@@ -969,10 +643,9 @@ widget!(
 );
 impl ShortcutHint {
     /// `accelerator` in GTK's syntax (`<Control><Shift>n`, `<Primary>q`, `F1`; shortcuts that
-    /// do the same separated by spaces), in `style`: the type scale's Caption, as the
-    /// shortcuts dialog's are.
-    pub fn new(key: impl Into<Key>, accelerator: &str, style: TextStyle) -> Self {
-        Self(Node::shortcut_hint(key, accelerator, style))
+    /// do the same separated by spaces).
+    pub fn new(key: impl Into<Key>, accelerator: &str) -> Self {
+        Self(Node::shortcut_hint(key, accelerator, TypeStyle::CAPTION))
     }
 }
 widget!(
@@ -985,69 +658,6 @@ widget!(
 impl Spinner {
     pub fn new(key: impl Into<Key>, size: f64) -> Self {
         Self(Node::spinner(key, size))
-    }
-}
-widget!(
-    /// A view with nothing to show yet (`Adw.StatusPage`, SwiftUI's `ContentUnavailableView`):
-    /// a large glyph, a title, an optional description and an optional thing to do about it (a
-    /// button), centred in what it is given and growing into it. The texts wrap, centred, at
-    /// most the tokens' width. Instead of the glyph it can hold a spinner, for a view still
-    /// loading (VIEW.md §22).
-    EmptyState
-);
-impl EmptyState {
-    /// `title` in `title_style` (the type scale's Title2 at Bold, as `Adw.StatusPage`'s
-    /// title), under the glyph named `icon` (an `nd-` interface name).
-    pub fn new(
-        key: impl Into<Key>,
-        icon: impl Into<String>,
-        title: impl Into<String>,
-        title_style: TextStyle,
-    ) -> Self {
-        Self(
-            Node::drawing(
-                key,
-                Part::EmptyState(crate::components::EmptyState {
-                    art: crate::components::EmptyArt::Icon(icon.into()),
-                    title: title.into(),
-                    title_style,
-                    description: None,
-                    offer: None,
-                    compact: false,
-                }),
-            )
-            .grow(),
-        )
-    }
-    fn edit(mut self, f: impl FnOnce(&mut crate::components::EmptyState)) -> Self {
-        if let Kind::Drawing(d) = &mut self.0.kind
-            && let Part::EmptyState(e) = d.part.as_mut()
-        {
-            f(e);
-        }
-        self
-    }
-    /// A line or two under the title, dimmer: what happened, or what to do.
-    pub fn description(self, text: impl Into<String>, style: TextStyle) -> Self {
-        let text = text.into();
-        self.edit(|e| e.description = Some((text, style)))
-    }
-    /// What it offers to do about it, under the texts: usually a button.
-    pub fn child(self, node: impl Into<Node>) -> Self {
-        let node = Box::new(node.into());
-        self.edit(|e| e.offer = Some(node))
-    }
-    /// A spinner instead of the glyph: the view is still loading.
-    pub fn loading(self) -> Self {
-        self.edit(|e| e.art = crate::components::EmptyArt::Spinner)
-    }
-    /// No glyph: only the texts.
-    pub fn no_icon(self) -> Self {
-        self.edit(|e| e.art = crate::components::EmptyArt::None)
-    }
-    /// The smaller glyph, for a pane or a popup rather than a page.
-    pub fn compact(self) -> Self {
-        self.edit(|e| e.compact = true)
     }
 }
 widget!(
@@ -1089,105 +699,6 @@ impl Adaptive {
         self.edit(|a| a.expanded = Some(node))
     }
 }
-/// A short message for `nk::ToastOverlay` (`Adw.Toast`): what happened, optionally a button
-/// to act on it (Undo), and a close button. It goes by itself after the tokens' time, or
-/// `timeout`, or never with `stays` (VIEW.md §23).
-#[derive(Clone, Debug)]
-#[must_use]
-pub struct Toast(crate::components::ToastSpec);
-impl Toast {
-    /// `id` is the app's own name for it, carried as the value of `dismiss`, which is reported
-    /// when its time is up or it is closed; `close` is what a reader calls the close button.
-    pub fn new(
-        id: impl Into<String>,
-        title: impl Into<String>,
-        style: TextStyle,
-        dismiss: impl Into<String>,
-        close: impl Into<String>,
-    ) -> Self {
-        Self(crate::components::ToastSpec {
-            id: id.into(),
-            title: title.into(),
-            style,
-            button: None,
-            close: close.into(),
-            dismiss: dismiss.into(),
-            timeout: crate::components::ToastTimeout::Default,
-        })
-    }
-    /// A button that reports `action`: Undo, Open, Retry.
-    pub fn button(mut self, label: impl Into<String>, action: impl Into<String>) -> Self {
-        self.0.button = Some((label.into(), action.into()));
-        self
-    }
-    /// Gone after `after` rather than the tokens' time.
-    pub fn timeout(mut self, after: std::time::Duration) -> Self {
-        self.0.timeout = crate::components::ToastTimeout::After(after);
-        self
-    }
-    /// Stays until the app takes it away or it is closed.
-    pub fn stays(mut self) -> Self {
-        self.0.timeout = crate::components::ToastTimeout::Never;
-        self
-    }
-}
-widget!(
-    /// A view with room for a toast at its bottom (`Adw.ToastOverlay`): `content` as it is,
-    /// and over it the toast the app has on show, if any. The kit brings it in and out on
-    /// glass, says it to a reader, and reports its dismiss action when its time is up or it is
-    /// closed; the time waits while the pointer or the focus is on it. One at a time: an app
-    /// with several queues them in its model and shows the next when one is dismissed
-    /// (VIEW.md §23).
-    ToastOverlay
-);
-impl ToastOverlay {
-    pub fn new(key: impl Into<Key>, content: impl Into<Node>, toast: Option<Toast>) -> Self {
-        Self(
-            Node::drawing(
-                key,
-                Part::ToastOverlay(crate::components::ToastOverlay {
-                    toast: toast.map(|t| t.0),
-                    content: Box::new(content.into()),
-                }),
-            )
-            .grow(),
-        )
-    }
-}
-widget!(
-    /// A person's picture, `size` across, cut to a circle (`Adw.Avatar`): the raster supplied
-    /// under `picture`'s identifier when there is one, the default avatar glyph when there is
-    /// not. Decoration to a reader: the name next to it, or the button it is in, says who.
-    Avatar
-);
-impl Avatar {
-    pub fn new(key: impl Into<Key>, size: f64) -> Self {
-        let mut node = Node::icon(key, AVATAR_GLYPH, size).presentational();
-        if let Kind::Icon(icon) = &mut node.kind {
-            icon.round = true;
-        }
-        Self(node)
-    }
-    /// The raster supplied to the surface under `id` (`Window::set_pictures`,
-    /// `Glyphs::set_pictures`); the default glyph while it is missing.
-    pub fn picture(mut self, id: impl Into<String>) -> Self {
-        if let Kind::Icon(icon) = &mut self.0.kind {
-            icon.name = id.into();
-            icon.picture = true;
-            icon.app_fallback = Some(AVATAR_GLYPH.into());
-        }
-        self
-    }
-    /// A dot on its lower right: something about the person shown on their picture (on the
-    /// login screen, that their session is open). Say it to readers too.
-    pub fn mark(mut self, on: bool) -> Self {
-        if let Kind::Icon(icon) = &mut self.0.kind {
-            icon.mark = on;
-        }
-        self
-    }
-}
-const AVATAR_GLYPH: &str = "nd-avatar-default";
 widget!(
     /// A picture shown at a size (`Gtk.Picture`; AppKit's `NSImageView`): the raster supplied
     /// under `picture`'s identifier (`Window::set_pictures`), filling its frame (cover) and
@@ -1261,70 +772,6 @@ impl PictureGrid {
     }
 }
 /// What an image cropper keeps: a square of the picture, in its own pixels.
-pub use crate::components::Crop;
-/// A picture framed for an avatar (GNOME Settings' crop area; AppKit's `IKPictureTaker`):
-/// the picture in a square, veiled outside the circle the avatar shows, moved by dragging it
-/// or with the arrows; under it the zoom slider, between the zoom glyphs. The app owns the
-/// square: each change is reported on `action` as it happens, and `ImageCropper::apply` says
-/// what it moves the square to. Its side is the kit's (`cropper.size`).
-#[derive(Clone, Debug)]
-#[must_use]
-pub struct ImageCropper(crate::components::Cropper);
-impl ImageCropper {
-    /// `picture` is the raster's identifier (`Window::set_pictures`), `size` the picture's
-    /// own pixels (the raster may be a smaller preview), `crop` the square shown. `name` is
-    /// what a reader calls the picture, `zoom` what it calls the slider.
-    pub fn new(
-        key: impl Into<Key>,
-        name: impl Into<String>,
-        zoom: impl Into<String>,
-        action: impl Into<String>,
-        picture: impl Into<String>,
-        size: (u32, u32),
-        crop: Crop,
-    ) -> Self {
-        Self(crate::components::Cropper {
-            owner: key.into(),
-            name: name.into(),
-            zoom: zoom.into(),
-            description: String::new(),
-            action: action.into(),
-            disabled: false,
-            area: crate::components::CropArea {
-                picture: picture.into(),
-                size,
-                crop: crop.kept(size),
-            },
-        })
-    }
-    /// What a reader is told after its name: how the picture is moved.
-    pub fn description(mut self, text: impl Into<String>) -> Self {
-        self.0.description = text.into();
-        self
-    }
-    pub fn enabled(mut self, on: bool) -> Self {
-        self.0.disabled = !on;
-        self
-    }
-    /// The square an activation of a cropper leaves `crop` at: the picture reports its
-    /// square, the slider its zoom. `None` for any other value.
-    pub fn apply(
-        crop: crate::Crop,
-        size: (u32, u32),
-        value: Option<&Value>,
-    ) -> Option<crate::Crop> {
-        match value? {
-            Value::Crop(c) => Some(c.kept(size)),
-            Value::Number(zoom) => Some(crop.zoomed(size, *zoom)),
-            _ => None,
-        }
-    }
-}
-impl From<ImageCropper> for Node {
-    fn from(c: ImageCropper) -> Node {
-        Node::cropper(c.0)
-    }
-}
 /// Localizable words of a colour editor: what a reader calls its area, the area's two axes
 /// and its hue slider.
 #[derive(Clone, Debug)]
@@ -1485,18 +932,33 @@ impl DrawingArea {
     }
 }
 widget!(
-    /// A button (`Gtk.Button`). `new` gives a labelled one in a page's content; `with_child`
-    /// one whose content is anything (a tile, a card, a row), on glass when it is in a pane.
+    /// A button (`Gtk.Button`). `new` gives a labelled one, `icon` one with only a glyph, and
+    /// `with_child` one whose content is anything (a tile, a card, a row).
     Button
 );
 impl Button {
-    pub fn new(
+    pub fn new(key: impl Into<Key>, label: impl Into<String>, action: impl Into<String>) -> Self {
+        let mut node = Node::button(key, label, action, TypeStyle::BODY);
+        if let Kind::Control(c) = &mut node.kind
+            && let Some(Part::Button(b)) = c.part.as_deref_mut()
+        {
+            b.style = None;
+        }
+        Self(node)
+    }
+    /// Only a glyph (`gtk_button_new_from_icon_name`, `.flat`): round, as tall as a labelled
+    /// button, with nothing drawn until the pointer is on it. `name` is what a reader calls it.
+    pub fn icon(
         key: impl Into<Key>,
-        label: impl Into<String>,
+        name: impl Into<String>,
+        glyph: impl Into<String>,
         action: impl Into<String>,
-        style: TextStyle,
     ) -> Self {
-        Self(Node::button(key, label, action, style))
+        let key = key.into();
+        let glyph = Node::icon(format!("{}/glyph", key.0), glyph, 16.);
+        let content =
+            Node::row(format!("{}/row", key.0), vec![glyph]).padding(Padding::all(Space::S2));
+        Self::with_child(key, name, action, content)
     }
     /// `name` is what a reader calls it; `action` is reported when it is pressed.
     pub fn with_child(
@@ -1529,25 +991,6 @@ impl Button {
     }
 }
 widget!(
-    /// A pill displaying the current family and size in its own font.
-    FontButton
-);
-impl FontButton {
-    pub fn new(key: impl Into<Key>, font: &FontChoice, action: impl Into<String>) -> Self {
-        Self(
-            Button::new(
-                key,
-                font.caption(),
-                action,
-                font.text_style(TextStyle::default()),
-            )
-            .corner(Corner::Pill)
-            .into(),
-        )
-    }
-    control_setters!();
-}
-widget!(
     /// An on/off switch (`Gtk.Switch`): only the switch responds, never its row.
     Switch
 );
@@ -1568,27 +1011,57 @@ impl Switch {
     control_setters!();
 }
 widget!(
-    /// A checkbox, or a radio of a group (`Gtk.CheckButton`). A group's radios go next to each
-    /// other: the arrows move the choice and Tab stops at the group once.
+    /// A checkbox, or a radio of a group (`Gtk.CheckButton`), with its text: a click on either
+    /// marks it. A group's radios go next to each other: the arrows move the choice and Tab
+    /// stops at the group once.
     CheckButton
 );
 impl CheckButton {
     pub fn new(
         key: impl Into<Key>,
-        name: impl Into<String>,
+        label: impl Into<String>,
         action: impl Into<String>,
         on: bool,
     ) -> Self {
-        Self(Node::check_control(key, name, action, on))
+        let label = label.into();
+        Self::labelled(Node::check_control(key, label.clone(), action, on), label)
     }
     /// One radio of a group; `action` is reported when it is chosen.
     pub fn radio(
         key: impl Into<Key>,
-        name: impl Into<String>,
+        label: impl Into<String>,
         action: impl Into<String>,
         chosen: bool,
     ) -> Self {
-        Self(Node::radio_control(key, name, action, chosen))
+        let label = label.into();
+        Self::labelled(
+            Node::radio_control(key, label.clone(), action, chosen),
+            label,
+        )
+    }
+    /// The mark, then the text beside its first line, no wider than they are: the room left in
+    /// the row does not answer.
+    fn labelled(mut node: Node, label: String) -> Self {
+        let key = node.key.0.clone();
+        if let Kind::Control(c) = &mut node.kind {
+            let mark = std::mem::replace(&mut *c.child, Node::spacer(""));
+            let text = Node::text(format!("{key}/label"), label, TypeStyle::BODY).lines(usize::MAX);
+            *c.child = Node::row(format!("{key}/content"), vec![mark, text])
+                .gap(Space::S2)
+                .align(Align::FirstLine);
+        }
+        Self(node.across(Align::Start))
+    }
+    /// Only the mark, for one whose text stands elsewhere (a table's column, a tile): the
+    /// label is then what a reader calls it.
+    pub fn mark_only(mut self) -> Self {
+        if let Kind::Control(c) = &mut self.0.kind
+            && let Kind::Stack(row) = &mut c.child.kind
+            && !row.children.is_empty()
+        {
+            *c.child = row.children.remove(0);
+        }
+        self
     }
     /// The checkbox's mark as drawn only.
     pub fn drawn(key: impl Into<Key>, on: bool) -> Self {
@@ -1709,6 +1182,7 @@ impl PopoverButton {
         if let Kind::Control(c) = &mut n.kind {
             c.part = Some(Box::new(Part::PopoverButton(
                 crate::components::PopoverButton {
+                    label: None,
                     glyph: glyph.into(),
                     title: name,
                     content: content.into(),
@@ -1716,6 +1190,16 @@ impl PopoverButton {
             )));
         }
         Self(n)
+    }
+    /// Shows `label` and an arrow in a field, as a `DropDown` does, in place of the glyph: a
+    /// value whose editor is the popover (a date with its calendar).
+    pub fn label(mut self, label: impl Into<String>) -> Self {
+        if let Kind::Control(c) = &mut self.0.kind
+            && let Some(Part::PopoverButton(b)) = c.part.as_deref_mut()
+        {
+            b.label = Some(label.into());
+        }
+        self
     }
     control_setters!();
 }
@@ -1756,41 +1240,6 @@ impl SegmentedControl {
         sample_state(index: usize, shown: FixedState);
     }
 }
-widget!(
-    /// Colour samples, one radio group; choice `n` reports `"{action}:{n}"`.
-    ColorSwatches
-);
-impl ColorSwatches {
-    pub fn new(
-        key: impl Into<Key>,
-        name: impl Into<String>,
-        action: impl Into<String>,
-        colors: Vec<(String, nk_render::Color)>,
-        chosen: usize,
-    ) -> Self {
-        Self(Node::swatches(
-            key,
-            crate::view::ColorSwatches {
-                name: name.into(),
-                colors,
-                chosen,
-                action: action.into(),
-                disabled: false,
-            },
-        ))
-    }
-    pub fn enabled(mut self, on: bool) -> Self {
-        if let Kind::Drawing(d) = &mut self.0.kind
-            && let Part::ColorSwatches(s) = d.part.as_mut()
-        {
-            s.disabled = !on;
-        }
-        self
-    }
-    setters! {
-        sample_state(index: usize, shown: FixedState);
-    }
-}
 /// What a slider holds: a value in a range, and how the value is said.
 pub use crate::view::Slider as SliderRange;
 widget!(
@@ -1824,13 +1273,12 @@ pub struct SliderEnd {
     end: EndSpec,
 }
 impl SliderEnd {
-    /// `name` is its row's title; the value is drawn in `value_style`.
+    /// `name` is its row's title.
     pub fn new(
         key: impl Into<Key>,
         name: impl Into<String>,
         action: impl Into<String>,
         range: SliderRange,
-        value_style: TextStyle,
     ) -> Self {
         Self {
             key: key.into(),
@@ -1838,7 +1286,6 @@ impl SliderEnd {
                 name: name.into(),
                 action: action.into(),
                 slider: range,
-                value_style,
                 icons: None,
                 disabled: false,
             },
@@ -1858,26 +1305,6 @@ impl From<SliderEnd> for Node {
     fn from(s: SliderEnd) -> Node {
         Node::slider_end(s.key, s.end)
     }
-}
-widget!(
-    /// One line of text the app owns and edits itself: what it shows, its caret and selection.
-    /// A secret one is handed over as its bullets, never its text.
-    EntryText
-);
-/// What an `EntryText` shows.
-pub use crate::view::EntryState;
-impl EntryText {
-    /// `action` is its Enter.
-    pub fn new(
-        key: impl Into<Key>,
-        name: impl Into<String>,
-        action: impl Into<String>,
-        state: EntryState,
-        style: TextStyle,
-    ) -> Self {
-        Self(Node::field(key, name, action, state, style))
-    }
-    control_setters!();
 }
 widget!(
     /// One line of text the kit edits: caret, selection, clipboard and input methods
@@ -1961,29 +1388,42 @@ impl PasswordEntry {
         }
         Self(node)
     }
+    /// The field with room for buttons inside it: `{key}/input` is then the editor.
+    fn with_buttons(self, f: impl FnOnce(&mut crate::components::PasswordSubmit)) -> Self {
+        let mut node = match &self.0.kind {
+            Kind::Control(control) => {
+                let (revealed, placeholder) = match control.part.as_deref() {
+                    Some(Part::Password(e)) => (e.revealed, e.placeholder.clone()),
+                    _ => Default::default(),
+                };
+                crate::components::PasswordSubmit {
+                    name: control.name.clone(),
+                    changed: control.action.clone(),
+                    submit_label: String::new(),
+                    submit: None,
+                    disabled: !control.enabled,
+                    peek: None,
+                    revealed,
+                    placeholder,
+                }
+                .node(self.0.key.clone())
+            }
+            _ => self.0,
+        };
+        if let Kind::Drawing(d) = &mut node.kind
+            && let Part::PasswordSubmit(p) = d.part.as_mut()
+        {
+            f(p);
+        }
+        Self(node)
+    }
     /// A button inside the field, at its end, that reports `action` (#1195): the pointer's
     /// way to do what Enter does. `label` is its name for readers ("Unlock", "Log in").
     pub fn submit(self, label: impl Into<String>, action: impl Into<String>) -> Self {
-        let Kind::Control(control) = &self.0.kind else {
-            return self;
-        };
-        let part = crate::components::PasswordSubmit {
-            name: control.name.clone(),
-            changed: control.action.clone(),
-            submit_label: label.into(),
-            submit: action.into(),
-            disabled: !control.enabled,
-            peek: None,
-            revealed: control
-                .part
-                .as_deref()
-                .is_some_and(|p| matches!(p, Part::Password(e) if e.revealed)),
-            placeholder: match control.part.as_deref() {
-                Some(Part::Password(e)) => e.placeholder.clone(),
-                _ => String::new(),
-            },
-        };
-        Self(part.node(self.0.key.clone()))
+        self.with_buttons(|p| {
+            p.submit_label = label.into();
+            p.submit = Some(action.into());
+        })
     }
     /// What it shows while empty, dimmed; a reader hears it as the field's description.
     pub fn placeholder(mut self, text: impl Into<String>) -> Self {
@@ -2020,26 +1460,23 @@ impl PasswordEntry {
         }
         self
     }
-    /// A button inside the field, before the submit one, that shows the characters or
-    /// hides them again (GTK's `show-peek-icon`); it reports `action`, and the app flips
-    /// `revealed`. `show` and `hide` are its names for readers in each state. It goes with
-    /// `submit`, whose row it shares; call it after.
+    /// A button inside the field, at its end or before the submit one, that shows the
+    /// characters or hides them again (GTK's `show-peek-icon`); it reports `action`, and the
+    /// app flips `revealed`. `show` and `hide` are its names for readers in each state. Set
+    /// the field's size and whether it is enabled after its buttons.
     pub fn peek(
-        mut self,
+        self,
         show: impl Into<String>,
         hide: impl Into<String>,
         action: impl Into<String>,
     ) -> Self {
-        if let Kind::Drawing(d) = &mut self.0.kind
-            && let Part::PasswordSubmit(p) = d.part.as_mut()
-        {
+        self.with_buttons(|p| {
             p.peek = Some(crate::components::Peek {
                 action: action.into(),
                 show_label: show.into(),
                 hide_label: hide.into(),
             });
-        }
-        self
+        })
     }
     control_setters!();
 }
@@ -2057,16 +1494,17 @@ impl TimeField {
         name: impl Into<String>,
         changed: impl Into<String>,
         time: &str,
-        style: TextStyle,
     ) -> Self {
         let (hour, minute) = crate::components::parse_time(time).unwrap_or((0, 0));
         Self(
             crate::components::TimeField {
                 hour,
                 minute,
-                style,
+                style: TypeStyle::BODY,
             }
-            .node(key, name, changed),
+            .node(key, name, changed)
+            // As wide as its time, not as its parent is.
+            .across(Align::Start),
         )
     }
     control_setters!();
@@ -2138,53 +1576,6 @@ impl From<SearchEntry> for Node {
             Some(w) => n.width(w),
             None => n,
         }
-    }
-}
-widget!(
-    /// A short message next to what it is about (VIEW.md §36): a field's error, a warning,
-    /// a note, its glyph and words in the kind's colour (`Gtk.Label` with `.error`, AppKit's
-    /// inline validation text). `.for_field(key)` ties it to its field: a reader hears the
-    /// field described by it, and invalid while it is an error. An error is read out as soon
-    /// as it appears; the app shows it only while it holds.
-    InlineFeedback
-);
-impl InlineFeedback {
-    fn of(
-        kind: crate::components::FeedbackKind,
-        key: impl Into<Key>,
-        text: impl Into<String>,
-        style: TextStyle,
-    ) -> Self {
-        Self(
-            crate::components::InlineFeedback {
-                kind,
-                text: text.into(),
-                style,
-                field: None,
-            }
-            .node(key),
-        )
-    }
-    /// Something to know: dim, with the information glyph.
-    pub fn info(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
-        Self::of(crate::components::FeedbackKind::Info, key, text, style)
-    }
-    /// Something to watch, in the warning colour.
-    pub fn warning(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
-        Self::of(crate::components::FeedbackKind::Warning, key, text, style)
-    }
-    /// What is wrong, in the danger colour.
-    pub fn error(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
-        Self::of(crate::components::FeedbackKind::Error, key, text, style)
-    }
-    /// The field it is about: the key of its control (a number field's is `"{key}/input"`).
-    pub fn for_field(mut self, field: impl Into<Key>) -> Self {
-        if let Kind::Drawing(d) = &mut self.0.kind
-            && let Part::Feedback(f) = d.part.as_mut()
-        {
-            f.field = Some(field.into());
-        }
-        self
     }
 }
 /// A number in a range, typed or stepped (`Gtk.SpinButton`, SwiftUI's `Stepper`; VIEW.md
@@ -2674,12 +2065,13 @@ pub struct ListRow {
     shown: Option<FixedState>,
 }
 impl ListRow {
-    pub fn new(key: impl Into<Key>, title: impl Into<String>, title_style: TextStyle) -> Self {
+    /// The room between a row's edge and its text, for what lines up with it.
+    pub const INSET: Space = crate::view::ROW_INSET;
+    pub fn new(key: impl Into<Key>, title: impl Into<String>) -> Self {
         Self {
             key: key.into(),
             row: crate::view::ListRow {
                 title: title.into(),
-                title_style,
                 ..Default::default()
             },
             role: None,
@@ -2688,12 +2080,22 @@ impl ListRow {
         }
     }
     /// The second line, under its title.
-    pub fn subtitle(mut self, text: impl Into<String>, style: TextStyle) -> Self {
+    pub fn subtitle(mut self, text: impl Into<String>) -> Self {
         self.row.subtitle = Some(text.into());
-        self.row.subtitle_style = style;
         self
     }
-    /// What it starts with, before its title: an icon (`Adw.ActionRow`'s prefix).
+    /// Its title in another step than the kit's Body: one that heads the rows under it.
+    pub fn title_style(mut self, style: impl Into<TypeStyle>) -> Self {
+        self.row.title_style = style.into();
+        self
+    }
+    /// The interface glyph it starts with, in the one size every row's has.
+    pub fn icon(self, name: impl Into<String>) -> Self {
+        let glyph = Node::icon(format!("{}/icon", self.key.0), name, crate::view::ROW_GLYPH);
+        self.leading(glyph)
+    }
+    /// What it starts with, before its title, when it is not a glyph (`icon`): an
+    /// application's icon, a person's picture (`Adw.ActionRow`'s prefix).
     pub fn leading(mut self, start: impl Into<Node>) -> Self {
         self.row.leading = Some(start.into());
         self
@@ -2702,6 +2104,12 @@ impl ListRow {
     /// in an activatable one, what it shows, drawn only.
     pub fn trailing(mut self, end: impl Into<Node>) -> Self {
         self.row.trailing = Some(end.into());
+        self
+    }
+    /// The arrow of a row that opens something, a page or a dialog: at its very end, after
+    /// what it ends with, dimmer than its title.
+    pub fn chevron(mut self) -> Self {
+        self.row.chevron = true;
         self
     }
     /// The row responds as a whole and reports `action` (GNOME's activatable row).
@@ -2787,8 +2195,6 @@ pub struct ListBox {
     action: String,
     options: Vec<ListBoxOption>,
     option_keys: Option<Vec<Key>>,
-    style: TextStyle,
-    subtitle_style: Option<TextStyle>,
     selected: Option<usize>,
     enabled: bool,
 }
@@ -2798,7 +2204,6 @@ impl ListBox {
         name: impl Into<String>,
         action: impl Into<String>,
         options: Vec<ListBoxOption>,
-        style: TextStyle,
     ) -> Self {
         Self {
             key: key.into(),
@@ -2806,8 +2211,6 @@ impl ListBox {
             action: action.into(),
             options,
             option_keys: None,
-            style,
-            subtitle_style: None,
             selected: None,
             enabled: true,
         }
@@ -2821,7 +2224,6 @@ impl ListBox {
         name: impl Into<String>,
         action: impl Into<String>,
         options: Vec<(Key, ListBoxOption)>,
-        style: TextStyle,
         selected: Option<&Key>,
     ) -> Self {
         let (keys, options): (Vec<_>, Vec<_>) = options.into_iter().unzip();
@@ -2829,17 +2231,12 @@ impl ListBox {
             crate::diagnostics::critical(
                 "keyed list box requires unique option keys. Using index selection.".into(),
             );
-            return Self::new(key, name, action, options, style);
+            return Self::new(key, name, action, options);
         }
         let index = selected.and_then(|selected| keys.iter().position(|key| key == selected));
-        let mut list = Self::new(key, name, action, options, style).selected(index);
+        let mut list = Self::new(key, name, action, options).selected(index);
         list.option_keys = Some(keys);
         list
-    }
-    /// The style of the options' subtitles (the title's when not given).
-    pub fn subtitle_style(mut self, style: TextStyle) -> Self {
-        self.subtitle_style = Some(style);
-        self
     }
     pub fn selected(mut self, index: Option<usize>) -> Self {
         self.selected = index;
@@ -2866,19 +2263,18 @@ impl From<ListBox> for Node {
                 };
                 let selected = list.selected == Some(index);
                 let enabled = list.enabled && option.enabled;
-                let mut row = ListRow::new(key.clone(), option.title, list.style.clone())
+                let mut row = ListRow::new(key.clone(), option.title)
                     .action(&list.action)
                     .role(Role::Option)
                     .enabled(enabled)
                     .marked(selected);
                 if let Some(text) = option.subtitle {
-                    let style = list.subtitle_style.clone();
-                    row = row.subtitle(text, style.unwrap_or_else(|| list.style.clone()));
+                    row = row.subtitle(text);
                 }
                 let ink = if enabled { Ink::Primary } else { Ink::Disabled };
-                row.row.leading = option
-                    .icon
-                    .map(|name| Node::icon(format!("{key}/icon"), name, 20.).ink(ink));
+                row.row.leading = option.icon.map(|name| {
+                    Node::icon(format!("{key}/icon"), name, crate::view::ROW_GLYPH).ink(ink)
+                });
                 if selected {
                     row = row.trailing(
                         Node::icon(format!("{key}/check"), "nd-emblem-default", 16.).ink(ink),
@@ -2901,184 +2297,6 @@ impl From<ListBox> for Node {
     }
 }
 
-/// An entry of a window's sidebar: a page the app can show (`Gtk.StackSidebar`'s row). The
-/// selected one is filled with the accent.
-#[must_use]
-pub struct SidebarEntry {
-    key: Key,
-    entry: crate::view::SidebarEntry,
-    glyph_size: f64,
-    width: Option<f64>,
-    shown: Option<FixedState>,
-    enabled: bool,
-    value: Option<Value>,
-}
-impl SidebarEntry {
-    /// Its glyph by `nd-` name at `glyph_size` (the frame's), its title in `style`; `action` is
-    /// reported when it is chosen.
-    pub fn new(
-        key: impl Into<Key>,
-        title: impl Into<String>,
-        glyph: impl Into<String>,
-        action: impl Into<String>,
-        style: TextStyle,
-        glyph_size: f64,
-    ) -> Self {
-        Self {
-            key: key.into(),
-            entry: crate::view::SidebarEntry {
-                title: title.into(),
-                glyph: glyph.into(),
-                action: action.into(),
-                selected: false,
-                style,
-            },
-            glyph_size,
-            width: None,
-            shown: None,
-            enabled: true,
-            value: None,
-        }
-    }
-    /// It is the page shown.
-    pub fn selected(mut self, on: bool) -> Self {
-        self.entry.selected = on;
-        self
-    }
-    pub fn width(mut self, px: f64) -> Self {
-        self.width = Some(px);
-        self
-    }
-    pub fn enabled(mut self, on: bool) -> Self {
-        self.enabled = on;
-        self
-    }
-    pub fn value(mut self, value: Value) -> Self {
-        self.value = Some(value);
-        self
-    }
-    /// Gallery fixture: shown in `state` for good.
-    pub fn shown(mut self, state: FixedState) -> Self {
-        self.shown = Some(state);
-        self
-    }
-}
-impl From<SidebarEntry> for Node {
-    fn from(s: SidebarEntry) -> Node {
-        let mut n = Node::sidebar_entry(s.key, s.entry, s.glyph_size).enabled(s.enabled);
-        if let Some(value) = s.value {
-            n = n.value(value);
-        }
-        if let Some(w) = s.width {
-            n = n.width(w);
-        }
-        if let Some(state) = s.shown {
-            n = n.shown(state);
-        }
-        n
-    }
-}
-/// A window's sidebar (`Gtk.StackSidebar`, Finder's and Settings' source list): its entries,
-/// in sections under an optional heading, scrolled on their own. The ONE sidebar of the kit
-/// (#1148): its padding, the space between entries and between sections, the headings' type
-/// and the scrolling are the kit's, never an app's, so the gallery, Settings, the file chooser
-/// and every later app show the same sidebar. The wheel over it scrolls it, not the page.
-#[must_use]
-pub struct SidebarList {
-    key: Key,
-    sections: Vec<SidebarSection>,
-    search: Option<Node>,
-}
-/// A section of a sidebar: its heading and that heading's type, if any, and its entries.
-type SidebarSection = (Option<(String, TextStyle)>, Vec<Node>);
-impl SidebarList {
-    pub fn new(key: impl Into<Key>) -> Self {
-        Self {
-            key: key.into(),
-            sections: Vec::new(),
-            search: None,
-        }
-    }
-    /// A search field over the entries (Settings' search), in line with them, that stays in
-    /// place while they scroll. What it finds is the app's to show.
-    pub fn search(mut self, field: SearchEntry) -> Self {
-        self.search = Some(field.into());
-        self
-    }
-    /// A section without a heading: an app's pages.
-    pub fn entries(mut self, entries: impl IntoIterator<Item = SidebarEntry>) -> Self {
-        self.sections
-            .push((None, entries.into_iter().map(Node::from).collect()));
-        self
-    }
-    /// A section under `heading` (Places, Bookmarks), in `style`, the app's caption type. An
-    /// empty section is left out, its heading too.
-    pub fn section(
-        mut self,
-        heading: impl Into<String>,
-        style: TextStyle,
-        entries: impl IntoIterator<Item = SidebarEntry>,
-    ) -> Self {
-        self.sections.push((
-            Some((heading.into(), style)),
-            entries.into_iter().map(Node::from).collect(),
-        ));
-        self
-    }
-}
-impl From<SidebarList> for Node {
-    fn from(list: SidebarList) -> Node {
-        let key = list.key.0;
-        let list_search = list.search;
-        let sections = list
-            .sections
-            .into_iter()
-            .enumerate()
-            .filter(|(_, (_, entries))| !entries.is_empty())
-            .map(|(i, (heading, mut entries))| {
-                let section = format!("{key}/section/{i}");
-                if let Some((text, style)) = heading {
-                    // In line with the entries' glyphs (their padding), dimmer than they are.
-                    let label =
-                        Node::text(format!("{section}/heading"), text, style).ink(Ink::Secondary);
-                    entries.insert(
-                        0,
-                        Node::row(format!("{section}/heading-row"), vec![label]).padding(Padding {
-                            top: None,
-                            right: Some(Space::S3),
-                            bottom: None,
-                            left: Some(Space::S3),
-                        }),
-                    );
-                }
-                Node::column(section, entries).gap(Space::S1)
-            })
-            .collect();
-        let list = Node::scroll(
-            format!("{key}/scroll"),
-            Node::column(key.clone(), sections)
-                .gap(Space::S4)
-                .padding(Padding::all(Space::S2)),
-        )
-        .follows_choice();
-        let Some(search) = list_search else {
-            return list;
-        };
-        // The list's own padding is the space under the field.
-        Node::column(
-            format!("{key}/searched"),
-            vec![
-                Node::column(format!("{key}/search-slot"), vec![search]).padding(Padding {
-                    top: Some(Space::S2),
-                    right: Some(Space::S2),
-                    bottom: None,
-                    left: Some(Space::S2),
-                }),
-                list,
-            ],
-        )
-    }
-}
 widget!(
     /// A row of a dropdown's open list or a menu: its label and room for the tick
     /// (`Gtk.PopoverMenu`'s item).
@@ -3232,6 +2450,51 @@ impl LevelBar {
     }
 }
 widget!(
+    /// How far a task has come (`Gtk.ProgressBar`, `NSProgressIndicator`, SwiftUI's
+    /// `ProgressView(value:)`): an installation, a copy. It fills with the accent, and a reader
+    /// hears it as progress (VIEW.md §35). `.over_picture(ink)` is the same bar on an icon or a
+    /// photograph.
+    ProgressBar
+);
+impl ProgressBar {
+    /// `value` is the share done, 0..=1.
+    pub fn new(key: impl Into<Key>, value: f64) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::ProgressBar(crate::components::ProgressBar {
+                value,
+                name: None,
+                text: None,
+                over: None,
+            }),
+        ))
+    }
+    fn edit(mut self, f: impl FnOnce(&mut crate::components::ProgressBar)) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Part::ProgressBar(b) = d.part.as_mut()
+        {
+            f(b);
+        }
+        self
+    }
+    /// What a reader calls it, when no label beside it says what is under way.
+    pub fn name(self, name: impl Into<String>) -> Self {
+        let name = name.into();
+        self.edit(|b| b.name = Some(name))
+    }
+    /// What a reader hears as its value ("Step 2 of 5"); by default its share, in percent.
+    pub fn value_text(self, text: impl Into<String>) -> Self {
+        let text = text.into();
+        self.edit(|b| b.text = Some(text))
+    }
+    /// Over a picture (GTK's `.osd`): a dark rim keeps it readable on anything, `ink` fills it
+    /// and it is as thick as the rectangle it is placed in (`Overlay::layer_in`). Silent to a
+    /// reader: the control the picture belongs to says it.
+    pub fn over_picture(self, ink: [u8; 4]) -> Self {
+        Self(self.edit(|b| b.over = Some(ink)).0.presentational())
+    }
+}
+widget!(
     /// Text that goes to an address (`Gtk.LinkButton`, SwiftUI's `Link`): underlined, and
     /// activated by a press, Enter, Space or a reader. Its host opens the address in the app
     /// the person chose for it, through the desktop's portal; a lock screen opens none. An app
@@ -3240,13 +2503,8 @@ widget!(
     Link
 );
 impl Link {
-    /// `label` in `style`, going to `uri` (an absolute address: `https:`, `mailto:`…).
-    pub fn new(
-        key: impl Into<Key>,
-        label: impl Into<String>,
-        uri: impl Into<String>,
-        style: TextStyle,
-    ) -> Self {
+    /// `label`, going to `uri` (an absolute address: `https:`, `mailto:`…).
+    pub fn new(key: impl Into<Key>, label: impl Into<String>, uri: impl Into<String>) -> Self {
         let key = key.into();
         let label = label.into();
         let mut n = Node::control(
@@ -3260,7 +2518,7 @@ impl Link {
         if let Kind::Control(c) = &mut n.kind {
             c.part = Some(Box::new(Part::Link(crate::components::Link {
                 label,
-                style,
+                style: TypeStyle::BODY,
                 uri: uri.into(),
                 reports: false,
             })));
@@ -3490,7 +2748,6 @@ pub struct Calendar {
     action: String,
     date: crate::calendar::Date,
     today: Option<crate::calendar::Date>,
-    style: TextStyle,
     first: crate::calendar::Weekday,
     days: [String; 7],
     title: String,
@@ -3504,14 +2761,12 @@ impl Calendar {
         key: impl Into<Key>,
         action: impl Into<String>,
         date: crate::calendar::Date,
-        style: TextStyle,
     ) -> Self {
         Self {
             key: key.into(),
             action: action.into(),
             date,
             today: None,
-            style,
             first: crate::calendar::Weekday::Monday,
             days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(String::from),
             title: date.strftime("%B %Y").to_string(),
@@ -3554,9 +2809,11 @@ impl From<Calendar> for Node {
     fn from(c: Calendar) -> Node {
         use jiff::ToSpan;
         let key = |s: &str| format!("{}/{s}", c.key.0);
-        let month = |suffix: &str, label: &str, by: i32| {
+        // Arrows: the months' names are long in many languages, and a reader hears them.
+        let month = |suffix: &str, label: &str, glyph: &str, by: i32| {
             let date = c.date.checked_add(by.months()).ok();
-            Node::button(key(suffix), label, &c.action, c.style.clone())
+            Node::from(Button::icon(key(suffix), label, glyph, &c.action))
+                .tooltip(label)
                 .value(Value::Text(date.unwrap_or(c.date).to_string()))
                 .enabled(c.enabled && date.is_some())
         };
@@ -3564,14 +2821,14 @@ impl From<Calendar> for Node {
             Node::row(
                 key("header"),
                 vec![
-                    month("previous", &c.previous, -1),
+                    month("previous", &c.previous, "nd-pan-start", -1),
                     Node::row(
                         key("heading"),
-                        vec![Node::text(key("title"), c.title.clone(), c.style.clone())],
+                        vec![Node::text(key("title"), c.title.clone(), TypeStyle::BODY)],
                     )
                     .justify(Justify::Center)
                     .grow(),
-                    month("next", &c.next, 1),
+                    month("next", &c.next, "nd-pan-end", 1),
                 ],
             )
             .align(Align::Center)
@@ -3585,7 +2842,7 @@ impl From<Calendar> for Node {
                         Node::row(
                             key(&format!("column/{i}")),
                             vec![
-                                Node::text(key(&format!("weekday/{i}")), name, c.style.clone())
+                                Node::text(key(&format!("weekday/{i}")), name, TypeStyle::BODY)
                                     .ink(Ink::Dim),
                             ],
                         )
@@ -3618,19 +2875,21 @@ impl From<Calendar> for Node {
                     .expect("day in displayed month");
                 let selected = date == c.date;
                 let today = Some(date) == c.today;
-                let mut style = c.style.clone();
-                if today {
-                    style.weight = style.weight.max(700.);
-                }
+                let weight = if today {
+                    crate::Weight::Bold
+                } else {
+                    crate::Weight::Regular
+                };
                 let id = if selected {
                     key("selected")
                 } else {
                     key(&date.to_string())
                 };
-                let mut node = Node::button(id, day.to_string(), &c.action, style)
-                    .role(Role::Radio)
-                    .marked(selected)
-                    .enabled(c.enabled);
+                let mut node =
+                    Node::button(id, day.to_string(), &c.action, (crate::Type::Body, weight))
+                        .role(Role::Radio)
+                        .marked(selected)
+                        .enabled(c.enabled);
                 if selected {
                     node = node.button_appearance(ButtonAppearance::Default);
                 } else {
@@ -3648,6 +2907,8 @@ impl From<Calendar> for Node {
         }
         Node::column(c.key, rows)
             .gap(Space::S1)
+            // As wide as its days need, not as its parent is.
+            .across(Align::Start)
             .region(crate::view::RegionRole::Grouping, c.title)
     }
 }

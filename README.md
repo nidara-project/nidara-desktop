@@ -241,7 +241,7 @@ is never touched either way. **Settings → About** also tells you when a new re
 
 > **Status:** this page is the *existing Arch* path, and it is stable. The other path — a live
 > image that installs a complete system on a blank disk — now exists as **Nidara**, with its own
-> GTK4 installer from this repository (`ui/installer/`); it is early, and it lives in
+> installer from this repository (`apps/installer/`); it is early, and it lives in
 > [nidara-iso](https://github.com/nidara-project/nidara-iso). (An earlier note here promised a
 > Calamares installer. That was reconsidered and dropped — the reasoning is in that repo's
 > `INSTALLER.md`.)
@@ -407,7 +407,7 @@ nidara/
 ├── packaging/nidara/          # The PKGBUILD: nidara-desktop, nidara-kit, nidara-installer
 ├── scripts/                   # Repo tooling (not installed): CI checks, i18n, dev helpers
 ├── ui/
-│   ├── installer/             # The live medium's installer (TypeScript on GTK4, not shipped with the desktop)
+│   ├── installer/             # The old TypeScript installer (no longer packaged; see apps/installer)
 │   ├── lib/nidara-kit/        # The TypeScript kit the installer uses (frozen)
 │   └── shell/, settings/      # The 0.13 desktop's TypeScript sources; Settings' strings still live here
 ├── VERSION                    # Current version (semver)

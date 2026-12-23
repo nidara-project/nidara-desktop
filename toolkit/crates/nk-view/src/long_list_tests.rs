@@ -21,7 +21,7 @@ impl ListSource for Source {
         Node::text(
             format!("{}/label", key.0),
             format!("Row {i}"),
-            Default::default(),
+            crate::TypeStyle::BODY,
         )
     }
 }
@@ -186,7 +186,7 @@ fn published_keyed_option_selects_the_same_row_after_reordering() {
             Node::text(
                 format!("{}/title", key.0),
                 self.0[index],
-                Default::default(),
+                crate::TypeStyle::BODY,
             )
         }
     }
@@ -545,7 +545,11 @@ fn long_list_decorative_panes_do_not_add_automatic_reader_containers() {
             Node::pane(
                 format!("{}/pane", k.0),
                 Corner::Pill,
-                Node::text(format!("{}/label", k.0), "Decorative", Default::default()),
+                Node::text(
+                    format!("{}/label", k.0),
+                    "Decorative",
+                    crate::TypeStyle::BODY,
+                ),
             )
         }
     }
@@ -574,7 +578,7 @@ fn long_list_model_keys_with_slashes_or_percent_do_not_alias_content_namespaces(
             }
         }
         fn build(&self, _: usize, k: &Key) -> Node {
-            Node::text(format!("{}/label", k.0), "File", Default::default())
+            Node::text(format!("{}/label", k.0), "File", crate::TypeStyle::BODY)
         }
     }
     let n = LongList::new(3, 1, 32.).node("list", "Paths", "select", Some((0., 256.)), &Paths);
@@ -758,7 +762,11 @@ fn grid_tiles_keep_their_width_and_a_header_stays_over_the_rows() {
 
     let mut s = ViewState::new(0);
     let mut list = LongList::new(40, 0, 32.);
-    list.header = Some(Box::new(Node::text("title", "Name", Default::default())));
+    list.header = Some(Box::new(Node::text(
+        "title",
+        "Name",
+        crate::TypeStyle::BODY,
+    )));
     let n = list.node("list", "Files", "select", None, &source);
     s.layout(
         &n,

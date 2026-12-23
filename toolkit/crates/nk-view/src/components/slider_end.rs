@@ -48,7 +48,7 @@ impl Component for SliderRow {
         }
         parts.push(gap("value-gap", style.value_gap));
         parts.push(
-            Node::text(k("value"), shown, end.value_style)
+            Node::text(k("value"), shown, crate::TypeStyle::BODY)
                 .ink(ink)
                 .room(room),
         );

@@ -11,6 +11,7 @@ use crate::{
     notifications::Banner,
     popup::Look,
 };
+use nk::prelude::*;
 use nk::{Activated, HostView, Key, KeyInput, Node, Space, Ticked, Tokens};
 use nk_render::Canvas;
 use nk_text::TextStyle;
@@ -247,24 +248,19 @@ fn card(b: &Banner, tokens: &Tokens, text: &TextStyle, now: u64) -> Node {
             action: format!("act:{i}:{c}:{}", a.id),
         })
         .collect();
-    let mut card = nk::assemblies::NotificationCard::new(
-        format!("b{i}"),
-        title,
-        age,
-        &tokens.notification,
-        text,
-    )
-    .body(body)
-    .error(error)
-    .description(said)
-    .open(format!("open:{i}:{c}"), name)
-    .close(
-        format!("close:{i}:{c}"),
-        crate::i18n::text("shell.nc.close-notification"),
-    )
-    .actions(actions)
-    .actions_shown()
-    .announced(b.notice.critical());
+    let style = tokens.notification();
+    let mut card = nk::assemblies::NotificationCard::new(format!("b{i}"), title, age, &style, text)
+        .body(body)
+        .error(error)
+        .description(said)
+        .open(format!("open:{i}:{c}"), name)
+        .close(
+            format!("close:{i}:{c}"),
+            crate::i18n::text("shell.nc.close-notification"),
+        )
+        .actions(actions)
+        .actions_shown()
+        .announced(b.notice.critical());
     if thumbnail(b).is_some() {
         card = card.thumbnail();
     }

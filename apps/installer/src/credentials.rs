@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Match the ISO's SHA-512 crypt format in process, using the same libxcrypt
 //! interface as Settings. No shell, arguments, temporary files or logging.
+use super::i18n::tf;
 use nk::Secret;
 use std::ffi::{CStr, c_char, c_int, c_ulong, c_void};
 
@@ -71,6 +72,25 @@ fn derive(secret: &Secret, setting: &CStr) -> Option<Secret> {
         }
     });
     result
+}
+
+/// One row of a pair of secret fields: its name and the entry, with the eye inside.
+pub struct Field<'a> {
+    pub key: &'a str,
+    pub label: &'a str,
+    pub action: &'a str,
+    pub reveal: &'a str,
+    pub visible: bool,
+}
+pub fn field(f: Field) -> nk::Node {
+    let label = [("label", f.label)];
+    nk::ListRow::new(format!("{}/row", f.reveal), f.label)
+        .trailing(
+            nk::PasswordEntry::new(f.key, f.label, f.action)
+                .peek(tf("show", &label), tf("hide", &label), f.reveal)
+                .revealed(f.visible),
+        )
+        .into()
 }
 
 #[cfg(test)]

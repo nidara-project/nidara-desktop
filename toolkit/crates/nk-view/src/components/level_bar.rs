@@ -68,6 +68,11 @@ impl LevelBar {
     }
 }
 
+/// A share as a reader hears it.
+pub(super) fn percent(share: f64) -> String {
+    format!("{:.0}%", share * 100.)
+}
+
 impl Component for LevelBar {
     fn body(&self, cx: &Build<'_>) -> Node {
         Node::row(cx.key("track"), vec![]).height(cx.look.tokens.status.level_thickness)
@@ -85,10 +90,7 @@ impl Component for LevelBar {
         Some(nk_a11y::Role::LevelBar)
     }
     fn semantics(&self, _cx: &Read<'_>, n: &mut nk_a11y::Node, _: &mut Vec<SemanticChild>) {
-        let text = self
-            .text
-            .clone()
-            .unwrap_or_else(|| format!("{:.0}%", self.share() * 100.));
+        let text = self.text.clone().unwrap_or_else(|| percent(self.share()));
         n.value = Some(nk_a11y::ValueInfo {
             min: self.min,
             max: self.max,
@@ -102,26 +104,32 @@ impl Component for LevelBar {
             return;
         }
         let t = &cx.look.tokens.status;
-        let r = cx.rect;
-        let thick = t.level_thickness.min(r[3]);
-        let bar = [r[0], r[1] + (r[3] - thick) / 2., r[2], thick];
-        let radius = thick / 2.;
         let fill = match self.level() {
             Level::Normal => t.level,
             Level::Warning => t.level_warning,
             Level::Critical => t.level_critical,
         };
-        let (track, fill) = (cx.ink(t.level_track), cx.ink(fill));
-        let share = self.share();
-        let visible = cx.visible;
-        cx.canvas.clip(rect(&visible));
-        cx.canvas.rounded_rect(rect(&bar), radius, track);
-        if share > 0. {
-            // Never thinner than round: a sliver keeps its rounded ends.
-            let width = (bar[2] * share).max(thick.min(bar[2]));
-            cx.canvas
-                .rounded_rect(rect(&[bar[0], bar[1], width, thick]), radius, fill);
-        }
-        cx.canvas.pop_clip();
+        paint_gauge(cx, self.share(), fill);
     }
+}
+
+/// A gauge in a page: `share` of its track filled, at the tokens' thickness, centred in its
+/// rectangle. A level bar's and a progress bar's.
+pub(super) fn paint_gauge(cx: &mut Paint<'_>, share: f64, fill: Color) {
+    let t = &cx.look.tokens.status;
+    let r = cx.rect;
+    let thick = t.level_thickness.min(r[3]);
+    let bar = [r[0], r[1] + (r[3] - thick) / 2., r[2], thick];
+    let radius = thick / 2.;
+    let (track, fill) = (cx.ink(t.level_track), cx.ink(fill));
+    let visible = cx.visible;
+    cx.canvas.clip(rect(&visible));
+    cx.canvas.rounded_rect(rect(&bar), radius, track);
+    if share > 0. {
+        // Never thinner than round: a sliver keeps its rounded ends.
+        let width = (bar[2] * share).max(thick.min(bar[2]));
+        cx.canvas
+            .rounded_rect(rect(&[bar[0], bar[1], width, thick]), radius, fill);
+    }
+    cx.canvas.pop_clip();
 }

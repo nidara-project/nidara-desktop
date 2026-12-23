@@ -41,6 +41,10 @@ impl Room {
             Space::S3
         }
     }
+    /// The width of each of `n` equal columns, whatever the text in them would like.
+    pub fn column(self, n: usize, padding: f64, gap: f64) -> f64 {
+        ((self.0 - 2. * padding - gap * (n - 1) as f64) / n as f64).floor()
+    }
     pub fn inset(self) -> Space {
         if self.large() { Space::S6 } else { Space::S3 }
     }

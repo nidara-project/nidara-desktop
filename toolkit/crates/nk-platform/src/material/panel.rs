@@ -36,7 +36,8 @@ pub fn tone(v: &Value) -> Result<Tone> {
     })
 }
 impl PanelMaterial {
-    pub fn load(export: Value, dark: bool, reduce: bool) -> Result<Self> {
+    /// One piece of the export (`panel`, `controlCenter`…), in one mode.
+    pub fn load(export: &Value, piece: &str, dark: bool, reduce: bool) -> Result<Self> {
         let variant = export["variants"]
             .as_array()
             .ok_or("glass export: missing variants")?
@@ -50,26 +51,28 @@ impl PanelMaterial {
             rim: number(g, "rim")?,
         };
         let mut steps = Vec::new();
-        for step in variant["pieces"]["panel"]
+        for step in variant["pieces"][piece]
             .as_array()
-            .ok_or("glass export: missing pieces.panel")?
+            .ok_or_else(|| format!("glass export: missing pieces.{piece}"))?
         {
             let side = number(step, "fromSide")?;
             if side < 0. || steps.last().is_some_and(|(last, _)| side <= *last) {
                 return Err("glass export: panel steps must increase".into());
             }
+            // A kind that casts none says so with null (the Control Center's).
             let s = &step["shadow"];
+            let shadow = |key| if s.is_null() { Ok(0.) } else { number(s, key) };
             steps.push((
                 side,
                 Material {
                     glass,
                     tone: tone(&step["tone"])?,
                     shadow: Shadow {
-                        opacity_small: number(s, "opacitySmall")?,
-                        opacity_large: number(s, "opacityLarge")?,
-                        blur_small: number(s, "blurSmall")?,
-                        blur_large: number(s, "blurLarge")?,
-                        offset: number(s, "offset")?,
+                        opacity_small: shadow("opacitySmall")?,
+                        opacity_large: shadow("opacityLarge")?,
+                        blur_small: shadow("blurSmall")?,
+                        blur_large: shadow("blurLarge")?,
+                        offset: shadow("offset")?,
                     },
                     shapes: vec![],
                     groups: vec![],
@@ -112,7 +115,7 @@ mod tests {
     fn real_export_selects_all_portal_variants_and_pane_sizes() {
         for dark in [false, true] {
             for reduce in [false, true] {
-                let panel = PanelMaterial::load(exported(), dark, reduce).unwrap();
+                let panel = PanelMaterial::load(&exported(), "panel", dark, reduce).unwrap();
                 let title = panel.at(48.).unwrap();
                 let sidebar = panel.at(250.).unwrap();
                 assert_eq!(title.glass.refraction, if reduce { 0. } else { 40. });
@@ -146,14 +149,16 @@ mod tests {
             .unwrap()
             .retain(|v| v["dark"] == false);
         assert!(
-            PanelMaterial::load(data, true, false)
+            PanelMaterial::load(&data, "panel", true, false)
                 .err()
                 .unwrap()
                 .contains("combination")
         );
         let mut data = exported();
         data["variants"][0]["pieces"]["panel"][0]["tone"]["wash"] = serde_json::json!([0, 0, 0, 0]);
-        assert!(PanelMaterial::load(data, true, false).is_err());
-        assert!(PanelMaterial::load(serde_json::json!({"TONES":{}}), true, false).is_err());
+        assert!(PanelMaterial::load(&data, "panel", true, false).is_err());
+        assert!(
+            PanelMaterial::load(&serde_json::json!({"TONES":{}}), "panel", true, false).is_err()
+        );
     }
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Opt-in toplevel close tests driven by toolkit/harness/close-check.py.
-use super::window;
-use crate::assemblies::{Dialog, DialogAnswer, DialogContent};
+use crate::dialogs::{Dialog, DialogAnswer, DialogContent};
+use crate::testing::window;
 use crate::{
     Activated, ActivationRequest, CloseRequest, Entry, Node, Spacer, Value, Window, WindowContent,
     WindowModel, WindowOptions, WindowStyle,

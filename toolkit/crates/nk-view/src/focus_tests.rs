@@ -61,39 +61,8 @@ fn cases() -> Vec<(&'static str, Node, &'static str)> {
             "c/1",
         ),
         (
-            "swatch",
-            Node::swatches(
-                "c",
-                crate::view::ColorSwatches {
-                    colors: vec![("Blue".into(), nk_render::rgba(0, 136, 255, 255))],
-                    chosen: 0,
-                    disabled: false,
-                    action: "noop".into(),
-                    name: "Swatch".into(),
-                },
-            )
-            .sample_state(0, FixedState::Focus),
-            "c/0",
-        ),
-        (
             "slider",
             Node::slider("c", "Slider", "noop", Slider::new(0., 100., 1., 50.)),
-            "c",
-        ),
-        (
-            "display",
-            Node::field(
-                "c",
-                "Display",
-                "noop",
-                crate::view::EntryState {
-                    shown: "Text".into(),
-                    caret: 0,
-                    anchor: 0,
-                    secret: false,
-                },
-                style,
-            ),
             "c",
         ),
         (
@@ -385,8 +354,7 @@ fn form_editors_lend_one_small_corner_outline_and_lock_glass_keeps_its_pill() {
     let password = || crate::PasswordEntry::new("field", "Password", "edit");
     for (node, key, glass) in [
         (
-            crate::TimeField::new("field", "Time", "edit", "12:00", crate::tests::style(14.))
-                .into(),
+            crate::TimeField::new("field", "Time", "edit", "12:00").into(),
             "field",
             false,
         ),
@@ -462,14 +430,12 @@ fn focus_tokens_are_shared_and_private_painters_stay_removed() {
         include_str!("components/button.rs"),
         include_str!("components/surface.rs"),
         include_str!("components/segment.rs"),
-        include_str!("components/swatch.rs"),
         include_str!("components/disclosure.rs"),
         include_str!("components/dropdown.rs"),
         include_str!("components/long_list.rs"),
         include_str!("components/editable.rs"),
         include_str!("components/search.rs"),
         include_str!("components/slider.rs"),
-        include_str!("components/field.rs"),
         include_str!("components/check.rs"),
         include_str!("components/switch.rs"),
     ] {
@@ -630,49 +596,6 @@ fn clear_uses_the_existing_navigation_icon_pattern_and_ring_fits_inside_search()
         );
         let edge = shape.bounds[1] - field[1];
         assert!(edge >= t.entry.clear_edge && edge < t.entry.clear_edge + 1. / scale);
-    }
-}
-
-#[test]
-fn frameless_field_focus_uses_the_entry_box_and_never_crosses_text_or_caret() {
-    let t = tokens();
-    let ts = types();
-    for scale in [1., 1.25] {
-        let (_, node, key) = cases()
-            .into_iter()
-            .find(|(name, _, _)| *name == "display")
-            .unwrap();
-        let mut s = scene(node, scale);
-        let before = s.rect(&key.into()).unwrap();
-        s.request(&key.into(), false);
-        assert_eq!(s.rect(&key.into()), Some(before));
-        let i = s.index(&key.into()).unwrap();
-        let cx = Read {
-            look: t.with_types(&ts),
-            ..s.context(i)
-        };
-        let part = s.placed[i].part().unwrap().component();
-        let outline = part.focus_outline(&cx).unwrap();
-        let (text, _) = cx.text("text").unwrap();
-        assert!(outline.bounds[2] >= text.rect[2] + 2. * (t.entry.padding_x + t.entry.border));
-        assert!(outline.bounds[3] >= t.entry.min_height);
-        let caret = part.caret(&cx).unwrap();
-        let pixels = pixels(&s, scale);
-        for area in [text.rect, caret] {
-            for y in
-                (area[1] * scale).floor() as usize..((area[1] + area[3]) * scale).ceil() as usize
-            {
-                for x in (area[0] * scale).floor() as usize
-                    ..((area[0] + area[2]) * scale).ceil() as usize
-                {
-                    assert_eq!(
-                        pixels[(y * (240. * scale) as usize + x) * 4 + 3],
-                        0,
-                        "ring intersects text/caret at scale {scale}"
-                    );
-                }
-            }
-        }
     }
 }
 

@@ -4,16 +4,27 @@
 use crate::state::KeyInput;
 use crate::tokens::{
     InkStyle, Motion, Radii, Spacing, Tokens, Washes, button_from, check_from, disclosure_from,
-    dropdown_from, entry_from, list_from, scrollbar_from, segmented_from, slider_from, swatch_from,
-    switch_from,
+    dropdown_from, entry_from, list_from, scrollbar_from, segmented_from, slider_from, switch_from,
 };
 use nk_platform::{exports::Exports, portal::Appearance};
+use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, sync::Arc};
 
 impl Tokens {
     /// The kit's tokens in `appearance`, from the exported settings data. The shell passes
     /// its always-dark skin; an application passes the portal's appearance as it is.
     pub fn load(e: &Exports, appearance: &Appearance) -> Result<Self, String> {
+        let mut own = Self::load_one(e, appearance)?;
+        if !appearance.dark {
+            let dark = Appearance {
+                dark: true,
+                ..appearance.clone()
+            };
+            own.dark = Some(std::sync::Arc::new(Self::load_one(e, &dark)?));
+        }
+        Ok(own)
+    }
+    fn load_one(e: &Exports, appearance: &Appearance) -> Result<Self, String> {
         let set = e.tokens(appearance)?;
         let colors = serde_json::json!({ "tokens": set.colors });
         let radii = Radii::from_static(&e.statics)?;
@@ -29,7 +40,6 @@ impl Tokens {
                 &Spacing::from_static(&e.statics)?,
             )?,
             segmented: segmented_from(&set.components["choices"]["segmented"], &colors, &radii)?,
-            swatch: swatch_from(&set.components["choices"]["swatch"], &colors)?,
             card: crate::tokens::card_from(&set.components["choices"]["card"], &colors)?,
             entry: entry_from(
                 &set.components["search"],
@@ -44,7 +54,6 @@ impl Tokens {
             scrollbar: scrollbar_from(&set.components["scrollbar"], &colors)?,
             slider: slider_from(&set.components["range"])?,
             switch: switch_from(&set.components["switch"], &colors)?,
-            badge: crate::tokens::badge_from(&set.components["badge"], &colors)?,
             shortcut: crate::tokens::shortcut_from(&set.components["shortcut"], &colors)?,
             frame: crate::tokens::frame_from(&set.components["frame"], &colors)?,
             status: crate::tokens::status_from(&set.components["status"], &colors)?,
@@ -54,23 +63,21 @@ impl Tokens {
             tabs: crate::tokens::tabs_from(&set.components["tabs"])?,
             tooltip: crate::tokens::tooltip_from(&set.components["tooltip"])?,
             popover: crate::tokens::popover_from(&set.components["popover"])?,
-            chooser: crate::tokens::chooser_from(&set.components["chooser"], &colors)?,
-            cropper: crate::tokens::cropper_from(&set.components["cropper"])?,
             color: crate::tokens::color_from(&set.components["color"])?,
             button: button_from(&set.components["button"], &colors)?,
-            tile: crate::tokens::tile_from(&set.components["tile"])?,
-            notification: crate::tokens::notification_from(&set.components["notification"])?,
-            icon_grid: crate::tokens::icon_grid_from(&set.components["iconGrid"])?,
             picture: crate::tokens::picture_from(
                 &set.components["picture"],
                 &colors,
                 &Radii::from_static(&e.statics)?,
             )?,
 
+            dark: None,
+            sheet: crate::Sheet::new(set.components.clone(), colors),
             row_height: e.statics["ts"]["ROW_HEIGHT"]["single"]
                 .as_f64()
                 .filter(|v| v.is_finite() && *v > 0.)
                 .ok_or("static.json: no ROW_HEIGHT.single")?,
+            double_click: crate::tokens::double_click_from(&set.components["header"])?,
         })
     }
 }
@@ -145,7 +152,7 @@ impl Glyphs {
         inner.own.insert(name.to_owned(), Arc::new(icon));
         Ok(())
     }
-    /// Rasters an `nk::Image::picture` or an `nk::Avatar` names, by identifier: what a
+    /// Rasters an `nk::Image::picture` or a component names, by identifier: what a
     /// surface that is not an `Window` supplies itself (the lock screen's avatars).
     pub fn set_pictures(&mut self, pictures: HashMap<String, Arc<nk_render::Raster>>) {
         self.inner.borrow_mut().pictures = pictures;
@@ -222,7 +229,7 @@ impl Glyphs {
 }
 
 /// A step of the type scale (`$fse-*`): sizes relative to the user's interface font.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Type {
     Mini,
     Caption,
@@ -259,7 +266,7 @@ impl Type {
 }
 
 /// A weight of the scale (`$fw-*`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Weight {
     Regular,
     Medium,
@@ -283,13 +290,43 @@ impl Weight {
     }
 }
 
+/// How a text is written: a step and weight of the type scale, which every piece has of its
+/// own (VIEW.md, "Every piece brings its type"), or a style given whole. It is found in the
+/// window's scale when the text is laid out, so a view names it without having the scale.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum TypeStyle {
+    Scale(Type, Weight),
+    Given(Box<nk_text::TextStyle>),
+}
+impl TypeStyle {
+    pub const BODY: Self = Self::Scale(Type::Body, Weight::Regular);
+    pub const SMALL: Self = Self::Scale(Type::Small, Weight::Regular);
+    pub const CAPTION: Self = Self::Scale(Type::Caption, Weight::Regular);
+    pub fn of<'a>(&'a self, types: &'a TypeScale) -> &'a nk_text::TextStyle {
+        match self {
+            Self::Scale(t, w) => types.step(*t, *w),
+            Self::Given(style) => style,
+        }
+    }
+}
+impl From<nk_text::TextStyle> for TypeStyle {
+    fn from(style: nk_text::TextStyle) -> Self {
+        Self::Given(Box::new(style))
+    }
+}
+impl From<(Type, Weight)> for TypeStyle {
+    fn from((t, w): (Type, Weight)) -> Self {
+        Self::Scale(t, w)
+    }
+}
+
 /// The type scale on the user's interface font: `style(Type::Small, Weight::Medium)` is
 /// that font at `$fse-small` and `$fw-medium`. A text's size is never a number in a view.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TypeScale {
     base: nk_text::TextStyle,
-    sizes: [f32; 8],
-    weights: [f32; 4],
+    /// Every step at every weight.
+    steps: Vec<nk_text::TextStyle>,
     /// `$fs-display` (px) and `$fw-display`: the hero clock's register, outside the ramp.
     display: (f32, f32),
 }
@@ -324,22 +361,22 @@ impl TypeScale {
             sizes[i] = read(t.token(), "em")?;
         }
         let mut weights = [0.; 4];
-        for (i, w) in [
-            Weight::Regular,
-            Weight::Medium,
-            Weight::Semibold,
-            Weight::Bold,
-        ]
-        .iter()
-        .enumerate()
-        {
+        for (i, w) in Weight::ALL.iter().enumerate() {
             weights[i] = read(w.token(), "")?;
         }
         let display = (read("fs-display", "px")?, read("fw-display", "")?);
+        let steps = sizes
+            .iter()
+            .flat_map(|size| weights.iter().map(move |weight| (size, weight)))
+            .map(|(size, weight)| nk_text::TextStyle {
+                size: base.size * size,
+                weight: *weight,
+                ..base.clone()
+            })
+            .collect();
         Ok(Self {
             base,
-            sizes,
-            weights,
+            steps,
             display,
         })
     }
@@ -355,20 +392,9 @@ impl TypeScale {
         }
     }
     pub fn style(&self, t: Type, w: Weight) -> nk_text::TextStyle {
-        let i = Type::ALL.iter().position(|x| *x == t).unwrap_or(3);
-        let j = [
-            Weight::Regular,
-            Weight::Medium,
-            Weight::Semibold,
-            Weight::Bold,
-        ]
-        .iter()
-        .position(|x| *x == w)
-        .unwrap_or(0);
-        nk_text::TextStyle {
-            size: self.base.size * self.sizes[i],
-            weight: self.weights[j],
-            ..self.base.clone()
-        }
+        self.step(t, w).clone()
+    }
+    fn step(&self, t: Type, w: Weight) -> &nk_text::TextStyle {
+        &self.steps[t as usize * Weight::ALL.len() + w as usize]
     }
 }

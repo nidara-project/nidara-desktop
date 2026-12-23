@@ -2,13 +2,14 @@
 //! The popovers page (#1275): a button that opens a popup of controls the user acts on,
 //! pointing at it. A player's volume (a slider and a switch that stay open while used) and a
 //! playlist popover (buttons, one closing it with the choice). Fictional content.
-use nk::{Ink, Node, Space, Type, TypeScale, Value, Weight, Widget};
+use nk::{FixedState, Ink, Node, Space, Type, TypeScale, Value, Weight, Widget};
 
 /// The app's side: the volume, whether it is muted, and the playlist the song went to.
 pub struct Popovers {
     volume: f64,
     muted: bool,
     added: Option<&'static str>,
+    date: nk::calendar::Date,
 }
 impl Default for Popovers {
     fn default() -> Self {
@@ -16,6 +17,7 @@ impl Default for Popovers {
             volume: 60.,
             muted: false,
             added: None,
+            date: nk::calendar::Date::constant(2024, 2, 29),
         }
     }
 }
@@ -42,6 +44,12 @@ impl Popovers {
                 self.muted = !self.muted;
                 Some(false)
             }
+            "pop-date" => {
+                if let Some(Value::Text(date)) = value {
+                    self.date = date.parse().unwrap_or(self.date);
+                }
+                Some(false)
+            }
             _ => {
                 let list = action.strip_prefix("pop-add:")?;
                 self.added = PLAYLISTS.iter().find(|p| p.0 == list).map(|p| p.1);
@@ -50,6 +58,33 @@ impl Popovers {
             }
         }
     }
+}
+
+/// The button in each state, showing its glyph or, with `label`, a value.
+fn states(key: &str, label: Option<&str>) -> nk::Row {
+    let one = |id: &str| {
+        let b = nk::PopoverButton::new(
+            format!("{key}/{id}"),
+            id,
+            "nd-audio-volume-high",
+            nk::Button::new(format!("{key}/{id}/b"), "A control", "noop"),
+        );
+        match label {
+            Some(text) => b.label(text),
+            None => b,
+        }
+    };
+    nk::Row::new(
+        key,
+        vec![
+            one("Rest").into(),
+            one("Hover").shown(FixedState::Hover).into(),
+            one("Held").shown(FixedState::Press).into(),
+            one("Focus").shown(FixedState::Focus).into(),
+            one("Disabled").enabled(false).into(),
+        ],
+    )
+    .gap(Space::S3)
 }
 
 pub fn page(m: &Popovers, t: &TypeScale) -> Vec<Node> {
@@ -71,7 +106,7 @@ pub fn page(m: &Popovers, t: &TypeScale) -> Vec<Node> {
             )
             .enabled(!m.muted)
             .into(),
-            nk::ListRow::new("pop/volume/mute", "Mute", body.clone())
+            nk::ListRow::new("pop/volume/mute", "Mute")
                 .trailing(nk::Switch::new(
                     "pop/volume/mute/switch",
                     "Mute",
@@ -87,13 +122,7 @@ pub fn page(m: &Popovers, t: &TypeScale) -> Vec<Node> {
         PLAYLISTS
             .iter()
             .map(|&(key, name)| {
-                nk::Button::new(
-                    format!("pop/add/{key}"),
-                    name,
-                    format!("pop-add:{key}"),
-                    body.clone(),
-                )
-                .into()
+                nk::Button::new(format!("pop/add/{key}"), name, format!("pop-add:{key}")).into()
             })
             .collect(),
     )
@@ -114,6 +143,21 @@ pub fn page(m: &Popovers, t: &TypeScale) -> Vec<Node> {
             nk::Column::new(
                 "pop/controls-col",
                 vec![
+                    nk::Row::new(
+                        "pop/date-row",
+                        vec![
+                            nk::PopoverButton::new(
+                                "pop/date",
+                                "Date",
+                                "nd-pan-down",
+                                nk::Calendar::new("pop/calendar", "pop-date", m.date),
+                            )
+                            .label(m.date.to_string())
+                            .width(200.)
+                            .into(),
+                        ],
+                    )
+                    .into(),
                     nk::Row::new(
                         "pop/player",
                         vec![
@@ -153,6 +197,21 @@ pub fn page(m: &Popovers, t: &TypeScale) -> Vec<Node> {
             .gap(Space::S3)
             .into(),
         ),
+        crate::pages::section(
+            "pop-states",
+            "Its button, with a glyph or with the value it edits: rest, hover, held or open, focus, disabled",
+            t,
+            nk::Column::new(
+                "pop/states",
+                vec![
+                    states("pop/s/glyph", None).into(),
+                    states("pop/s/label", Some("Today")).into(),
+                ],
+            )
+            .gap(Space::S3)
+            .into(),
+        ),
+        crate::pages::on_glass("pop", t, |k| vec![states(&k("glyph"), None).into()]),
         crate::pages::section(
             "pop-kinds",
             "Tooltip, popover, menu",

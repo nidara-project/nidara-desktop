@@ -1,6 +1,9 @@
 <!-- SPDX-License-Identifier: LGPL-3.0-or-later -->
 # nk-view
 
+The toolkit under `nk::`. Nidara's own pieces and assemblies are `nk-library`, over it (`toolkit/VIEW.md`,
+"The toolkit and the library").
+
 The shared view vocabulary for apps and shell surfaces, as `toolkit/VIEW.md` contracts it (#1048). It holds pieces 1
 to 6 and 8 of the 2026-11-10 shell inventory: the layout box, the shared interaction state, the
 pane, motion (reveals and slides), scrolling, the overlay and swipe to dismiss. Window hosts the gallery and application views; the notification centre and Control Center

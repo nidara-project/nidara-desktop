@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! NetworkManager's cached connectivity is local. Only a button press starts GeoIP.
 use super::{
-    atlas::Place,
     model::{Model, Step},
-    region::find,
+    region::{Place, find},
 };
 use std::{
     process::Command,
@@ -19,12 +18,17 @@ pub enum Detection {
     Failed,
     Suggest(Place),
 }
+/// The preview can be looked at as if the computer had no network.
+pub fn offline() -> bool {
+    std::env::var_os("NIDARA_INSTALLER_OFFLINE").is_some()
+}
 fn online() -> bool {
-    Command::new("/usr/bin/nmcli")
-        .env("LC_ALL", "C")
-        .args(["--wait", "2", "-t", "networking", "connectivity"])
-        .output()
-        .is_ok_and(|o| o.status.success() && o.stdout.trim_ascii() == b"full")
+    !offline()
+        && Command::new("/usr/bin/nmcli")
+            .env("LC_ALL", "C")
+            .args(["--wait", "2", "-t", "networking", "connectivity"])
+            .output()
+            .is_ok_and(|o| o.status.success() && o.stdout.trim_ascii() == b"full")
 }
 fn parse(bytes: &[u8]) -> Option<Place> {
     let json: serde_json::Value = serde_json::from_slice(bytes).ok()?;
@@ -57,14 +61,14 @@ fn detect() -> Option<Place> {
         None
     }
 }
-fn background<T: Send + 'static>(work: fn() -> T) -> Receiver<T> {
+pub fn background<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Receiver<T> {
     let (tx, rx) = mpsc::channel();
     let _ = std::thread::Builder::new().spawn(move || {
         let _ = tx.send(work());
     });
     rx
 }
-fn poll<T: Default>(slot: &mut Option<Receiver<T>>) -> Option<T> {
+pub fn poll<T: Default>(slot: &mut Option<Receiver<T>>) -> Option<T> {
     let value = match slot.as_ref()?.try_recv() {
         Err(TryRecvError::Empty) => return None,
         Err(TryRecvError::Disconnected) => T::default(),

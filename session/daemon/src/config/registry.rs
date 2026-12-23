@@ -859,6 +859,12 @@ fn writable(key: &Key) -> bool {
 pub fn settings_only(key: &Key) -> bool {
     !key.writable && key.set.is_some()
 }
+/// What the shell's own controls change: the dock's menu, and the Control Center's dark mode
+/// and Night Light. The person presses these on the desktop, so they do not wait for the
+/// agents' gates (`Operation::ConfigureShell`).
+pub fn shell_key(key: &str) -> bool {
+    key.starts_with("dock.") || key.starts_with("nightlight.") || key == "appearance.darkMode"
+}
 /// A grant is consumed by one write. Revoking needs no authentication.
 pub(super) enum Door {
     Ordinary,
@@ -1910,6 +1916,33 @@ mod tests {
             "/home/me/own.png"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Every key the shell's own controls write (`apps/shell/src/{cc,ccdetail,menu,hub}.rs`),
+    /// and none of what only Settings or an allowed agent may change.
+    #[test]
+    fn the_shell_writes_what_its_controls_change_and_nothing_else() {
+        for key in [
+            "appearance.darkMode",
+            "nightlight.enabled",
+            "nightlight.temperature",
+            "nightlight.scheduleEnabled",
+            "nightlight.scheduleFrom",
+            "nightlight.scheduleTo",
+            "dock.position",
+            "dock.autoHide",
+            "dock.iconSize",
+        ] {
+            assert!(find(key).is_some_and(writable), "{key} is a setting");
+            assert!(shell_key(key), "{key}");
+        }
+        for k in keys() {
+            let own = k.name == "appearance.darkMode"
+                || k.name.starts_with("dock.")
+                || k.name.starts_with("nightlight.");
+            assert_eq!(shell_key(k.name), own, "{}", k.name);
+            assert!(!(shell_key(k.name) && settings_only(k)), "{}", k.name);
+        }
     }
 
     #[test]

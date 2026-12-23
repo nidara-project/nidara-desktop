@@ -28,13 +28,51 @@ impl Component for Day {
         Some(Press)
     }
     fn body(&self, cx: &Build<'_>) -> Node {
-        self.button.body(cx)
+        // Two figures always fit: a cell keeps no more room round them than its border.
+        let b = &cx.look.tokens.button;
+        Node::text(
+            cx.key("label"),
+            self.button.label.clone(),
+            self.button.style.clone().unwrap_or(b.font.into()),
+        )
+        .across(crate::Align::Center)
+        .down(crate::Align::Center)
+        .margin_px(b.padding_y + b.border, b.border)
     }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
-        self.button.frame(look)
+        let side = look.tokens.button.min_height();
+        FrameSpec {
+            least: (side, side),
+        }
+    }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        if self.button.selected {
+            return self.button.glass(cx);
+        }
+        let i = cx.interaction;
+        if !cx.over_glass() || !i.enabled || !(i.hover || i.pressed) {
+            return Glass::default();
+        }
+        let b = &cx.look.tokens.button;
+        super::menu_row::filled(1, if i.pressed { b.pressed } else { b.hover })
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
-        self.button.paint(cx, phase)
+        // A month is read as a table of numbers: only the chosen day is filled, and another
+        // one while the pointer is on it.
+        if self.button.selected {
+            return self.button.paint(cx, phase);
+        }
+        let i = cx.interaction;
+        if phase == PaintPhase::Under
+            && !cx.read.over_glass()
+            && i.enabled
+            && (i.hover || i.pressed)
+        {
+            let b = &cx.look.tokens.button;
+            let radius = cx.corner.of(cx.rect[2], cx.rect[3], &cx.look.tokens.radii);
+            let fill = cx.ink(if i.pressed { b.pressed } else { b.hover });
+            cx.canvas.rounded_rect(rect(&cx.rect), radius, fill);
+        }
     }
     fn ink(
         &self,

@@ -1,22 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Only the two live fields hold plaintext. On departure keep the verifier alone.
 use super::credentials;
+use super::i18n::t;
 use super::room::Room;
 use nidara_installer::{Credentials, InstallPlan, PlanError};
-use nk::{Ink, Node, Padding, Secret, Space, Type, Value, Weight, WindowStyle, prelude::*};
+use nk::{Ink, Node, Secret, Type, Value, Weight, WindowStyle, prelude::*};
 
-use unicode_segmentation::UnicodeSegmentation;
-
-const ENTER_PASSWORD: &str = "Escribe una contraseña";
-const CONFIRM_PASSWORD: &str = "Repite la contraseña";
-const COLORS: [[u8; 3]; 6] = [
-    [54, 90, 175],
-    [122, 68, 177],
-    [166, 55, 107],
-    [173, 79, 38],
-    [23, 115, 91],
-    [39, 105, 143],
-];
+const ENTER_PASSWORD: &str = "account.need-password";
+const CONFIRM_PASSWORD: &str = "account.need-confirm";
 #[derive(Default)]
 pub struct Profile {
     pub name: String,
@@ -24,7 +15,6 @@ pub struct Profile {
     pub hostname: String,
     manual_user: bool,
     manual_host: bool,
-    color: usize,
     pub expanded: bool,
     pub visible: [bool; 2],
     fields: [Secret; 2],
@@ -36,6 +26,7 @@ pub struct Profile {
 pub fn summary(name: &str, login: &str) -> String {
     match name.trim() {
         "" => login.to_owned(),
+        name if name == login => login.to_owned(),
         name => format!("{name} · {login}"),
     }
 }
@@ -46,18 +37,6 @@ impl Profile {
         p.rename("Laura García".into());
         p.hash = credentials::hash(&Secret::from("ejemplo de prueba".to_owned()));
         p
-    }
-    fn initials(&self) -> String {
-        let mut words = self.name.split_whitespace();
-        let first = words
-            .next()
-            .or_else(|| self.username.split_whitespace().next());
-        first
-            .into_iter()
-            .chain(words.next_back())
-            .filter_map(|s| s.graphemes(true).next())
-            .map(str::to_uppercase)
-            .collect()
     }
     fn rename(&mut self, name: String) {
         self.name = name;
@@ -112,17 +91,17 @@ impl Profile {
         }
         let password = self.fields[0].as_str();
         if self.failed {
-            Some("No se pudo preparar la contraseña. Vuelve a escribirla.")
+            Some("account.failed")
         } else if password.is_empty() {
             Some(ENTER_PASSWORD)
         } else if password.len() > credentials::MAX_BYTES {
-            Some("La contraseña supera el límite de 511 bytes.")
+            Some("account.too-long")
         } else if password.contains(['\0', '\n', '\r']) {
-            Some("La contraseña contiene caracteres no admitidos.")
+            Some("account.bad-password")
         } else if self.fields[1].as_str().is_empty() {
             Some(CONFIRM_PASSWORD)
         } else if self.fields[0] != self.fields[1] {
-            Some("Las contraseñas no coinciden")
+            Some("account.differ")
         } else {
             None
         }
@@ -151,7 +130,11 @@ impl Profile {
         self.clear_fields();
         true
     }
-    pub fn credentials<'a>(&'a self, plan: &'a InstallPlan) -> Result<Credentials<'a>, PlanError> {
+    pub fn credentials<'a>(
+        &'a self,
+        plan: &'a InstallPlan,
+        passphrase: Option<&'a str>,
+    ) -> Result<Credentials<'a>, PlanError> {
         if self.username != plan.username {
             return Err(PlanError::InvalidAccount);
         }
@@ -160,6 +143,7 @@ impl Profile {
                 .as_ref()
                 .ok_or(PlanError::InvalidCredential)?
                 .as_str(),
+            passphrase,
         )
     }
     fn field_key(&self, i: usize) -> String {
@@ -178,7 +162,6 @@ impl Profile {
                 self.manual_host = !s.is_empty();
                 self.hostname = s;
             }
-            ("avatar", _) => self.color = (self.color + 1) % COLORS.len(),
             ("options", _) => self.expanded = !self.expanded,
             ("change-password", _) if self.hash.is_some() => {
                 self.hash = None;
@@ -189,17 +172,12 @@ impl Profile {
             {
                 let i = usize::from(key == "password-confirm");
                 self.failed = false;
-                if secret.as_str().is_empty() {
-                    self.visible[i] = false;
-                }
                 self.fields[i] = secret;
             }
             ("reveal" | "repeat", _) if self.hash.is_none() => {
                 let i = usize::from(key == "repeat");
-                if !self.fields[i].as_str().is_empty() {
-                    self.visible[i] = !self.visible[i];
-                    self.focus = Some(self.field_key(i));
-                }
+                self.visible[i] = !self.visible[i];
+                self.focus = Some(self.field_key(i));
             }
             _ => return false,
         }
@@ -211,135 +189,21 @@ impl Profile {
     }
 }
 
-fn avatar(look: &WindowStyle, p: &Profile, d: f64) -> Node {
-    let dark = look.dark;
-    let base = COLORS[p.color];
-    let face = nk::DrawingArea::painted("portrait", "", (d, d), move |canvas, f| {
-        let (x, y) = f.origin;
-        canvas.clip_rounded_rect(
-            nk_text::Rect {
-                x: x as _,
-                y: y as _,
-                width: d as _,
-                height: d as _,
-            },
-            d / 2.,
-        );
-        for i in 0..d as i32 {
-            let t = i as f64 / d;
-            let [r, g, b] = base
-                .map(|v| {
-                    let v = v as f64;
-                    if dark {
-                        v * (1. - 0.2 * t) + 32. * (1. - t)
-                    } else {
-                        255. - (255. - v) * (0.22 + 0.22 * t)
-                    }
-                })
-                .map(|v| v as u8);
-            canvas.rect(
-                nk_text::Rect {
-                    x: x as _,
-                    y: (y + i as f64) as _,
-                    width: d as _,
-                    height: 1.,
-                },
-                nk_render::rgba(r, g, b, 255),
-            );
-        }
-        canvas.pop_clip();
-        let center = (x + d * 0.88, y + d * 0.88);
-        canvas.dot(
-            center,
-            24.,
-            if dark {
-                nk_render::rgba(23, 23, 23, 255)
-            } else {
-                nk_render::Color::WHITE
-            },
-        );
-        for (i, [r, g, b]) in COLORS.iter().copied().enumerate() {
-            let angle = i as f64 * std::f64::consts::TAU / 6.;
-            canvas.dot(
-                (center.0 + 4. * angle.cos(), center.1 + 4. * angle.sin()),
-                7.,
-                nk_render::rgba(
-                    r.saturating_add(65),
-                    g.saturating_add(65),
-                    b.saturating_add(65),
-                    255,
-                ),
-            );
-        }
-    });
-    let initials = p.initials();
-    let style = look.types.style(Type::Title1, Weight::Bold);
-    let mark: Node = if initials.is_empty() {
-        nk::Image::new("person", "nd-avatar-default", d * 0.45).into()
-    } else {
-        nk::Label::new("initials", initials, style).into()
-    };
-    let portrait = nk::Overlay::new("face", face).layer(
-        nk::Align::Center,
-        nk::Align::Center,
-        Padding::default(),
-        mark,
-    );
-    nk::Button::with_child("avatar", "Cambiar color del avatar", "avatar", portrait)
-        .wash(nk::Wash::None)
-        .width(d)
-        .height(d)
-        .corner(nk::Corner::Pill)
-        .tooltip("Cambiar color del avatar")
-        .into()
+/// The person as the desktop will show them until they choose a picture.
+fn avatar(p: &Profile, size: f64) -> Node {
+    let name = [&p.name, &p.username]
+        .into_iter()
+        .find(|n| !n.trim().is_empty());
+    nk::Avatar::new("avatar", name.map_or("", |n| n.as_str()), size).into()
 }
-fn password(look: &WindowStyle, p: &Profile, i: usize, width: f64) -> Node {
-    let key = ["reveal", "repeat"][i];
-    let label = ["Contraseña", "Confirmación"][i];
-    let action = ["password", "password-confirm"][i];
-    let visible = p.visible[i];
-    let hint = format!(
-        "{} {}",
-        if visible { "Ocultar" } else { "Mostrar" },
-        label.to_lowercase()
-    );
-    let eye = nk::Button::with_child(
-        key,
-        &hint,
-        key,
-        nk::Image::new(
-            format!("{key}/icon"),
-            if visible {
-                "nd-view-conceal"
-            } else {
-                "nd-view-reveal"
-            },
-            16.,
-        ),
-    )
-    .width(34.)
-    .height(34.)
-    .enabled(!p.fields[i].as_str().is_empty())
-    .tooltip(hint);
-    let controls = nk::Row::new(
-        format!("{key}/controls"),
-        vec![
-            nk::PasswordEntry::new(p.field_key(i), label, action)
-                .revealed(visible)
-                .width(width - 196.)
-                .into(),
-            eye.into(),
-        ],
-    )
-    .align(nk::Align::Center)
-    .gap(Space::S1);
-    nk::ListRow::new(
-        format!("{key}/row"),
-        label,
-        look.types.style(Type::Body, Weight::Regular),
-    )
-    .trailing(controls)
-    .into()
+fn password(p: &Profile, i: usize) -> Node {
+    credentials::field(credentials::Field {
+        key: &p.field_key(i),
+        label: [t("account.password"), t("account.confirm")][i],
+        action: ["password", "password-confirm"][i],
+        reveal: ["reveal", "repeat"][i],
+        visible: p.visible[i],
+    })
 }
 pub fn view(
     look: &WindowStyle,
@@ -357,20 +221,20 @@ pub fn view(
     let mut nodes = vec![
         nk::Label::new(
             "heading",
-            "Crea tu cuenta",
+            t("account.title"),
             look.types.style(Type::Title3, Weight::Semibold),
         )
         .into(),
-        avatar(look, p, if compact { 92. } else { room.scale(112., 144.) }),
-        nk::Entry::new("name", "Nombre completo", "name", &p.name)
-            .placeholder("Nombre completo")
+        avatar(p, if compact { 92. } else { room.scale(112., 144.) }),
+        nk::Entry::new("name", t("account.name"), "name", &p.name)
+            .placeholder(t("account.name"))
             .bare()
             .centered(title)
             .width(width)
             .height(40.)
             .into(),
-        nk::Entry::new("username", "Nombre de usuario", "username", &p.username)
-            .placeholder("Nombre de usuario")
+        nk::Entry::new("username", t("account.login"), "username", &p.username)
+            .placeholder(t("account.login"))
             .bare()
             .centered(body.clone())
             .width(width)
@@ -381,14 +245,11 @@ pub fn view(
         nodes.push(
             nk::Group::new(
                 "saved-password",
-                nk::ListRow::new("saved", "Contraseña configurada", body.clone()).trailing(
-                    nk::Button::new(
-                        "change-password",
-                        "Cambiar",
-                        "change-password",
-                        body.clone(),
-                    ),
-                ),
+                nk::ListRow::new("saved", t("account.saved")).trailing(nk::Button::new(
+                    "change-password",
+                    t("account.change"),
+                    "change-password",
+                )),
             )
             .width(width)
             .into(),
@@ -397,10 +258,7 @@ pub fn view(
         nodes.push(
             nk::Group::new(
                 "passwords",
-                nk::Column::new(
-                    "password-fields",
-                    vec![password(look, p, 0, width), password(look, p, 1, width)],
-                ),
+                nk::Column::new("password-fields", vec![password(p, 0), password(p, 1)]),
             )
             .width(width)
             .into(),
@@ -411,79 +269,41 @@ pub fn view(
         && !p.manual_user
         && p.fields[0].as_str().is_empty();
     let (hint, ink) = match p.problem() {
-        _ if untouched => (
-            "Elige un usuario y una contraseña para iniciar sesión.",
-            Ink::Secondary,
-        ),
+        _ if untouched => ("account.intro", Ink::Secondary),
         Some(msg @ (ENTER_PASSWORD | CONFIRM_PASSWORD)) => (msg, Ink::Secondary),
         Some(msg) => (msg, Ink::Danger),
-        None if p.hash.is_some() => (
-            "La contraseña se conserva al editar otros ajustes.",
-            Ink::Secondary,
-        ),
-        None if p.fields[0].as_str().chars().count() < 8 => (
-            "Coinciden · Se recomiendan al menos 8 caracteres.",
-            Ink::Warning,
-        ),
-        None => ("Las contraseñas coinciden", Ink::Success),
+        None if p.hash.is_some() => ("account.kept", Ink::Secondary),
+        None if p.fields[0].as_str().chars().count() < 8 => ("account.weak", Ink::Warning),
+        None => ("account.match", Ink::Success),
     };
-    nodes.push(
-        nk::Label::new("feedback", hint, small.clone())
+    nodes.push(match ink {
+        Ink::Danger => nk::InlineFeedback::error("feedback", t(hint)).into(),
+        Ink::Warning => nk::InlineFeedback::warning("feedback", t(hint)).into(),
+        _ => nk::Label::new("feedback", t(hint), small.clone())
             .ink(ink)
             .wrap()
             .into(),
-    );
+    });
     if encrypted {
         nodes.push(
-            nk::Label::new(
-                "encryption-note",
-                "La contraseña de la cuenta y la clave de cifrado del disco son independientes.",
-                small,
-            )
-            .ink(Ink::Secondary)
-            .wrap()
-            .into(),
-        );
-    }
-    nodes.push(
-        nk::Button::with_child(
-            "options",
-            "Opciones adicionales",
-            "options",
-            nk::Row::new(
-                "disclosure",
-                vec![
-                    nk::Image::new(
-                        "arrow",
-                        if p.expanded {
-                            "nd-pan-down"
-                        } else {
-                            "nd-pan-end"
-                        },
-                        14.,
-                    )
-                    .into(),
-                    nk::Label::new("more", "Opciones adicionales", body.clone())
-                        .ink(Ink::Secondary)
-                        .into(),
-                ],
-            )
-            .gap(Space::S1)
-            .align(nk::Align::Center),
-        )
-        .height(34.)
-        .into(),
-    );
-    if p.expanded {
-        nodes.push(
-            nk::ListRow::new("host-row", "Nombre del equipo", body.clone())
-                .trailing(
-                    nk::Entry::new("hostname", "Nombre del equipo", "hostname", &p.hostname)
-                        .width(width - 196.),
-                )
+            nk::Label::new("encryption-note", t("account.crypt-note"), small)
+                .ink(Ink::Secondary)
+                .wrap()
                 .into(),
         );
     }
+    let host = nk::ListRow::new("host-row", t("account.host")).trailing(nk::Entry::new(
+        "hostname",
+        t("account.host"),
+        "hostname",
+        &p.hostname,
+    ));
+    nodes.push(
+        Node::from(
+            nk::Expander::new("options", t("account.more"), "options", p.expanded).child(host),
+        )
+        .width(width),
+    );
     nodes
 }
 
@@ -493,15 +313,12 @@ mod tests {
     #[test]
     fn profile_tracks_edits_until_overridden() {
         let mut p = Profile::sample();
-        assert_eq!(p.initials(), "LG");
         p.rename("  Ángela de León ".into());
-        assert_eq!(p.initials(), "ÁL");
         assert_eq!(p.hostname, "angela-nidara");
         p.act("username", Some(Value::Text("_ana_s".into())));
         assert_eq!(p.hostname, "ana-s-nidara");
         p.act("hostname", Some(Value::Text("casa".into())));
         p.rename("A\u{301}ngel".into());
-        assert_eq!(p.initials(), "A\u{301}");
         assert_eq!(p.username, "_ana_s");
         assert_eq!(p.hostname, "casa");
         for key in ["hostname", "username"] {
@@ -510,13 +327,8 @@ mod tests {
         p.rename("María".into());
         assert_eq!(p.hostname, "maria-nidara");
         p.rename(String::new());
-        assert_eq!(p.initials(), "");
         p.act("username", Some(Value::Text("ana".into())));
         assert_eq!(summary(&p.name, &p.username), "ana");
-        for _ in COLORS {
-            p.act("avatar", None);
-        }
-        assert_eq!(p.color, 0);
     }
     #[test]
     fn leaving_clears_the_two_secrets_and_rotates_the_widget_keys() {

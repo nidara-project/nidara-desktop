@@ -2511,12 +2511,7 @@ impl Dock {
             };
             strip = strip.layer_in(
                 at(track),
-                nk::ProgressBar {
-                    value: p,
-                    thickness: bar,
-                    ink,
-                }
-                .node(format!("{key}/progress")),
+                nk::ProgressBar::new(format!("{key}/progress"), p).over_picture(ink),
             );
         }
         // The kit's `INK.solid` (0.9), as the TS dock's running dot.
@@ -2679,7 +2674,7 @@ impl Dock {
                 [bx, by, width, pill],
                 nk::CountBadge {
                     text,
-                    style,
+                    style: style.into(),
                     figure,
                 },
             ));

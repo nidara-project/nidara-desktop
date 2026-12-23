@@ -287,6 +287,26 @@ impl Shell {
         ground: nk_render::Color,
         paint: impl FnOnce(&mut nk_render::Canvas) -> std::result::Result<(), String>,
     ) -> Result<bool> {
+        self.present_with(window, radius, ground, vec![], paint)
+    }
+
+    /// Whether Hyalo paints its glass now.
+    pub(crate) fn on_glass(&self, window: &Surface) -> bool {
+        self.material.is_some() && window.supports_material()
+    }
+
+    /// `present`, with what its content asks of the glass (`ViewState::frame`'s states).
+    pub(crate) fn present_with(
+        &mut self,
+        window: &mut Surface,
+        radius: f64,
+        ground: nk_render::Color,
+        states: Vec<nk_wayland::StateRegion>,
+        paint: impl FnOnce(&mut nk_render::Canvas) -> std::result::Result<(), String>,
+    ) -> Result<bool> {
+        if let Some(material) = &mut self.material {
+            material.states = states;
+        }
         let Some(mut frame) = window.popup_overlay_frame(self.id)? else {
             return Ok(false);
         };
@@ -413,8 +433,8 @@ impl Popover {
         };
         popover.lay_out(tokens, text);
         let root: Key = popover.content.key.clone();
-        if !popover.view.focus_first_under(&root) || !keys {
-            popover.view.hide_ring();
+        if popover.view.focus_first_under(&root) && keys {
+            popover.view.show_ring();
         }
         Ok(popover)
     }
@@ -555,6 +575,7 @@ impl Popover {
 
     /// A step of what moves in it; what that activates comes back.
     pub fn tick(&mut self, look: &WindowStyle, text: &mut dyn TextBackend) -> Vec<Activated> {
+        self.dirty |= self.view.blink_caret(Instant::now());
         if !self.view.animating() {
             return vec![];
         }
@@ -606,10 +627,12 @@ impl Popover {
         if !self.dirty {
             return Ok(false);
         }
+        self.view.set_on_glass(self.shell.on_glass(window));
+        let states = self.view.frame(&look.tokens, Instant::now()).states;
         let view = &self.view;
         if self
             .shell
-            .present(window, menu.radius, menu.background, |c| {
+            .present_with(window, menu.radius, menu.background, states, |c| {
                 view.paint_with_glyphs(c, tokens, glyphs, None, false)
             })?
         {

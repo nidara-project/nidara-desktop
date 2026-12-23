@@ -1,34 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Timed design fixture. No device, package, reboot or shutdown operations.
-use super::{model::Model, room::Room, welcome};
+//! The progress screen. The live job and the preview's timed fixture both fill a `Status`.
+use super::{
+    i18n::{number, t, tf},
+    model::Model,
+    room::Room,
+    welcome,
+};
 use nk::{Align, Ink, Justify, Node, Padding, Space, Type, Value, Weight, WindowStyle, prelude::*};
 use std::time::{Duration, Instant};
 
 pub const DURATION: Duration = Duration::from_secs(32);
-const SCENARIOS: [&str; 3] = ["Instalación normal", "Falta de espacio", "USB dañado"];
-// Synthetic milestones only. Real timings must come from installer events.
-const PHASES: [(u64, &str, &str, usize); 5] = [
-    (
-        0,
-        "Verificar el medio",
-        "Comprobando los archivos de instalación…",
-        0,
-    ),
-    (2560, "Preparar el disco", "Preparando el disco…", 0),
-    (
-        5120,
-        "Instalar el sistema base",
-        "Instalando el sistema base…",
-        684,
-    ),
-    (
-        17920,
-        "Instalar el escritorio",
-        "Instalando el escritorio de Nidara…",
-        248,
-    ),
-    (28480, "Configurar el equipo", "Configurando tu equipo…", 0),
+const SCENARIOS: [&str; 3] = ["Normal", "Disk full", "Damaged USB"];
+// The times are the preview's. A live job takes its own from the helper's events.
+pub const PHASES: [(u64, &str, &str, usize); 5] = [
+    (0, "phase.medium", "phase.medium-now", 0),
+    (2560, "phase.disk", "phase.disk-now", 0),
+    (5120, "phase.base", "phase.base-now", 428),
+    (17920, "phase.desktop", "phase.desktop-now", 248),
+    (28480, "phase.setup", "phase.setup-now", 0),
 ];
+
+const DONE: (&str, &str) = ("run.restart-hint", "run.usb-hint");
 
 #[derive(Default, Copy, Clone, PartialEq, Debug)]
 enum Outcome {
@@ -47,21 +39,78 @@ impl Outcome {
     }
     fn message(self) -> (&'static str, &'static str) {
         match self {
-            Self::Success => (
-                "Reinicia el equipo para comenzar a utilizar Nidara.",
-                "Retira el USB cuando el equipo se apague o comience a reiniciarse.",
-            ),
+            Self::Success => DONE,
             Self::Space => (
-                "No hay espacio suficiente para instalar el escritorio.",
-                "La preparación del disco ya había comenzado. Revisa el espacio de la partición de destino.",
+                "There is not enough space for the desktop.",
+                "The disk had already been prepared. Check the space of the target partition.",
             ),
             Self::Usb => (
-                "No se han podido verificar los archivos del USB.",
-                "El disco de destino permanece intacto. Comprueba la imagen y vuelve a crear el USB.",
+                "The files on the USB drive could not be verified.",
+                "The target disk is untouched. Check the image and create the USB drive again.",
             ),
         }
     }
 }
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum End {
+    Done,
+    /// What happened, and what it means for the disk.
+    Failed(&'static str, &'static str),
+}
+#[derive(Default)]
+pub struct Status {
+    pub phase: usize,
+    pub elapsed: Duration,
+    pub spent: [Duration; PHASES.len()],
+    pub fraction: f64,
+    /// How many packages are in, out of how many, while they go in.
+    pub packages: Option<(usize, usize)>,
+    pub end: Option<End>,
+}
+impl Status {
+    fn percent(&self) -> u8 {
+        (self.fraction * 100.) as u8
+    }
+    /// The key of a phase's state.
+    fn state(&self, i: usize) -> &'static str {
+        if i > self.phase {
+            "run.pending"
+        } else if i < self.phase || self.end == Some(End::Done) {
+            "run.complete"
+        } else if self.end.is_none() {
+            "run.active"
+        } else {
+            "run.error"
+        }
+    }
+    fn count(&self) -> String {
+        let (key, n, total) = match self.packages {
+            Some((n, total)) => ("run.packages", n, total),
+            None => ("run.phase", self.phase + 1, PHASES.len()),
+        };
+        tf(key, &[("n", &n.to_string()), ("total", &total.to_string())])
+    }
+    pub fn report(&self, title: &str) -> String {
+        use std::fmt::Write;
+        let mut text = format!("{title} · {} ms\n", self.elapsed.as_millis());
+        for (i, (_, label, _, _)) in PHASES.iter().enumerate() {
+            let _ = writeln!(
+                text,
+                "{} · {} · {} ms",
+                t(label),
+                t(self.state(i)),
+                self.spent[i].as_millis()
+            );
+        }
+        match self.end {
+            None => text.push_str(&self.count()),
+            Some(End::Failed(what, _)) => text.push_str(t(what)),
+            Some(End::Done) => {}
+        }
+        text
+    }
+}
+
 #[derive(Default)]
 pub struct Simulation {
     start: Option<Instant>,
@@ -113,6 +162,7 @@ impl Simulation {
         }
         true
     }
+    #[cfg(test)]
     pub fn percent(&self) -> u8 {
         (self.elapsed.as_millis() * 100 / DURATION.as_millis()) as u8
     }
@@ -123,47 +173,31 @@ impl Simulation {
         let (start, end) = bounds(i);
         self.elapsed.min(end).saturating_sub(start)
     }
-    fn count(&self) -> String {
+    fn packages(&self) -> Option<(usize, usize)> {
         let i = self.phase();
         let total = PHASES[i].3;
-        if total == 0 {
-            return format!("Fase {} de {}", i + 1, PHASES.len());
-        }
         let (start, end) = bounds(i);
         let n = 1 + self.spent(i).as_millis() * total as u128 / (end - start).as_millis();
-        format!("{n} de {total} paquetes")
+        (total > 0).then_some((n as usize, total))
     }
-    fn state(&self, i: usize) -> &'static str {
-        if i > self.phase() {
-            "Pendiente"
-        } else if i < self.phase() || self.elapsed == DURATION {
-            "Completado"
-        } else if self.running() {
-            "En curso"
-        } else {
-            "Error"
+    fn status(&self) -> Status {
+        Status {
+            phase: self.phase(),
+            elapsed: self.elapsed,
+            spent: std::array::from_fn(|i| self.spent(i)),
+            fraction: self.elapsed.as_secs_f64() / DURATION.as_secs_f64(),
+            packages: self.packages(),
+            end: (!self.running()).then(|| match self.outcome {
+                Outcome::Success => End::Done,
+                failed => {
+                    let (what, advice) = failed.message();
+                    End::Failed(what, advice)
+                }
+            }),
         }
     }
     pub fn report(&self) -> String {
-        use std::fmt::Write;
-        let mut text = format!(
-            "Nidara · Simulación sin conexión · {} ms\n",
-            self.elapsed.as_millis()
-        );
-        for (i, (_, label, _, _)) in PHASES.iter().enumerate() {
-            let _ = writeln!(
-                text,
-                "{label} · {} · {} ms",
-                self.state(i),
-                self.spent(i).as_millis()
-            );
-        }
-        if self.running() {
-            text.push_str(&self.count());
-        } else if self.outcome != Outcome::Success {
-            text.push_str(self.outcome.message().0);
-        }
-        text
+        self.status().report("Nidara · Preview")
     }
     pub fn act(&mut self, key: &str, v: Option<Value>, now: Instant) {
         self.notice = None;
@@ -180,9 +214,9 @@ impl Simulation {
             ("run-details", _) => self.details = !self.details,
             ("restart" | "shutdown", _) if self.elapsed == DURATION => {
                 self.notice = Some(if key == "restart" {
-                    "Reinicio simulado. El equipo seguirá encendido."
+                    "Restart simulated. The computer stays on."
                 } else {
-                    "Apagado simulado. El equipo seguirá encendido."
+                    "Shutdown simulated. The computer stays on."
                 })
             }
             _ => {}
@@ -190,9 +224,15 @@ impl Simulation {
     }
 }
 
+fn percent(s: &Status) -> String {
+    tf("percent", &[("n", &s.percent().to_string())])
+}
+
 struct Screen<'a> {
     look: &'a WindowStyle,
-    sim: &'a Simulation,
+    status: &'a Status,
+    /// A real installation, not the preview.
+    live: bool,
     room: Room,
 }
 impl Screen<'_> {
@@ -200,26 +240,13 @@ impl Screen<'_> {
         nk::Label::new(key, text, self.look.types.style(ty, Weight::Regular))
     }
     fn button(&self, key: &str, text: &str) -> nk::Button {
-        nk::Button::new(
-            key,
-            text,
-            key,
-            self.look.types.style(Type::Body, Weight::Medium),
-        )
+        nk::Button::new(key, text, key)
     }
     fn progress(&self) -> Node {
-        let s = self.sim;
-        let bar = nk::ProgressBar {
-            value: s.elapsed.as_secs_f64() / DURATION.as_secs_f64(),
-            thickness: 7.,
-            ink: self
-                .look
-                .tokens
-                .look
-                .accent
-                .components
-                .map(|v| (v * 255.).round() as u8),
-        };
+        let s = self.status;
+        let bar = nk::ProgressBar::new("bar", s.fraction)
+            .name(t("run.installing"))
+            .value_text(percent(s));
         let metrics = nk::Row::new(
             "metrics",
             vec![
@@ -229,90 +256,96 @@ impl Screen<'_> {
                     .into(),
                 self.label(
                     "elapsed",
-                    format!("Tiempo · {}", clock(s.elapsed)),
+                    tf("run.time", &[("time", &clock(s.elapsed))]),
                     Type::Small,
                 )
                 .ink(Ink::Secondary)
                 .into(),
-                self.label("percent", format!("{} %", s.percent()), Type::Small)
-                    .into(),
+                self.label("percent", percent(s), Type::Small).into(),
             ],
         )
         .gap(Space::S4)
         .align(Align::Center);
-        nk::Column::new("meter", vec![bar.node("bar").height(7.), metrics.into()])
+        nk::Column::new("meter", vec![bar.into(), metrics.into()])
             .gap(Space::S2)
             .width(self.room.scale(420., 560.))
             .margin_resolved(12., 0., 8., 0.)
             .into()
     }
     fn details(&self, m: &Model) -> Vec<Node> {
-        let s = self.sim;
+        let s = self.status;
         let rows = PHASES
             .iter()
             .enumerate()
             .map(|(i, (_, title, _, _))| {
                 let state = s.state(i);
                 let ink = match state {
-                    "Error" => Ink::Danger,
-                    "En curso" => Ink::Primary,
+                    "run.error" => Ink::Danger,
+                    "run.active" => Ink::Primary,
                     _ => Ink::Secondary,
                 };
-                let duration = if i > s.phase() {
+                let duration = if i > s.phase {
                     "—".to_string()
                 } else {
-                    format!("{:.2} s", s.spent(i).as_secs_f64()).replace('.', ",")
+                    {
+                        let n = number(format!("{:.2}", s.spent[i].as_secs_f64()));
+                        tf("seconds", &[("n", &n)])
+                    }
                 };
-                nk::Row::new(
-                    format!("phase/{i}"),
-                    vec![
-                        self.label(&format!("title/{i}"), *title, Type::Body)
-                            .grow()
-                            .into(),
-                        self.label(&format!("state/{i}"), state, Type::Small)
-                            .ink(ink)
-                            .into(),
-                        self.label(&format!("time/{i}"), duration, Type::Small)
-                            .into(),
-                    ],
-                )
-                .align(Align::Center)
-                .gap(Space::S5)
-                .into()
+                nk::ListRow::new(format!("phase/{i}"), t(title))
+                    .trailing(
+                        nk::Row::new(
+                            format!("result/{i}"),
+                            vec![
+                                self.label(&format!("state/{i}"), t(state), Type::Small)
+                                    .ink(ink)
+                                    .into(),
+                                nk::Row::new(
+                                    format!("time/{i}/column"),
+                                    vec![
+                                        self.label(&format!("time/{i}"), duration, Type::Small)
+                                            .into(),
+                                    ],
+                                )
+                                .justify(Justify::End)
+                                .width(64.)
+                                .into(),
+                            ],
+                        )
+                        .align(Align::Center)
+                        .gap(Space::S5),
+                    )
+                    .into()
             })
             .collect();
         let drive = m.storage.drive().expect("installation requires a drive");
-        let status = if s.running() {
-            format!("{} {}", PHASES[s.phase()].2, s.count())
-        } else if s.outcome == Outcome::Success {
-            "Simulación completada".into()
-        } else {
-            s.outcome.message().0.into()
+        let status = match s.end {
+            None => format!("{} {}", t(PHASES[s.phase].2), s.count()),
+            Some(End::Done) => t("run.done").into(),
+            Some(End::Failed(what, _)) => t(what).into(),
         };
         vec![
-            self.label("title", "Detalles de la instalación", Type::Title1)
-                .into(),
+            nk::Label::new(
+                "title",
+                t("details"),
+                self.look.types.style(Type::Title1, Weight::Semibold),
+            )
+            .into(),
             self.label(
                 "device",
                 format!(
-                    "{} · {} · Tiempo total {}",
+                    "{} · {} · {}",
                     drive.name,
                     drive.target.path,
-                    clock(s.elapsed)
+                    tf("run.total", &[("time", &clock(s.elapsed))])
                 ),
                 Type::Body,
             )
             .ink(Ink::Secondary)
             .into(),
-            nk::Group::new(
-                "timings",
-                nk::Column::new("phases", rows)
-                    .gap(Space::S5)
-                    .padding(Padding::all(Space::S5))
-                    .grow(),
-            )
-            .width(self.room.scale(510., 640.))
-            .into(),
+            nk::Group::new("timings", nk::Column::new("phases", rows))
+                .width(self.room.scale(510., 640.))
+                .into(),
             self.label("status", status, Type::Small)
                 .ink(Ink::Secondary)
                 .wrap()
@@ -320,8 +353,8 @@ impl Screen<'_> {
             nk::Row::new(
                 "actions",
                 vec![
-                    self.button("copy-report", "Copiar registro").into(),
-                    self.button("run-details", "Cerrar")
+                    self.button("copy-report", t("run.copy")).into(),
+                    self.button("run-details", t("run.close"))
                         .appearance(nk::ButtonAppearance::Default)
                         .into(),
                 ],
@@ -331,23 +364,23 @@ impl Screen<'_> {
         ]
     }
     fn content(&self, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
-        let s = self.sim;
-        if s.details {
+        let s = self.status;
+        if m.installation.details {
             return self.details(m);
         }
-        let running = s.running();
-        let success = !running && s.outcome == Outcome::Success;
+        let running = s.end.is_none();
+        let success = s.end == Some(End::Done);
         let title = if running {
-            "Instalando Nidara"
+            t("run.installing")
         } else if success {
-            "Nidara está listo"
+            t("run.ready")
         } else {
-            "No se pudo completar la instalación"
+            t("run.failed")
         };
-        let phase = if running {
-            PHASES[s.phase()].2
-        } else {
-            s.outcome.message().0
+        let (phase, advice) = match s.end {
+            None => (PHASES[s.phase].2, ""),
+            Some(End::Done) => DONE,
+            Some(End::Failed(what, advice)) => (what, advice),
         };
         let edge = if m.compact {
             92.
@@ -363,10 +396,11 @@ impl Screen<'_> {
             welcome::logo(self.look, mark, edge, pulse).into()
         } else if success {
             let face = welcome::logo(self.look, mark, edge, 1.);
-            let badge = nk::DrawingArea::painted("badge", "Completado", (36., 36.), |canvas, f| {
-                let (x, y) = f.origin;
-                canvas.dot((x + 18., y + 18.), 36., f.ink.success);
-            });
+            let badge =
+                nk::DrawingArea::painted("badge", t("run.complete"), (36., 36.), |canvas, f| {
+                    let (x, y) = f.origin;
+                    canvas.dot((x + 18., y + 18.), 36., f.ink.success);
+                });
             let check = nk::Overlay::new("check", badge).layer(
                 Align::Center,
                 Align::Center,
@@ -388,7 +422,7 @@ impl Screen<'_> {
             )
             .margin_resolved(10., 0., 0., 0.)
             .into(),
-            self.label("phase", phase, Type::Body)
+            self.label("phase", t(phase), Type::Body)
                 .ink(Ink::Secondary)
                 .wrap()
                 .into(),
@@ -397,36 +431,47 @@ impl Screen<'_> {
             nodes.push(self.progress());
         } else {
             nodes.push(
-                nk::Label::new("advice", s.outcome.message().1, {
-                    let mut style = self.look.types.style(Type::Small, Weight::Regular);
-                    style.alignment = nk_text::Alignment::Center;
-                    style
-                })
-                .ink(Ink::Secondary)
+                nk::Column::new(
+                    "advice-box",
+                    vec![
+                        nk::Label::new("advice", t(advice), {
+                            let mut style = self.look.types.style(Type::Small, Weight::Regular);
+                            style.alignment = nk_text::Alignment::Center;
+                            style
+                        })
+                        .ink(Ink::Secondary)
+                        .wrap()
+                        .into(),
+                    ],
+                )
+                .align(Align::Center)
                 .width(m.room.scale(470., 600.))
-                .wrap()
                 .into(),
             );
             let timing = if success {
-                format!("Tiempo total · {}", clock(s.elapsed))
+                tf("run.total", &[("time", &clock(s.elapsed))])
             } else {
                 format!(
-                    "{} · {} · {} %",
-                    PHASES[s.phase()].1,
+                    "{} · {} · {}",
+                    t(PHASES[s.phase].1),
                     clock(s.elapsed),
-                    s.percent()
+                    percent(s)
                 )
             };
             nodes.push(self.label("elapsed", timing, Type::Body).into());
             let (left, right) = if success {
                 (
-                    self.button("shutdown", "Apagar"),
-                    self.button("restart", "Reiniciar ahora"),
+                    self.button("shutdown", t("run.shutdown")),
+                    self.button("restart", t("run.restart")),
                 )
             } else {
                 (
-                    self.button("copy-report", "Copiar registro"),
-                    self.button("repeat", "Simular de nuevo sin errores"),
+                    self.button("copy-report", t("run.copy")),
+                    if self.live {
+                        self.button("try-again", t("run.retry"))
+                    } else {
+                        self.button("repeat", "Run again without errors")
+                    },
                 )
             };
             nodes.push(
@@ -442,105 +487,33 @@ impl Screen<'_> {
             );
         }
         let more = if running || success {
-            "Mostrar detalles"
+            t("run.show-details")
         } else {
-            "Ver detalles del error"
+            t("run.error-details")
         };
-        nodes.push(
-            nk::Button::with_child(
-                "run-details",
-                more,
-                "run-details",
-                nk::Row::new(
-                    "more",
-                    vec![
-                        nk::Image::new("arrow", "nd-pan-end", 14.).into(),
-                        self.label("detail-label", more, Type::Small)
-                            .ink(Ink::Secondary)
-                            .into(),
-                    ],
-                )
-                .align(Align::Center)
-                .gap(Space::S1),
-            )
-            .height(32.)
-            .into(),
-        );
+        nodes.push(self.button("run-details", more).into());
         nodes
     }
 }
 pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Node {
-    if let Some(job) = &m.job {
-        let title = match job.result {
-            Some(true) => "Nidara está instalado",
-            Some(false) => "No se pudo completar la instalación",
-            None => "Instalando Nidara",
-        };
-        let message = match job.result {
-            Some(true) => {
-                "Apaga la máquina virtual y arranca desde el disco sin la ISO.".to_owned()
-            }
-            Some(false) => format!(
-                "Error en «{}». Revisa la máquina virtual antes de volver a intentarlo.",
-                job.phase
-            ),
-            None => format!("{}…", job.phase),
-        };
-        let mut nodes = vec![
-            welcome::logo(look, mark, 92., 1.).into(),
-            nk::Label::new("title", title, look.types.style(Type::Title1, Weight::Bold)).into(),
-            nk::Label::new(
-                "phase",
-                message,
-                look.types.style(Type::Body, Weight::Regular),
-            )
-            .wrap()
-            .into(),
-            nk::Label::new(
-                "elapsed",
-                format!("Tiempo transcurrido · {}", clock(job.elapsed)),
-                look.types.style(Type::Small, Weight::Medium),
-            )
-            .into(),
-        ];
-        if job.result.is_none() {
-            nodes.push(nk::Spinner::new("working", 24.).into());
-        }
-        nodes.push(
-            nk::Button::new(
-                "copy-report",
-                "Copiar registro",
-                "copy-report",
-                look.types.style(Type::Body, Weight::Regular),
-            )
-            .into(),
-        );
-        if let Some(note) = m.installation.notice {
-            nodes.push(
-                nk::Label::new(
-                    "notice",
-                    note,
-                    look.types.style(Type::Small, Weight::Regular),
-                )
-                .into(),
-            );
-        }
-        return nk::Column::new("live-install", nodes)
-            .align(Align::Center)
-            .justify(Justify::Center)
-            .gap(Space::S4)
-            .grow()
-            .into();
-    }
     let sim = &m.installation;
+    let preview;
+    let status = match &m.job {
+        Some(job) => job.status(),
+        None => {
+            preview = sim.status();
+            &preview
+        }
+    };
     let ui = Screen {
         look,
-        sim,
+        status,
+        live: m.job.is_some(),
         room: m.room,
     };
     let visible = if sim.details {
         "log"
-    } else if sim.running() {
+    } else if status.end.is_none() {
         "active"
     } else {
         "result"
@@ -565,45 +538,50 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Node {
     let controls = nk::Row::new(
         "preview-actions",
         vec![
-            ui.button("summary", "Volver al resumen").into(),
-            ui.label("preview-label", "Ejemplo", Type::Small)
+            ui.button("summary", t("to-summary")).into(),
+            ui.label("preview-label", "Example", Type::Small)
                 .ink(Ink::Secondary)
                 .into(),
             nk::DropDown::new(
                 "simulation",
-                "Escenario simulado",
+                "Simulated scenario",
                 "simulation",
                 SCENARIOS.iter().map(|v| v.to_string()).collect(),
                 sim.outcome as usize,
             )
             .width(188.)
             .into(),
-            ui.button("repeat-preview", "Repetir ejemplo").into(),
+            ui.button("repeat-preview", "Repeat").into(),
         ],
     )
     .align(Align::Center)
     .gap(Space::S3);
-    nk::Column::new(
-        "installation",
-        vec![
-            nk::PageDeck::new("run-states", visible, pages)
-                .grow()
-                .into(),
-            ui.label(
-                "notice",
-                sim.notice.unwrap_or("Simulación · No se modifica el disco"),
-                Type::Small,
-            )
-            .ink(Ink::Secondary)
+    let mut nodes: Vec<Node> = vec![
+        nk::PageDeck::new("run-states", visible, pages)
+            .grow()
             .into(),
-            controls.into(),
-        ],
-    )
-    .align(Align::Center)
-    .gap(Space::S3)
-    .padding(Padding::all(Space::S5))
-    .grow()
-    .into()
+    ];
+    let notice = if m.job.is_some() {
+        sim.notice
+    } else {
+        Some(sim.notice.unwrap_or("Preview · No disk is changed"))
+    };
+    if let Some(notice) = notice {
+        nodes.push(
+            ui.label("notice", t(notice), Type::Small)
+                .ink(Ink::Secondary)
+                .into(),
+        );
+    }
+    if m.job.is_none() {
+        nodes.push(controls.into());
+    }
+    nk::Column::new("installation", nodes)
+        .align(Align::Center)
+        .gap(Space::S3)
+        .padding(Padding::all(Space::S5))
+        .grow()
+        .into()
 }
 
 #[cfg(test)]
@@ -629,12 +607,16 @@ mod tests {
             assert!(!s.running());
             assert!(!s.tick(now + DURATION * 3));
             assert_eq!(
-                s.state(phase),
-                if index == 0 { "Completado" } else { "Error" }
+                s.status().state(phase),
+                if index == 0 {
+                    "run.complete"
+                } else {
+                    "run.error"
+                }
             );
             assert!(s.report().contains(&format!("{end_ms} ms")));
             if index != 0 {
-                assert_eq!(s.state(phase + 1), "Pendiente");
+                assert_eq!(s.status().state(phase + 1), "run.pending");
             }
             s.act("repeat", None, now + DURATION * 3);
             assert_eq!(s.percent(), 0);
@@ -655,7 +637,7 @@ mod tests {
             s.tick(edge);
             assert_eq!(s.phase(), i);
             assert_eq!(s.spent(i), Duration::ZERO);
-            assert_eq!(s.state(i - 1), "Completado");
+            assert_eq!(s.status().state(i - 1), "run.complete");
         }
         assert_eq!(clock(Duration::from_secs(3599)), "59:59");
         assert_eq!(clock(Duration::from_secs(3662)), "1:01:02");

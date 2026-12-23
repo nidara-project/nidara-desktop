@@ -156,7 +156,6 @@ impl Browser {
         types: &TypeScale,
         row_height: f64,
         window: Option<(f64, f64)>,
-        glyph: f64,
     ) -> Vec<Node> {
         let body = || types.style(Type::Body, Weight::Regular);
         let Some(path) = &self.path else {
@@ -176,9 +175,10 @@ impl Browser {
             entries,
             "files-cursor",
             "files-open",
-            body(),
+            types,
             row_height,
         )
+        .headers("Name", "Size", "Modified")
         .cursor(cursor)
         .window(window);
         if self.multiple {
@@ -193,8 +193,8 @@ impl Browser {
             list = list.multiple(selected, anchor, "files-selection");
         }
         let mut content = vec![
-            PathBar::new("files/path", path, "files-path", body()).into(),
-            nk::ListRow::new("files/mode", "Select multiple files", body())
+            PathBar::new("files/path", path, "files-path").into(),
+            nk::ListRow::new("files/mode", "Select multiple files")
                 .trailing(Switch::new(
                     "files/multi",
                     "Select multiple files",
@@ -218,16 +218,9 @@ impl Browser {
             Row::new(
                 "files/browser",
                 vec![
-                    PlacesSidebar::new(
-                        "files/places",
-                        &self.places,
-                        "files-place",
-                        body(),
-                        types.style(Type::Caption, Weight::Medium),
-                        glyph,
-                    )
-                    .current(path)
-                    .into(),
+                    PlacesSidebar::new("files/places", &self.places, "files-place")
+                        .current(path)
+                        .into(),
                     Column::new("files/content", content)
                         .gap(Space::S2)
                         .grow()

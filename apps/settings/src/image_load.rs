@@ -127,6 +127,7 @@ fn decode(request: Request) -> Result<Arc<Raster>> {
     let small = match request.fit {
         ImageFit::Contain => decoded.thumbnail(w, h),
         ImageFit::Cover => decoded.resize_to_fill(w, h, image::imageops::FilterType::Triangle),
+        ImageFit::Stretch => decoded.thumbnail_exact(w, h),
     }
     .into_rgba8();
     let size = small.dimensions();
@@ -172,7 +173,7 @@ fn jpeg_thumbnail(
     );
     let ratio = match request.fit {
         ImageFit::Contain => ratios.0.min(ratios.1),
-        ImageFit::Cover => ratios.0.max(ratios.1),
+        ImageFit::Cover | ImageFit::Stretch => ratios.0.max(ratios.1),
     }
     .min(1.0);
     let target = (

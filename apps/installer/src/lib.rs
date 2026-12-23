@@ -7,6 +7,9 @@ use serde_json::{Value, json};
 #[derive(serde::Serialize)]
 pub struct Credentials<'a> {
     users: [User<'a>; 1],
+    /// Only for an encrypted root. archinstall hands it to cryptsetup.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    encryption_password: Option<&'a str>,
 }
 #[derive(serde::Serialize)]
 struct User<'a> {
@@ -44,29 +47,26 @@ const RESERVED: &[&str] = &[
     "live",
 ];
 
+/// The key of what is wrong, in the interface's catalogue.
 pub fn account_problem(u: &str, h: &str) -> Option<&'static str> {
     if u.is_empty() {
-        Some("Escribe un nombre de usuario")
+        Some("account.need-login")
     } else if RESERVED.contains(&u) {
-        Some("Este usuario está reservado. Elige otro.")
+        Some("account.reserved")
     } else if u.len() > 32
         || u.starts_with(|c: char| c == '-' || c.is_ascii_digit())
         || !u
             .bytes()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'-'))
     {
-        Some(
-            "Usuario de hasta 32 caracteres. Empieza con minúscula o guion bajo y usa minúsculas, números o guiones.",
-        )
+        Some("account.bad-login")
     } else if h.is_empty()
         || h.len() > 63
         || h.starts_with('-')
         || h.ends_with('-')
         || !h.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
     {
-        Some(
-            "Revisa el nombre del equipo en Opciones adicionales. Usa letras sin acentos, números y guiones interiores.",
-        )
+        Some("account.bad-host")
     } else {
         None
     }
@@ -96,41 +96,69 @@ impl Kernel {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Filesystem {
-    Btrfs,
-    Ext4,
-}
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mode {
     Entire,
+    /// A new EFI partition and a new root in unallocated space. Nothing else changes.
     Alongside,
-    Manual,
 }
 
 /// Determined by inventory, never inferred from the device name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TargetKind {
     WholeDisk,
-    Partition,
-    LiveMedium,
     Preview,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// What an existing partition is for, from its GPT type and its filesystem.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PartRole {
+    Efi,
+    Windows,
+    Linux,
+    Recovery,
+    /// Microsoft's reserved partition or an MBR container: kept, but not shown.
+    Reserved,
+    Swap,
+    Data,
+}
+
+/// A partition found by the inventory. Offsets are exact bytes from the start of the disk.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct Existing {
+    pub path: String,
+    pub start: u64,
+    pub bytes: u64,
+    pub fs: String,
+    #[serde(skip)]
+    pub role: PartRole,
+}
+
+/// The whole snapshot is compared again before writing, partitions included.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Target {
     pub path: String,
     pub identity: Option<String>,
     pub bytes: u64,
     pub sector_bytes: u32,
-    pub empty: bool,
+    #[serde(skip)]
     pub kind: TargetKind,
+    pub gpt: bool,
+    /// Signatures outside any partition, such as a filesystem on the bare disk.
+    pub data: bool,
+    pub parts: Vec<Existing>,
+}
+
+/// Where Nidara goes: the EFI partition at `start`, the root right after it. In MiB.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Area {
+    pub start: u64,
+    pub root: u64,
 }
 
 #[derive(Clone, Debug)]
 pub struct InstallPlan {
     pub target: Target,
     pub mode: Mode,
-    pub filesystem: Filesystem,
     pub encrypted: bool,
     pub username: String,
     pub full_name: String,
@@ -148,47 +176,64 @@ pub struct Keyboard {
     pub layout: &'static str,
     pub variant: &'static str,
     pub console: &'static str,
+    /// Whether it writes a to z, which a user name needs.
+    pub latin: bool,
 }
 /// One source for the choices shown by Region and the values in the plan.
 pub struct Layout {
     pub code: &'static str,
-    pub name: &'static str,
     pub regions: &'static str,
-    pub labels: Vec<&'static str>,
     choices: Vec<Keyboard>,
+}
+#[allow(clippy::len_without_is_empty)]
+impl Layout {
+    pub fn len(&self) -> usize {
+        self.choices.len()
+    }
+    /// The first one has no name: it is the layout itself.
+    pub fn variants(&self) -> impl Iterator<Item = &'static str> {
+        self.choices.iter().map(|k| k.variant)
+    }
 }
 pub static KEYBOARDS: std::sync::LazyLock<Vec<Layout>> = std::sync::LazyLock::new(|| {
     let mut list = Vec::new();
     for row in include_str!("../data/keyboards.tsv").lines() {
         let mut fields = row.split('\t');
         let mut field = || fields.next().expect("generated XKB table");
-        let (layout, variant, name, console, regions) =
+        let (layout, variant, console, companion, regions) =
             (field(), field(), field(), field(), field());
         if variant.is_empty() {
             list.push(Layout {
                 code: layout,
-                name,
                 regions,
-                labels: vec![],
                 choices: vec![],
             });
         }
         let group = list.last_mut().unwrap();
         assert_eq!(group.code, layout);
-        group.labels.push(if variant.is_empty() {
-            "Predeterminada"
-        } else {
-            name
-        });
         group.choices.push(Keyboard {
             layout,
             variant,
             console,
+            latin: companion == "latin",
         });
     }
     list
 });
 impl Keyboard {
+    /// XKB's layout, variant and options. A layout without Latin letters goes second to the US
+    /// one, with Alt+Shift between them: alone it could not type the account's name.
+    pub fn xkb(&self) -> [String; 3] {
+        if self.latin {
+            [self.layout.into(), self.variant.into(), String::new()]
+        } else {
+            [
+                format!("us,{}", self.layout),
+                format!(",{}", self.variant),
+                "grp:alt_shift_toggle".into(),
+            ]
+        }
+    }
     pub fn new(layout: &str, index: usize) -> Option<Self> {
         KEYBOARDS
             .iter()
@@ -213,28 +258,26 @@ const MIB: u64 = 1024 * 1024;
 /// The EFI system partition, mounted at /boot: systemd-boot keeps every installed kernel and
 /// its initramfs here, and no update can grow it after the install.
 pub const ESP_MIB: u64 = 1024;
-const ROOT_START: u64 = 1 + ESP_MIB;
-const MIN_ROOT: u64 = 8 * 1024;
+/// What unlocking costs at every boot. It is cryptsetup's own default; archinstall's is 10 s.
+pub const LUKS_ITER_MS: u32 = 2000;
+/// The system takes about 5 GiB. The rest is room for updates and their snapshots.
+pub const MIN_ROOT_MIB: u64 = 16 * 1024;
 
 impl InstallPlan {
     /// Check the fresh inventory against the exact selection shown at review.
-    /// The first VM path supports only an empty, whole disk without encryption.
-    pub fn root_mib(&self, current: &Target) -> Result<u64, PlanError> {
-        if self.mode != Mode::Entire || self.encrypted || !self.target.empty {
-            return Err(PlanError::UnsupportedLayout);
-        }
+    pub fn area(&self, current: &Target) -> Result<Area, PlanError> {
         if current != &self.target {
             return Err(PlanError::InvalidTarget);
         }
-        current.empty_root_mib()
+        current.area(self.mode)
     }
 }
 impl Target {
+    pub fn empty(&self) -> bool {
+        self.parts.is_empty() && !self.data
+    }
     /// Shared by discovery and final planning. Never offer an invalid target.
-    pub fn empty_root_mib(&self) -> Result<u64, PlanError> {
-        if !self.empty {
-            return Err(PlanError::UnsupportedLayout);
-        }
+    pub fn area(&self, mode: Mode) -> Result<Area, PlanError> {
         let name = self.path.strip_prefix("/dev/").unwrap_or_default();
         if self.kind != TargetKind::WholeDisk
             || self.identity.as_ref().is_none_or(|id| id.trim().is_empty())
@@ -245,52 +288,94 @@ impl Target {
         {
             return Err(PlanError::InvalidTarget);
         }
-        // Reserve the final MiB for the backup GPT and round down.
-        (self.bytes / MIB)
-            .checked_sub(ROOT_START + 1)
-            .filter(|n| *n >= MIN_ROOT)
+        self.measure(mode)
+    }
+    /// The geometry alone, which the preview's sample drives use too.
+    pub fn measure(&self, mode: Mode) -> Result<Area, PlanError> {
+        // The first MiB holds the GPT, the last one its backup.
+        let end = (self.bytes / MIB).saturating_sub(1);
+        let (start, end) = match mode {
+            Mode::Entire => (1, end),
+            Mode::Alongside if !self.gpt || self.parts.is_empty() => {
+                return Err(PlanError::UnsupportedLayout);
+            }
+            Mode::Alongside => self
+                .gaps()
+                .into_iter()
+                .map(|(from, to)| (from.div_ceil(MIB).max(1), (to / MIB).min(end)))
+                .max_by_key(|(from, to)| to.saturating_sub(*from))
+                .unwrap_or_default(),
+        };
+        end.checked_sub(start + ESP_MIB)
+            .filter(|root| *root >= MIN_ROOT_MIB)
+            .map(|root| Area { start, root })
             .ok_or(PlanError::TooSmall)
+    }
+    /// Byte ranges no partition covers, in disk order.
+    pub fn gaps(&self) -> Vec<(u64, u64)> {
+        let mut parts: Vec<_> = self
+            .parts
+            .iter()
+            .map(|p| (p.start, p.start + p.bytes))
+            .collect();
+        parts.sort_unstable();
+        parts.push((self.bytes, self.bytes));
+        let mut gaps = Vec::new();
+        let mut cursor = 0;
+        for (start, end) in parts {
+            if start > cursor {
+                gaps.push((cursor, start));
+            }
+            cursor = cursor.max(end);
+        }
+        gaps
     }
 }
 impl InstallPlan {
     fn disk_config(&self, current: &Target) -> Result<Value, PlanError> {
-        let root = self.root_mib(current)?;
+        let area = self.area(current)?;
         let mib = |n: u64| json!({"value":n,"unit":"MiB","sector_size":{"value":current.sector_bytes,"unit":"B"}});
-        let btrfs = self.filesystem == Filesystem::Btrfs;
-        let mut volumes = Vec::new();
-        if btrfs {
-            for (name, path) in [
-                ("@", "/"),
-                ("@home", "/home"),
-                ("@log", "/var/log"),
-                ("@pkg", "/var/cache/pacman/pkg"),
-                ("@snapshots", "/.snapshots"),
-            ] {
-                volumes.push(json!({"name":name,"mountpoint":path}));
-            }
-        }
+        // The root is always Btrfs with these subvolumes: snapshots depend on them, and
+        // adding one later means reinstalling.
+        let volumes: Vec<Value> = [
+            ("@", "/"),
+            ("@home", "/home"),
+            ("@log", "/var/log"),
+            ("@pkg", "/var/cache/pacman/pkg"),
+            ("@snapshots", "/.snapshots"),
+        ]
+        .into_iter()
+        .map(|(name, path)| json!({"name":name,"mountpoint":path}))
+        .collect();
         // obj_id is a plan-local reference, not a GPT or filesystem UUID.
         let esp = json!({
             "obj_id": "00000000-0000-4000-8000-000000000001",
             "status": "create", "type": "primary", "dev_path": null,
-            "start": mib(1), "size": mib(ESP_MIB), "fs_type": "fat32",
+            "start": mib(area.start), "size": mib(ESP_MIB), "fs_type": "fat32",
             "mountpoint": "/boot", "mount_options": [], "flags": ["boot","esp"], "btrfs": []
         });
         let system = json!({
             "obj_id": "00000000-0000-4000-8000-000000000002",
             "status": "create", "type": "primary", "dev_path": null,
-            "start": mib(ROOT_START), "size": mib(root),
-            "fs_type": if btrfs { "btrfs" } else { "ext4" },
-            "mountpoint": (!btrfs).then_some("/"),
-            "mount_options": if btrfs { vec!["compress=zstd"] } else { vec![] },
+            "start": mib(area.start + ESP_MIB), "size": mib(area.root),
+            "fs_type": "btrfs", "mountpoint": null,
+            "mount_options": ["compress=zstd"],
             "flags": [], "btrfs": volumes
         });
-        Ok(json!({
+        let encrypted = self.encrypted.then(
+            || json!({"encryption_type":"luks","partitions":[system["obj_id"]],"lvm_volumes":[],"iter_time":LUKS_ITER_MS}),
+        );
+        let mut disk = json!({
             "config_type": "manual_partitioning",
             "device_modifications": [{
-                "device": current.path, "wipe": true, "partitions": [esp, system]
+                "device": current.path, "wipe": self.mode == Mode::Entire,
+                "partitions": [esp, system]
             }]
-        }))
+        });
+        if let Some(encryption) = encrypted {
+            disk["disk_encryption"] = encryption;
+        }
+        Ok(disk)
     }
 
     /// Compile the ISO's trusted base.json. Never inherit remote repositories,
@@ -357,8 +442,16 @@ impl InstallPlan {
         Ok(config)
     }
 
-    /// A single administrative user. Leave the root password unset.
-    pub fn credentials<'a>(&'a self, hash: &'a str) -> Result<Credentials<'a>, PlanError> {
+    /// A single administrative user. Leave the root password unset. The passphrase is
+    /// present exactly when the plan encrypts the root.
+    pub fn credentials<'a>(
+        &'a self,
+        hash: &'a str,
+        passphrase: Option<&'a str>,
+    ) -> Result<Credentials<'a>, PlanError> {
+        if self.encrypted != passphrase.is_some_and(|p| !p.is_empty()) {
+            return Err(PlanError::InvalidCredential);
+        }
         if account_problem(&self.username, &self.hostname).is_some() {
             return Err(PlanError::InvalidAccount);
         }
@@ -380,6 +473,7 @@ impl InstallPlan {
                 sudo: true,
                 enc_password: hash,
             }],
+            encryption_password: passphrase,
         })
     }
 }

@@ -3,16 +3,6 @@
 use super::*;
 use nk::assemblies::{Alert, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate};
 use nk::{Key, ListSource, Node, RowInfo, Space, Type, Value, Weight};
-fn button(id: &str, label: &str, default: bool, cancel: bool, destructive: bool) -> DialogButton {
-    DialogButton {
-        id: id.into(),
-        label: label.into(),
-        default,
-        cancel,
-        destructive,
-        enabled: true,
-    }
-}
 fn sample_countdown() -> nk::assemblies::AlertCountdown {
     nk::assemblies::AlertCountdown {
         deadline: Instant::now() + std::time::Duration::from_secs(10),
@@ -56,6 +46,14 @@ struct Draft<'a> {
     opened: u32,
 }
 impl DialogContent for Draft<'_> {
+    /// Saving waits for a name.
+    fn buttons(&self) -> Option<Vec<DialogButton>> {
+        Some(vec![
+            DialogButton::accept("save", "Save").enabled(!self.text.is_empty()),
+            DialogButton::cancel("cancel", "Cancel"),
+        ])
+    }
+
     fn body_has_scroll(&self) -> bool {
         true
     }
@@ -120,7 +118,7 @@ impl Gallery {
             self.history.len(),
         );
         let parent = |host: &Window| Self::page(host, model, catalogue, colors, at, history_len);
-        let cancel = button("cancel", "Cancel", false, true, false);
+        let cancel = DialogButton::cancel("cancel", "Cancel");
         let mut font_choice = None;
         let mut color_choice = None;
         let result = match kind {
@@ -166,7 +164,7 @@ impl Gallery {
                     Dialog {
                         title: "Edit sample".into(),
                         close_label: "Close".into(),
-                        buttons: vec![button("save", "Save", true, false, false), cancel],
+                        buttons: vec![DialogButton::accept("save", "Save"), cancel],
                     },
                     &mut draft,
                     parent,
@@ -180,7 +178,7 @@ impl Gallery {
                     message: "Continue with this sample?".into(),
                     detail: Some("The parent stays unavailable until this alert closes.".into()),
                     countdown: (kind == "alert-timed").then(sample_countdown),
-                    buttons: vec![button("continue", "Continue", true, false, false), cancel],
+                    buttons: vec![DialogButton::accept("continue", "Continue"), cancel],
                 },
                 || appearance(&self.portal, &self.exports),
                 parent,
@@ -194,8 +192,8 @@ impl Gallery {
                     detail: Some("This is a gallery response; no files are deleted.".into()),
                     countdown: None,
                     buttons: vec![
-                        button("delete", "Delete", false, false, true),
-                        button("keep", "Keep", false, false, false),
+                        DialogButton::destructive("delete", "Delete"),
+                        DialogButton::cancel("keep", "Keep"),
                     ],
                 },
                 || appearance(&self.portal, &self.exports),
@@ -238,19 +236,11 @@ impl Gallery {
                     || appearance(&self.portal, &self.exports),
                     parent,
                 ),
-            "dialog-invalid" => Dialog {
-                title: "Invalid response".into(),
-                close_label: "Close".into(),
-                buttons: vec![button("delete", "Delete", true, false, true), cancel],
-            }
-            .validate()
-            .map(|()| DialogAnswer::Cancel),
             _ => return Err("unknown dialog sample".into()),
         };
         self.model.modal_result = match result {
             Ok(DialogAnswer::Button(id)) => id,
             Ok(DialogAnswer::Cancel) => "cancel".into(),
-            Err(error) if kind == "dialog-invalid" => format!("Rejected: {error}"),
             Err(error) => return Err(error),
         };
         if let Some(font) = font_choice {
@@ -338,8 +328,8 @@ fn system_sample(alert: bool, timed: bool) -> Result<DialogAnswer> {
         name: (!alert).then(String::new),
     };
     let buttons = vec![
-        button("cancel", "Cancel", false, true, false),
-        button("continue", "Continue", true, false, false),
+        DialogButton::cancel("cancel", "Cancel"),
+        DialogButton::accept("continue", "Continue"),
     ];
     if alert {
         Alert {

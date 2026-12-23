@@ -234,9 +234,16 @@ impl ShellSurface {
         self.host.animating()
     }
 
-    /// How long the surface's loop may sleep: a frame while the view moves.
+    /// How long the surface's loop may sleep: a frame while the view moves, else until its
+    /// text cursor next shows or hides.
     pub fn poll_interval_ms(&self) -> u32 {
-        if self.animating() { 16 } else { 1000 }
+        if self.animating() {
+            return 16;
+        }
+        let now = Instant::now();
+        self.host.caret_deadline(now).map_or(1000, |at| {
+            at.saturating_duration_since(now).as_millis().clamp(1, 1000) as u32
+        })
     }
 
     /// Hands the reader the view's tree, under a window node with the surface's name.
@@ -271,23 +278,32 @@ impl ShellSurface {
         &mut self,
         w: &mut Surface,
         shown: bool,
-        glass: impl FnOnce(&Declaration) -> Option<Material>,
+        mut glass: impl FnMut(&Declaration) -> Option<Material>,
         icons: Icons<'_>,
     ) -> nk_wayland::Result<()> {
+        self.host.place_over(w, self.view, None)?;
         let view = self.host.view_mut(self.view);
         let (Some(tokens), Some(types)) = (view.tokens().cloned(), view.types().cloned()) else {
             return Ok(());
         };
         self.last = view.state_mut().frame(&tokens, Instant::now());
         let look = tokens.with_types(&types);
-        let painted =
-            self.host
-                .sync_pane(w, self.view, shown, &mut self.last, glass, |c, state| {
-                    state.paint_lifted(c, look, icons)
-                });
+        let painted = self.host.sync_pane(
+            w,
+            self.view,
+            shown,
+            &mut self.last,
+            &mut glass,
+            |c, state| state.paint_lifted(c, look, icons),
+        );
+        let over = self
+            .host
+            .sync_over(w, self.view, &mut glass, |c, state, key| {
+                state.paint_over(key, c, look, icons, None)
+            });
         w.redraw();
         // Both of the pane's buffers in use: painted again on the next turn.
-        self.pane_due = !painted?;
+        self.pane_due = !(painted? && over?);
         Ok(())
     }
 

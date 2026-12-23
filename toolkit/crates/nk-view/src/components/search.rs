@@ -45,6 +45,11 @@ impl Component for Search {
         let mut field = self.field.clone();
         field.chrome = false;
         field.escape_clears = true;
+        field.search_glyph = Some(if self.disabled {
+            crate::Ink::Disabled
+        } else {
+            crate::Ink::Dim
+        });
         let mut input = field
             .node(cx.key("input"), self.name.clone(), self.changed.clone())
             .enabled(!self.disabled)
@@ -52,15 +57,7 @@ impl Component for Search {
         if let Some((0, shown)) = self.shown {
             input = input.shown(shown);
         }
-        let mut nodes = vec![
-            Node::icon(cx.key("icon"), t.icon.clone(), t.icon_size).ink(if self.disabled {
-                crate::Ink::Disabled
-            } else {
-                crate::Ink::Dim
-            }),
-            Node::row(cx.key("icon-gap"), vec![]).width(t.icon_gap),
-            input,
-        ];
+        let mut nodes = vec![input];
         if !editable::normalize_single_line(&self.field.text).is_empty() {
             let mut clear = Node::control(
                 cx.key("clear"),
@@ -80,15 +77,22 @@ impl Component for Search {
             }
             nodes.push(clear);
         }
+        nodes.push(Node::row(cx.key("end"), vec![]).width(t.padding_x));
         Node::row(cx.key("body"), nodes)
             .align(crate::Align::Center)
             .down(crate::Align::Center)
-            .margin_px(t.border, t.padding_x + t.border)
+            .margin_px(t.border, t.border)
+    }
+    fn preferred_width(&self, look: ComponentContext<'_>) -> f64 {
+        super::editable::field_width(look)
     }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., look.tokens.entry.min_height),
         }
+    }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        super::editable::chrome_glass(cx)
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase == PaintPhase::Under {
@@ -144,15 +148,14 @@ impl Component for Clear {
     fn activate(&self, cx: &mut Input<'_>) {
         self.clear(cx)
     }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        round_wash_glass(cx)
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {
             return;
         }
-        let r = round_wash(&cx.read);
-        if cx.interaction.enabled && (cx.interaction.hover || cx.interaction.pressed) {
-            cx.canvas
-                .rounded_rect(rect(&r), r[3] / 2., cx.ink(cx.look.tokens.button.hover));
-        }
+        round_wash_paint(cx);
     }
 }
 
@@ -175,6 +178,25 @@ pub(super) fn round_wash_frame(look: ComponentContext<'_>) -> FrameSpec {
     FrameSpec {
         least: (side, side),
     }
+}
+/// Its hover and press on glass, asked of Hyalo.
+pub(super) fn round_wash_glass(cx: &Read<'_>) -> Glass {
+    if !cx.over_glass() {
+        return Glass::default();
+    }
+    let washes = &cx.look.tokens.washes;
+    super::button::answer(cx, washes.hover, washes.press)
+}
+/// Off glass, painted.
+pub(super) fn round_wash_paint(cx: &mut Paint<'_>) {
+    let i = cx.interaction;
+    if cx.read.over_glass() || !i.enabled || !(i.hover || i.pressed) {
+        return;
+    }
+    let r = round_wash(&cx.read);
+    let b = &cx.look.tokens.button;
+    let fill = cx.ink(if i.pressed { b.pressed } else { b.hover });
+    cx.canvas.rounded_rect(rect(&r), r[3] / 2., fill);
 }
 /// Where the wash was placed.
 pub(super) fn round_wash(cx: &Read<'_>) -> Rect {

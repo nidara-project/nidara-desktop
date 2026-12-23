@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! A password editor whose view, reader tree and input context contain no secret.
 use super::*;
-use nk_text::{Movement, Point};
+use nk_text::{Layout, Movement, Point};
 use unicode_segmentation::UnicodeSegmentation;
 
 /// What each character of a password is drawn as: GTK's own choice for its password
@@ -30,6 +30,13 @@ struct State {
     anchor: usize,
     revision: u64,
     rebuild: bool,
+    /// What is drawn, a dot for each character or the characters themselves, and what the
+    /// field says while empty.
+    drawn: Option<Layout>,
+    placeholder: Option<Layout>,
+    /// How far the text is scrolled to keep the cursor in the field.
+    scroll: f32,
+    dragging: bool,
 }
 
 impl State {
@@ -53,51 +60,31 @@ impl State {
             .collect()
     }
 
-    fn first_visible(&self, boundaries: &[usize]) -> usize {
-        const VISIBLE: usize = 16;
-        let caret = boundaries.partition_point(|boundary| *boundary < self.caret);
-        caret
-            .saturating_sub(VISIBLE - 1)
-            .min(boundaries.len().saturating_sub(VISIBLE + 1))
-    }
-
-    /// What each of the graphemes from `first` on is drawn as: a dot each, or itself.
-    fn drawn(
-        &self,
-        boundaries: &[usize],
-        first: usize,
-        count: usize,
-        revealed: bool,
-    ) -> Vec<String> {
-        (first..first + count)
-            .map(|g| {
-                if revealed {
-                    self.secret.as_str()[boundaries[g]..boundaries[g + 1]].to_string()
-                } else {
-                    DOT.to_string()
-                }
-            })
-            .collect()
-    }
-
-    fn shown(&self, revealed: bool) -> crate::view::EntryState {
-        let boundaries = self.boundaries();
-        let first = self.first_visible(&boundaries);
-        let count = (boundaries.len() - 1 - first).min(16);
-        let drawn = self.drawn(&boundaries, first, count, revealed);
-        let offset = |at| {
-            let g = boundaries
-                .partition_point(|boundary| *boundary < at)
-                .saturating_sub(first)
-                .min(count);
-            drawn[..g].iter().map(String::len).sum()
-        };
-        crate::view::EntryState {
-            shown: drawn.concat(),
-            caret: offset(self.caret),
-            anchor: offset(self.anchor),
-            secret: true,
+    /// What the secret is drawn as.
+    fn text(&self, revealed: bool) -> String {
+        if revealed {
+            self.secret.as_str().to_owned()
+        } else {
+            DOT.to_string().repeat(self.boundaries().len() - 1)
         }
+    }
+
+    /// The place in what is drawn of a place in the secret, and back.
+    fn drawn_at(&self, offset: usize, revealed: bool) -> usize {
+        if revealed {
+            return offset;
+        }
+        let boundaries = self.boundaries();
+        boundaries.partition_point(|b| *b < offset) * DOT.len_utf8()
+    }
+    fn secret_at(&self, drawn: usize, revealed: bool) -> usize {
+        let boundaries = self.boundaries();
+        if revealed {
+            // Never inside a character of several parts.
+            let next = boundaries.partition_point(|b| *b <= drawn);
+            return boundaries[next.saturating_sub(1)];
+        }
+        boundaries[(drawn / DOT.len_utf8()).min(boundaries.len() - 1)]
     }
 
     fn replace(&mut self, range: std::ops::Range<usize>, text: &str) -> bool {
@@ -118,7 +105,19 @@ impl State {
     }
 }
 
+#[cfg(test)]
+pub(crate) fn drawn(state: &dyn Any) -> Option<String> {
+    Some(state.downcast_ref::<State>()?.drawn.as_ref()?.text().into())
+}
+
 impl PasswordEntry {
+    fn caret(&self, cx: &Read<'_>) -> Option<Rect> {
+        let state = cx.state?.downcast_ref::<State>()?;
+        let xy = self.origin(cx, state, state.drawn.as_ref()?);
+        let r = nk_render::offset(self.caret_in(state)?, xy);
+        Some([r.x, r.y, r.width, r.height].map(f64::from))
+    }
+
     fn update(&self, cx: &mut Input<'_>, edit: impl FnOnce(&mut State) -> bool) {
         let Some(state) = cx
             .state
@@ -142,16 +141,43 @@ impl PasswordEntry {
         }
     }
 
-    fn display(&self, read: &Read<'_>) -> Option<super::field::DisplayField> {
-        let state = read.state?.downcast_ref::<State>()?;
-        Some(super::field::DisplayField {
-            field: state.shown(self.revealed),
-            style: read
-                .look
-                .types
-                .style(crate::Type::Body, crate::Weight::Regular),
-            surface: Surface::default(),
-        })
+    fn viewport(&self, cx: &Read<'_>) -> Rect {
+        cx.part("viewport").map_or(cx.rect, |p| p.rect)
+    }
+
+    fn origin(&self, cx: &Read<'_>, state: &State, layout: &Layout) -> (f32, f32) {
+        let r = self.viewport(cx);
+        (
+            r[0] as f32 - state.scroll,
+            r[1] as f32 + (r[3] as f32 - layout.measured_size().height) / 2.,
+        )
+    }
+
+    /// The cursor in the drawn text, while what is drawn is what the secret says.
+    fn caret_in(&self, state: &State) -> Option<nk_text::Rect> {
+        state
+            .drawn
+            .as_ref()?
+            .caret_rect(
+                state.drawn_at(state.caret, self.revealed),
+                nk_text::Affinity::Downstream,
+            )
+            .ok()
+    }
+
+    /// The place in the secret the pointer is at.
+    fn hit(&self, cx: &Input<'_>, at: (f64, f64)) -> Option<usize> {
+        let read = cx.context?;
+        let state = cx.state.as_deref()?.downcast_ref::<State>()?;
+        let layout = state.drawn.as_ref()?;
+        let xy = self.origin(&read, state, layout);
+        let hit = layout
+            .hit_test(Point {
+                x: at.0 as f32 - xy.0,
+                y: at.1 as f32 - xy.1,
+            })
+            .ok()?;
+        Some(state.secret_at(hit.offset, self.revealed))
     }
 }
 
@@ -176,35 +202,72 @@ impl Component for PasswordEntry {
         }
     }
 
-    fn body(&self, cx: &Build<'_>) -> Node {
-        let text = cx
+    fn prepare(&self, cx: &mut Prepare<'_>) -> Result<(), String> {
+        let state = cx
             .state
-            .and_then(|s| s.downcast_ref::<State>())
-            .map_or_else(String::new, |state| state.shown(self.revealed).shown);
+            .as_deref_mut()
+            .and_then(|s| s.downcast_mut::<State>())
+            .ok_or("missing password state")?;
         let mut style = cx
             .look
             .types
             .style(crate::Type::Body, crate::Weight::Regular);
         style.alignment = nk_text::Alignment::Left;
-        let t = &cx.look.tokens.entry;
-        // With nothing typed the caret and a press are at the start of either text.
-        let empty = text.is_empty();
-        let text = if empty {
-            super::editable::normalize_single_line(&self.placeholder).into_owned()
-        } else {
-            text
-        };
-        let mut text = Node::text(cx.key("text"), text, style)
-            .lines(1)
+        let hint = super::editable::normalize_single_line(&self.placeholder);
+        let state_text = state.text(self.revealed);
+        for (kept, text) in [
+            (&mut state.placeholder, hint.into_owned()),
+            (&mut state.drawn, state_text),
+        ] {
+            if kept
+                .as_ref()
+                .is_none_or(|l| l.text() != text || l.style() != &style)
+            {
+                *kept = Some(cx.text.layout(&text, &style, f32::MAX)?);
+            }
+        }
+        Ok(())
+    }
+
+    fn body(&self, cx: &Build<'_>) -> Node {
+        let h = cx
+            .state
+            .and_then(|s| s.downcast_ref::<State>())
+            .and_then(|s| s.drawn.as_ref())
+            .map_or(0., |l| f64::from(l.measured_size().height));
+        let viewport = Node::row(cx.key("viewport"), vec![])
+            .height(h)
             .down(crate::Align::Center);
-        if empty {
-            text = text.ink(crate::Ink::Dim);
-        }
         if self.bare {
-            text
+            viewport
         } else {
-            text.margin_px(t.border, t.padding_x + t.border)
+            let t = &cx.look.tokens.entry;
+            viewport.margin_px(t.border, t.padding_x + t.border)
         }
+    }
+
+    fn arrange(&self, cx: &mut Input<'_>) {
+        let Some(read) = cx.context else { return };
+        let width = self.viewport(&read)[2] as f32;
+        let Some(state) = cx
+            .state
+            .as_deref_mut()
+            .and_then(|s| s.downcast_mut::<State>())
+        else {
+            return;
+        };
+        let (Some(caret), Some(drawn)) = (self.caret_in(state), &state.drawn) else {
+            return;
+        };
+        let before = state.scroll;
+        // No empty room at the end while there is text before the start.
+        let most = (drawn.measured_size().width + caret.width - width).max(0.);
+        state.scroll = state
+            .scroll
+            .min(caret.x)
+            .max(caret.x + caret.width - width)
+            .clamp(0., most);
+        cx.effects.redraw |= before != state.scroll;
     }
 
     fn corner(&self) -> Corner {
@@ -214,6 +277,13 @@ impl Component for PasswordEntry {
         Some(super::editable::field_outline(cx, self.bare))
     }
 
+    fn preferred_width(&self, look: ComponentContext<'_>) -> f64 {
+        if self.bare {
+            0.
+        } else {
+            super::editable::field_width(look)
+        }
+    }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         let style = &look.tokens.entry;
         if self.bare {
@@ -233,40 +303,65 @@ impl Component for PasswordEntry {
     }
 
     fn press(&self, cx: &mut Input<'_>, at: (f64, f64)) {
-        let offset = cx.context.and_then(|read| {
-            let (part, text) = read.text("text")?;
-            text.layout
-                .hit_test(Point {
-                    x: (at.0 - part.rect[0]) as f32,
-                    y: (at.1 - part.rect[1]) as f32,
-                })
-                .ok()
-                .map(|hit| hit.offset)
-        });
-        let revealed = self.revealed;
+        self.press_with_modifiers(cx, at, Default::default());
+    }
+
+    /// A press puts the cursor there and Shift carries the selection there. Twice takes it
+    /// all: where its words end is not said.
+    fn press_with_modifiers(
+        &self,
+        cx: &mut Input<'_>,
+        at: (f64, f64),
+        modifiers: nk_wayland::PointerModifiers,
+    ) {
+        let hit = self.hit(cx, at);
+        let all = cx.context.is_some_and(|read| read.clicks > 1);
         self.update(cx, |state| {
-            let boundaries = state.boundaries();
-            let first = state.first_visible(&boundaries);
-            let count = (boundaries.len() - 1 - first).min(16);
-            // The byte the pointer hit in what is drawn, back to the grapheme it belongs to.
-            let at = offset
-                .map(|hit| {
-                    let mut end = 0;
-                    let g = state
-                        .drawn(&boundaries, first, count, revealed)
-                        .iter()
-                        .take_while(|d| {
-                            end += d.len();
-                            end <= hit
-                        })
-                        .count();
-                    boundaries[first + g]
-                })
-                .unwrap_or(state.secret.as_str().len());
-            state.move_to(at, false);
+            let end = state.secret.as_str().len();
+            state.dragging = !all;
+            if all {
+                state.anchor = 0;
+                state.caret = end;
+            } else {
+                state.move_to(hit.unwrap_or(end), modifiers.shift);
+            }
             false
         });
+        cx.effects.capture = Capture::Take;
         cx.effects.focus = true;
+    }
+
+    fn drag(&self, cx: &mut Input<'_>, at: (f64, f64)) {
+        let dragging = cx
+            .state
+            .as_deref()
+            .and_then(|s| s.downcast_ref::<State>())
+            .is_some_and(|s| s.dragging);
+        if let Some(hit) = self.hit(cx, at).filter(|_| dragging) {
+            self.update(cx, |state| {
+                state.move_to(hit, true);
+                false
+            });
+            cx.effects.redraw = true;
+        }
+    }
+
+    fn release(&self, cx: &mut Input<'_>, _at: (f64, f64)) {
+        if let Some(state) = cx
+            .state
+            .as_deref_mut()
+            .and_then(|s| s.downcast_mut::<State>())
+        {
+            state.dragging = false;
+        }
+        cx.effects.capture = Capture::Release;
+        cx.effects.handled = true;
+    }
+
+    fn cancel(&self, state: Option<&mut dyn Any>) {
+        if let Some(state) = state.and_then(|s| s.downcast_mut::<State>()) {
+            state.dragging = false;
+        }
     }
 
     fn edit_behavior(&self) -> Option<Edit> {
@@ -386,7 +481,7 @@ impl Component for PasswordEntry {
     }
 
     fn text_input(&self, cx: &Read<'_>) -> Option<nk_wayland::TextInput> {
-        let rect = self.display(cx)?.caret(cx).unwrap_or_else(|| {
+        let rect = self.caret(cx).unwrap_or_else(|| {
             let entry = &cx.look.tokens.entry;
             [cx.rect[0] + entry.padding_x, cx.rect[1], 1., cx.rect[3]]
         });
@@ -403,6 +498,7 @@ impl Component for PasswordEntry {
     fn blur(&self, state: Option<&mut dyn Any>) {
         if let Some(state) = state.and_then(|s| s.downcast_mut::<State>()) {
             state.revision += 1;
+            state.dragging = false;
         }
     }
 
@@ -412,19 +508,65 @@ impl Component for PasswordEntry {
         node.actions = vec![nk_a11y::Action::Focus];
     }
 
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        if self.bare {
+            return Glass::default();
+        }
+        super::editable::chrome_glass(cx)
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
-        if phase == PaintPhase::Under {
-            if !self.bare {
-                super::editable::chrome(cx);
+        if phase != PaintPhase::Under {
+            return;
+        }
+        if !self.bare {
+            super::editable::chrome(cx);
+        }
+        let Some(state) = cx.state.and_then(|s| s.downcast_ref::<State>()) else {
+            return;
+        };
+        let (Some(drawn), Some(hint)) = (&state.drawn, &state.placeholder) else {
+            return;
+        };
+        let Some(clip) = super::editable::intersection(self.viewport(&cx.read), cx.visible) else {
+            return;
+        };
+        let t = &cx.look.tokens.entry;
+        let xy = self.origin(&cx.read, state, drawn);
+        let color = if cx.interaction.enabled {
+            t.text
+        } else {
+            cx.look.tokens.look.disabled
+        };
+        cx.canvas.clip(rect(&clip));
+        if drawn.text().is_empty() {
+            let ink = super::editable::placeholder_ink(cx.look, cx.interaction.enabled);
+            let _ = cx.canvas.layout(hint, xy, cx.ink(ink));
+        } else {
+            let _ = cx.canvas.layout(drawn, xy, cx.ink(color));
+        }
+        if cx.read.focused || cx.interaction.focus_ring {
+            let range = state.selection();
+            let range = state.drawn_at(range.start, self.revealed)
+                ..state.drawn_at(range.end, self.revealed);
+            for r in drawn.selection_rects(range).unwrap_or_default() {
+                let r = nk_render::offset(r, xy);
+                cx.canvas.rect(r, cx.ink(t.selection));
+                cx.canvas.clip(r);
+                let _ = cx.canvas.layout(drawn, xy, cx.ink(t.selection_text));
+                cx.canvas.pop_clip();
             }
-            if let Some(field) = self.display(&cx.read) {
-                field.paint(cx, phase);
+            if cx.caret
+                && let Some(r) = self.caret_in(state)
+            {
+                cx.canvas.caret(nk_render::offset(r, xy), cx.ink(color));
             }
         }
+        cx.canvas.pop_clip();
     }
 }
 
-/// A password field with its submit button inside it, at its end: the pointer's way to do
+/// A password field with buttons inside it, at its end: one that shows or hides its
+/// characters, one that submits it, or both. The submit button is the pointer's way to do
 /// what Enter does (#1195: "Unlock" on the lock screen, "Log in" on the login screen). The
 /// field reports `changed` with the secret, as `PasswordEntry`; the button reports `submit`.
 /// Enter itself is the host's, as for every single-line field.
@@ -433,7 +575,8 @@ pub struct PasswordSubmit {
     pub name: String,
     pub changed: String,
     pub submit_label: String,
-    pub submit: String,
+    /// Its submit button's action. None: it has no such button.
+    pub submit: Option<String>,
     pub disabled: bool,
     /// A button before the submit one that shows or hides the characters (GTK's
     /// `show-peek-icon`): its action, and its names for readers while they are hidden and
@@ -504,28 +647,37 @@ impl Component for PasswordSubmit {
             }
             peek
         });
-        let mut submit = Node::control(
-            cx.key("submit"),
-            self.submit_label.clone(),
-            self.submit.clone(),
-            Node::spacer(cx.key("submit/body")),
-        )
-        .enabled(!self.disabled);
-        if let Kind::Control(c) = &mut submit.kind {
-            c.part = Some(Box::new(Part::SubmitButton(SubmitButton::default())));
-        }
-        let children = std::iter::once(input).chain(peek).chain([submit]).collect();
+        let submit = self.submit.as_ref().map(|action| {
+            let mut submit = Node::control(
+                cx.key("submit"),
+                self.submit_label.clone(),
+                action.clone(),
+                Node::spacer(cx.key("submit/body")),
+            )
+            .enabled(!self.disabled);
+            if let Kind::Control(c) = &mut submit.kind {
+                c.part = Some(Box::new(Part::SubmitButton(SubmitButton::default())));
+            }
+            submit
+        });
+        let children = std::iter::once(input).chain(peek).chain(submit).collect();
         let t = &cx.look.tokens.entry;
-        // The button sits at the end, as close to the edge as Search's clear button.
+        // The last button sits at the end, as close to the edge as Search's clear button.
         Node::row(cx.key("body"), children)
             .align(crate::Align::Center)
             .down(crate::Align::Center)
             .margin_px(t.border, t.padding_x + t.border)
     }
+    fn preferred_width(&self, look: ComponentContext<'_>) -> f64 {
+        super::editable::field_width(look)
+    }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec {
             least: (0., look.tokens.entry.min_height),
         }
+    }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        super::editable::chrome_glass(cx)
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase == PaintPhase::Under {
@@ -558,23 +710,7 @@ impl Component for SubmitButton {
     }
     /// On glass (its field made of glass, or in a pane) its hover and press are Hyalo's.
     fn glass(&self, cx: &Read<'_>) -> Glass {
-        if !cx.over_glass() {
-            return Glass::default();
-        }
-        let washes = &cx.look.tokens.washes;
-        let rest = [washes.hover[0], washes.hover[1], washes.hover[2], 0.];
-        let lit = if !cx.interaction.enabled {
-            (4, rest)
-        } else if cx.interaction.pressed {
-            (0, washes.press)
-        } else if cx.interaction.hover {
-            (1, washes.hover)
-        } else if cx.fading {
-            (2, rest)
-        } else {
-            (4, rest)
-        };
-        Glass { lit: Some(lit) }
+        super::search::round_wash_glass(cx)
     }
     fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
         let bounds = self.silhouette(cx);
@@ -587,7 +723,10 @@ impl Component for SubmitButton {
             Glyph::Reveal => &t.reveal_icon,
             Glyph::Conceal => &t.conceal_icon,
         };
-        super::search::round_wash_body(cx, Node::icon(cx.key("glyph"), icon.clone(), t.icon_size))
+        super::search::round_wash_body(
+            cx,
+            Node::icon(cx.key("glyph"), icon.clone(), t.icon_size).ink(crate::Ink::Dim),
+        )
     }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         super::search::round_wash_frame(look)
@@ -596,13 +735,6 @@ impl Component for SubmitButton {
         if phase != PaintPhase::Under {
             return;
         }
-        if cx.read.over_glass() {
-            return;
-        }
-        let r = super::search::round_wash(&cx.read);
-        if cx.interaction.enabled && (cx.interaction.hover || cx.interaction.pressed) {
-            cx.canvas
-                .rounded_rect(rect(&r), r[3] / 2., cx.ink(cx.look.tokens.button.hover));
-        }
+        super::search::round_wash_paint(cx);
     }
 }

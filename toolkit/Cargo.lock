@@ -1290,8 +1290,10 @@ dependencies = [
  "libc",
  "nidara-kit",
  "nk-icons",
+ "nk-platform",
  "nk-render",
  "nk-text",
+ "nk-world",
  "serde",
  "serde_json",
  "unicode-segmentation",
@@ -1302,6 +1304,7 @@ name = "nidara-kit"
 version = "0.1.0"
 dependencies = [
  "nk-files",
+ "nk-library",
  "nk-text",
  "nk-view",
 ]
@@ -1422,6 +1425,7 @@ dependencies = [
  "nk-render",
  "nk-text",
  "nk-wayland",
+ "nk-world",
  "serde",
  "serde_json",
  "zbus",
@@ -1434,6 +1438,23 @@ dependencies = [
  "image",
  "resvg",
  "usvg",
+]
+
+[[package]]
+name = "nk-library"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "nk-a11y",
+ "nk-files",
+ "nk-platform",
+ "nk-render",
+ "nk-text",
+ "nk-view",
+ "nk-wayland",
+ "serde",
+ "serde_json",
+ "unicode-segmentation",
 ]
 
 [[package]]
@@ -1491,7 +1512,6 @@ dependencies = [
  "futures-lite",
  "jiff",
  "nk-a11y",
- "nk-files",
  "nk-icons",
  "nk-platform",
  "nk-render",
@@ -1517,6 +1537,13 @@ dependencies = [
  "wayland-scanner",
  "wayland-server",
  "xkbcommon",
+]
+
+[[package]]
+name = "nk-world"
+version = "0.1.0"
+dependencies = [
+ "nidara-kit",
 ]
 
 [[package]]

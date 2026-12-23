@@ -2,7 +2,7 @@
 use nk_wayland::{Glass, Material, Pane, Shadow, Tone};
 
 pub fn panel(width: f32, height: f32) -> Material {
-    // Phase-0 specimen of ui/lib/nidara-kit/platform/glass-material.ts:
+    // Phase-0 specimen of toolkit/tokens/glass.json:
     // TONES.panel.dark, SHADOWS.panel.dark and the panel's glass parameters.
     // These measured look values belong to this app, never the transport.
     Material {

@@ -15,12 +15,12 @@ fn sibling_dependencies_preserve_reading_focus_and_click_order() {
         "root",
         vec![
             Item::new(
-                Button::new("second", "Two", "two", style(14.)),
+                Button::new("second", "Two", "two"),
                 After("first".into(), Space::S2),
                 Center,
             ),
             Item::new(
-                Button::new("first", "One", "one", style(14.)),
+                Button::new("first", "One", "one"),
                 Start,
                 CenterOn("second".into()),
             ),

@@ -28,9 +28,24 @@ pub struct StateRegion {
     pub wash: [f64; 4],
     /// The glass's own levels in its state, lift rgb then gain rgb (`set_state_levels`): the
     /// state is a property of the glass, `wash` only says whether it is on (its alpha) and is
-    /// what a client without the compositor's glass paints. None: the wash laid over the glass.
+    /// what a client without the compositor's glass paints. None: the glass is tinted with `wash`.
     pub levels: Option<[f64; 6]>,
     pub fade_ms: u32,
+}
+impl StateRegion {
+    /// The levels that show exactly `wash`, at its opacity, whatever the glass is under it.
+    pub fn solid(wash: [f64; 4]) -> [f64; 6] {
+        let a = wash[3];
+        let lift = |i: usize| wash[i] * a;
+        [
+            lift(0),
+            lift(1),
+            lift(2),
+            1. - a + lift(0),
+            1. - a + lift(1),
+            1. - a + lift(2),
+        ]
+    }
 }
 #[derive(Clone, Copy, Debug)]
 pub struct InkCoverage {
@@ -245,6 +260,21 @@ impl ControlMaterial {
 mod tests {
     use super::*;
     use crate::{Glass, Pane, Shadow};
+    #[test]
+    fn a_solid_colour_is_itself_over_any_glass() {
+        let laid = |wash: [f64; 4], glass: f64| {
+            let l = StateRegion::solid(wash);
+            std::array::from_fn::<f64, 3, _>(|i| l[i] + (l[i + 3] - l[i]) * glass)
+        };
+        for glass in [0., 0.4, 1.] {
+            let same = |a: [f64; 3], b: [f64; 3]| (0..3).all(|i| (a[i] - b[i]).abs() < 1e-9);
+            assert!(same(laid([0.1, 0.5, 1., 1.], glass), [0.1, 0.5, 1.]));
+            // A translucent one is laid at its opacity, and none leaves the glass as it is.
+            let half = (1. + glass) / 2.;
+            assert!(same(laid([1., 1., 1., 0.5], glass), [half; 3]));
+            assert!(same(laid([1., 0., 1., 0.], glass), [glass; 3]));
+        }
+    }
     fn fixture() -> ControlMaterial {
         let tone = Tone {
             saturation: 1.,

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-use crate::view::EntryState;
 use crate::{components::*, *};
 use std::time::{Duration, Instant};
 fn view(text: &str) -> Node {
@@ -516,7 +515,7 @@ fn editor_search_escape_boundary_and_clear_are_composed_through_the_host() {
                 assert_eq!(a.value, Some(Value::Text(String::new())));
             }
             HostRequest::Focus { owner } => {
-                s.request(&owner, false);
+                s.focus_automatically(&owner);
             }
             _ => {}
         }
@@ -538,37 +537,6 @@ fn editor_search_escape_boundary_and_clear_are_composed_through_the_host() {
         .0
     );
 }
-#[test]
-fn owner_edited_secret_field_cannot_enter_the_retained_editor_or_input_method() {
-    let n = Node::field(
-        "secret",
-        "Password",
-        "secret-edit",
-        EntryState {
-            shown: "●●●".into(),
-            caret: 9,
-            anchor: 9,
-            secret: true,
-        },
-        nk_text::TextStyle::default(),
-    );
-    let mut s = ViewState::new(100);
-    lay(&mut s, &n, 180.);
-    s.request(&"secret".into(), false);
-    assert!(!s.text_input().focused);
-    s.ime(&nk_wayland::ImeBatch {
-        commit: Some("wrong".into()),
-        ..Default::default()
-    });
-    let n = tree(&mut s)
-        .nodes
-        .into_values()
-        .find(|n| n.name == "Password")
-        .unwrap();
-    assert_eq!(n.role, nk_a11y::Role::Password);
-    assert!(n.text.unwrap().text.is_empty());
-}
-
 fn pixels(s: &ViewState) -> Vec<u8> {
     let t = crate::tests::tokens();
     let mut c = nk_render::Canvas::new(180, 120, 1.);
@@ -785,17 +753,13 @@ fn editor_finishing_a_close_animation_retires_focus_and_cannot_take_hidden_input
 
 #[test]
 fn an_empty_password_shows_its_placeholder_and_the_first_key_replaces_it() {
-    let shown = |s: &ViewState| {
-        s.text()
-            .get(&"password/text".into())
-            .map(|t| t.shown.clone())
-    };
+    let shown = |s: &ViewState| s.password_text(&"password".into());
     let password: Node = crate::PasswordEntry::new("password", "Password", "changed")
         .placeholder("At least 8 characters")
         .into();
     let mut state = ViewState::new(100);
     lay(&mut state, &password, 260.);
-    assert_eq!(shown(&state).as_deref(), Some("At least 8 characters"));
+    assert_eq!(shown(&state).as_deref(), Some(""));
     let node = tree(&mut state)
         .nodes
         .into_values()
@@ -880,6 +844,151 @@ fn password_retains_only_bullets_in_the_view_and_keeps_the_secret_out_of_externa
     assert_eq!(secret.as_str(), "entered");
 }
 
+fn type_in(s: &mut ViewState, text: &str) {
+    s.ime(&nk_wayland::ImeBatch {
+        commit: Some(text.into()),
+        ..Default::default()
+    });
+}
+
+/// The x of the cursor after a press at `x`, in the middle of the field's height.
+fn press_at(s: &mut ViewState, key: &Key, view: &Node, x: f64, width: f64) -> f64 {
+    let r = s.rect(key).unwrap();
+    s.pointer_motion(x, r[1] + r[3] / 2.);
+    // Far apart, so two presses are never a double click.
+    s.pointer_motion(x, r[1] + r[3] / 2.);
+    s.set_double_click_ms(0);
+    s.button(true, Instant::now());
+    s.button(false, Instant::now());
+    lay(s, view, width);
+    f64::from(s.text_input().rect[0])
+}
+
+#[test]
+fn a_press_anywhere_in_a_field_puts_the_cursor_under_the_pointer() {
+    let dots = "contraseña larga de verdad 1234";
+    for (view, key, typed) in [
+        (
+            crate::Entry::new("f", "Name", "edit", "Will it Wave, ill?").into(),
+            "f",
+            "",
+        ),
+        (
+            crate::PasswordEntry::new("f", "Key", "edit").into(),
+            "f",
+            dots,
+        ),
+        (
+            crate::PasswordEntry::new("f", "Key", "edit")
+                .peek("Show", "Hide", "eye")
+                .into(),
+            "f/input",
+            dots,
+        ),
+        (
+            crate::PasswordEntry::new("f", "Key", "edit")
+                .peek("Show", "Hide", "eye")
+                .revealed(true)
+                .into(),
+            "f/input",
+            dots,
+        ),
+    ] {
+        let view: Node = view;
+        let key = Key::from(key);
+        let mut s = ViewState::new(100);
+        lay(&mut s, &view, 520.);
+        s.request(&key, false);
+        if !typed.is_empty() {
+            type_in(&mut s, typed);
+            lay(&mut s, &view, 520.);
+        }
+        let r = s.rect(&key).unwrap();
+        let end = f64::from(s.text_input().rect[0]);
+        // Its start, by a press on its left edge.
+        let start = press_at(&mut s, &key, &view, r[0] + 1., 520.);
+        assert!(start < r[0] + 20., "{key:?} starts at {start}");
+        let mut x = start;
+        let mut places = std::collections::BTreeSet::new();
+        while x < r[0] + r[2] - 2. {
+            let at = press_at(&mut s, &key, &view, x, 520.);
+            places.insert(at as i64);
+            let wanted = x.min(if typed.is_empty() { f64::MAX } else { end });
+            // Within half a wide letter of the pointer, or at the text's end past it.
+            assert!(
+                (at - wanted).abs() <= 9. || (typed.is_empty() && at < x),
+                "{key:?}: a press at {x} left the cursor at {at}"
+            );
+            x += 13.;
+        }
+        assert!(places.len() > 8, "{key:?} reached {places:?}");
+    }
+}
+
+#[test]
+fn a_long_password_uses_the_whole_field_and_scrolls_at_its_end() {
+    let view: Node = crate::PasswordEntry::new("f", "Key", "edit").into();
+    let key = Key::from("f");
+    let mut s = ViewState::new(100);
+    lay(&mut s, &view, 520.);
+    s.request(&key, false);
+    type_in(&mut s, &"a".repeat(24));
+    lay(&mut s, &view, 520.);
+    assert_eq!(s.password_text(&key).unwrap().chars().count(), 24);
+    let first = s.text_input().rect[0];
+    type_in(&mut s, "b");
+    lay(&mut s, &view, 520.);
+    assert!(
+        s.text_input().rect[0] > first,
+        "each one moves the cursor on"
+    );
+    type_in(&mut s, &"c".repeat(200));
+    lay(&mut s, &view, 520.);
+    let r = s.rect(&key).unwrap();
+    let at = f64::from(s.text_input().rect[0]);
+    assert!(at < r[0] + r[2] && at > r[0] + r[2] - 24., "{at} in {r:?}");
+    // Dragging takes a selection, which typing replaces.
+    s.pointer_motion(r[0] + 40., r[1] + r[3] / 2.);
+    s.button(true, Instant::now());
+    s.pointer_motion(r[0] + 120., r[1] + r[3] / 2.);
+    s.button(false, Instant::now());
+    type_in(&mut s, "z");
+    lay(&mut s, &view, 520.);
+    assert!(s.password_text(&key).unwrap().chars().count() < 225);
+}
+
+#[test]
+fn shift_and_repeated_presses_select_as_gtks_entries() {
+    let view: Node = crate::Entry::new("f", "Name", "edit", "uno dos tres").into();
+    let mut s = ViewState::new(100);
+    lay(&mut s, &view, 400.);
+    let r = s.rect(&"f".into()).unwrap();
+    let y = r[1] + r[3] / 2.;
+    let shift = nk_wayland::PointerModifiers {
+        shift: true,
+        ctrl: false,
+    };
+    s.set_double_click_ms(400);
+    s.pointer_motion(r[0] + 1., y);
+    s.button(true, Instant::now());
+    s.button(false, Instant::now());
+    s.pointer_motion(r[0] + r[2] - 4., y);
+    s.button_with_modifiers(true, Instant::now(), shift);
+    s.button(false, Instant::now());
+    let i = s.text_input();
+    assert_eq!((i.anchor, i.cursor), (0, 12), "Shift carries the selection");
+    s.pointer_motion(r[0] + 20., y);
+    let spans: Vec<usize> = (0..3)
+        .map(|_| {
+            s.button(true, Instant::now());
+            s.button(false, Instant::now());
+            let i = s.text_input();
+            i.cursor.abs_diff(i.anchor)
+        })
+        .collect();
+    assert_eq!(spans, [0, 3, 12], "the place, the word, the line");
+}
+
 /// #1195: the lock screen's field. The button inside it reports the submit action; the field
 /// still reports the secret, and the reader finds a password and a button named for what it
 /// does.
@@ -929,6 +1038,36 @@ fn a_password_with_a_submit_button_reports_the_secret_and_the_submit() {
             .values()
             .any(|n| n.name == "Unlock" && n.role == nk_a11y::Role::Button)
     );
+}
+
+/// The eye alone, in either state: inside the field, at its end, with no submit button.
+#[test]
+fn a_password_with_only_an_eye_has_it_inside_and_no_submit() {
+    for (revealed, name) in [(false, "Show"), (true, "Hide")] {
+        let mut state = ViewState::new(100);
+        let field: Node = crate::PasswordEntry::new("pass", "Password", "changed")
+            .placeholder("Password")
+            .peek("Show", "Hide", "reveal")
+            .revealed(revealed)
+            .into();
+        lay(&mut state, &field, 260.);
+        let field = state.rect(&"pass".into()).unwrap();
+        let eye = state.rect(&"pass/peek".into()).unwrap();
+        assert!(state.rect(&"pass/submit".into()).is_none());
+        assert!(eye[0] > field[0] + field[2] / 2. && eye[0] + eye[2] <= field[0] + field[2]);
+        assert!(eye[1] >= field[1] && eye[1] + eye[3] <= field[1] + field[3]);
+        state.pointer_motion(eye[0] + eye[2] / 2., eye[1] + eye[3] / 2.);
+        assert!(state.button(true, Instant::now()).is_none());
+        let pressed = state.button(false, Instant::now()).unwrap();
+        assert_eq!(pressed.action, "reveal");
+        assert!(pressed.value.is_none());
+        let tree = tree(&mut state);
+        assert!(
+            tree.nodes
+                .values()
+                .any(|n| n.name == name && n.role == nk_a11y::Role::Button)
+        );
+    }
 }
 
 fn document(text: &str) -> ViewState {
@@ -1137,4 +1276,66 @@ fn centered_entry_tracks_caret_and_recenters_after_overflow() {
             );
         }
     }
+}
+
+fn selected(s: &ViewState) -> (usize, usize) {
+    let i = s.text_input();
+    (i.anchor.min(i.cursor), i.anchor.max(i.cursor))
+}
+
+/// Two quick presses, without a word from the surface about what is quick: a dialog, the lock
+/// screen and the shell's panels are views as a window's page is.
+#[test]
+fn a_double_press_selects_in_a_view_no_surface_told_anything() {
+    let now = Instant::now();
+    let twice = |view: Node, key: &str, typed: bool| {
+        let key = Key::from(key);
+        let mut s = ViewState::new(100);
+        lay(&mut s, &view, 520.);
+        s.request(&key, false);
+        if typed {
+            type_in(&mut s, "abcd");
+            lay(&mut s, &view, 520.);
+        }
+        let r = s.rect(&key).unwrap();
+        s.pointer_motion(r[0] + 24., r[1] + r[3] / 2.);
+        for _ in 0..2 {
+            s.button(true, now);
+            s.button(false, now);
+        }
+        s
+    };
+    let s = twice(
+        crate::Entry::new("f", "Name", "edit", "Nidara").into(),
+        "f",
+        false,
+    );
+    assert_eq!(selected(&s), (0, 6));
+    let mut s = twice(
+        crate::PasswordEntry::new("f", "Key", "edit").into(),
+        "f",
+        true,
+    );
+    // A password says nothing of its selection to the input method; typing over it shows it.
+    let change = s.ime(&nk_wayland::ImeBatch {
+        commit: Some("z".into()),
+        ..Default::default()
+    });
+    assert!(matches!(change.unwrap().value, Some(Value::Secret(ref s)) if s.as_str() == "z"));
+}
+
+/// The magnifier is the field's: a selection may start on it.
+#[test]
+fn a_selection_may_start_on_the_search_glyph() {
+    let view: Node = crate::SearchEntry::new("f", "Search", "edit", "abcd", "Clear").into();
+    let mut s = ViewState::new(100);
+    lay(&mut s, &view, 520.);
+    let icon = s.rect(&"f/input/icon".into()).unwrap();
+    let text = s.rect(&"f/input/viewport".into()).unwrap();
+    let y = icon[1] + icon[3] / 2.;
+    s.pointer_motion(icon[0] + 2., y);
+    s.button(true, Instant::now());
+    s.pointer_motion(text[0] + 200., y);
+    s.button(false, Instant::now());
+    assert_eq!(selected(&s), (0, 4));
 }

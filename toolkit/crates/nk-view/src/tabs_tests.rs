@@ -303,7 +303,7 @@ fn a_view_showing_a_tab_it_does_not_have_reports_it() {
         vec![Tab::new(
             "home",
             "Home",
-            Label::new("l", "x", Default::default()),
+            Label::new("l", "x", crate::TypeStyle::BODY),
         )],
         "nowhere",
         "choose",

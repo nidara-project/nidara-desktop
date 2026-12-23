@@ -10,6 +10,9 @@ in the skill's entry page. The rules that apply to every change (commandment 13,
 
 The new kit lives in `toolkit/`; the desktop's applications on it (shell, Settings, lock screen, file chooser) in `apps/`, members of the same Cargo workspace (`toolkit/Cargo.toml`, each app names it with `package.workspace`) so both build once with one `Cargo.lock` and one `toolkit/target`. A file under `toolkit/` is LGPL, under `apps/` GPL; what each of its pieces offers the others is `toolkit/CONTRACT.md`, changed before the code that depends on it. Its text layout is **Parley** (owner, 2026-10-15, after phase 0's corpus against Pango, #824): `toolkit/crates/nk-text`, whose README says why and how to run the corpus. The first native window is `toolkit/phase0` (`nk-phase0`, #826): `nk-render` paints nk-text's glyph runs with `vello_cpu`, `nk-wayland` is the Wayland transport (xdg-shell, shm, seat/xkb, text-input-v3, clipboard, `nidara-material-v1`). `nk-wayland` carries NO look: the app hands it the `Material` (glass, tone, shadow, shapes) with each frame. It is the ONE transport — the Settings slice runs on it too, with its own app-id (`Options`) and the window background of D6 (`Application::window_background`) — and it runs on any compositor (`capabilities()`, PHASE1.md D5: four protocols required, every other one has a fallback, unit-tested; `Options::require_material` for an app that needs Hyalo). Never give an app a Wayland host of its own: add what it lacks to `nk-wayland`. Its README has the owner's live fcitx5 steps; it needs Hyalo (the glass is Hyalo's). Accessibility is `toolkit/crates/nk-a11y`: a semantic tree the app owns (`TextInfo` is plain byte-offset data the app fills from `Editor`/`Layout`; nk-a11y converts to characters and depends on nothing of ours) projected by a **direct AT-SPI provider over zbus** (owner, 2026-10-15, #830 — AccessKit lost the comparison). A password's text is redacted in the tree before the provider sees it. Text extents come from the painted Layout as plain `TextInfo.geometry`; see `references/architecture.md` → "Native toolkit text geometry" for Unicode, coordinate and flat-review rules. The `hyalo` job drives the form through libatspi as Orca would (`scripts/ci/nk-a11y-check.py`, 18 checks each with its control — `active` included: Orca ignores focus inside a window that is not active; and a combo box's value goes through AT-SPI `Selection`, its change through `selection-changed`). Motion is Hyalo's: a layer is a synchronized `wl_subsurface` the app hands over through `nidara-layers-v1` (`Window::create_layer`, `set_position/scale/opacity`, `set_transition`, all landing with ONE parent commit); Hyalo animates it and hit-tests it where it is SEEN, even while the app is blocked (test 5, #831, `scripts/ci/nk-layer-motion-check.py`). A text field inside a layer names its layer for the IME cursor (`set_layer_text_input`): text-input-v3 focus stays on the root, and Hyalo maps the rectangle every frame. The native Settings is `apps/settings` (package `nidara-settings`, formerly `nk-settings`; #915, split Claude/Sol there): its data layer — `session.rs` holds every `Config1` ordering rule of PHASE1.md [A3] as a pure state machine (no bus, unit-tested), `client.rs` is only the transport; the portal picks the token set, never `Config1`; the manifest parser refuses a field it does not know. What a builder may read and call is `CONTRACT.md` → "The native Settings"; `examples/data-report.rs` prints Appearance's rows against the live session, read-only.
 
+Which layer decides what, and when a piece is finished: `SKILL.md` → "Toolkit, library, apps:
+who decides what".
+
 ## Native structural widgets
 
 The Rust structural layer is `nk-view`, which apps reach as `nk::` (`crates/nidara-kit`): start at
@@ -20,6 +23,10 @@ code. The checks' headless harness is `toolkit/harness/check-headless.sh`: a pri
 nested Hyalo running the check named by `NK_HARNESS_CHECK` against `NK_HARNESS_BIN`, evidence in
 `NK_HARNESS_LOG`. Builds, evidence and logs for this work belong in target/ or ~/Nidara/ChatGPT/,
 never /tmp.
+
+To inspect a program WITH the person, in their session, use `scripts/dev/inspect-live`
+(VIEW.md §46): they press F12 and click, and the marks are read from
+`~/.local/state/nidara/inspect/last/marks.jsonl`.
 
 For the #1445 visual inspector run `scripts/dev/inspect-gallery` with the same
 private harness prerequisites. It pairs synthetic Gallery frames and AT-SPI
@@ -121,12 +128,14 @@ See `toolkit/gallery/src/layer_panel.rs` on the gallery's Window page.
 
 🔑 **Write `nk::`, never `Node::` (#1079, owner 2026-11-18).** Apps and the shell depend on the
 `nidara-kit` package (`toolkit/crates/nidara-kit`, lib name `nk`) and build with its types:
-`nk::Row`/`nk::Column` (not `Box`), `nk::Label`, `nk::Image`, `nk::Button` (`with_child` for any
-content), `nk::Switch`, `nk::CheckButton`, `nk::DropDown`, `nk::SegmentedControl`, `nk::Slider`,
-`nk::Scroll`, `nk::Expander`, `nk::PageDeck` (§20), `nk::NavigationStack` (§21), `nk::Spinner` and `nk::EmptyState` (§22), `nk::Separator`, `nk::LevelBar` and `nk::Link` (§35), `nk::NumberField`, `nk::InlineFeedback` and `nk::assemblies::About` (§36), `nk::Paned`, `nk::ActionBar`, `nk::FlowBox` and `nk::ComboBox` (§37), `nk::ToastOverlay` (§23), `nk::Adaptive` (§24), `nk::Table` (§25), `nk::TabView` (§26) with `nk::assemblies::TabOverview` and `nk::TabButton` (§30), `.tooltip(text)` and `.pointing_tooltip(text)` (§27), `nk::PopoverButton` and `nk::Popover` (§28), `nk::ShortcutHint` and `nk::assemblies::ShortcutsDialog` (§29), `nk::assemblies::WindowChooser` (§31), `nk::DrawingArea::painted` (§12.3), `nk::ListView`, `nk::ListRow`… (table in `VIEW.md`, "How an app
+`nk::Row`/`nk::Column` (not `Box`), `nk::Label`, `nk::Image`, `nk::Button` (§47: `new`, `icon`, `with_child` for any
+content; its text step is a token), `nk::Switch`, `nk::CheckButton`, `nk::DropDown`, `nk::SegmentedControl`, `nk::Slider`,
+`nk::Scroll`, `nk::Expander`, `nk::PageDeck` (§20), `nk::NavigationStack` (§21), `nk::Spinner` and `nk::EmptyState` (§22), `nk::Separator`, `nk::LevelBar` and `nk::Link` (§35), `nk::NumberField`, `nk::InlineFeedback` and `nk::assemblies::About` (§36), `nk::Paned`, `nk::ActionBar`, `nk::FlowBox` and `nk::ComboBox` (§37), `nk::ToastOverlay` (§23), `nk::Adaptive` (§24), `nk::Table` (§25), `nk::TabView` (§26) with `nk::assemblies::TabOverview` and `nk::TabButton` (§30), `.tooltip(text)` and `.pointing_tooltip(text)` (§27), `nk::PopoverButton` and `nk::Popover` (§28), `nk::ShortcutHint` and `nk::assemblies::ShortcutsDialog` (§29), `nk::assemblies::WindowChooser` (§31), `nk::DrawingArea::painted` (§12.3), `nk::CapacityBar` (§44), `nk::Avatar` (§45), `nk::Map` (§43, its countries in the opt-in crate `nk-world`), `nk::ListView`, `nk::ListRow`… (table in `VIEW.md`, "How an app
 writes it"). One form: `new` + setters + `.into()` into a `Vec<Node>`; `use nk::prelude::*` for
 `grow`/`width`/`height`. `Node`'s constructors are crate-private. A new component is born as an
-`nk::` type in `crates/nk-view/src/widgets.rs`, never as a `Node::` function.
+`nk::` type, never as a `Node::` function: in `crates/nk-view/src/widgets.rs` when it is the
+toolkit's, in `crates/nk-library/src/widgets.rs` when it is the library's (`VIEW.md` → "The
+toolkit and the library" says which).
 
 New shell surfaces and ports are built on `toolkit/crates/nk-view` (#1048), not by placing,
 hit-testing and painting by hand. Its contract is `toolkit/VIEW.md` and its README covers the
@@ -142,8 +151,9 @@ lays a view in part of its surface; `semantic_keys` + `request` answer a reader;
 several cards off in turn and reports once. The NC is the first consumer and the only NC:
 `apps/shell/src/nc_view.rs` (#1048), separate glass cards with the calendar as one more;
 `nc.rs` keeps only the month shown, the bulk-dismissal targets and the age and group names.
-`nk::Slider` is the Settings slider's rules (one `ValueRange`); `nk::EntryText` only SHOWS a
-field (the owner edits it, and a secret reaches the view as bullets, never its text);
+`nk::Slider` is the Settings slider's rules (one `ValueRange`);
+glass has a KIND (`Frame::glass_kind`, `nk::GlassKind`): the Control Center's keeps white text in
+both modes because the piece carries it, so never fix a tile's colour from a surface;
 `nk::DrawingArea::new` is room the surface paints itself, `nk::DrawingArea::painted` room an app paints from its own painter (`VIEW.md` §12.3). The CC's detail pages are the
 second consumer: `ccdetail.rs` keeps the detail model, and its rows act on
 release, like every nk-view control (`apps/shell/CC.md`). The CC's grid is the third:
@@ -160,21 +170,21 @@ the row around it is the control (`Role::Toggle`, `marked(on)`). It slides over 
 both ways, faded at `disabledOpacity` while its row is disabled (`VIEW.md` §12.6). A setting
 that is on or off ends its row with one; a choice among several keeps its mark slot.
 `nk::CheckButton::new` / `nk::CheckButton::radio` are the CheckButton (`components.json` `check`,
-`VIEW.md` §13.5): the mark is the control, its label is not; off glass, so nk-view paints every
+`VIEW.md` §13.5): the text comes with it and a click on either marks it (`.mark_only()` leaves the box alone, its label then only heard); off glass, so nk-view paints every
 state; the radios next to each other are one group, one Tab stop, the arrows moving the choice.
 For a form in WindowContent use `nk::Column::centered_width(host.look().frame.content)`
 with the default stretch alignment. This caps the page including padding.
-Leave full-width surfaces unconstrained. `nk::Section::new(key, label, group)`
-shares the horizontal inset with plain list rows; its `.footer(label)` note does too,
+Leave full-width surfaces unconstrained. `nk::Section::new(key, title, group)`
+shares the horizontal inset with plain list rows; its `.footer(text)` note does too,
 and wraps. Put a group's note in its section, never loose in the page, and stack
 sections `nk::Section::SPACING` apart. Avoid adding another inset inside the group.
-Settings builds every titled group with `section::section` and its note with
-`.footer(section::note(..))` (`apps/settings/src/section.rs`); each top-level piece of a
+Settings builds every titled group with `section::section`
+(`apps/settings/src/section.rs`); each top-level piece of a
 page (a section, a card, a row of actions) stands `Section::SPACING` from the next.
 Display's arrangement is one too: the diagram and its presets in a card under the heading.
 `scripts/ci/kit-usage-check.mjs` holds the apps to the kit: no surface loop of their own
 (`nk::run_window`, `nk::run_shell_surface`), no reader role on a node they build (only the
-root's), no text sized by numbers (`TypeScale::style`), no empty `DrawingArea` as a spacer (a step of
+root's), no text sized by numbers (a label takes an `nk::TypeStyle`; every other piece brings its own), no empty `DrawingArea` as a spacer (a step of
 the spacing scale is `gap`, `padding` or `margin`; a surface's own measured room, such as the
 lock screen's `clock_top`, is `margin_resolved(top, right, bottom, left)` on the piece it keeps apart),
 no colour literal (a painter takes `DrawingAreaFrame::ink`, a shell painter the look's
@@ -190,6 +200,8 @@ whole row is the control and what it ends with must be drawn only (a chevron, `n
 The kit draws the separator between two `nk::ListRow`s next to each other (a group's rows, an
 `nk::ListBox`) and hides it next to a lit row: never draw one by hand, and use `nk::ListRow`
 (not a hand-built `nk::Row` of labels) for anything shaped like a row, or it gets none.
+A row that starts with a glyph takes it from `.icon(name)`, one size everywhere; `.leading(..)` is
+for an application's icon or a person's picture.
 A tile on the tile grid is `nk::assemblies::Tile` (#1156 step 4; the CC's, any surface's): a glass pane,
 the whole of it one control, sized `nk::assemblies::TileSize` (1×1, 2×1, 2×2, 1×2, 4×1), its content an
 icon, a badge with its titles, a picture with up to three actions (a player, a download), or the
@@ -240,6 +252,12 @@ list's too: `.search(SearchEntry)` puts it in line with them and outside their s
 control whose part drops it) prints `nk-CRITICAL: …` once. It panics under the kit's own
 `cargo test` and with `NK_DEBUG=fatal-criticals`, like GTK's `G_DEBUG=fatal-criticals`. When a
 control "does nothing when clicked", run the app with that variable before writing a test.
+**Focus, hover, press and disabled are checked, not eyed**: `nk::audit::focus` and `pointer` try
+every control of a page (VIEW.md §13.4); the gallery, installer and Settings tests run them on
+all of theirs, plain controls (a switch, a checkbox, a card) included. A state counts only if a person
+would see it: an opaque accent fill hides the hover drawn under it, so a control that is on answers in
+the accent itself (`ButtonPaintStyle::answering`). Move the focus from code with `HostRequest::Focus`: `ViewState::request` is the reader's
+and always shows the ring. The shell's own panels are not walked yet.
 `nk::ListBox` is the short single-selection list inside a `Group`: Up/Down move focus,
 Enter/Space choose a row and report its index, and the caller supplies the selected index.
 For single selection that survives filtering or sorting, `ListBox::with_keys` and
@@ -266,6 +284,8 @@ Poll `Listing` for sorted batches and keep selection by path when the snapshot c
 `nk::assemblies::PlacesSidebar`, `nk::assemblies::PathBar`, and virtualized `nk::assemblies::FileList` report snapshot indices;
 in multiple mode click replaces the selection, Ctrl+click and Space toggle, Shift+click
 extends from the anchor, and Ctrl+A selects all. Keep the cursor and anchor by path.
+`FileList` takes the `TypeScale` and picks its own type; give it `.headers(..)`, or nothing says what its
+columns are. No sidebar piece takes a glyph size: it is the kit's.
 File type icons use the application theme; places use the `nd-` interface spec.
 The date column currently uses a local calendar date in ISO order.
 `nidara-file-chooser` hosts the FileChooser portal (OpenFile, SaveFile, SaveFiles) in a separate process. Hyalo exports and
@@ -327,7 +347,7 @@ PaintPhase::Over is over the current normal/lifted pass; 0..1 targets honour red
 A component that paints a picture names it (`Component::picture`) and gets the surface's
 raster as `Paint::picture`, never a raster of its own. `nk::ImageCropper` (#1103 8i) is
 the first: the app owns its `nk::Crop` (a square in the picture's own pixels), both the
-picture (`Value::Crop`) and its zoom slider (`Value::Number`) report on one action, and
+picture (a `Crop`, `value.as_custom::<nk::Crop>()`) and its zoom slider (`Value::Number`) report on one action, and
 `ImageCropper::apply` turns either into the square. `nk::Picture` and `nk::PictureGrid`
 (#1146, `VIEW.md` §13.12) are the others: a picture at its caller's size, the one drawing a
 reader hears (`Component::image`), and pictures to choose one of, whose tiles are
@@ -336,8 +356,8 @@ choosing reports `Value::Index` as `nk::ListBox` does). Decode at `tokens.pictur
 Use `nk::Entry::new(…).centered(style)` for a centered editable title. Give it enough
 height for the chosen type. The placeholder shares its alignment and longer text scrolls.
 
-A framed `nk::Entry` asks for five field
-heights of width (`FIELD_LEAST`, as `PasswordEntry` does), so at a row's end it never folds
+Every framed field (`Entry`, `PasswordEntry`, `SearchEntry`) prefers one width and gives way
+to a least one (`Component::preferred_width`, VIEW.md §12.2), so at a row's end it never folds
 to its padding: give a field no width of its own. A spacer takes a stack's spare room
 before any grower does: a composition that wants a grower gives its gaps fixed widths.
 Disclosure is the first new component on that interface: data comes in its constructor,
@@ -368,8 +388,8 @@ bounds unchanged and clip rings at ancestor/list viewports. Keyboard/reader scro
 includes the original control box plus its external outline; do not reveal only the box
 and cut the ring at the viewport edge. Geometry must remain available for offscreen
 marks before reveal; clipping is applied by paint. The renderer bounds the inward stroke:
-CPU rasterization can otherwise emit tails outside its rectangle. Frameless DisplayField
-lends the existing entry metrics around its text; input bounds do not grow. See VIEW.md §13.4.
+CPU rasterization can otherwise emit tails outside its rectangle.
+See VIEW.md §13.4.
 LongList (#1103 step 5, VIEW.md §18) builds only a uniform-height scroll range from a
 transient ListSource; its selected offscreen metadata stays fresh without building content.
 Apply Index actions and supply a Page builder to Window::commit. The host owns the
@@ -691,6 +711,9 @@ Their app-modal dialogs poll the same reader and update with their parent. A sig
 starts one background read with a two-second deadline. A failed read or token
 selection retries after one second, even without another signal. The first look
 requires valid portal data and tokens.
+A dialog's answers are `DialogButton::cancel`, `accept`, `destructive` or `new` (id, label), plus
+`.enabled(..)`: the kit orders and colours them (`toolkit/VIEW.md` → "Modal dialog and alert").
+
 Wi-Fi, Bluetooth and polkit prompts and system alerts use
 `WindowAppearance::start_dark`.
 The fixed skin applies at launch and on refresh, while other appearance
@@ -727,8 +750,8 @@ drawing for icon"). **The gallery (`nk-gallery`, installed as `nidara-kit-galler
 entry in Apps) is where a component is proven**: a page per component with its states side by side
 (`Control::shown`, gallery only), and `toolkit/gallery/catalogue.json` says where each catalogue
 entry stands, naming its `nk::` types (`"nk": [...]`), which the page shows under its title. A
-component is done when it is in nk-view with a page there. **Enforced** (#1156): the gallery's
-`every_public_component_of_the_kit_is_on_a_page` test fails when a public component of nk-view
+component is done when it is in nk-view or nk-library with a page there. **Enforced** (#1156): the gallery's
+`every_public_component_of_the_kit_is_on_a_page` test fails when a public component of either crate
 (`pub use widgets::{…}`, `file_views::{…}`, the window and font types) is on no page, or when the
 catalogue names a type the kit lacks. Every `view` entry needs a page and at least one
 `nk::` type of its own. For a built-in feature, name the host or assemblies that provide it

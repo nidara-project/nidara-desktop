@@ -31,8 +31,9 @@ pub enum Operation {
     EndSession,
     CloseWindow,
     Configure,
-    /// Only the dock's own preferences (`dock.*` in Config1): the shell's dock menu.
-    ConfigureDock,
+    /// Only the preferences the shell's own controls change (`registry::shell_key` in
+    /// Config1): the dock's, dark mode and Night Light.
+    ConfigureShell,
     EditPins,
     AppIcon,
     AppLaunch,
@@ -100,7 +101,7 @@ fn permitted(role: Role, op: Operation, consent: Consent) -> bool {
         Role::Shell => matches!(
             op,
             WindowControl
-                | ConfigureDock
+                | ConfigureShell
                 | CloseWindow
                 | MinimizeTargets
                 | EditPins
@@ -121,7 +122,7 @@ fn permitted(role: Role, op: Operation, consent: Consent) -> bool {
     }
     own || consent.control
         && match op {
-            Configure | ConfigureDock | EditPins | AppIcon | AppAutostart | AppDefault
+            Configure | ConfigureShell | EditPins | AppIcon | AppAutostart | AppDefault
             | AppAcknowledge => consent.config,
             Capture => consent.capture,
             CloseWindow => consent.close,
@@ -265,7 +266,7 @@ impl Peer {
             } else {
                 match op {
                     Operation::Configure
-                    | Operation::ConfigureDock
+                    | Operation::ConfigureShell
                     | Operation::EditPins
                     | Operation::AppIcon
                     | Operation::AppAutostart
@@ -473,9 +474,9 @@ mod tests {
         assert!(!permitted(Role::Session, Operation::WindowControl, no));
         assert!(!permitted(Role::Shell, Operation::Configure, no));
         // The dock menu writes the dock's preferences, and nothing else.
-        assert!(permitted(Role::Shell, Operation::ConfigureDock, no));
-        assert!(!permitted(Role::Launcher, Operation::ConfigureDock, no));
-        assert!(!permitted(Role::External, Operation::ConfigureDock, no));
+        assert!(permitted(Role::Shell, Operation::ConfigureShell, no));
+        assert!(!permitted(Role::Launcher, Operation::ConfigureShell, no));
+        assert!(!permitted(Role::External, Operation::ConfigureShell, no));
         let yes = Consent {
             control: true,
             config: true,

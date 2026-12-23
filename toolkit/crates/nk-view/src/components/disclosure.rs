@@ -51,6 +51,10 @@ impl Disclosure {
         cx.effects.value = Some(Value::Bool(expanded));
     }
 }
+/// How much ink its wash has: twice the hover's while pressed, as a tab's close button.
+fn wash_share(t: &crate::DisclosureStyle, i: Interaction) -> f64 {
+    t.hover_opacity * if i.pressed { 2. } else { 1. }
+}
 impl Component for Disclosure {
     fn press_behavior(&self) -> Option<Press> {
         Some(Press)
@@ -122,6 +126,18 @@ impl Component for Disclosure {
         node.states.expandable = true;
         node.states.expanded = self.current(cx.state);
     }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        let i = cx.interaction;
+        if !cx.over_glass() || !i.enabled || !(i.hover || i.pressed) {
+            return Glass::default();
+        }
+        let t = &cx.look.tokens.disclosure;
+        let ink = cx.look.tokens.look.primary;
+        super::menu_row::filled(1, ink.with_alpha(wash_share(t, i) as f32))
+    }
+    fn corner(&self) -> Corner {
+        Corner::Token(crate::Radius::Sm)
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {
             return;
@@ -134,15 +150,24 @@ impl Component for Disclosure {
             cx.look.tokens.look.disabled
         };
         cx.canvas.clip(rect(&cx.visible));
-        if cx.interaction.enabled && (cx.interaction.hover || cx.interaction.pressed) {
+        if !cx.read.over_glass()
+            && cx.interaction.enabled
+            && (cx.interaction.hover || cx.interaction.pressed)
+        {
             cx.canvas.rounded_rect(
                 rect(&r),
                 cx.look.tokens.radii.px(crate::Radius::Sm),
-                cx.ink(ink.with_alpha(t.hover_opacity as f32)),
+                cx.ink(ink.with_alpha(wash_share(t, cx.interaction) as f32)),
             );
         }
         let Some(slot) = cx.read.part("chevron") else {
             return;
+        };
+        // Dimmer than the title, as the arrow of a row that opens something.
+        let arrow = if cx.interaction.enabled {
+            cx.look.tokens.look.dim
+        } else {
+            ink
         };
         let side = t.icon_size.min(slot.rect[2]).min(slot.rect[3]);
         let center = (
@@ -161,7 +186,7 @@ impl Component for Disclosure {
             (center.0 + x * cos - y * sin, center.1 + x * sin + y * cos)
         });
         cx.canvas
-            .polyline(&points, t.stroke * side / t.view_box, cx.ink(ink));
+            .polyline(&points, t.stroke * side / t.view_box, cx.ink(arrow));
         cx.canvas.pop_clip();
     }
 }

@@ -1,0 +1,1286 @@
+c	IS	アイスランド
+c	IE	アイルランド
+c	AZ	アゼルバイジャン
+c	AF	アフガニスタン
+c	US	アメリカ合衆国
+c	AE	アラブ首長国連邦
+c	DZ	アルジェリア
+c	AR	アルゼンチン
+c	AW	アルバ
+c	AL	アルバニア
+c	AM	アルメニア
+c	AI	アンギラ
+c	AO	アンゴラ
+c	AG	アンティグア・バーブーダ
+c	AD	アンドラ
+c	YE	イエメン
+c	GB	イギリス
+c	IL	イスラエル
+c	IT	イタリア
+c	IQ	イラク
+c	IR	イラン
+c	IN	インド
+c	ID	インドネシア
+c	WF	ウォリス・フツナ
+c	UG	ウガンダ
+c	UA	ウクライナ
+c	UZ	ウズベキスタン
+c	UY	ウルグアイ
+c	EC	エクアドル
+c	EG	エジプト
+c	EE	エストニア
+c	SZ	エスワティニ
+c	ET	エチオピア
+c	ER	エリトリア
+c	SV	エルサルバドル
+c	AU	オーストラリア
+c	AT	オーストリア
+c	AX	オーランド諸島
+c	OM	オマーン
+c	NL	オランダ
+c	BQ	オランダ領カリブ
+c	GH	ガーナ
+c	CV	カーボベルデ
+c	GG	ガーンジー
+c	GY	ガイアナ
+c	KZ	カザフスタン
+c	QA	カタール
+c	CA	カナダ
+c	GA	ガボン
+c	CM	カメルーン
+c	GM	ガンビア
+c	KH	カンボジア
+c	GN	ギニア
+c	GW	ギニアビサウ
+c	CY	キプロス
+c	CU	キューバ
+c	CW	キュラソー
+c	GR	ギリシャ
+c	KI	キリバス
+c	KG	キルギス
+c	GT	グアテマラ
+c	GP	グアドループ
+c	GU	グアム
+c	KW	クウェート
+c	CK	クック諸島
+c	GL	グリーンランド
+c	CX	クリスマス島
+c	GD	グレナダ
+c	HR	クロアチア
+c	KY	ケイマン諸島
+c	KE	ケニア
+c	CI	コートジボワール
+c	CC	ココス(キーリング)諸島
+c	CR	コスタリカ
+c	KM	コモロ
+c	CO	コロンビア
+c	CG	コンゴ共和国(ブラザビル)
+c	CD	コンゴ民主共和国(キンシャサ)
+c	SA	サウジアラビア
+c	GS	サウスジョージア・サウスサンドウィッチ諸島
+c	WS	サモア
+c	BL	サン・バルテルミー
+c	MF	サン・マルタン
+c	ST	サントメ・プリンシペ
+c	ZM	ザンビア
+c	PM	サンピエール島・ミクロン島
+c	SM	サンマリノ
+c	SL	シエラレオネ
+c	DJ	ジブチ
+c	GI	ジブラルタル
+c	JE	ジャージー
+c	JM	ジャマイカ
+c	GE	ジョージア
+c	SY	シリア
+c	SG	シンガポール
+c	SX	シント・マールテン
+c	ZW	ジンバブエ
+c	CH	スイス
+c	SE	スウェーデン
+c	SD	スーダン
+c	SJ	スバールバル諸島・ヤンマイエン島
+c	ES	スペイン
+c	SR	スリナム
+c	LK	スリランカ
+c	SK	スロバキア
+c	SI	スロベニア
+c	SC	セーシェル
+c	SN	セネガル
+c	RS	セルビア
+c	KN	セントクリストファー・ネーヴィス
+c	VC	セントビンセント及びグレナディーン諸島
+c	SH	セントヘレナ
+c	LC	セントルシア
+c	SO	ソマリア
+c	SB	ソロモン諸島
+c	TC	タークス・カイコス諸島
+c	TH	タイ
+c	TJ	タジキスタン
+c	TZ	タンザニア
+c	CZ	チェコ
+c	TD	チャド
+c	TN	チュニジア
+c	CL	チリ
+c	TV	ツバル
+c	DK	デンマーク
+c	DE	ドイツ
+c	TG	トーゴ
+c	TK	トケラウ
+c	DO	ドミニカ共和国
+c	DM	ドミニカ国
+c	TT	トリニダード・トバゴ
+c	TM	トルクメニスタン
+c	TR	トルコ
+c	TO	トンガ
+c	NG	ナイジェリア
+c	NR	ナウル
+c	NA	ナミビア
+c	NU	ニウエ
+c	NI	ニカラグア
+c	NE	ニジェール
+c	NC	ニューカレドニア
+c	NZ	ニュージーランド
+c	NP	ネパール
+c	NF	ノーフォーク島
+c	NO	ノルウェー
+c	BH	バーレーン
+c	HT	ハイチ
+c	PK	パキスタン
+c	VA	バチカン市国
+c	PA	パナマ
+c	VU	バヌアツ
+c	BS	バハマ
+c	PG	パプアニューギニア
+c	BM	バミューダ
+c	PW	パラオ
+c	PY	パラグアイ
+c	BB	バルバドス
+c	PS	パレスチナ自治区
+c	HU	ハンガリー
+c	BD	バングラデシュ
+c	PN	ピトケアン諸島
+c	FJ	フィジー
+c	PH	フィリピン
+c	FI	フィンランド
+c	BT	ブータン
+c	PR	プエルトリコ
+c	FO	フェロー諸島
+c	FK	フォークランド諸島
+c	BR	ブラジル
+c	FR	フランス
+c	BG	ブルガリア
+c	BF	ブルキナファソ
+c	BN	ブルネイ
+c	BI	ブルンジ
+c	VN	ベトナム
+c	BJ	ベナン
+c	VE	ベネズエラ
+c	BY	ベラルーシ
+c	BZ	ベリーズ
+c	PE	ペルー
+c	BE	ベルギー
+c	PL	ポーランド
+c	BA	ボスニア・ヘルツェゴビナ
+c	BW	ボツワナ
+c	BO	ボリビア
+c	PT	ポルトガル
+c	HN	ホンジュラス
+c	MH	マーシャル諸島
+c	MG	マダガスカル
+c	YT	マヨット
+c	MW	マラウイ
+c	ML	マリ
+c	MT	マルタ
+c	MQ	マルティニーク
+c	MY	マレーシア
+c	IM	マン島
+c	FM	ミクロネシア連邦
+c	MM	ミャンマー (ビルマ)
+c	MX	メキシコ
+c	MU	モーリシャス
+c	MR	モーリタニア
+c	MZ	モザンビーク
+c	MC	モナコ
+c	MV	モルディブ
+c	MD	モルドバ
+c	MA	モロッコ
+c	MN	モンゴル
+c	ME	モンテネグロ
+c	MS	モントセラト
+c	JO	ヨルダン
+c	LA	ラオス
+c	LV	ラトビア
+c	LT	リトアニア
+c	LY	リビア
+c	LI	リヒテンシュタイン
+c	LR	リベリア
+c	RO	ルーマニア
+c	LU	ルクセンブルク
+c	RW	ルワンダ
+c	LS	レソト
+c	LB	レバノン
+c	RE	レユニオン
+c	RU	ロシア
+c	IO	英領インド洋地域
+c	VG	英領ヴァージン諸島
+c	KR	韓国
+c	UM	合衆国領有小離島
+c	EH	西サハラ
+c	GQ	赤道ギニア
+c	TW	台湾
+c	CF	中央アフリカ共和国
+c	MO	中華人民共和国マカオ特別行政区
+c	HK	中華人民共和国香港特別行政区
+c	CN	中国
+c	TL	東ティモール
+c	ZA	南アフリカ
+c	SS	南スーダン
+c	AQ	南極
+c	JP	日本
+c	GF	仏領ギアナ
+c	PF	仏領ポリネシア
+c	TF	仏領極南諸島
+c	VI	米領ヴァージン諸島
+c	AS	米領サモア
+c	MK	北マケドニア
+c	MP	北マリアナ諸島
+c	KP	北朝鮮
+z	Europe/Andorra	アンドラ
+z	Asia/Dubai	ドバイ
+z	Asia/Kabul	カブール
+z	America/Antigua	アンティグア
+z	America/Anguilla	アンギラ
+z	Europe/Tirane	ティラナ
+z	Asia/Yerevan	エレバン
+z	Africa/Luanda	ルアンダ
+z	Antarctica/McMurdo	マクマード基地
+z	Antarctica/Casey	ケーシー基地
+z	Antarctica/Davis	デービス基地
+z	Antarctica/DumontDUrville	デュモン・デュルヴィル基地
+z	Antarctica/Mawson	モーソン基地
+z	Antarctica/Palmer	パーマー基地
+z	Antarctica/Rothera	ロゼラ基地
+z	Antarctica/Syowa	昭和基地
+z	Antarctica/Troll	トロル基地
+z	Antarctica/Vostok	ボストーク基地
+z	America/Argentina/Buenos_Aires	ブエノスアイレス
+z	America/Argentina/Cordoba	コルドバ
+z	America/Argentina/Salta	サルタ
+z	America/Argentina/Jujuy	フフイ
+z	America/Argentina/Tucuman	トゥクマン
+z	America/Argentina/Catamarca	カタマルカ
+z	America/Argentina/La_Rioja	ラリオハ
+z	America/Argentina/San_Juan	サンファン
+z	America/Argentina/Mendoza	メンドーサ
+z	America/Argentina/San_Luis	サンルイス
+z	America/Argentina/Rio_Gallegos	リオガジェゴス
+z	America/Argentina/Ushuaia	ウシュアイア
+z	Pacific/Pago_Pago	パゴパゴ
+z	Europe/Vienna	ウィーン
+z	Australia/Lord_Howe	ロードハウ
+z	Antarctica/Macquarie	マッコリー
+z	Australia/Hobart	ホバート
+z	Australia/Melbourne	メルボルン
+z	Australia/Sydney	シドニー
+z	Australia/Broken_Hill	ブロークンヒル
+z	Australia/Brisbane	ブリスベン
+z	Australia/Lindeman	リンデマン
+z	Australia/Adelaide	アデレード
+z	Australia/Darwin	ダーウィン
+z	Australia/Perth	パース
+z	Australia/Eucla	ユークラ
+z	America/Aruba	アルバ
+z	Europe/Mariehamn	マリエハムン
+z	Asia/Baku	バクー
+z	Europe/Sarajevo	サラエボ
+z	America/Barbados	バルバドス
+z	Asia/Dhaka	ダッカ
+z	Europe/Brussels	ブリュッセル
+z	Africa/Ouagadougou	ワガドゥグー
+z	Europe/Sofia	ソフィア
+z	Asia/Bahrain	バーレーン
+z	Africa/Bujumbura	ブジュンブラ
+z	Africa/Porto-Novo	ポルトノボ
+z	America/St_Barthelemy	サン・バルテルミー
+z	Atlantic/Bermuda	バミューダ
+z	Asia/Brunei	ブルネイ
+z	America/La_Paz	ラパス
+z	America/Kralendijk	クラレンダイク
+z	America/Noronha	ノローニャ
+z	America/Belem	ベレン
+z	America/Fortaleza	フォルタレザ
+z	America/Recife	レシフェ
+z	America/Araguaina	アラグァイナ
+z	America/Maceio	マセイオ
+z	America/Bahia	バイーア
+z	America/Sao_Paulo	サンパウロ
+z	America/Campo_Grande	カンポグランデ
+z	America/Cuiaba	クイアバ
+z	America/Santarem	サンタレム
+z	America/Porto_Velho	ポルトベーリョ
+z	America/Boa_Vista	ボアビスタ
+z	America/Manaus	マナウス
+z	America/Eirunepe	エイルネペ
+z	America/Rio_Branco	リオブランコ
+z	America/Nassau	ナッソー
+z	Asia/Thimphu	ティンプー
+z	Africa/Gaborone	ハボローネ
+z	Europe/Minsk	ミンスク
+z	America/Belize	ベリーズ
+z	America/St_Johns	セントジョンズ
+z	America/Halifax	ハリファクス
+z	America/Glace_Bay	グレースベイ
+z	America/Moncton	モンクトン
+z	America/Goose_Bay	グースベイ
+z	America/Blanc-Sablon	ブラン・サブロン
+z	America/Toronto	トロント
+z	America/Iqaluit	イカルイット
+z	America/Atikokan	アティコカン
+z	America/Winnipeg	ウィニペグ
+z	America/Resolute	レゾリュート
+z	America/Rankin_Inlet	ランキンインレット
+z	America/Regina	レジャイナ
+z	America/Swift_Current	スウィフトカレント
+z	America/Edmonton	エドモントン
+z	America/Cambridge_Bay	ケンブリッジベイ
+z	America/Inuvik	イヌヴィク
+z	America/Vancouver	バンクーバー
+z	America/Creston	クレストン
+z	America/Dawson_Creek	ドーソンクリーク
+z	America/Fort_Nelson	フォートネルソン
+z	America/Whitehorse	ホワイトホース
+z	America/Dawson	ドーソン
+z	Indian/Cocos	ココス諸島
+z	Africa/Kinshasa	キンシャサ
+z	Africa/Lubumbashi	ルブンバシ
+z	Africa/Bangui	バンギ
+z	Africa/Brazzaville	ブラザビル
+z	Europe/Zurich	チューリッヒ
+z	Africa/Abidjan	アビジャン
+z	Pacific/Rarotonga	ラロトンガ
+z	America/Santiago	サンチアゴ
+z	America/Coyhaique	コジャイケ
+z	America/Punta_Arenas	プンタアレナス
+z	Pacific/Easter	イースター島
+z	Africa/Douala	ドゥアラ
+z	Asia/Shanghai	上海
+z	Asia/Urumqi	ウルムチ
+z	America/Bogota	ボゴタ
+z	America/Costa_Rica	コスタリカ
+z	America/Havana	ハバナ
+z	Atlantic/Cape_Verde	カーボベルデ
+z	America/Curacao	キュラソー
+z	Indian/Christmas	クリスマス島
+z	Asia/Nicosia	ニコシア
+z	Asia/Famagusta	ファマグスタ
+z	Europe/Prague	プラハ
+z	Europe/Berlin	ベルリン
+z	Europe/Busingen	ビュージンゲン
+z	Africa/Djibouti	ジブチ
+z	Europe/Copenhagen	コペンハーゲン
+z	America/Dominica	ドミニカ
+z	America/Santo_Domingo	サントドミンゴ
+z	Africa/Algiers	アルジェ
+z	America/Guayaquil	グアヤキル
+z	Pacific/Galapagos	ガラパゴス
+z	Europe/Tallinn	タリン
+z	Africa/Cairo	カイロ
+z	Africa/El_Aaiun	アイウン
+z	Africa/Asmara	アスマラ
+z	Europe/Madrid	マドリード
+z	Africa/Ceuta	セウタ
+z	Atlantic/Canary	カナリア
+z	Africa/Addis_Ababa	アジスアベバ
+z	Europe/Helsinki	ヘルシンキ
+z	Pacific/Fiji	フィジー
+z	Atlantic/Stanley	スタンレー
+z	Pacific/Chuuk	チューク
+z	Pacific/Pohnpei	ポンペイ島
+z	Pacific/Kosrae	コスラエ
+z	Atlantic/Faroe	フェロー
+z	Europe/Paris	パリ
+z	Africa/Libreville	リーブルヴィル
+z	Europe/London	ロンドン
+z	America/Grenada	グレナダ
+z	Asia/Tbilisi	トビリシ
+z	America/Cayenne	カイエンヌ
+z	Europe/Guernsey	ガーンジー
+z	Africa/Accra	アクラ
+z	Europe/Gibraltar	ジブラルタル
+z	America/Nuuk	ヌーク
+z	America/Danmarkshavn	デンマークシャウン
+z	America/Scoresbysund	イトコルトルミット
+z	America/Thule	チューレ
+z	Africa/Banjul	バンジュール
+z	Africa/Conakry	コナクリ
+z	America/Guadeloupe	グアドループ
+z	Africa/Malabo	マラボ
+z	Europe/Athens	アテネ
+z	Atlantic/South_Georgia	サウスジョージア
+z	America/Guatemala	グアテマラ
+z	Pacific/Guam	グアム
+z	Africa/Bissau	ビサウ
+z	America/Guyana	ガイアナ
+z	Asia/Hong_Kong	香港
+z	America/Tegucigalpa	テグシガルパ
+z	Europe/Zagreb	ザグレブ
+z	America/Port-au-Prince	ポルトープランス
+z	Europe/Budapest	ブダペスト
+z	Asia/Jakarta	ジャカルタ
+z	Asia/Pontianak	ポンティアナック
+z	Asia/Makassar	マカッサル
+z	Asia/Jayapura	ジャヤプラ
+z	Europe/Dublin	ダブリン
+z	Asia/Jerusalem	エルサレム
+z	Europe/Isle_of_Man	マン島
+z	Asia/Kolkata	コルカタ
+z	Indian/Chagos	チャゴス
+z	Asia/Baghdad	バグダッド
+z	Asia/Tehran	テヘラン
+z	Atlantic/Reykjavik	レイキャビク
+z	Europe/Rome	ローマ
+z	Europe/Jersey	ジャージー
+z	America/Jamaica	ジャマイカ
+z	Asia/Amman	アンマン
+z	Asia/Tokyo	東京
+z	Africa/Nairobi	ナイロビ
+z	Asia/Bishkek	ビシュケク
+z	Asia/Phnom_Penh	プノンペン
+z	Pacific/Tarawa	タラワ
+z	Pacific/Kanton	カントン島
+z	Pacific/Kiritimati	キリスィマスィ島
+z	Indian/Comoro	コモロ
+z	America/St_Kitts	セントクリストファー
+z	Asia/Pyongyang	平壌
+z	Asia/Seoul	ソウル
+z	Asia/Kuwait	クウェート
+z	America/Cayman	ケイマン
+z	Asia/Almaty	アルマトイ
+z	Asia/Qyzylorda	クズロルダ
+z	Asia/Qostanay	コスタナイ
+z	Asia/Aqtobe	アクトベ
+z	Asia/Aqtau	アクタウ
+z	Asia/Atyrau	アティラウ
+z	Asia/Oral	オラル
+z	Asia/Vientiane	ビエンチャン
+z	Asia/Beirut	ベイルート
+z	America/St_Lucia	セントルシア
+z	Europe/Vaduz	ファドゥーツ
+z	Asia/Colombo	コロンボ
+z	Africa/Monrovia	モンロビア
+z	Africa/Maseru	マセル
+z	Europe/Vilnius	ヴィリニュス
+z	Europe/Luxembourg	ルクセンブルク
+z	Europe/Riga	リガ
+z	Africa/Tripoli	トリポリ
+z	Africa/Casablanca	カサブランカ
+z	Europe/Monaco	モナコ
+z	Europe/Chisinau	キシナウ
+z	Europe/Podgorica	ポドゴリツァ
+z	America/Marigot	マリゴ
+z	Indian/Antananarivo	アンタナナリボ
+z	Pacific/Majuro	マジュロ
+z	Pacific/Kwajalein	クェゼリン
+z	Europe/Skopje	スコピエ
+z	Africa/Bamako	バマコ
+z	Asia/Yangon	ヤンゴン
+z	Asia/Ulaanbaatar	ウランバートル
+z	Asia/Hovd	ホブド
+z	Asia/Macau	マカオ
+z	Pacific/Saipan	サイパン
+z	America/Martinique	マルティニーク
+z	Africa/Nouakchott	ヌアクショット
+z	America/Montserrat	モントセラト
+z	Europe/Malta	マルタ
+z	Indian/Mauritius	モーリシャス
+z	Indian/Maldives	モルディブ
+z	Africa/Blantyre	ブランタイヤ
+z	America/Mexico_City	メキシコシティー
+z	America/Cancun	カンクン
+z	America/Merida	メリダ
+z	America/Monterrey	モンテレイ
+z	America/Matamoros	マタモロス
+z	America/Chihuahua	チワワ
+z	America/Ciudad_Juarez	シウダー・フアレス
+z	America/Ojinaga	オヒナガ
+z	America/Mazatlan	マサトラン
+z	America/Bahia_Banderas	バイアバンデラ
+z	America/Hermosillo	エルモシヨ
+z	America/Tijuana	ティフアナ
+z	Asia/Kuala_Lumpur	クアラルンプール
+z	Asia/Kuching	クチン
+z	Africa/Maputo	マプト
+z	Africa/Windhoek	ウィントフック
+z	Pacific/Noumea	ヌメア
+z	Africa/Niamey	ニアメ
+z	Pacific/Norfolk	ノーフォーク島
+z	Africa/Lagos	ラゴス
+z	America/Managua	マナグア
+z	Europe/Amsterdam	アムステルダム
+z	Europe/Oslo	オスロ
+z	Asia/Kathmandu	カトマンズ
+z	Pacific/Nauru	ナウル
+z	Pacific/Niue	ニウエ
+z	Pacific/Auckland	オークランド
+z	Pacific/Chatham	チャタム
+z	Asia/Muscat	マスカット
+z	America/Panama	パナマ
+z	America/Lima	リマ
+z	Pacific/Tahiti	タヒチ
+z	Pacific/Marquesas	マルキーズ
+z	Pacific/Gambier	ガンビエ諸島
+z	Pacific/Port_Moresby	ポートモレスビー
+z	Pacific/Bougainville	ブーゲンビル
+z	Asia/Manila	マニラ
+z	Asia/Karachi	カラチ
+z	Europe/Warsaw	ワルシャワ
+z	America/Miquelon	ミクロン島
+z	Pacific/Pitcairn	ピトケアン諸島
+z	America/Puerto_Rico	プエルトリコ
+z	Asia/Gaza	ガザ
+z	Asia/Hebron	ヘブロン
+z	Europe/Lisbon	リスボン
+z	Atlantic/Madeira	マデイラ
+z	Atlantic/Azores	アゾレス
+z	Pacific/Palau	パラオ
+z	America/Asuncion	アスンシオン
+z	Asia/Qatar	カタール
+z	Indian/Reunion	レユニオン
+z	Europe/Bucharest	ブカレスト
+z	Europe/Belgrade	ベオグラード
+z	Europe/Kaliningrad	カリーニングラード
+z	Europe/Moscow	モスクワ
+z	Europe/Kirov	キーロフ
+z	Europe/Volgograd	ボルゴグラード
+z	Europe/Astrakhan	アストラハン
+z	Europe/Saratov	サラトフ
+z	Europe/Ulyanovsk	ウリヤノフスク
+z	Europe/Samara	サマラ
+z	Asia/Yekaterinburg	エカテリンブルグ
+z	Asia/Omsk	オムスク
+z	Asia/Novosibirsk	ノヴォシビルスク
+z	Asia/Barnaul	バルナウル
+z	Asia/Tomsk	トムスク
+z	Asia/Novokuznetsk	ノヴォクズネツク
+z	Asia/Krasnoyarsk	クラスノヤルスク
+z	Asia/Irkutsk	イルクーツク
+z	Asia/Chita	チタ
+z	Asia/Yakutsk	ヤクーツク
+z	Asia/Khandyga	ハンドゥイガ
+z	Asia/Vladivostok	ウラジオストク
+z	Asia/Ust-Nera	ウスチネラ
+z	Asia/Magadan	マガダン
+z	Asia/Sakhalin	サハリン
+z	Asia/Srednekolymsk	スレドネコリムスク
+z	Asia/Kamchatka	カムチャッカ
+z	Asia/Anadyr	アナディリ
+z	Africa/Kigali	キガリ
+z	Asia/Riyadh	リヤド
+z	Pacific/Guadalcanal	ガダルカナル
+z	Indian/Mahe	マヘ
+z	Africa/Khartoum	ハルツーム
+z	Europe/Stockholm	ストックホルム
+z	Asia/Singapore	シンガポール
+z	Atlantic/St_Helena	セントヘレナ
+z	Europe/Ljubljana	リュブリャナ
+z	Arctic/Longyearbyen	ロングイェールビーン
+z	Europe/Bratislava	ブラチスラバ
+z	Africa/Freetown	フリータウン
+z	Europe/San_Marino	サンマリノ
+z	Africa/Dakar	ダカール
+z	Africa/Mogadishu	モガディシオ
+z	America/Paramaribo	パラマリボ
+z	Africa/Juba	ジュバ
+z	Africa/Sao_Tome	サントメ
+z	America/El_Salvador	エルサルバドル
+z	America/Lower_Princes	ローワー・プリンセズ・クウォーター
+z	Asia/Damascus	ダマスカス
+z	Africa/Mbabane	ムババーネ
+z	America/Grand_Turk	グランドターク
+z	Africa/Ndjamena	ンジャメナ
+z	Indian/Kerguelen	ケルゲレン諸島
+z	Africa/Lome	ロメ
+z	Asia/Bangkok	バンコク
+z	Asia/Dushanbe	ドゥシャンベ
+z	Pacific/Fakaofo	ファカオフォ
+z	Asia/Dili	ディリ
+z	Asia/Ashgabat	アシガバード
+z	Africa/Tunis	チュニス
+z	Pacific/Tongatapu	トンガタプ
+z	Europe/Istanbul	イスタンブール
+z	America/Port_of_Spain	ポートオブスペイン
+z	Pacific/Funafuti	フナフティ
+z	Asia/Taipei	台北
+z	Africa/Dar_es_Salaam	ダルエスサラーム
+z	Europe/Simferopol	シンフェロポリ
+z	Europe/Kyiv	キーウ
+z	Africa/Kampala	カンパラ
+z	Pacific/Midway	ミッドウェー島
+z	Pacific/Wake	ウェーク島
+z	America/New_York	ニューヨーク
+z	America/Detroit	デトロイト
+z	America/Kentucky/Louisville	ルイビル
+z	America/Kentucky/Monticello	ケンタッキー州モンティチェロ
+z	America/Indiana/Indianapolis	インディアナポリス
+z	America/Indiana/Vincennes	インディアナ州ビンセンス
+z	America/Indiana/Winamac	インディアナ州ウィナマック
+z	America/Indiana/Marengo	インディアナ州マレンゴ
+z	America/Indiana/Petersburg	インディアナ州ピーターズバーグ
+z	America/Indiana/Vevay	インディアナ州ビベー
+z	America/Chicago	シカゴ
+z	America/Indiana/Tell_City	インディアナ州テルシティ
+z	America/Indiana/Knox	インディアナ州ノックス
+z	America/Menominee	メノミニー
+z	America/North_Dakota/Center	ノースダコタ州センター
+z	America/North_Dakota/New_Salem	ノースダコタ州ニューセーラム
+z	America/North_Dakota/Beulah	ノースダコタ州ビューラー
+z	America/Denver	デンバー
+z	America/Boise	ボイシ
+z	America/Phoenix	フェニックス
+z	America/Los_Angeles	ロサンゼルス
+z	America/Anchorage	アンカレッジ
+z	America/Juneau	ジュノー
+z	America/Sitka	シトカ
+z	America/Metlakatla	メトラカトラ
+z	America/Yakutat	ヤクタット
+z	America/Nome	ノーム
+z	America/Adak	アダック
+z	Pacific/Honolulu	ホノルル
+z	America/Montevideo	モンテビデオ
+z	Asia/Samarkand	サマルカンド
+z	Asia/Tashkent	タシケント
+z	Europe/Vatican	バチカン
+z	America/St_Vincent	セントビンセント
+z	America/Caracas	カラカス
+z	America/Tortola	トルトーラ
+z	America/St_Thomas	セントトーマス
+z	Asia/Ho_Chi_Minh	ホーチミン
+z	Pacific/Efate	エフェテ島
+z	Pacific/Wallis	ウォリス諸島
+z	Pacific/Apia	アピア
+z	Asia/Aden	アデン
+z	Indian/Mayotte	マヨット
+z	Africa/Johannesburg	ヨハネスブルグ
+z	Africa/Lusaka	ルサカ
+z	Africa/Harare	ハラレ
+k	eg	Arabic (Egypt)
+k	iq	Arabic (Iraq)
+v	ku	クルド語 (イラク、ラテン Q)
+v	ku_alt	クルド語 (イラク、ラテン Alt-Q)
+v	ku_f	クルド語 (イラク、F)
+v	ku_ara	クルド語 (イラク、アラビア語ラテン)
+k	bd	Bangla
+v	probhat	Probhat
+k	dz	Berber (Algeria, Latin)
+v	ber	Berber (Algeria, Tifinagh)
+v	azerty-deadkeys	Kabyle (AZERTY, with dead keys)
+v	qwerty-gb-deadkeys	Kabyle (QWERTY, UK, with dead keys)
+v	qwerty-us-deadkeys	Kabyle (QWERTY, US, with dead keys)
+v	ar	Arabic (Algeria)
+k	af	Dari
+v	ps	パシュト語
+v	uz	ウズベク語 (アフガニスタン)
+v	fa-olpc	Afghanistan, OLPC
+v	ps-olpc	パシュト語 (アフガニスタン、OLPC)
+v	uz-olpc	ウズベク語 (アフガニスタン、OLPC)
+k	mv	Dhivehi
+k	au	English (Australia)
+k	nz	English (New Zealand)
+v	mao	マオリ語
+k	tg	French (Togo)
+k	in	Indian
+v	asm-kagapa	Assamese (KaGaPa, phonetic)
+v	ben	Bangla (India)
+v	ben_probhat	Bangla (India, Probhat)
+v	ben_baishakhi	Bangla (India, Baishakhi)
+v	ben_bornona	Bangla (India, Bornona)
+v	ben-kagapa	Bangla (India, KaGaPa, phonetic)
+v	ben_gitanjali	Bangla (India, Gitanjali)
+v	ben_inscript	Bangla (India, Baishakhi InScript)
+v	eng	English (India, with rupee)
+v	guj	グジャラート語
+v	guj-kagapa	Gujarati (KaGaPa, phonetic)
+v	bolnagri	ヒンディー語 (Bolnagri)
+v	hin-wx	ヒンディー語 (Wx)
+v	hin-kagapa	Hindi (KaGaPa, phonetic)
+v	kan	カンナダ語
+v	kan-kagapa	Kannada (KaGaPa, phonetic)
+v	mal	マラヤーラム語
+v	mal_lalitha	マラヤーラム語 (Lalitha)
+v	mal_enhanced	Malayalam (enhanced InScript, with rupee)
+v	mal_poorna	Malayalam (Poorna, extended InScript)
+v	mara	Mara
+v	mni	Manipuri (Meitei)
+v	mar-kagapa	Marathi (KaGaPa, phonetic)
+v	marathi	Marathi (enhanced InScript)
+v	ori	オリヤー語
+v	ori-bolnagri	Oriya (Bolnagri)
+v	ori-wx	Oriya (Wx)
+v	guru	パンジャブ語 (Gurmukhi)
+v	jhelum	パンジャブ語 (Gurmukhi Jhelum)
+v	san-kagapa	Sanskrit (KaGaPa, phonetic)
+v	sat	Santali (Ol Chiki)
+v	tamilnet	Tamil (TamilNet '99)
+v	tamilnet_tamilnumbers	Tamil (TamilNet '99 with Tamil numerals)
+v	tamilnet_TAB	Tamil (TamilNet '99, TAB encoding)
+v	tamilnet_TSCII	Tamil (TamilNet '99, TSCII encoding)
+v	tam	Tamil (InScript, with Arabic numerals)
+v	tam_tamilnumbers	Tamil (InScript, with Tamil numerals)
+v	tel	テルグ語
+v	tel-kagapa	Telugu (KaGaPa, phonetic)
+v	tel-sarala	Telugu (Sarala)
+v	urd-phonetic	ウルドゥー語 (表音)
+v	urd-phonetic3	Urdu (alt. phonetic)
+v	urd-winkeys	Urdu (Windows)
+v	iipa	Indic IPA
+k	id	Indonesian (Latin)
+v	melayu-phonetic	Indonesian (Arab Melayu, phonetic)
+v	melayu-phoneticx	Indonesian (Arab Melayu, extended phonetic)
+v	pegon-phonetic	Indonesian (Arab Pegon, phonetic)
+v	javanese	Javanese
+k	my	Malay (Jawi, Arabic Keyboard)
+v	phonetic	Malay (Jawi, phonetic)
+k	md	Moldavian
+v	gag	Gagauz (Moldova)
+k	gn	N'Ko (AZERTY)
+k	is	アイスランド語
+v	mac_legacy	Icelandic (Macintosh, legacy)
+v	mac	Macintosh
+v	dvorak	Dvorak
+k	ie	アイルランド語
+v	UnicodeExpert	UnicodeExpert
+v	CloGaelach	CloGaelach
+v	ogam	オガム語
+v	ogam_is434	オガム語 (IS434)
+k	az	アゼルバイジャン語
+v	cyrillic	キリル文字
+v	standard	Azerbaijani (standard)
+k	et	アムハラ語
+k	ara	アラビア語
+v	digits	Arabic (Eastern Arabic numerals)
+v	azerty	Arabic (AZERTY)
+v	azerty_digits	Arabic (AZERTY, Eastern Arabic numerals)
+v	buckwalter	Buckwalter
+v	mac	Arabic (Macintosh)
+v	mac-phonetic	Arabic (Macintosh, phonetic)
+v	olpc	Arabic (OLPC)
+k	sy	アラビア語 (シリア)
+v	syc	シリア語
+v	syc_phonetic	シリア語 (表音)
+v	ku	クルド語 (シリア、ラテン Q)
+v	ku_alt	クルド語 (シリア、ラテン Alt-Q)
+v	ku_f	クルド語 (シリア、F)
+k	ma	アラビア語 (モロッコ)
+v	tifinagh	Berber (Morocco, Tifinagh)
+v	tifinagh-alt	Berber (Morocco, Tifinagh alt.)
+v	tifinagh-alt-phonetic	Berber (Morocco, Tifinagh phonetic, alt.)
+v	tifinagh-extended	Berber (Morocco, Tifinagh extended)
+v	tifinagh-phonetic	Berber (Morocco, Tifinagh phonetic)
+v	tifinagh-extended-phonetic	Berber (Morocco, Tifinagh extended phonetic)
+v	french	フランス語 (モロッコ)
+v	rif	Tarifit
+k	al	アルバニア語
+v	plisi	Albanian (Plisi)
+v	veqilharxhi	Albanian (Veqilharxhi)
+k	am	アルメニア語
+v	phonetic	表音
+v	phonetic-alt	Armenian (alt. phonetic)
+v	eastern	東方
+v	eastern-alt	Armenian (alt. eastern)
+v	western	西方
+k	it	イタリア語
+v	nodeadkeys	Italian (no dead keys)
+v	winkeys	Italian (Windows)
+v	mac	Macintosh
+v	us	Italian (US)
+v	ibm	IBM 142
+v	fur	Friulian (Italy)
+v	scn	Sicilian
+v	geo	グルジア語 (イタリア)
+k	sn	ウォロフ語
+k	ua	ウクライナ語
+v	phonetic	表音
+v	typewriter	タイプライター
+v	winkeys	Ukrainian (Windows)
+v	winkeysenhanced	Ukrainian (Windows Enhanced)
+v	macOS	Ukrainian (macOS)
+v	legacy	Legacy
+v	homophonic	Homophonic
+v	crh	クリミア・タタール語 (トルコ語 Q)
+v	crh_f	クリミア・タタール語 (トルコ語 F)
+v	crh_alt	クリミア・タタール語 (トルコ語 Alt-Q)
+k	uz	ウズベク語
+v	latin	ラテン
+k	pk	ウルドゥー語 (パキスタン)
+v	urd-crulp	ウルドゥー語 (パキスタン、CRULP)
+v	urd-nla	ウルドゥー語 (パキスタン、NLA)
+v	pak_urdu_phonetic	Urdu (Pak Urdu Phonetic)
+v	ara	アラビア語 (パキスタン)
+v	snd	Sindhi (M.B. Sindhi)
+v	brahui	Brahui (Pakistan)
+k	ee	エストニア語
+v	nodeadkeys	Estonian (no dead keys)
+v	dvorak	Dvorak
+v	us	Estonian (US)
+k	epo	エスペラント語
+v	legacy	Esperanto (legacy)
+k	nl	オランダ語
+v	us	Dutch (US)
+v	mac	Macintosh
+v	std	標準
+k	kz	カザフ語
+v	kazrus	ロシア語付き
+v	ext	Kazakh (extended)
+v	latin	Kazakh (Latin)
+v	ruskaz	ロシア語 (カザフスタン、カザフ語付き)
+k	gr	ギリシャ語
+v	simple	標準
+v	nodeadkeys	Greek (no dead keys)
+v	polytonic	表音
+k	kg	キルギス語
+v	phonetic	表音
+k	kh	クメール語 (カンボジア)
+k	ge	グルジア語
+v	ergonomic	人間工学
+v	mess	MESS
+v	os	オセット語 (Georgia)
+v	ru	ロシア語 (Georgia)
+k	hr	クロアチア語
+v	alternatequotes	Croatian (with guillemets)
+v	unicode	Croatian (with Croatian digraphs)
+v	unicodeus	Croatian (US, with Croatian digraphs)
+v	us	Croatian (US)
+k	lk	シンハラ語 (表音)
+v	us	Sinhala (US)
+v	tam_unicode	Tamil (Sri Lanka, TamilNet '99)
+v	tam_TAB	Tamil (Sri Lanka, TamilNet '99, TAB encoding)
+k	se	スウェーデン語
+v	nodeadkeys	Swedish (no dead keys)
+v	dvorak	Dvorak
+v	us_dvorak	Swedish (Dvorak, intl.)
+v	svdvorak	Svdvorak
+v	colemak	Swedish (Colemak)
+v	mac	Macintosh
+v	us	Swedish (US)
+v	swl	スウェーデン手話
+v	smi	北サーミ語 (スウェーデン)
+v	rus	ロシア語 (スウェーデン、表音)
+k	es	スペイン語
+v	nodeadkeys	Spanish (no dead keys)
+v	deadtilde	Spanish (dead tilde)
+v	winkeys	Spanish (Windows)
+v	dvorak	Dvorak
+v	ast	Asturian (Spain, with bottom-dot H and L)
+v	cat	カタロニア語 (スペイン、with middle-dot L)
+k	latam	スペイン語 (ラテンアメリカ)
+v	nodeadkeys	Spanish (Latin American, no dead keys)
+v	deadtilde	Spanish (Latin American, dead tilde)
+v	dvorak	Spanish (Latin American, Dvorak)
+v	colemak	Spanish (Latin American, Colemak)
+k	sk	スロバキア語
+v	bksl	Slovak (extra backslash)
+v	qwerty	Slovak (QWERTY)
+v	qwerty_bksl	Slovak (QWERTY, extra backslash)
+k	si	スロベニア語
+v	alternatequotes	Slovenian (with guillemets)
+v	us	Slovenian (US)
+k	ke	スワヒリ語 (ケニア)
+v	kik	キクユ語
+k	tz	スワヒリ語 (タンザニア)
+k	rs	セルビア語
+v	alternatequotes	Serbian (Cyrillic, with guillemets)
+v	yz	Serbian (Cyrillic, ZE and ZHE swapped)
+v	latin	ラテン
+v	latinalternatequotes	Serbian (Latin, with guillemets)
+v	latinunicode	Serbian (Latin, Unicode)
+v	latinyz	Serbian (Latin, QWERTY)
+v	latinunicodeyz	Serbian (Latin, Unicode, QWERTY)
+v	rue	Pannonian Rusyn
+k	bt	ゾンカ語
+k	th	タイ語
+v	tis	TIS-820.2538
+v	pat	Pattachote
+v	mnc	Thai (Manoonchai)
+k	tj	タジク語
+v	legacy	Legacy
+k	cz	チェコ語
+v	bksl	Czech (extra backslash)
+v	qwerty	Czech (QWERTY)
+v	qwerty_bksl	Czech (QWERTY, extra backslash)
+v	winkeys	Czech (QWERTZ, Windows)
+v	winkeys-qwerty	Czech (QWERTY, Windows)
+v	qwerty-mac	Czech (QWERTY, Macintosh)
+v	ucw	Czech (UCW, only accented letters)
+v	dvorak-ucw	Czech (US, Dvorak, UCW support)
+v	rus	Russian (Czechia, phonetic)
+k	bw	ツワナ語
+k	dk	デンマーク語
+v	nodeadkeys	Danish (no dead keys)
+v	winkeys	Danish (Windows)
+v	mac	Macintosh
+v	mac_nodeadkeys	Danish (Macintosh, no dead keys)
+v	dvorak	Dvorak
+k	de	ドイツ語
+v	deadacute	デッド acute キー付き
+v	deadgraveacute	デッド grave acute キー付き
+v	deadtilde	German (dead tilde)
+v	nodeadkeys	German (no dead keys)
+v	e1	German (E1)
+v	e2	German (E2)
+v	T3	German (T3)
+v	us	German (US)
+v	dvorak	Dvorak
+v	mac	Macintosh
+v	mac_nodeadkeys	German (Macintosh, no dead keys)
+v	neo	Neo 2
+v	qwerty	German (QWERTY)
+v	dsb	Lower Sorbian
+v	dsb_qwertz	Lower Sorbian (QWERTZ)
+v	ro	ルーマニア語 (ドイツ)
+v	ro_nodeadkeys	Romanian (Germany, no dead keys)
+v	ru	ロシア語 (ドイツ、表音)
+v	tr	Turkish (Germany)
+k	at	ドイツ語 (オーストリア)
+v	nodeadkeys	German (Austria, no dead keys)
+v	mac	ドイツ語 (オーストリア、Macintosh)
+k	ch	ドイツ語 (スイス)
+v	de_nodeadkeys	German (Switzerland, no dead keys)
+v	de_mac	ドイツ語 (スイス、Macintosh)
+v	legacy	ドイツ語 (スイス、legacy)
+v	fr	フランス語 (スイス)
+v	fr_nodeadkeys	French (Switzerland, no dead keys)
+v	fr_mac	フランス語 (スイス、Macintosh)
+k	tm	トルクメン語
+v	alt	Alt-Q
+k	tr	トルコ語
+v	f	F
+v	e	Turkish (E)
+v	alt	Alt-Q
+v	intl	Turkish (intl., with dead keys)
+v	ku	クルド語 (トルコ、ラテン Q)
+v	ku_f	クルド語 (トルコ、F)
+v	ku_alt	クルド語 (トルコ、ラテン Alt-Q)
+k	np	ネパール語
+k	no	ノルウェー語
+v	nodeadkeys	Norwegian (no dead keys)
+v	winkeys	Norwegian (Windows)
+v	mac	Macintosh
+v	mac_nodeadkeys	Norwegian (Macintosh, no dead keys)
+v	colemak	Colemak
+v	colemak_dh	Norwegian (Colemak-DH)
+v	colemak_dh_wide	Norwegian (Colemak-DH Wide)
+v	dvorak	Dvorak
+v	smi	北サーミ語 (ノルウェー)
+v	smi_nodeadkeys	Northern Saami (Norway, no dead keys)
+k	hu	ハンガリー語
+v	standard	標準
+v	nodeadkeys	Hungarian (no dead keys)
+v	qwerty	Hungarian (QWERTY)
+v	101_qwertz_comma_dead	Hungarian (QWERTZ, 101-key, comma, dead keys)
+v	101_qwertz_comma_nodead	Hungarian (QWERTZ, 101-key, comma, no dead keys)
+v	101_qwertz_dot_dead	Hungarian (QWERTZ, 101-key, dot, dead keys)
+v	101_qwertz_dot_nodead	Hungarian (QWERTZ, 101-key, dot, no dead keys)
+v	101_qwerty_comma_dead	Hungarian (QWERTY, 101-key, comma, dead keys)
+v	101_qwerty_comma_nodead	Hungarian (QWERTY, 101-key, comma, no dead keys)
+v	101_qwerty_dot_dead	Hungarian (QWERTY, 101-key, dot, dead keys)
+v	101_qwerty_dot_nodead	Hungarian (QWERTY, 101-key, dot, no dead keys)
+v	102_qwertz_comma_dead	Hungarian (QWERTZ, 102-key, comma, dead keys)
+v	102_qwertz_comma_nodead	Hungarian (QWERTZ, 102-key, comma, no dead keys)
+v	102_qwertz_dot_dead	Hungarian (QWERTZ, 102-key, dot, dead keys)
+v	102_qwertz_dot_nodead	Hungarian (QWERTZ, 102-key, dot, no dead keys)
+v	102_qwerty_comma_dead	Hungarian (QWERTY, 102-key, comma, dead keys)
+v	102_qwerty_comma_nodead	Hungarian (QWERTY, 102-key, comma, no dead keys)
+v	102_qwerty_dot_dead	Hungarian (QWERTY, 102-key, dot, dead keys)
+v	102_qwerty_dot_nodead	Hungarian (QWERTY, 102-key, dot, no dead keys)
+k	ml	バンバラ語
+v	fr-oss	French (Mali, alt.)
+v	us-mac	English (Mali, US, Macintosh)
+v	us-intl	English (Mali, US, intl.)
+k	mm	ビルマ語
+v	zawgyi	Burmese (Zawgyi)
+v	mara	Mara
+v	mnw	Mon
+v	mnw-a1	Mon (A1)
+v	shn	Shan
+v	zgt	Shan (Zawgyi)
+k	ph	フィリピノ語
+v	qwerty-bay	Filipino (QWERTY, Baybayin)
+v	capewell-dvorak	Filipino (Capewell-Dvorak, Latin)
+v	capewell-dvorak-bay	Filipino (Capewell-Dvorak, Baybayin)
+v	capewell-qwerf2k6	Filipino (Capewell-QWERF 2006, Latin)
+v	capewell-qwerf2k6-bay	Filipino (Capewell-QWERF 2006, Baybayin)
+v	colemak	Filipino (Colemak, Latin)
+v	colemak-bay	Filipino (Colemak, Baybayin)
+v	dvorak	Filipino (Dvorak, Latin)
+v	dvorak-bay	Filipino (Dvorak, Baybayin)
+k	fi	フィンランド語
+v	winkeys	Finnish (Windows)
+v	classic	古典的
+v	nodeadkeys	Finnish (classic, no dead keys)
+v	mac	Macintosh
+v	smi	北サーミ語 (フィンランド)
+k	fo	フェロー語
+v	nodeadkeys	Faroese (no dead keys)
+k	brai	ブライユ点字
+v	left_hand	Braille (one-handed, left)
+v	left_hand_invert	Braille (one-handed, left, inverted thumb)
+v	right_hand	Braille (one-handed, right)
+v	right_hand_invert	Braille (one-handed, right, inverted thumb)
+k	fr	フランス語
+v	nodeadkeys	French (no dead keys)
+v	oss	French (alt.)
+v	oss_nodeadkeys	French (alt., no dead keys)
+v	oss_latin9	French (alt., Latin-9 only)
+v	latin9	French (legacy, alt.)
+v	latin9_nodeadkeys	French (legacy, alt., no dead keys)
+v	azerty	French (AZERTY)
+v	afnor	French (AZERTY, AFNOR)
+v	bepo	French (BEPO)
+v	bepo_latin9	French (BEPO, Latin-9 only)
+v	bepo_afnor	French (BEPO, AFNOR)
+v	dvorak	Dvorak
+v	ergol	French (Ergo‑L)
+v	ergol_iso	French (Ergo‑L, ISO variant)
+v	mac	Macintosh
+v	us	French (US)
+v	bre	Breton (France)
+v	oci	オック語
+v	geo	グルジア語 (フランス、AZERTY Tskapo)
+k	ca	フランス語 (カナダ)
+v	fr-dvorak	フランス語 (カナダ、Dvorak)
+v	fr-legacy	フランス語 (カナダ、legacy)
+v	multix	Canadian (CSA)
+v	eng	英語 (カナダ)
+v	ike	イヌクティトゥト語
+k	cd	フランス語 (コンゴ民主共和国)
+k	bg	ブルガリア語
+v	phonetic	伝統的な表音
+v	bas_phonetic	新表音
+v	bekl	Bulgarian (enhanced)
+k	vn	ベトナム語
+v	us	Vietnamese (US)
+v	fr	Vietnamese (France)
+k	il	ヘブライ語
+v	si2	Hebrew (SI-1452-2)
+v	lyx	Lyx
+v	phonetic	表音
+v	biblical	Biblical, Tiro
+k	by	ベラルーシ語
+v	legacy	Legacy
+v	latin	ラテン
+v	intl	Belarusian (intl.)
+v	phonetic	Belarusian (phonetic)
+v	typographic	Belarusian (typo.)
+v	ru	Russian (Belarus)
+k	be	ベルギー語
+v	oss	Belgian (alt.)
+v	oss_latin9	Belgian (Latin-9 only, alt.)
+v	iso-alternate	Belgian (ISO, alt.)
+v	nodeadkeys	Belgian (no dead keys)
+v	wang	Belgian (Wang 724 AZERTY)
+k	ir	ペルシア語
+v	pes_keypad	Persian (with Persian keypad)
+v	winkeys	Persian (Windows)
+v	azb	Azerbaijani (Iran)
+v	ku	クルド語 (イラン、ラテン Q)
+v	ku_alt	クルド語 (イラン、ラテン Alt-Q)
+v	ku_f	クルド語 (イラン、F)
+v	ku_ara	クルド語 (イラン、アラビア語ラテン)
+k	pl	ポーランド語
+v	legacy	Legacy
+v	qwertz	Polish (QWERTZ)
+v	dvorak	Dvorak
+v	dvorak_quotes	Polish (Dvorak, with Polish quotes on quotemark key)
+v	dvorak_altquotes	Polish (Dvorak, with Polish quotes on key 1)
+v	dvp	プログラマー Dvorak
+v	csb	カシューブ語
+v	szl	Silesian
+v	ru_phonetic_dvorak	ロシア語 (ポーランド、表音 Dvorak)
+k	ba	ボスニア語
+v	alternatequotes	Bosnian (with guillemets)
+v	unicode	Bosnian (with Bosnian digraphs)
+v	unicodeus	Bosnian (US, with Bosnian digraphs)
+v	us	Bosnian (US)
+k	pt	ポルトガル語
+v	nodeadkeys	Portuguese (no dead keys)
+v	mac	Macintosh
+v	mac_nodeadkeys	Portuguese (Macintosh, no dead keys)
+v	nativo	Nativo
+v	nativo-us	Portuguese (Nativo for US keyboards)
+v	nativo-epo	エスペラント語 (ポルトガル、Nativo)
+k	br	ポルトガル語 (ブラジル)
+v	nodeadkeys	Portuguese (Brazil, no dead keys)
+v	dvorak	ポルトガル語 (ブラジル、Dvorak)
+v	nativo	Portuguese (Brazil, Nativo)
+v	nativo-us	Portuguese (Brazil, Nativo for US keyboards)
+v	thinkpad	Portuguese (Brazil, IBM/Lenovo ThinkPad)
+v	thinkpad_nodeadkeys	Portuguese (Brazil, IBM/Lenovo ThinkPad, no dead keys)
+v	nativo-epo	Esperanto (Brazil, Nativo)
+v	rus	Russian (Brazil, phonetic)
+k	mk	マケドニア語
+v	nodeadkeys	Macedonian (no dead keys)
+k	mt	マルタ語
+v	us	Maltese (US)
+v	alt-us	Maltese (US, with AltGr overrides)
+v	alt-gb	Maltese (UK, with AltGr overrides)
+k	mn	モンゴル語
+k	me	モンテネグロ語
+v	cyrillic	Cyrillic
+v	cyrillicyz	Montenegrin (Cyrillic, ZE and ZHE swapped)
+v	cyrillicalternatequotes	Montenegrin (Cyrillic, with guillemets)
+v	latinunicode	Montenegrin (Latin, Unicode)
+v	latinyz	Montenegrin (Latin, QWERTY)
+v	latinunicodeyz	Montenegrin (Latin, Unicode, QWERTY)
+v	latinalternatequotes	Montenegrin (Latin, with guillemets)
+k	la	ラオ語
+v	stea	Lao (STEA)
+k	lv	ラトビア語
+v	apostrophe	Latvian (apostrophe)
+v	tilde	Latvian (tilde)
+v	fkey	Latvian (F)
+v	modern	Latvian (Modern Latin)
+v	modern-cyr	Latvian (Modern Cyrillic)
+v	ergonomic	Ergonomic, ŪGJRMV
+v	adapted	Adapted
+k	lt	リトアニア語
+v	std	標準
+v	us	Lithuanian (US)
+v	ibm	Lithuanian (IBM)
+v	lekp	LEKP
+v	lekpa	LEKPa
+v	ratise	Lithuanian (Ratise)
+v	sgs	Samogitian
+k	ro	ルーマニア語
+v	std	標準
+v	winkeys	Romanian (Windows)
+k	ru	ロシア語
+v	phonetic	表音
+v	phonetic_winkeys	Russian (phonetic, Windows)
+v	phonetic_YAZHERTY	Russian (phonetic, YAZHERTY)
+v	phonetic_azerty	Russian (phonetic, AZERTY)
+v	phonetic_dvorak	Russian (phonetic, Dvorak)
+v	typewriter	タイプライター
+v	ruchey_ru	Russian (engineering, RU)
+v	ruchey_en	Russian (engineering, EN)
+v	legacy	Legacy
+v	typewriter-legacy	タイプライター、legacy
+v	dos	DOS
+v	mac	Russian (Macintosh)
+v	ab	Abkhazian (Russia)
+v	bak	Bashkirian
+v	cv	チュヴァシュ語
+v	cv_latin	チュヴァシュ語 (ラテン)
+v	xal	カルミック語
+v	kom	コミ語
+v	chm	マリ語
+v	os_legacy	オセット語 (legacy)
+v	os_winkeys	Ossetian (Windows)
+v	srp	セルビア語 (ロシア)
+v	tt	タタール語
+v	udm	ウドムルト語
+v	sah	ヤクート語
+k	gb	英語 (UK)
+v	extd	English (UK, extended, Windows)
+v	intl	English (UK, intl., with dead keys)
+v	dvorak	Dvorak
+v	dvorakukp	English (UK, Dvorak, with UK punctuation)
+v	mac	Macintosh
+v	mac_intl	English (UK, Macintosh, intl.)
+v	colemak	Colemak
+v	colemak_dh	English (UK, Colemak-DH)
+v	gla	Scottish Gaelic
+v	pl	Polish (British keyboard)
+k	us	英語 (US)
+v	euro	English (US, euro on 5)
+v	intl	English (US, intl., with dead keys)
+v	alt-intl	English (US, alt. intl.)
+v	altgr-intl	English (intl., with AltGr dead keys)
+v	mac	English (Macintosh, ABC, ANSI)
+v	mac-iso	English (Macintosh, ABC, ISO)
+v	colemak	英語 (Colemak)
+v	colemak_dh	English (Colemak-DH)
+v	colemak_dh_wide	English (Colemak-DH Wide)
+v	colemak_dh_ortho	English (Colemak-DH Ortholinear)
+v	colemak_dh_iso	English (Colemak-DH ISO)
+v	colemak_dh_wide_iso	English (Colemak-DH Wide ISO)
+v	dvorak	英語 (Dvorak)
+v	dvorak-intl	English (Dvorak, intl., with dead keys)
+v	dvorak-alt-intl	English (Dvorak, alt. intl.)
+v	dvorak-l	English (Dvorak, one-handed, left)
+v	dvorak-r	English (Dvorak, one-handed, right)
+v	dvorak-classic	英語 (古典的 Dvorak)
+v	dvp	英語 (プログラマー Dvorak)
+v	dvorak-mac	English (Dvorak, Macintosh, ANSI)
+v	dvorak-mac-iso	English (Dvorak, Macintosh, ISO)
+v	norman	English (Norman)
+v	symbolic	English (US, Symbolic)
+v	workman	英語 (Workman)
+v	workman-intl	English (Workman, intl., with dead keys)
+v	olpc2	English (the divide/multiply toggle the layout)
+v	chr	チェロキー語
+v	haw	Hawaiian
+v	rus	ロシア語 (US、表音)
+v	hbs	セルボクロアチア語 (US)
+k	gh	英語 (ガーナ)
+v	generic	英語 (ガーナ、複数言語)
+v	gillbt	英語 (ガーナ、GILLBT)
+v	akan	Akan
+v	avn	Avatime
+v	ewe	エウェ語
+v	fula	フラ語
+v	ga	ガ語
+v	hausa	Hausa (Ghana)
+k	cm	英語 (カメルーン)
+v	french	フランス語 (カメルーン)
+v	qwerty	Cameroon Multilingual (QWERTY, intl.)
+v	azerty	Cameroon (AZERTY, intl.)
+v	dvorak	Cameroon (Dvorak, intl.)
+v	mmuock	Mmuock
+k	ng	英語 (ナイジェリア)
+v	hausa	Hausa (Nigeria)
+v	igbo	イボ語
+v	yoruba	ヨルバ語
+k	za	英語 (南アフリカ)
+k	tw	台湾語
+v	indigenous	現地語
+v	saisiyat	Saisiyat (Taiwan)
+k	cn	中国語
+v	altgr-pinyin	Hanyu Pinyin Letters (with AltGr dead keys)
+v	mon_trad	Mongolian (Bichig)
+v	mon_trad_todo	Mongolian (Todo)
+v	mon_trad_xibe	Mongolian (Xibe)
+v	mon_trad_manchu	Mongolian (Manchu)
+v	mon_trad_galik	Mongolian (Galik)
+v	mon_todo_galik	Mongolian (Todo Galik)
+v	mon_manchu_galik	Mongolian (Manchu Galik)
+v	tib	チベット語
+v	tib_asciinum	チベット語 (ASCII 数字付き)
+v	ug	ウイグル語
+k	kr	朝鮮語、韓国語
+v	kr104	Korean (101/104-key compatible)
+k	jp	日本語
+v	kana	かな
+v	OADG109A	OADG 109A
+v	mac	Macintosh
+v	dvorak	Dvorak
+m	1	1月
+m	2	2月
+m	3	3月
+m	4	4月
+m	5	5月
+m	6	6月
+m	7	7月
+m	8	8月
+m	9	9月
+m	10	10月
+m	11	11月
+m	12	12月
+w	1	月
+w	2	火
+w	3	水
+w	4	木
+w	5	金
+w	6	土
+w	7	日
+f	week	7
+f	date	%Y/%m/%d

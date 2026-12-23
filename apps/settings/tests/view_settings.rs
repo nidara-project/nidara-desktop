@@ -9,6 +9,7 @@ use nidara_settings::{
     view_settings::{IconFor, Model, SEARCH, listed, ordinary},
 };
 use nk::Activated;
+use nk::prelude::*;
 use serde_json::json;
 use std::{
     path::PathBuf,
@@ -1361,4 +1362,82 @@ fn the_search_shows_what_matches_here_and_a_result_opens_its_page() {
     assert!(search(&mut m, &mut f, ""));
     assert_eq!(m.selected(), Some("region"));
     assert_ne!(m.page(&host, &f.session, &e).unwrap().title, results);
+}
+
+/// The focus and pointer rules (`nk::audit`) on every control of the pages. `NK_SETTINGS_SCHEMA` names a
+/// saved `nidara-ipc describeConfig` to try every page of the manifest with it; without it, the
+/// fixture's page has one of each kind of control.
+#[test]
+fn every_control_of_every_page_keeps_the_rules() {
+    let (mut f, fixture_exports, mut m) = fixture(false);
+    let mut e = fixture_exports;
+    if let Some(path) = std::env::var_os("NK_SETTINGS_SCHEMA") {
+        let mut schema: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        if schema.get("keys").is_none() {
+            schema = json!({"schemaVersion": 1, "keys": schema});
+        }
+        e.pages = Exports::load(&Exports::root()).unwrap().pages;
+        let words = Exports::load(&Exports::root()).unwrap();
+        nidara_settings::session::set_translator(Box::new(move |k| {
+            words.text(k).ok().map(str::to_owned)
+        }));
+        let (mut session, _) = Session::start();
+        session.handle(Raw::Snapshot(Ok((7, 1, schema.to_string()))));
+        f.session = session;
+        m = Model::default();
+        m.reconcile(&e, &f.session);
+    }
+    let look = nk::WindowStyle::load(
+        &e,
+        &nk_platform::portal::Appearance {
+            accent: [0., 0.5, 1.],
+            dark: true,
+            reduce_transparency: false,
+            window_background: "opaque".into(),
+            reduced_motion: true,
+            font: "Inter 11".into(),
+            text_scale: 1.,
+        },
+    )
+    .unwrap();
+    let fonts = std::sync::Arc::new(nk_text::FontSet::discover_required().unwrap());
+    let backend = || nk_text::ParleyBackend::new(fonts.clone()).unwrap();
+    let host = nk::Window::new(
+        look,
+        "Settings",
+        Box::new(backend()),
+        nk::Glyphs::new(
+            nk_icons::Icons::new("", &[], &nidara_settings::exports::icon_reference()).unwrap(),
+        ),
+        true,
+    );
+    let look = host.look();
+    let mut text = backend();
+    let now = Instant::now();
+    let (mut clicked, mut broken, mut failed) = (0, vec![], vec![]);
+    for page in e.pages.clone() {
+        let id = &page.id;
+        m.activate(action(&format!("page:{id}"), None), false, &mut f, &e, now)
+            .unwrap();
+        if m.selected() != Some(id) {
+            failed.push(id.clone());
+            continue;
+        }
+        let content = match m.page(&host, &f.session, &e) {
+            Ok(content) => content.content,
+            Err(why) => {
+                failed.push(format!("{id}: {why}"));
+                continue;
+            }
+        };
+        for rules in [nk::audit::focus, nk::audit::pointer] {
+            let found = rules(&content, 800., &look.tokens, &look.types, &mut text);
+            clicked += found.clicked;
+            broken.extend(found.broken.into_iter().map(|b| format!("{id}: {b}")));
+        }
+    }
+    eprintln!("{clicked} clicked; not shown here: {failed:?}");
+    assert!(clicked > 4, "{clicked} clicked");
+    assert!(broken.is_empty(), "{}", broken.join("\n"));
 }

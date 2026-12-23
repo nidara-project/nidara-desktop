@@ -410,7 +410,6 @@ impl Bluetooth {
                         &details,
                         None,
                         vec![switch.into()],
-                        types,
                     )],
                 ),
             )
@@ -424,14 +423,13 @@ impl Bluetooth {
         mine.sort_by_key(|d| (d["connected"] != true, device_name(d).to_lowercase()));
         let mut body = Vec::new();
         for d in mine {
-            body.push(self.paired_row(&cx, d, types, e)?);
+            body.push(self.paired_row(&cx, d, e)?);
         }
         group(
             &mut rows,
             "bluetooth/paired",
             "settings.bluetooth.group.paired",
             body,
-            types,
             e,
         )?;
         // Only devices that say what they are: the rest of what a scan hears is addresses.
@@ -446,7 +444,7 @@ impl Bluetooth {
         });
         let mut body = Vec::new();
         for d in nearby.into_iter().take(64) {
-            body.push(self.nearby_row(&cx, d, types, e)?);
+            body.push(self.nearby_row(&cx, d, e)?);
         }
         if body.is_empty() {
             body.push(label(
@@ -465,19 +463,12 @@ impl Bluetooth {
             "bluetooth/nearby",
             "settings.bluetooth.group.detected",
             body,
-            types,
             e,
         )?;
         Ok(rows)
     }
 
-    fn paired_row(
-        &self,
-        cx: &Context<'_>,
-        d: &Json,
-        types: &TypeScale,
-        e: &Exports,
-    ) -> Result<Node, String> {
+    fn paired_row(&self, cx: &Context<'_>, d: &Json, e: &Exports) -> Result<Node, String> {
         let path = item_text(d, "path");
         let key = format!("bluetooth/device/{}", identity(path));
         let pending = self.pending.get(path).map(|(op, _)| *op);
@@ -509,7 +500,6 @@ impl Bluetooth {
                 "settings.bluetooth.forget",
                 cx.action("forget", path),
                 idle,
-                types,
                 e,
             )?
             .appearance(nk::ButtonAppearance::Destructive)
@@ -519,7 +509,6 @@ impl Bluetooth {
                 title,
                 cx.action(verb, path),
                 idle,
-                types,
                 e,
             )?
             .into(),
@@ -530,17 +519,10 @@ impl Bluetooth {
             &details.join(" · "),
             Some(device_icon(d)),
             controls,
-            types,
         ))
     }
 
-    fn nearby_row(
-        &self,
-        cx: &Context<'_>,
-        d: &Json,
-        types: &TypeScale,
-        e: &Exports,
-    ) -> Result<Node, String> {
+    fn nearby_row(&self, cx: &Context<'_>, d: &Json, e: &Exports) -> Result<Node, String> {
         let path = item_text(d, "path");
         let key = format!("bluetooth/device/{}", identity(path));
         let pairing = self
@@ -555,7 +537,6 @@ impl Bluetooth {
                     "settings.bluetooth.pairing.cancel",
                     cx.action("cancel-pairing", path),
                     !self.pending.contains_key(&format!("cancel:{path}")),
-                    types,
                     e,
                 )?,
             )
@@ -567,7 +548,6 @@ impl Bluetooth {
                     "settings.bluetooth.pair",
                     cx.action("pair", path),
                     !self.pending.contains_key(path),
-                    types,
                     e,
                 )?
                 .appearance(nk::ButtonAppearance::Default),
@@ -579,7 +559,6 @@ impl Bluetooth {
             details,
             Some(device_icon(d)),
             vec![control.into()],
-            types,
         ))
     }
 }
@@ -619,16 +598,9 @@ fn button(
     title: &str,
     action: String,
     enabled: bool,
-    types: &TypeScale,
     e: &Exports,
 ) -> Result<nk::Button, String> {
-    Ok(nk::Button::new(
-        key,
-        e.text(title)?,
-        action,
-        types.style(Type::Body, Weight::Regular),
-    )
-    .enabled(enabled))
+    Ok(nk::Button::new(key, e.text(title)?, action).enabled(enabled))
 }
 
 fn group(
@@ -636,40 +608,21 @@ fn group(
     key: &str,
     title: &str,
     body: Vec<Node>,
-    types: &TypeScale,
     e: &Exports,
 ) -> Result<(), String> {
     if !body.is_empty() {
-        rows.push(
-            crate::section::section(
-                format!("{key}/title"),
-                e.text(title)?,
-                key,
-                format!("{key}/rows"),
-                body,
-                types,
-            )
-            .into(),
-        );
+        rows.push(crate::section::section(e.text(title)?, key, format!("{key}/rows"), body).into());
     }
     Ok(())
 }
 
-fn row(
-    key: &str,
-    title: &str,
-    details: &str,
-    icon: Option<&str>,
-    controls: Vec<Node>,
-    types: &TypeScale,
-) -> Node {
-    let body = types.style(Type::Body, Weight::Regular);
-    let mut row = nk::ListRow::new(key, title, body);
+fn row(key: &str, title: &str, details: &str, icon: Option<&str>, controls: Vec<Node>) -> Node {
+    let mut row = nk::ListRow::new(key, title);
     if let Some(icon) = icon {
-        row = row.leading(nk::Image::new(format!("{key}/icon"), icon, 18.));
+        row = row.icon(icon);
     }
     if !details.is_empty() {
-        row = row.subtitle(details, types.style(Type::Small, Weight::Regular));
+        row = row.subtitle(details);
     }
     if !controls.is_empty() {
         row = row.trailing(nk::Row::new(format!("{key}/actions"), controls).gap(Space::S2));

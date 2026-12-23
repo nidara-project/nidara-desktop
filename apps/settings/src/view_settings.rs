@@ -760,45 +760,17 @@ impl Model {
                     .find_map(|id| e.page(id).and_then(|p| p.icon.as_deref()))
                     .unwrap_or("nd-settings")
                     .trim_end_matches("-symbolic");
-                let mut row = nk::ListRow::new(
-                    key.clone(),
-                    &m.label,
-                    types.style(Type::Body, Weight::Regular),
-                )
-                .leading(
-                    nk::Image::new(format!("{key}/icon"), icon, 18.).alpha(if m.is_page {
-                        1.
-                    } else {
-                        0.6
-                    }),
-                )
-                .action(format!("page:{}", m.page));
+                let mut row = nk::ListRow::new(key.clone(), &m.label)
+                    .icon(icon)
+                    .action(format!("page:{}", m.page));
                 if !m.subtitle.is_empty() {
-                    row = row.subtitle(&m.subtitle, types.style(Type::Small, Weight::Regular));
+                    row = row.subtitle(&m.subtitle);
                 }
-                let mut end: Vec<Node> = Vec::new();
                 // A page's own result would only repeat its name.
                 if !m.is_page {
-                    end.push(
-                        nk::Badge::new(
-                            format!("{key}/page"),
-                            &m.page_label,
-                            types.style(Type::Caption, Weight::Medium),
-                        )
-                        .into(),
-                    );
+                    row = row.trailing(nk::Badge::new(format!("{key}/page"), &m.page_label));
                 }
-                end.push(
-                    nk::Image::new(format!("{key}/more"), "nd-pan-end", 16.)
-                        .alpha(0.4)
-                        .into(),
-                );
-                row.trailing(
-                    nk::Row::new(format!("{key}/end"), end)
-                        .gap(Space::S3)
-                        .align(nk::Align::Center),
-                )
-                .into()
+                row.chevron().into()
             })
             .collect();
         Ok(vec![
@@ -855,7 +827,6 @@ impl Model {
         title: String,
         gap: Space,
     ) -> nk::WindowContent {
-        let types = &host.look().types;
         let searching = !self.query.trim().is_empty();
         let sidebar = e
             .pages
@@ -870,8 +841,6 @@ impl Model {
                         .unwrap_or("nd-settings")
                         .trim_end_matches("-symbolic"),
                     format!("page:{}", p.id),
-                    types.style(Type::Body, Weight::Regular),
-                    host.look().frame.icon,
                 )
                 .selected(
                     !searching && self.selected().map(|id| top_of(id, e)) == Some(p.id.as_str()),
@@ -928,17 +897,10 @@ impl Model {
                      title: &str,
                      rows: Vec<Node>,
                      footer: Option<&str>| {
-            let mut section = crate::section::section(
-                format!("{id}/title"),
-                title,
-                format!("{id}/group"),
-                format!("{id}/rows"),
-                rows,
-                types,
-            );
+            let mut section =
+                crate::section::section(title, format!("{id}/group"), format!("{id}/rows"), rows);
             if let Some(text) = footer {
-                section =
-                    section.footer(crate::section::note(format!("{id}/footer"), text, small()));
+                section = section.footer(text);
             }
             content.push(section.into());
         };
@@ -957,11 +919,11 @@ impl Model {
                 p.parent.as_deref() == Some(crate::applications::PAGE) && listed(p, session)
             }) {
                 let key = format!("apps/hub/{}", p.id);
-                let mut row = nk::ListRow::new(key.clone(), e.text(&p.label)?, body())
-                    .trailing(nk::Image::new(format!("{key}/more"), "nd-pan-end", 16.).alpha(0.4))
+                let mut row = nk::ListRow::new(key.clone(), e.text(&p.label)?)
+                    .chevron()
                     .action(format!("page:{}", p.id));
                 if let Some(subtitle) = &p.subtitle {
-                    row = row.subtitle(e.text(subtitle)?, small());
+                    row = row.subtitle(e.text(subtitle)?);
                 }
                 rows.push(row.into());
             }
@@ -1307,14 +1269,8 @@ impl Model {
         .unwrap_or(e.text("settings.native.application")?)
         .to_owned();
         // Every top-level piece of a page is a block (a section, a card, a row of actions)
-        // and blocks stand apart like sections. Display still titles a diagram and its
-        // buttons with loose headings, which only the plain gap keeps near what they name.
-        let gap = if page.is_some_and(|p| p.id == crate::display::view::ID) {
-            Space::S3
-        } else {
-            nk::Section::SPACING
-        };
-        Ok((content, title, gap))
+        // and blocks stand apart like sections.
+        Ok((content, title, nk::Section::SPACING))
     }
     fn items(
         &self,
@@ -1400,16 +1356,10 @@ impl Model {
                                 })
                                 .collect();
                             nodes.push(
-                                nk::ListBox::new(
-                                    name,
-                                    title,
-                                    action,
-                                    options,
-                                    types.style(Type::Body, Weight::Regular),
-                                )
-                                .selected(selected)
-                                .enabled(!disabled)
-                                .into(),
+                                nk::ListBox::new(name, title, action, options)
+                                    .selected(selected)
+                                    .enabled(!disabled)
+                                    .into(),
                             );
                             if let Some(subtitle) = subtitle {
                                 nodes.push(
@@ -1484,14 +1434,8 @@ impl Model {
                                             .map_err(|_| format!("{key}: expected two icons"))
                                     })
                                     .transpose()?;
-                                let end = nk::SliderEnd::new(
-                                    name,
-                                    title,
-                                    action,
-                                    slider,
-                                    types.style(Type::Small, Weight::Regular),
-                                )
-                                .enabled(!disabled);
+                                let end = nk::SliderEnd::new(name, title, action, slider)
+                                    .enabled(!disabled);
                                 match icons {
                                     Some(icons) => end.icons(icons).into(),
                                     None => end.into(),
@@ -1499,15 +1443,11 @@ impl Model {
                             }
                             _ => return Err(format!("{key}: unsupported ordinary row")),
                         };
-                        let mut row = nk::ListRow::new(
-                            id.as_str(),
-                            title,
-                            types.style(Type::Body, Weight::Regular),
-                        )
-                        .trailing(control)
-                        .enabled(!disabled);
+                        let mut row = nk::ListRow::new(id.as_str(), title)
+                            .trailing(control)
+                            .enabled(!disabled);
                         if let Some(subtitle) = subtitle {
-                            row = row.subtitle(subtitle, types.style(Type::Small, Weight::Regular));
+                            row = row.subtitle(subtitle);
                         }
                         nodes.push(row.into());
                         Ok(())
@@ -1515,17 +1455,12 @@ impl Model {
                     if let Err(error) = result {
                         nk::diagnostics::warning(format!("Settings row {key}: {error}"));
                         nodes.push(
-                            nk::ListRow::new(
-                                id,
-                                ui["title"].as_str().unwrap_or(key),
-                                types.style(Type::Body, Weight::Regular),
-                            )
-                            .subtitle(
-                                e.optional_text("settings.about.unavailable", "Unavailable"),
-                                types.style(Type::Small, Weight::Regular),
-                            )
-                            .enabled(false)
-                            .into(),
+                            nk::ListRow::new(id, ui["title"].as_str().unwrap_or(key))
+                                .subtitle(
+                                    e.optional_text("settings.about.unavailable", "Unavailable"),
+                                )
+                                .enabled(false)
+                                .into(),
                         );
                     }
                 }
@@ -1641,22 +1576,10 @@ mod tests {
         let rows = Model::default()
             .items(&items, "test", &types, &session, &exports)
             .unwrap();
-        let disabled = nk::ListRow::new(
-            "test/0",
-            "Test slider",
-            types.style(Type::Body, Weight::Regular),
-        )
-        .subtitle(
-            exports.optional_text("settings.about.unavailable", "Unavailable"),
-            types.style(Type::Small, Weight::Regular),
-        )
-        .enabled(false);
-        let healthy = nk::ListRow::new(
-            "test/1",
-            "Test switch",
-            types.style(Type::Body, Weight::Regular),
-        )
-        .trailing(nk::Switch::new(
+        let disabled = nk::ListRow::new("test/0", "Test slider")
+            .subtitle(exports.optional_text("settings.about.unavailable", "Unavailable"))
+            .enabled(false);
+        let healthy = nk::ListRow::new("test/1", "Test switch").trailing(nk::Switch::new(
             "key/switch",
             "Test switch",
             "set:switch",

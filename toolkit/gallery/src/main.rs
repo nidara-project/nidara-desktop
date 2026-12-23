@@ -11,6 +11,7 @@ mod files;
 mod hipstapaper;
 mod inspector;
 mod layer_panel;
+mod map_page;
 mod one_page;
 mod pages;
 mod plain_notes;
@@ -21,6 +22,7 @@ mod tabs_page;
 mod tooltip_page;
 
 use nk::assemblies::SidebarLayout;
+use nk::prelude::*;
 use nk::{Activated, Glyphs, SidebarLabels, Window, WindowContent, WindowStyle};
 use nk_platform::{exports::Exports, portal::Portal};
 use nk_text::{FontSet, ParleyBackend};
@@ -72,12 +74,11 @@ impl Gallery {
             &pages::Measures {
                 content_width: look.frame.content,
                 dropdown: &look.tokens.dropdown,
-                tile: &look.tokens.tile,
-                notification: &look.tokens.notification,
-                icon_grid: &look.tokens.icon_grid,
+                tile: &look.tokens.tile(),
+                notification: &look.tokens.notification(),
+                icon_grid: &look.tokens.icon_grid(),
                 picture: &look.tokens.picture,
                 colors,
-                glyph: look.frame.icon,
                 files_window: host
                     .scroll_window(&nk::assemblies::FileList::scroll_key(&model.files.key())),
                 row_height: look.tokens.row_height,
@@ -215,6 +216,9 @@ impl Gallery {
         if action.starts_with("chooser-") && self.model.chooser.act(action, a.value.clone()) {
             return self.rebuild();
         }
+        if self.model.map.act(action, a.value.as_ref()) {
+            return self.rebuild();
+        }
         if action.starts_with("pop-")
             && let Some(close) = self.model.popovers.act(action, a.value.clone())
         {
@@ -300,8 +304,8 @@ impl Gallery {
                 );
                 return;
             }
-            "dialog-open" | "alert-open" | "alert-timed" | "alert-delete" | "dialog-invalid"
-            | "font-open" | "color-open" | "shortcuts-open" | "about-open" => {
+            "dialog-open" | "alert-open" | "alert-timed" | "alert-delete" | "font-open"
+            | "color-open" | "shortcuts-open" | "about-open" => {
                 self.dialog_request = Some((a.key, action.to_owned()));
                 return;
             }

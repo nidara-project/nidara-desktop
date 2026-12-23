@@ -17,6 +17,7 @@ visual-inspector = ["nidara-kit/visual-inspector"]
 
 [dependencies]
 nidara-kit = { path = "../crates/nidara-kit" }
+nk-world = { path = "../crates/nk-world" }
 nk-text = { path = "../crates/nk-text", features = ["system-fonts"] }
 nk-render = { path = "../crates/nk-render" }
 nk-a11y = { path = "../crates/nk-a11y" }

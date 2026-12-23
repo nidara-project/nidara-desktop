@@ -37,8 +37,8 @@
     "link": {
       "underline": 1,
       "underlineGap": 1,
-      "paddingX": 2,
-      "paddingY": 0
+      "paddingX": 8,
+      "paddingY": 3
     }
   },
   "variants": []

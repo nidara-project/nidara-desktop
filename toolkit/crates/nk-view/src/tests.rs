@@ -1,285 +1,15 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 use super::*;
 use crate::components::Switch;
+pub(crate) use crate::testing::*;
 use crate::tokens::{
-    button_from, check_from, disclosure_from, dropdown_from, entry_from, scrollbar_from,
-    segmented_from, slider_from, swatch_from, switch_from,
+    check_from, disclosure_from, dropdown_from, segmented_from, slider_from, switch_from,
 };
-use crate::view::{
-    ColorSwatches, Dropdown, EntryState, ListRow, SegmentedControl, SidebarEntry, Slider, SliderEnd,
-};
-use nk_text::{FontSet, ParleyBackend, TextStyle};
+use crate::view::{Dropdown, ListRow, SegmentedControl, Slider, SliderEnd};
+use nk_text::TextStyle;
 use serde_json::json;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-
-pub(crate) fn backend() -> ParleyBackend {
-    ParleyBackend::new(Arc::new(FontSet::discover_required().unwrap())).unwrap()
-}
-fn statics() -> serde_json::Value {
-    json!({"scss": {"space-1": "4px", "space-2": "8px", "space-3": "12px", "space-4": "16px",
-        "space-5": "20px", "space-6": "24px", "space-8": "32px", "space-10": "40px",
-        "ease": "cubic-bezier(0.4, 0, 0.2, 1)", "ease-emphasized": "cubic-bezier(0.2, 0, 0, 1)",
-        "dur-fast": "100ms", "dur-base": "180ms", "dur-slow": "260ms"},
-        "ts": {"RADIUS": {"xs": 6, "sm": 10, "md": 16, "lg": 24, "xl": 32}}})
-}
-fn glass() -> serde_json::Value {
-    let states = |a: f64| {
-        json!({"fadeMs": 150,
-            "hover": {"wash": {"r": 1, "g": 1, "b": 1, "a": a}},
-            "press": {"wash": {"r": 1, "g": 1, "b": 1, "a": 0.2}},
-            "destructiveHover": {"wash": {"r": 0.82, "g": 0.2, "b": 0.22, "a": 0.9}},
-            "destructivePress": {"wash": {"r": 0.69, "g": 0.16, "b": 0.18, "a": 0.9}}})
-    };
-    json!({"variants": [
-        {"dark": true, "reduceTransparency": false, "pieces": {"control": [{"states": states(0.08)}]}},
-        {"dark": false, "reduceTransparency": false, "pieces": {"control": [{"states": states(0.06)}]}},
-    ]})
-}
-pub(crate) fn tokens() -> Tokens {
-    let set = json!({"tokens": {"--nidara-text": "#ffffff", "--nidara-text-secondary": "rgba(255, 255, 255, 0.8)",
-        "--nidara-text-dim": "rgba(255, 255, 255, 0.6)", "--nidara-accent": "#0088FF",
-        "--nidara-state-selected": "rgba(0, 136, 255, 0.22)",
-        "--nidara-surface-raised": "rgba(255, 255, 255, 0.24)", "--nidara-on": "#ffffff",
-        "--nidara-surface": "rgba(255, 255, 255, 0.08)", "--nidara-border": "rgba(255, 255, 255, 0.2)",
-        "--nidara-thumb": "#ffffff", "--nidara-text-disabled": "rgba(255, 255, 255, 0.3)",
-        "--nidara-surface-hover": "rgba(255, 255, 255, 0.12)",
-        "--nidara-surface-active": "rgba(255, 255, 255, 0.18)",
-        "--nidara-surface-strong": "rgba(255, 255, 255, 0.30)", "--nidara-accent-fg": "#ffffff",
-        "--nidara-surface-back": "rgba(255, 255, 255, 0.04)", "--nidara-accent-30": "rgba(0, 136, 255, 0.3)", "--nidara-radius-pill": "9999px", "--nidara-bg": "rgba(23, 23, 23, 1.00)", "--nidara-danger":"#ff3b30", "--nidara-warning": "#ff9500", "--nidara-success": "#30d158"}});
-    Tokens {
-        focus: focus_from(&serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/focus.json")).unwrap()["default"], &set).unwrap(),
-        list: crate::tokens::ListStyle{inset:4.,hover_opacity:0.08,separator_px:1.,separator:nk_render::Color::new([1.,0.,0.,1.])},
-        spacing: Spacing::from_static(&statics()).unwrap(),
-        radii: Radii::from_static(&statics()).unwrap(),
-        motion: Motion::from_static(&statics()).unwrap(),
-        look: InkStyle::from_colors(&set).unwrap(),
-        washes: Washes::from_glass(&glass(), true, false).unwrap(),
-        scrollbar: scrollbar_from(&scrollbar(), &set).unwrap(),
-        slider: slider_from(
-            &json!({"slider": {"width": 140, "track": 6, "thumbRadius": 9,
-            "valueGap": 12, "fillOpacity": 0.9, "disabledOpacity": 0.45, "pageSteps": 10, "iconSize": 16,
-            "iconOpacity": 0.5, "iconGap": 12}}),
-        )
-        .unwrap(),
-        switch: switch_from(&switch(), &set).unwrap(),
-        badge: crate::tokens::badge_from(&badge(), &set).unwrap(),
-        shortcut: crate::tokens::shortcut_from(&shortcut(), &set).unwrap(),
-        frame: crate::tokens::frame_from(&frame(), &set).unwrap(),
-        status: crate::tokens::status_from(
-            &serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/status.json"))
-                .unwrap()["default"],
-            &set,
-        )
-        .unwrap(),
-        structure: crate::tokens::structure_from(
-            &serde_json::from_str::<serde_json::Value>(include_str!(
-                "../../../tokens/structure.json"
-            ))
-            .unwrap()["default"],
-            &set,
-        )
-        .unwrap(),
-        adaptive: crate::tokens::adaptive_from(
-            &serde_json::from_str::<serde_json::Value>(include_str!(
-                "../../../tokens/adaptive.json"
-            ))
-            .unwrap()["default"],
-        )
-        .unwrap(),
-        table: crate::tokens::table_from(
-            &serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/table.json"))
-                .unwrap()["default"],
-        )
-        .unwrap(),
-        tabs: crate::tokens::tabs_from(
-            &serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/tabs.json"))
-                .unwrap()["default"],
-        )
-        .unwrap(),
-        tooltip: crate::tokens::tooltip_from(
-            &serde_json::from_str::<serde_json::Value>(include_str!(
-                "../../../tokens/tooltip.json"
-            ))
-            .unwrap()["default"],
-        )
-        .unwrap(),
-        popover: crate::tokens::popover_from(
-            &serde_json::from_str::<serde_json::Value>(include_str!(
-                "../../../tokens/popover.json"
-            ))
-            .unwrap()["default"],
-        )
-        .unwrap(),
-        chooser: crate::tokens::chooser_from(
-            &serde_json::from_str::<serde_json::Value>(include_str!(
-                "../../../tokens/chooser.json"
-            ))
-            .unwrap()["default"],
-            &set,
-        )
-        .unwrap(),
-        cropper: crate::tokens::cropper_from(&json!({"size": 320, "veil": "rgba(0, 0, 0, 0.55)",
-            "edge": "rgba(255, 255, 255, 0.9)", "edgeWidth": 2, "keyStep": 0.05}))
-        .unwrap(),
-        color: crate::tokens::color_from(
-            &serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/color.json"))
-                .unwrap()["default"],
-        )
-        .unwrap(),
-        check: check_from(&check(), &set, &Radii::from_static(&statics()).unwrap()).unwrap(),
-        button: button_from(&button(), &set).unwrap(),
-        dropdown: dropdown_from(
-            &dropdown(),
-            &set,
-            &Radii::from_static(&statics()).unwrap(),
-            &Spacing::from_static(&statics()).unwrap(),
-        )
-        .unwrap(),
-        segmented: segmented_from(&segmented(), &set, &Radii::from_static(&statics()).unwrap())
-            .unwrap(),
-        swatch: swatch_from(
-            &serde_json::from_str::<serde_json::Value>(include_str!(
-                "../../../tokens/choices.json"
-            ))
-            .unwrap()["default"]["swatch"],
-            &set,
-        )
-        .unwrap(),
-        card: crate::tokens::card_from(
-            &serde_json::from_str::<serde_json::Value>(include_str!(
-                "../../../tokens/choices.json"
-            ))
-            .unwrap()["default"]["card"],
-            &set,
-        )
-        .unwrap(),
-        disclosure: disclosure_from(&json!({"common":{"padding":12}, "list":{"highlight":{"hoverOpacity":0.08}}, "rows":serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/rows.json")).unwrap()["default"]}), &json!({"ts":{"ROW_HEIGHT":{"single":48}}})).unwrap(),
-        entry: entry_from(&serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/search.json")).unwrap()["default"], &set, &serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/header.json")).unwrap()["default"]["navigation"]).unwrap(),
-        tile: crate::tokens::tile_from(
-            &serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/tile.json"))
-                .unwrap()["default"],
-        )
-        .unwrap(),
-        icon_grid: crate::tokens::icon_grid_from(
-            &serde_json::from_str::<serde_json::Value>(include_str!(
-                "../../../tokens/icon-grid.json"
-            ))
-            .unwrap()["default"],
-        )
-        .unwrap(),
-        notification: crate::tokens::notification_from(
-            &serde_json::from_str::<serde_json::Value>(include_str!(
-                "../../../tokens/notification.json"
-            ))
-            .unwrap()["default"],
-        )
-        .unwrap(),
-        picture: crate::tokens::picture_from(
-            &serde_json::from_str::<serde_json::Value>(include_str!(
-                "../../../tokens/picture.json"
-            ))
-            .unwrap()["default"],
-            &set,
-            &Radii::from_static(&statics()).unwrap(),
-        )
-        .unwrap(),
-        row_height: 48.,
-    }
-}
-/// `components.json` `choices.segmented`, as `toolkit/tokens/choices.json` exports it.
-fn segmented() -> serde_json::Value {
-    json!({"paddingX": 14, "paddingY": 5, "border": 1, "minContentHeight": 20, "radius": "sm",
-        "borderColor": "--nidara-border", "fontSize": "fse-small", "fontWeight": "fw-medium",
-        "selectedColor": "--nidara-accent", "selectedText": "--nidara-accent-fg",
-        "background": "--nidara-surface", "hover": "--nidara-surface-hover",
-        "pressed": "--nidara-surface-active", "text": "--nidara-text", "focus": "--nidara-accent",
-        "selectedHoverWhite": 0.15, "selectedPressedBlack": 0.3, "disabledOpacity": 0.45})
-}
-/// `components.json` `switch`, as `toolkit/tokens/switch.json` exports it.
-fn switch() -> serde_json::Value {
-    json!({"width": 44, "height": 24, "border": 1, "borderColor": "--nidara-border",
-        "checkedBorderColor": "rgba(0, 0, 0, 0.1)", "trackColor": "--nidara-surface",
-        "checkedColor": "--nidara-accent", "thumbColor": "--nidara-thumb", "thumbMargin": 3,
-        "disabledOpacity": 0.45})
-}
-/// `components.json` `badge`, as `toolkit/tokens/badge.json` exports it.
-fn badge() -> serde_json::Value {
-    json!({"paddingX": 10, "paddingY": 3, "gap": 6, "iconSize": 14, "border": 1,
-        "background": "--nidara-surface", "borderColor": "--nidara-border"})
-}
-/// `components.json` `frame`, as `toolkit/tokens/frame.json` exports it.
-fn frame() -> serde_json::Value {
-    serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/frame.json"))
-        .unwrap()["default"]
-        .clone()
-}
-/// `components.json` `shortcut`, as `toolkit/tokens/shortcut.json` exports it.
-fn shortcut() -> serde_json::Value {
-    serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/shortcut.json"))
-        .unwrap()["default"]
-        .clone()
-}
-/// `components.json` `check`, as `toolkit/tokens/check.json` exports it.
-fn check() -> serde_json::Value {
-    json!({"size": 18, "border": 1.5, "radius": "xs", "background": "--nidara-surface",
-        "borderColor": "--nidara-border", "hover": "--nidara-surface-hover",
-        "hoverBorder": "--nidara-surface-strong", "pressed": "--nidara-surface-active",
-        "checked": "--nidara-accent", "tick": "--nidara-accent-fg", "tickWidth": 2,
-        "dotBand": 4, "dotBandColor": "--nidara-bg", "disabledOpacity": 0.45})
-}
-/// `components.json` `button`, as `toolkit/tokens/button.json` exports it.
-fn button() -> serde_json::Value {
-    serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/button.json")).unwrap()
-        ["default"]
-        .clone()
-}
-/// `components.json` `dropdown`, as `toolkit/tokens/dropdown.json` exports it.
-fn dropdown() -> serde_json::Value {
-    json!({"trigger": {"paddingX": 14, "paddingY": 4, "border": 2, "minContentHeight": 20,
-        "radius": "sm", "fontSize": "fse-small", "fontWeight": "fw-medium",
-        "labelMargin": "space-2", "arrowSize": 16, "arrowGap": 6, "arrow": "nd-pan-down",
-        "background": "--nidara-surface", "hover": "--nidara-surface-hover",
-        "pressed": "--nidara-surface-active", "text": "--nidara-text",
-        "arrowColor": "--nidara-text-dim", "focus": "--nidara-accent", "disabledOpacity": 0.45},
-        "menu": {"border": 1, "radius": "md", "inset": 6, "paddingX": 9, "paddingY": 6,
-        "rowRadius": "sm", "fontSize": "fse-small", "fontWeight": "fw-regular", "checkSize": 14,
-        "checkGap": 8, "checkStroke": 2.2, "background": "--nidara-bg",
-        "borderColor": "--nidara-border", "text": "--nidara-text", "accent": "--nidara-accent",
-        "accentText": "--nidara-accent-fg", "pressedBlack": 0.15}})
-}
-/// `components.json` `scrollbar`, as `toolkit/tokens/scrollbar.json` exports it.
-fn scrollbar() -> serde_json::Value {
-    json!({"lane": 12, "thumbRest": 4, "thumbHover": 8, "thumbMin": 28, "edgeClear": 4,
-        "cornerClear": 4, "hideMs": 1100, "fadeMs": 250, "widthTauMs": 45, "trackOpacity": 0.18,
-        "color": "--nidara-surface-raised", "active": "--nidara-text-dim"})
-}
-pub(crate) fn style(size: f32) -> TextStyle {
-    TextStyle {
-        size,
-        line_height: 1.3,
-        ..TextStyle::default()
-    }
-}
-fn laid(view: &Node, size: (f64, f64), scale: f64) -> ViewState {
-    let mut s = ViewState::new(1000);
-    s.layout(
-        view,
-        size,
-        scale,
-        tokens().with_types(&types()),
-        &mut backend(),
-        Instant::now(),
-    );
-    s
-}
-fn rect(s: &ViewState, k: &str) -> Rect {
-    s.rect(&Key::from(k))
-        .unwrap_or_else(|| panic!("{k} not placed"))
-}
-fn placed<'a>(s: &'a ViewState, k: &str) -> &'a Placed {
-    s.placed().iter().find(|p| p.key == Key::from(k)).unwrap()
-}
 
 #[test]
 fn a_shrinkable_list_yields_to_the_fields_and_responses_below_it() {
@@ -589,6 +319,26 @@ fn a_margin_counts_once_when_a_row_shrinks() {
     let padded = laid(&row(8.), (106., 100.), 1.);
     let [x, y, width, height] = rect(&plain, "label");
     assert_eq!(rect(&padded, "label"), [x + 16., y, width, height]);
+}
+
+#[test]
+fn a_forms_fields_keep_one_width_and_a_long_subtitle_wraps() {
+    let row = |key: &str, subtitle: &str| -> Node {
+        crate::ListRow::new(format!("{key}/row"), "Password")
+            .subtitle(subtitle)
+            .trailing(crate::PasswordEntry::new(key, "Password", "changed"))
+            .into()
+    };
+    let form = Node::column(
+        "form",
+        vec![
+            row("a", "Short"),
+            row("b", "Leave blank for a locked account"),
+        ],
+    );
+    let s = laid(&form, (460., 300.), 1.);
+    let (short, long) = (rect(&s, "a"), rect(&s, "b"));
+    assert_eq!((short[0], short[2]), (long[0], long[2]));
 }
 
 /// The acceptance check of VIEW.md §11: on every card, the icon's centre and the title's
@@ -1817,6 +1567,14 @@ fn frame_groups_share_a_group_per_clip_and_opacity() {
     let t = tokens();
     let mut s = laid(&swipe_list(&["a", "b"]), (360., 800.), 1.);
     let f = s.frame(&t, Instant::now());
+    let (tone, shadow) = plain_glass();
+    let g = f.groups(tone, shadow);
+    assert_eq!(g.len(), 1);
+    assert_eq!(g[0].shapes.len(), 2);
+    assert!(g[0].clip.is_none() && g[0].opacity == 1.);
+}
+
+fn plain_glass() -> (nk_wayland::Tone, nk_wayland::Shadow) {
     let tone = nk_wayland::Tone {
         saturation: 1.,
         ceiling: 1.,
@@ -1834,10 +1592,7 @@ fn frame_groups_share_a_group_per_clip_and_opacity() {
         blur_large: 0.,
         offset: 0.,
     };
-    let g = f.groups(tone, shadow);
-    assert_eq!(g.len(), 1);
-    assert_eq!(g[0].shapes.len(), 2);
-    assert!(g[0].clip.is_none() && g[0].opacity == 1.);
+    (tone, shadow)
 }
 
 fn feed_of(rows: Vec<Node>) -> Node {
@@ -1856,15 +1611,6 @@ fn feed(n: usize) -> Node {
             .map(|i| card(&format!("c{i}"), "Body", Align::FirstLine))
             .collect(),
     )
-}
-/// Ticks every 16 ms from `from` until nothing moves (at most 3 s); returns when it stopped.
-fn settle(s: &mut ViewState, t: &Tokens, text: &mut ParleyBackend, from: Instant) -> Instant {
-    let mut now = from;
-    while s.animating() && now < from + Duration::from_secs(3) {
-        now += Duration::from_millis(16);
-        s.tick(t.with_types(&types()), text, now);
-    }
-    now
 }
 fn offset(s: &ViewState) -> f64 {
     s.window(&Key::from("feed")).unwrap().0
@@ -3208,89 +2954,6 @@ fn a_sliders_hover_lights_its_thumb_not_its_track() {
     assert_eq!(lit[0].radius, 9.);
 }
 
-fn field_view(shown: &str, caret: usize, anchor: usize, secret: bool) -> Node {
-    Node::pane(
-        "p",
-        Corner::Token(Radius::Lg),
-        Node::column(
-            "c",
-            vec![
-                Node::field(
-                    "pw",
-                    "Password",
-                    "join",
-                    EntryState {
-                        shown: shown.into(),
-                        caret,
-                        anchor,
-                        secret,
-                    },
-                    style(13.),
-                ),
-                Node::control("b", "Join", "join", Node::text("b/t", "Join", style(12.))),
-            ],
-        )
-        .padding(Padding::all(Space::S4)),
-    )
-}
-
-#[test]
-fn a_press_on_a_field_types_into_it_and_activates_nothing() {
-    let mut s = laid(&field_view("ab", 2, 2, false), (360., 400.), 1.);
-    let r = rect(&s, "pw");
-    s.pointer_motion(r[0] + 4., r[1] + r[3] / 2.);
-    assert!(s.button(true, Instant::now()).is_none());
-    assert!(
-        s.button(false, Instant::now()).is_none(),
-        "a release activates nothing"
-    );
-    let pw = Key::from("pw");
-    assert_eq!(s.editing(), Some(&pw));
-    // Enter is its action.
-    let a = s.key(KeyInput::Activate).expect("Enter");
-    assert_eq!((a.key, a.action.as_str()), (pw.clone(), "join"));
-    // A press elsewhere ends the typing.
-    let b = rect(&s, "b");
-    s.pointer_motion(b[0] + 2., b[1] + b[3] / 2.);
-    s.button(true, Instant::now());
-    assert!(s.editing().is_none());
-}
-
-#[test]
-fn a_fields_caret_stands_after_the_text_it_follows() {
-    let mut s = laid(&field_view("abc", 0, 0, false), (360., 400.), 1.);
-    let pw = Key::from("pw");
-    let at0 = s.caret(&pw).expect("a caret");
-    let text = rect(&s, "pw/text");
-    assert!((at0[0] - text[0]).abs() < 0.5, "{at0:?} {text:?}");
-    assert_eq!(at0[2], 1.);
-    s = laid(&field_view("abc", 3, 3, false), (360., 400.), 1.);
-    let at3 = s.caret(&pw).unwrap();
-    assert!(at3[0] > at0[0] + 10., "{at0:?} {at3:?}");
-    assert!(s.selection(&pw).is_empty());
-    s = laid(&field_view("abc", 3, 1, false), (360., 400.), 1.);
-    let sel = s.selection(&pw);
-    assert_eq!(sel.len(), 1);
-    assert!(sel[0][0] > at0[0] && (sel[0][0] + sel[0][2] - at3[0]).abs() < 0.5);
-}
-
-#[test]
-fn a_reader_hears_a_secret_field_as_a_password_with_no_text() {
-    let mut s = laid(&field_view("●●●", 9, 9, true), (360., 400.), 1.);
-    let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Panel, "root"), 10);
-    let n = tree.nodes.values().find(|n| n.name == "Password").unwrap();
-    assert_eq!(n.role, nk_a11y::Role::Password);
-    let t = n.text.as_ref().unwrap();
-    assert_eq!((t.text.as_str(), t.caret), ("", 0));
-    assert!(n.actions.contains(&nk_a11y::Action::SetText));
-    let mut s = laid(&field_view("me", 2, 0, false), (360., 400.), 1.);
-    let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Panel, "root"), 10);
-    let n = tree.nodes.values().find(|n| n.name == "Password").unwrap();
-    assert_eq!(n.role, nk_a11y::Role::TextInput);
-    let t = n.text.as_ref().unwrap();
-    assert_eq!((t.text.as_str(), t.caret, t.anchor), ("me", 2, 0));
-}
-
 /// The CC's grid: four cells of 76 across, 20 apart (VIEW.md §12.4).
 fn grid_view(cells: Vec<Cell>) -> Node {
     Node::grid("g", 4, 76., 20., cells)
@@ -3656,76 +3319,6 @@ fn the_switch_tokens_are_read_from_their_export_with_nothing_defaulted() {
     assert!(switch_from(&c, &set).is_err(), "no room for the thumb");
 }
 
-pub(crate) fn frame_style() -> crate::WindowChromeStyle {
-    crate::WindowChromeStyle {
-        band: 48.,
-        inset: 8.,
-        sidebar: 250.,
-        sidebar_radius: 16.,
-        content_gap: 16.,
-        controls_inset: 10.,
-        title_gap: 14.,
-        blur: nk_wayland::Blur {
-            size: 20.,
-            passes: 2,
-        },
-        titlebar: 68.,
-        curve: vec![1., 1., 0.5, 0.],
-        background_opacity: 0.85,
-        opaque: false,
-        double_click_ms: 400,
-        button: 32.,
-        icon: 16.,
-        nav_button: 24.,
-        nav_edge: 4.,
-        nav_gap: 4.,
-        nav_height: 32.,
-        nav_icon: 16.,
-        nav_pad: 7.,
-        gap: 12.,
-        content: 800.,
-    }
-}
-
-#[test]
-fn a_badge_is_a_pill_around_its_text_that_readers_hear_and_tab_passes_by() {
-    let view = Node::column(
-        "col",
-        vec![
-            Node::badge("b", "Sandboxed", style(12.)),
-            crate::Badge::new("i", "Custom icon", style(12.))
-                .icon("nd-network-vpn")
-                .into(),
-            Node::button("after", "After", "after", style(14.)),
-        ],
-    );
-    let mut s = laid(&view, (300., 200.), 1.);
-    let (b, t) = (rect(&s, "b"), rect(&s, "b/text"));
-    // Its padding and border around its text (toolkit/tokens/badge.json: 10 and 3, border 1),
-    // the text centred across whatever room its stack gives it.
-    assert_eq!(b[3], t[3] + 8.);
-    assert!(((t[0] - b[0]) - (b[0] + b[2] - t[0] - t[2])).abs() <= 1.);
-    // The glyph leads, the token's gap before the text.
-    let (g, it) = (rect(&s, "i/icon"), rect(&s, "i/text"));
-    assert_eq!(g[2], 14.);
-    assert_eq!(it[0] - (g[0] + g[2]), 6.);
-    // Never glass, never a stop: Tab goes from nothing straight to the button.
-    let f = s.frame(&tokens(), Instant::now());
-    assert!(f.panes.is_empty());
-    s.key(KeyInput::Tab);
-    assert_eq!(s.focus(), Some(&Key::from("after")));
-    // A reader hears each badge's text as a label of its own.
-    let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "x"), 2);
-    for text in ["Sandboxed", "Custom icon"] {
-        assert!(
-            tree.nodes
-                .values()
-                .any(|n| n.name == text && n.role == nk_a11y::Role::Label),
-            "{text}"
-        );
-    }
-}
-
 #[test]
 fn a_group_is_painted_by_the_view_and_never_declared_as_glass() {
     let view = Node::column(
@@ -3860,63 +3453,6 @@ fn a_chosen_card_is_painted_by_the_kit_with_a_border_and_fill_of_the_accent() {
 }
 
 #[test]
-fn the_window_frame_floats_the_sidebar_and_lets_the_content_reach_the_edges() {
-    let f = frame_style();
-    let open = |shown: f64, narrow: bool| {
-        let view = f.view(
-            (1100., 700.),
-            shown,
-            narrow,
-            Node::column("s", vec![]),
-            Node::text("c", "Content", style(14.)),
-        );
-        laid(&view, (1100., 700.), 1.)
-    };
-    let s = open(1., false);
-    assert_eq!(
-        rect(&s, "frame/side"),
-        [8., 8., 234., 684.],
-        "inset on every side"
-    );
-    assert_eq!(
-        rect(&s, "frame/content"),
-        [250., 0., 850., 700.],
-        "to the window's top, right and bottom edges"
-    );
-    assert_eq!(
-        rect(&s, "frame/content/top")[3],
-        64.,
-        "rows start below the band"
-    );
-    assert_eq!(
-        rect(&s, "frame/side/top")[3],
-        40.,
-        "the sidebar's top keeps the band"
-    );
-    // Half way out, the sidebar and the page's edge move together.
-    let s = open(0.5, false);
-    assert_eq!(rect(&s, "frame/side")[0], 8. - 125.);
-    assert_eq!(rect(&s, "frame/content")[0], 125.);
-    // Closed: no glass, the page from the window's edge.
-    let mut s = open(0., false);
-    assert!(s.frame(&tokens(), Instant::now()).panes.is_empty());
-    assert_eq!(rect(&s, "frame/content")[0], 0.);
-    // Narrow: open over the page, which keeps the whole width.
-    let s = open(1., true);
-    assert_eq!(rect(&s, "frame/side")[0], 8.);
-    assert_eq!(rect(&s, "frame/content")[0], 0.);
-    // Over the page the band's buttons still start past the sidebar's glass, never over it:
-    // the band follows the sidebar's edge (`slid`), not the page's room, which is none.
-    let side = rect(&s, "frame/side");
-    let b = band(&f, f.slid(1.), Some(nk_wayland::ControlsSide::Right));
-    assert!(rect(&b, "band/sidebar/glass")[0] >= side[0] + side[2]);
-    assert_eq!(f.header_rect((1100., 700.), 250.), [250., 0., 850., 68.]);
-    let graded = f.graded(850., 68., 1.);
-    assert_eq!(graded.len(), 3);
-    assert_eq!(graded[2].pane.y + graded[2].pane.height, 68.);
-}
-
-#[test]
 fn graded_blur_skips_bands_smaller_than_a_device_pixel() {
     for scale in [1., 1.25] {
         let panes = crate::frame::graded_panes(&[1., 0.6, 0.], 1., 1., scale);
@@ -3925,142 +3461,6 @@ fn graded_blur_skips_bands_smaller_than_a_device_pixel() {
         assert_eq!(panes[0].pane.height, 1. / scale);
         assert_eq!((panes[0].top, panes[0].bottom), (1., 0.6));
     }
-}
-
-fn band(
-    f: &crate::WindowChromeStyle,
-    room: f64,
-    side: Option<nk_wayland::ControlsSide>,
-) -> ViewState {
-    band_of(f, room, side, true)
-}
-
-fn band_of(
-    f: &crate::WindowChromeStyle,
-    room: f64,
-    side: Option<nk_wayland::ControlsSide>,
-    navigation: bool,
-) -> ViewState {
-    let controls = side.map(|side| nk_wayland::ControlsLayout {
-        side,
-        width: 72.,
-        height: 24.,
-    });
-    let v = f.band(
-        (1100., 48.),
-        room,
-        controls,
-        crate::HeaderBar {
-            title: Node::text("band/title/text", "Title", style(14.)).lines(1),
-            navigation,
-            sidebar: "Sidebar",
-            back: "Back",
-            forward: "Forward",
-            can_back: true,
-            can_forward: false,
-        },
-    );
-    laid(&v, (1100., 48.), 1.)
-}
-
-#[test]
-fn the_band_places_the_toggle_back_forward_and_title_around_the_users_controls() {
-    use nk_wayland::ControlsSide::{Left, Right};
-    let f = frame_style();
-    let c = |side| nk_wayland::ControlsLayout {
-        side,
-        width: 72.,
-        height: 24.,
-    };
-    assert_eq!(f.controls_at((1100., 700.), c(Right)), (1018., 12.));
-    assert_eq!(f.controls_at((1100., 700.), c(Left)), (10., 12.));
-    // Controls on the right: the toggle, back and forward and the title from the page's
-    // edge, in the band, never over the sidebar; the title clear of the controls.
-    let s = band(&f, 250., Some(Right));
-    assert_eq!(rect(&s, "band/sidebar/glass"), [258., 8., 32., 32.]);
-    assert_eq!(rect(&s, "band/nav/glass"), [298., 8., 72., 32.]);
-    // Back and forward shaped as the bar's items (#1156): pad + glyph + pad wide, the
-    // capsule less its edges high, and a rule as tall as the glyph in the gap between them.
-    assert_eq!(rect(&s, "band/back"), [302., 12., 30., 24.]);
-    assert_eq!(rect(&s, "band/forward"), [336., 12., 30., 24.]);
-    assert_eq!(rect(&s, "band/nav/gap"), [332., 16., 4., 16.]);
-    assert!(placed(&s, "band/nav/gap").rule);
-    let t = rect(&s, "band/title");
-    assert_eq!((t[0], t[0] + t[2]), (384., 1018. - 12.));
-    // On the left, with the sidebar open, the controls sit over it and the band is as above.
-    let s = band(&f, 250., Some(Left));
-    assert_eq!(rect(&s, "band/sidebar/glass")[0], 258.);
-    let t = rect(&s, "band/title");
-    assert_eq!(t[0] + t[2], 1100. - 8.);
-    // Sidebar closed: from the window's edge, or after controls on the left.
-    let s = band(&f, 0., Some(Right));
-    assert_eq!(rect(&s, "band/sidebar/glass")[0], 8.);
-    assert_eq!(rect(&s, "band/nav/glass")[0], 8. + 32. + 8.);
-    let s = band(&f, 0., Some(Left));
-    assert_eq!(rect(&s, "band/sidebar/glass")[0], 10. + 72. + 12.);
-    // Each is a button readers and the pointer reach; forward with nowhere to go is not.
-    let mut s = band(&f, 250., Some(Right));
-    let f2 = s.frame(&tokens(), Instant::now());
-    let glass: Vec<&str> = f2.panes.iter().map(|p| p.key.0.as_str()).collect();
-    assert_eq!(glass, ["band/sidebar/glass", "band/nav/glass"]);
-    let r = rect(&s, "band/sidebar");
-    s.pointer_motion(r[0] + 4., r[1] + 4.);
-    assert_eq!(s.button(true, Instant::now()), None);
-    assert_eq!(
-        s.button(false, Instant::now()).map(|a| a.action),
-        Some(crate::assemblies::SidebarLayout::SIDEBAR.to_string())
-    );
-    let r = rect(&s, "band/forward");
-    s.pointer_motion(r[0] + 4., r[1] + 4.);
-    s.button(true, Instant::now());
-    assert_eq!(s.button(false, Instant::now()), None, "forward is disabled");
-}
-
-/// A window of one page: no toggle and no back and forward, glass or reader's; the title
-/// from the band's inset, or past the window controls on the left, and clear of them on the
-/// right.
-#[test]
-fn a_band_of_one_page_holds_the_title_alone() {
-    use nk_wayland::ControlsSide::{Left, Right};
-    let f = frame_style();
-    let mut s = band_of(&f, 0., Some(Right), false);
-    for key in [
-        "band/sidebar",
-        "band/back",
-        "band/forward",
-        "band/nav/glass",
-    ] {
-        assert!(
-            s.rect(&crate::view::Key::from(key)).is_none(),
-            "{key} in a band of one page"
-        );
-    }
-    assert!(s.frame(&tokens(), Instant::now()).panes.is_empty());
-    let t = rect(&s, "band/title");
-    assert_eq!((t[0], t[0] + t[2]), (8., 1018. - 12.));
-    let t = rect(&band_of(&f, 0., Some(Left), false), "band/title");
-    assert_eq!((t[0], t[0] + t[2]), (10. + 72. + 12., 1100. - 8.));
-}
-
-#[test]
-fn the_sidebar_closes_when_the_window_narrows_and_slides_when_toggled() {
-    let f = frame_style();
-    let motion = tokens().motion;
-    let t0 = Instant::now();
-    let mut sb = crate::Sidebar::default();
-    assert!(sb.adapt(1100., &f) && sb.open() && !sb.narrow());
-    assert!(!sb.adapt(1090., &f), "no change on the same side");
-    assert!(sb.adapt(1000., &f) && !sb.open() && sb.narrow());
-    assert_eq!(sb.shown(t0, &motion), 0., "at once, not slid");
-    sb.set(true, t0, &motion, false);
-    assert!(sb.over_content());
-    let mid = sb.shown(t0 + motion.base / 2, &motion);
-    assert!(mid > 0. && mid < 1., "half way: {mid}");
-    assert!(sb.animating(t0, &motion));
-    assert_eq!(sb.shown(t0 + motion.base, &motion), 1.);
-    assert!(!sb.animating(t0 + motion.base, &motion));
-    sb.set(false, t0, &motion, true);
-    assert_eq!(sb.shown(t0, &motion), 0., "reduced motion: at once");
 }
 
 /// Painted pixels and their summed colour over a box of the canvas.
@@ -4382,24 +3782,42 @@ fn a_checkbox_responds_only_on_its_box_and_a_reader_finds_it_checked() {
     assert!(boxes[0].states.checked);
 }
 
-/// The view's pixels, BGRA, `w` by `h`.
-fn painted(view: &Node, w: u16, h: u16) -> (ViewState, Vec<u8>) {
-    let t = tokens();
-    let mut s = laid(view, (f64::from(w), f64::from(h)), 1.);
-    let mut c = nk_render::Canvas::new(w, h, 1.);
-    s.frame(&t, Instant::now());
-    s.paint(
-        &mut c,
-        t.with_types(&types()),
-        &mut |_: &str, _: f64| None,
+/// VIEW.md §13.5: the text belongs to the checkbox, the room after it does not, and the ring
+/// is the mark's; without its text, only the mark is there and the text is what is heard.
+#[test]
+fn a_checkbox_answers_on_its_text_and_not_past_it() {
+    let make = || crate::CheckButton::new("wrap", "Wrap lines", "wrap", false);
+    let view: Node = crate::Column::new("page", vec![make().into()]).into();
+    let mut s = laid(&view, (300., 40.), 1.);
+    let (label, mark, own) = (
+        rect(&s, "wrap/label"),
+        rect(&s, "wrap/mark"),
+        rect(&s, "wrap"),
+    );
+    assert_eq!((mark[2], mark[3]), (18., 18.));
+    assert!(
+        (mark[1] + 9. - (label[1] + label[3] / 2.)).abs() <= 1.,
+        "level"
+    );
+    let mut click = |x: f64| {
+        s.pointer_motion(x, label[1] + label[3] / 2.);
+        s.button(true, Instant::now());
+        s.button(false, Instant::now()).map(|a| a.action)
+    };
+    assert_eq!(click(label[0] + label[2] - 2.).as_deref(), Some("wrap"));
+    assert_eq!(click(mark[0] + 9.).as_deref(), Some("wrap"));
+    assert_eq!(
+        click(own[0] + own[2] + 30.),
         None,
-    )
-    .unwrap();
-    (s, c.finish())
-}
-fn bgra(px: &[u8], w: usize, (x, y): (f64, f64)) -> [u8; 4] {
-    let i = (y as usize * w + x as usize) * 4;
-    [px[i], px[i + 1], px[i + 2], px[i + 3]]
+        "the room after its text"
+    );
+    let alone: Node = crate::Column::new("page", vec![make().mark_only().into()]).into();
+    let mut s = laid(&alone, (300., 40.), 1.);
+    assert_eq!(rect(&s, "wrap")[2], 18.);
+    assert!(s.placed().iter().all(|p| p.key.0 != "wrap/label"));
+    let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "W"), 2);
+    let named = |n: &nk_a11y::Node| n.role == nk_a11y::Role::CheckBox && n.name == "Wrap lines";
+    assert_eq!(tree.nodes.values().filter(|n| named(n)).count(), 1);
 }
 
 #[test]
@@ -4529,11 +3947,12 @@ fn setting(
 ) -> ListRow {
     ListRow {
         title: title.into(),
-        title_style: style(14.),
+        title_style: style(14.).into(),
         subtitle: subtitle.map(Into::into),
-        subtitle_style: style(12.),
+        subtitle_style: style(12.).into(),
         trailing,
         leading: None,
+        chevron: false,
         action: action.map(Into::into),
         disabled: false,
     }
@@ -4697,7 +4116,6 @@ fn slider_row(value: f64, icons: bool, disabled: bool) -> Node {
         name: "Brightness".into(),
         action: "bright".into(),
         slider: Slider::new(0., 100., 1., value).unit(" %"),
-        value_style: style(14.),
         icons: icons.then(|| {
             [
                 "nd-display-brightness-low".into(),
@@ -4821,119 +4239,6 @@ fn the_slider_tokens_need_the_row_measures() {
     }
 }
 
-/// A sidebar of three entries on glass, `selected` the page shown.
-fn sidebar(selected: usize) -> Node {
-    let f = frame_style();
-    let entries = ["General", "Display", "Sound"]
-        .iter()
-        .enumerate()
-        .map(|(i, title)| {
-            Node::sidebar_entry(
-                format!("nav/{i}"),
-                SidebarEntry {
-                    title: (*title).into(),
-                    glyph: "nd-globe".into(),
-                    action: format!("page:{i}"),
-                    selected: i == selected,
-                    style: style(14.),
-                },
-                f.icon,
-            )
-        })
-        .collect();
-    Node::pane(
-        "side",
-        Corner::Token(Radius::Lg),
-        Node::column("side/col", entries),
-    )
-}
-
-#[test]
-fn the_selected_sidebar_entry_is_the_accent_and_stays_so_under_the_pointer() {
-    let t = tokens();
-    let mut s = laid(&sidebar(1), (240., 200.), 1.);
-    let wash_at = |s: &mut ViewState, k: &str| {
-        let r = rect(s, k);
-        let f = s.frame(&t, Instant::now());
-        f.states
-            .iter()
-            .find(|st| (st.bounds.y - r[1]).abs() < 0.5)
-            .map(|st| st.wash)
-    };
-    let accent = t.look.accent.components.map(f64::from);
-    assert_eq!(
-        wash_at(&mut s, "nav/1"),
-        Some(accent),
-        "selected: the accent, declared to Hyalo"
-    );
-    assert!(
-        wash_at(&mut s, "nav/0").is_none_or(|w| w[3] == 0.),
-        "the others rest"
-    );
-    let r = rect(&s, "nav/1");
-    s.pointer_motion(r[0] + 10., r[1] + r[3] / 2.);
-    assert_eq!(
-        wash_at(&mut s, "nav/1"),
-        Some(accent),
-        "the pointer does not grey it"
-    );
-    let r = rect(&s, "nav/2");
-    s.pointer_motion(r[0] + 10., r[1] + r[3] / 2.);
-    let hover = wash_at(&mut s, "nav/2").unwrap();
-    assert!(
-        hover != accent && hover[3] > 0.,
-        "another entry's hover is the neutral one"
-    );
-    // A reader: three toggles, the selected one checked.
-    let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "W"), 2);
-    let checked: Vec<_> = tree
-        .nodes
-        .values()
-        .filter(|n| n.role == nk_a11y::Role::ToggleButton && n.states.checked)
-        .map(|n| n.name.clone())
-        .collect();
-    assert_eq!(checked, vec!["Display".to_string()]);
-}
-
-#[test]
-fn the_selected_sidebar_entrys_text_is_the_accents_foreground() {
-    // A foreground unlike the text's, so the two can be told apart.
-    let mut t = tokens();
-    t.look.accent_fg = nk_render::Color::new([0., 0., 0., 1.]);
-    let darkest = |selected: usize, k: &str| {
-        let mut s = laid(&sidebar(selected), (240., 200.), 1.);
-        let mut c = nk_render::Canvas::new(240, 200, 1.);
-        s.frame(&t, Instant::now());
-        s.paint(
-            &mut c,
-            t.with_types(&types()),
-            &mut |_: &str, _: f64| None,
-            None,
-        )
-        .unwrap();
-        let px = c.finish();
-        let r = rect(&s, k);
-        // The most opaque pixel of the title: its ink.
-        let mut best = [0u8; 4];
-        for y in r[1] as usize..(r[1] + r[3]) as usize {
-            for x in r[0] as usize..(r[0] + r[2]) as usize {
-                let p = bgra(&px, 240, (x as f64, y as f64));
-                if p[3] > best[3] {
-                    best = p;
-                }
-            }
-        }
-        best
-    };
-    let on = darkest(1, "nav/1/text");
-    let off = darkest(0, "nav/1/text");
-    assert!(
-        on[3] > 128 && on[0] < 40 && on[1] < 40 && on[2] < 40,
-        "the accent's foreground: {on:?}"
-    );
-    assert!(off[0] > 200, "unselected: the text's ink: {off:?}");
-}
-
 #[test]
 fn a_row_with_a_switch_is_not_lit_as_selected() {
     let t = tokens();
@@ -4982,102 +4287,6 @@ fn a_row_with_a_switch_is_not_lit_as_selected() {
         s.frame(&t, now).states.iter().any(|st| st.wash[3] > 0.),
         "a rebuilt plain row with the same key paints its own mark"
     );
-}
-
-#[test]
-fn a_frame_stepped_by_its_slide_puts_the_glass_where_it_says_only_with_slides_off() {
-    let f = frame_style();
-    let t = tokens();
-    let step = |s: &mut ViewState, shown: f64, at: Instant| {
-        let view = f.view(
-            (1100., 700.),
-            shown,
-            false,
-            Node::column("s", vec![]),
-            Node::pane(
-                "pill",
-                Corner::Pill,
-                Node::text("pill/t", "Button", style(14.)),
-            ),
-        );
-        s.layout(
-            &view,
-            (1100., 700.),
-            1.,
-            t.with_types(&types()),
-            &mut backend(),
-            at,
-        );
-    };
-    let drift = |slides: bool| {
-        let mut s = ViewState::new(500);
-        s.set_slides(slides);
-        let at = Instant::now();
-        step(&mut s, 1., at);
-        let pill = rect(&s, "pill")[0] - rect(&s, "frame/content")[0];
-        let mut worst: f64 = 0.;
-        for (n, shown) in [0.9, 0.75, 0.5, 0.25].into_iter().enumerate() {
-            step(
-                &mut s,
-                shown,
-                at + Duration::from_millis(16 * (n as u64 + 1)),
-            );
-            let side = 8. - (250. - (250. * shown).round());
-            let edge = rect(&s, "frame/content")[0];
-            worst = worst
-                .max((rect(&s, "frame/side")[0] - side).abs())
-                .max((rect(&s, "frame/side")[2] - 234.).abs())
-                .max((rect(&s, "pill")[0] - (edge + pill)).abs());
-        }
-        worst
-    };
-    assert!(
-        drift(false) < 0.5,
-        "off: each step lands where the frame put it, the glass's width kept"
-    );
-    assert!(
-        drift(true) > 10.,
-        "on: the glass trails behind the page's edge"
-    );
-}
-
-#[test]
-fn a_sidebar_sliding_out_of_its_window_has_its_glass_cut_at_the_window_edge() {
-    let f = frame_style();
-    let view = f.view(
-        (1100., 700.),
-        0.5,
-        false,
-        Node::column("s", vec![]),
-        Node::text("c", "Content", style(14.)),
-    );
-    let mut s = laid(&view, (1100., 700.), 1.);
-    let frame = s.frame(&tokens(), Instant::now());
-    let side = frame
-        .panes
-        .iter()
-        .find(|p| p.key == Key::from("frame/side"))
-        .unwrap();
-    assert!(
-        side.pane.x < 0.,
-        "the pane itself is half out: {}",
-        side.pane.x
-    );
-    let clip = side.clip.expect("cut");
-    assert_eq!(clip[0], 0., "no glass left of the window");
-    assert_eq!(clip[0] + clip[2], side.pane.x + side.pane.width);
-    // A panel's view is not cut at its bounds: a card swiped off it leaves with its glass.
-    let mut p = ViewState::new(1000);
-    p.layout_in(
-        &view,
-        [0., 0., 1100., 700.],
-        1.,
-        tokens().with_types(&types()),
-        &mut backend(),
-        Instant::now(),
-    );
-    let frame = p.frame(&tokens(), Instant::now());
-    assert!(frame.panes.iter().all(|p| p.clip.is_none()));
 }
 
 #[test]
@@ -5172,21 +4381,6 @@ fn a_lifted_pane_leaves_the_windows_glass_and_paint_for_its_own_layer() {
     assert!(layer > 20, "the layer draws its text: {layer}");
 }
 
-/// The type scale over `style(14.)`, as `static.json` exports its steps.
-pub(crate) fn types() -> TypeScale {
-    types_with(14.)
-}
-pub(crate) fn types_with(size: f32) -> TypeScale {
-    TypeScale::from_static(
-        &json!({"scss": {"fse-mini": "0.75em", "fse-caption": "0.8em", "fse-small": "0.93em",
-            "fse-body": "1em", "fse-subtitle": "1.1em", "fse-title-3": "1.2em",
-            "fse-title-2": "1.4em", "fse-title-1": "1.7em", "fw-regular": "400",
-            "fw-medium": "500", "fw-semibold": "600", "fw-bold": "700",
-            "fs-display": "88px", "fw-display": "200"}}),
-        style(size),
-    )
-    .unwrap()
-}
 fn speed(options: &[&str], chosen: usize, disabled: bool) -> Node {
     let d = Node::dropdown(
         "d",
@@ -5214,7 +4408,8 @@ const SPEEDS: [&str; 3] = ["Slow", "Medium speed", "Fast"];
 fn the_dropdown_tokens_are_read_whole_or_refused() {
     let (set, radii, spacing) = (
         json!({"tokens": {"--nidara-text": "#ffffff", "--nidara-text-dim": "#aaaaaa",
-            "--nidara-accent": "#0088FF", "--nidara-accent-fg": "#ffffff", "--nidara-bg": "#171717",
+            "--nidara-accent": "#0088FF", "--nidara-accent-fg": "#ffffff", "--nidara-bg": "#171717", "--nidara-popover-bg": "#171717",
+            "--nidara-popover-border": "rgba(255, 255, 255, 0.2)", "--nidara-surface-back": "rgba(255, 255, 255, 0.04)",
             "--nidara-border": "#333333", "--nidara-surface": "#222222",
             "--nidara-surface-hover": "#2a2a2a", "--nidara-surface-active": "#303030"}}),
         Radii::from_static(&statics()).unwrap(),
@@ -5332,7 +4527,7 @@ fn a_long_dropdown_fits_its_list_row_without_losing_options_or_the_title() {
                     "row",
                     ListRow {
                         title: "Keyboard layout".into(),
-                        title_style: style(14.),
+                        title_style: style(14.).into(),
                         trailing: Some(Node::dropdown(
                             "d",
                             Dropdown {
@@ -5604,251 +4799,6 @@ fn the_segmented_tokens_are_read_whole_or_refused() {
     assert!(segmented_from(&json!(null), &set, &radii).is_err());
 }
 
-fn sample_colors() -> Vec<(String, nk_render::Color)> {
-    vec![
-        ("Red".into(), nk_render::rgba(255, 0, 0, 255)),
-        ("Green".into(), nk_render::rgba(0, 255, 0, 255)),
-        ("Blue".into(), nk_render::rgba(0, 0, 255, 255)),
-    ]
-}
-fn samples(key: &str, chosen: usize, disabled: bool) -> Node {
-    Node::swatches(
-        key,
-        ColorSwatches {
-            name: "Accent colour".into(),
-            colors: sample_colors(),
-            chosen,
-            action: "accent".into(),
-            disabled,
-        },
-    )
-}
-fn sample_row(chosen: usize, disabled: bool) -> Node {
-    Node::row(
-        "sw-row",
-        vec![
-            Node::button("before", "Before", "before", style(14.)),
-            samples("sw", chosen, disabled),
-            Node::button("after", "After", "after", style(14.)),
-        ],
-    )
-    .gap(Space::S2)
-}
-#[test]
-fn swatch_tokens_are_whole_or_rejected() {
-    let all: serde_json::Value =
-        serde_json::from_str(include_str!("../../../tokens/choices.json")).unwrap();
-    let source = &all["default"]["swatch"];
-    let set = json!({"tokens":{"--nidara-text":"#ffffff","--nidara-text-dim":"#999999","--nidara-accent":"#0088ff"}});
-    let s = swatch_from(source, &set).unwrap();
-    assert_eq!(
-        (s.diameter, s.border, s.ring, s.gap, s.disabled_opacity),
-        (30., 3., 2., 8., 0.45)
-    );
-    for key in [
-        "diameter",
-        "border",
-        "ring",
-        "gap",
-        "selectedColor",
-        "hoverColor",
-        "disabledOpacity",
-    ] {
-        let mut c = source.clone();
-        c.as_object_mut().unwrap().remove(key);
-        assert!(swatch_from(&c, &set).is_err(), "missing {key}");
-    }
-    for (key, value) in [
-        ("diameter", 0.),
-        ("border", 15.),
-        ("ring", -1.),
-        ("gap", 0.),
-        ("disabledOpacity", 1.1),
-    ] {
-        let mut c = source.clone();
-        c[key] = json!(value);
-        assert!(swatch_from(&c, &set).is_err(), "bad {key}");
-    }
-    assert!(swatch_from(source, &json!({"tokens":{}})).is_err());
-    assert!(swatch_from(&json!(null), &set).is_err());
-}
-#[test]
-fn swatches_measure_diameter_ring_and_gap_from_tokens() {
-    let mut t = tokens();
-    t.swatch.diameter = 40.;
-    t.swatch.ring = 4.;
-    t.swatch.gap = 12.;
-    let n = Node::swatches(
-        "sw",
-        ColorSwatches {
-            name: "Accent".into(),
-            colors: sample_colors(),
-            chosen: 0,
-            action: "pick".into(),
-            disabled: false,
-        },
-    );
-    let mut s = ViewState::new(1000);
-    s.layout(
-        &n,
-        (400., 100.),
-        1.,
-        t.with_types(&types()),
-        &mut backend(),
-        Instant::now(),
-    );
-    let a = rect(&s, "sw/0");
-    let b = rect(&s, "sw/1");
-    let c = rect(&s, "sw/2");
-    assert_eq!((a[2], a[3]), (48., 48.));
-    assert_eq!(b[0] - a[0] - a[2], 12.);
-    assert_eq!(c[0] - b[0] - b[2], 12.);
-}
-#[test]
-fn swatches_are_one_stop_and_arrows_wrap_inside_their_own_group() {
-    let mut s = laid(&sample_row(1, false), (500., 80.), 1.);
-    s.key(KeyInput::Tab);
-    s.key(KeyInput::Tab);
-    assert_eq!(s.focus().map(|k| k.0.as_str()), Some("sw/1"));
-    assert_eq!(s.key(KeyInput::Right).unwrap().action, "accent:2");
-    assert_eq!(s.key(KeyInput::Right).unwrap().action, "accent:0");
-    assert_eq!(s.key(KeyInput::Left).unwrap().action, "accent:2");
-    s.key(KeyInput::Tab);
-    assert_eq!(s.focus().map(|k| k.0.as_str()), Some("after"));
-    s.key(KeyInput::ShiftTab);
-    assert_eq!(s.focus().map(|k| k.0.as_str()), Some("sw/1"));
-    // Adjacent independent rows, a segment group, and plain radios must not merge.
-    let n = Node::column(
-        "mixed",
-        vec![
-            samples("a", 0, false),
-            samples("b", 2, false),
-            Node::segmented(
-                "seg",
-                SegmentedControl {
-                    name: "Size".into(),
-                    options: vec!["Small".into(), "Large".into()],
-                    chosen: 1,
-                    action: "size".into(),
-                    disabled: false,
-                },
-            ),
-            Node::radio_control("plain", "Plain", "plain", true),
-        ],
-    );
-    let mut s = laid(&n, (500., 250.), 1.);
-    let mut stops = Vec::new();
-    for _ in 0..4 {
-        s.key(KeyInput::Tab);
-        stops.push(s.focus().unwrap().0.clone());
-    }
-    assert_eq!(stops, ["a/0", "b/2", "seg/1", "plain"]);
-    s.key(KeyInput::ShiftTab);
-    assert_eq!(s.key(KeyInput::Right).unwrap().action, "size:0");
-    s.key(KeyInput::ShiftTab);
-    assert_eq!(s.key(KeyInput::Right).unwrap().key.0, "b/0");
-}
-#[test]
-fn swatches_readers_and_pointer_report_named_radio_choices() {
-    let mut s = laid(&sample_row(1, false), (500., 80.), 1.);
-    let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "W"), 2);
-    let radios: Vec<_> = tree
-        .nodes
-        .values()
-        .filter(|n| n.role == nk_a11y::Role::RadioButton)
-        .collect();
-    assert_eq!(radios.len(), 3);
-    assert!(radios.iter().all(|n| n.description == "Accent colour"));
-    assert_eq!(
-        radios
-            .iter()
-            .filter(|n| n.states.checked)
-            .map(|n| n.name.as_str())
-            .collect::<Vec<_>>(),
-        ["Green"]
-    );
-    assert_eq!(
-        s.request(&Key::from("sw/2"), true).unwrap().action,
-        "accent:2"
-    );
-    let r = rect(&s, "sw/0");
-    s.pointer_motion(r[0] + r[2] / 2., r[1] + r[3] / 2.);
-    s.button(true, Instant::now());
-    assert_eq!(s.button(false, Instant::now()).unwrap().action, "accent:0");
-    let mut off = laid(&sample_row(1, true), (500., 80.), 1.);
-    off.key(KeyInput::Tab);
-    off.key(KeyInput::Tab);
-    assert_eq!(off.focus().map(|k| k.0.as_str()), Some("after"));
-    assert!(off.request(&Key::from("sw/2"), true).is_none());
-    let tree = off.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "W"), 2);
-    assert!(
-        tree.nodes
-            .values()
-            .filter(|n| n.role == nk_a11y::Role::RadioButton)
-            .all(|n| n.states.disabled)
-    );
-}
-fn sample_picture(chosen: usize, disabled: bool, shown: Option<FixedState>) -> Node {
-    let mut n = samples("sw", chosen, disabled);
-    if let Some(shown) = shown {
-        n = n.sample_state(0, shown);
-    }
-    Node::row("picture", vec![n]).padding(Padding::all(Space::S3))
-}
-#[test]
-fn swatches_paint_palette_border_selection_hover_disabled_and_outer_focus() {
-    let (s, rest) = painted(&sample_picture(0, false, None), 200, 70);
-    let a = rect(&s, "sw/0");
-    let b = rect(&s, "sw/1");
-    let middle = |r: Rect, dx: f64| (r[0] + dx, r[1] + r[3] / 2.);
-    assert_eq!(bgra(&rest, 200, middle(a, a[2] / 2.)), [0, 0, 255, 255]);
-    assert_eq!(bgra(&rest, 200, middle(b, b[2] / 2.)), [0, 255, 0, 255]);
-    assert_eq!(
-        bgra(&rest, 200, middle(a, 1.)),
-        [255, 255, 255, 255],
-        "outer selection ring"
-    );
-    assert_eq!(
-        bgra(&rest, 200, middle(a, 4.)),
-        [255, 255, 255, 255],
-        "selection border"
-    );
-    assert_eq!(
-        bgra(&rest, 200, (a[0] + 0.5, a[1] + 0.5))[3],
-        0,
-        "round corner"
-    );
-    let (_, plain) = painted(&sample_picture(2, false, None), 200, 70);
-    assert_eq!(bgra(&plain, 200, middle(a, 3.))[3], 0);
-    let (_, hover) = painted(&sample_picture(2, false, Some(FixedState::Hover)), 200, 70);
-    assert!(
-        (150..=155).contains(&bgra(&hover, 200, middle(a, 3.))[3]),
-        "hover border"
-    );
-    let (_, off) = painted(&sample_picture(0, true, Some(FixedState::Hover)), 200, 70);
-    let alpha = bgra(&off, 200, middle(a, a[2] / 2.))[3];
-    assert!((112..=117).contains(&alpha), "disabled fill alpha {alpha}");
-    let alpha = bgra(&off, 200, middle(a, 1.))[3];
-    assert!(
-        (112..=117).contains(&alpha),
-        "disabled selection alpha {alpha}"
-    );
-    let (_, focused) = painted(&sample_picture(0, false, Some(FixedState::Focus)), 200, 70);
-    let at = middle(a, -3.);
-    assert_eq!(bgra(&rest, 200, at)[3], 0);
-    assert!(
-        bgra(&focused, 200, at)[3] > 200,
-        "focus clears selection band"
-    );
-    let (_, off_focus) = painted(&sample_picture(0, true, Some(FixedState::Focus)), 200, 70);
-    assert_eq!(bgra(&off_focus, 200, at)[3], 0);
-    let mut s = laid(&sample_picture(0, false, None), (200., 70.), 1.);
-    assert!(
-        s.frame(&tokens(), Instant::now()).states.is_empty(),
-        "no client glass/washes"
-    );
-}
-
 #[test]
 fn a_segmented_choice_lays_its_segments_side_by_side_as_tall_as_a_button() {
     let s = laid(&sizes(1, false), (400., 200.), 1.);
@@ -5941,13 +4891,13 @@ fn a_segmented_choice_is_one_tab_stop_the_arrows_move_its_choice_and_a_reader_he
 #[test]
 fn a_segmented_choice_is_painted_off_glass_the_chosen_one_in_the_accent() {
     let t = tokens();
-    let view = |shown: &[(usize, FixedState)]| {
+    let choosing = |chosen: usize, shown: &[(usize, FixedState)]| {
         let mut n = Node::segmented(
             "g",
             SegmentedControl {
                 name: "Dock size".into(),
                 options: ["Small", "Medium", "Large"].map(String::from).to_vec(),
-                chosen: 1,
+                chosen,
                 action: "size".into(),
                 disabled: false,
             },
@@ -5957,6 +4907,7 @@ fn a_segmented_choice_is_painted_off_glass_the_chosen_one_in_the_accent() {
         }
         Node::row("r", vec![n]).padding(Padding::all(Space::S2))
     };
+    let view = |shown: &[(usize, FixedState)]| choosing(1, shown);
     let (s, rest) = painted(&view(&[]), 400, 60);
     let (a, b, c) = (rect(&s, "g/0"), rect(&s, "g/1"), rect(&s, "g/2"));
     let mid = |r: Rect, dx: f64| (r[0] + dx, r[1] + r[3] / 2.);
@@ -5971,22 +4922,30 @@ fn a_segmented_choice_is_painted_off_glass_the_chosen_one_in_the_accent() {
         !accent(px(&rest, mid(a, 5.))) && px(&rest, mid(a, 5.))[3] > 0,
         "another: its tone"
     );
-    assert_ne!(
+    assert_eq!(
         px(&rest, mid(c, 0.)),
         px(&rest, mid(c, 5.)),
-        "the line after the chosen one"
+        "no line beside the chosen one"
     );
-    // Only the group's ends are rounded.
+    let (_, first) = painted(&choosing(0, &[]), 400, 60);
+    assert_ne!(
+        px(&first, mid(c, 0.)),
+        px(&first, mid(c, 5.)),
+        "a line between two others"
+    );
+    // The group's ends are rounded, and the chosen one on every side.
     assert_eq!(
         px(&rest, (a[0] + 0.5, a[1] + 0.5))[3],
         0,
         "the first's outer corner"
     );
-    assert!(
-        accent(px(&rest, (b[0] + 0.5, b[1] + 0.5))),
-        "a join is square: {:?} at {b:?}",
-        px(&rest, (b[0] + 0.5, b[1] + 0.5))
-    );
+    for at in [
+        (b[0] + 0.5, b[1] + 0.5),
+        (b[0] + b[2] - 0.5, b[1] + b[3] - 0.5),
+    ] {
+        let corner = px(&rest, at);
+        assert!(!accent(corner) && corner[3] > 0, "the track: {corner:?}");
+    }
     let mut s2 = laid(&view(&[]), (400., 60.), 1.);
     assert!(
         s2.frame(&t, Instant::now()).states.is_empty(),
@@ -6504,43 +5463,6 @@ fn marks_do_not_request_a_second_surface_wash() {
 }
 
 #[test]
-fn a_display_field_paints_the_owner_selection_and_caret_without_editing_its_text() {
-    let mut s = laid(&field_view("  ", 2, 0, false), (360., 100.), 1.);
-    let key = Key::from("pw");
-    s.request(&key, false);
-    s.hide_ring();
-    let caret = s.caret(&key).unwrap();
-    let selection = s.selection(&key)[0];
-    let mut c = nk_render::Canvas::new(360, 100, 1.);
-    s.frame(&tokens(), Instant::now());
-    s.paint(
-        &mut c,
-        tokens().with_types(&types()),
-        &mut |_, _| None,
-        None,
-    )
-    .unwrap();
-    let pixels = c.finish();
-    let at = (
-        selection[0] + selection[2] / 2.,
-        selection[1] + selection[3] / 2.,
-    );
-    let selected = bgra(&pixels, 360, at);
-    assert!(
-        (65..85).contains(&selected[3]) && selected[0] > selected[2],
-        "selection is the translucent accent: {selected:?}"
-    );
-    let y = caret[1] + caret[3] / 2.;
-    let alpha = [caret[0].floor(), caret[0].ceil()]
-        .into_iter()
-        .map(|x| bgra(&pixels, 360, (x, y))[3])
-        .max()
-        .unwrap();
-    assert!(alpha > 100, "the owner caret is painted: {alpha}");
-    assert_eq!(s.text().get(&Key::from("pw/text")).unwrap().shown, "  ");
-}
-
-#[test]
 fn row_and_tile_sliders_paint_their_track_thumb_and_fill() {
     let (_, row) = painted(
         &Node::slider("slider", "Volume", "volume", Slider::new(0., 100., 1., 50.)),
@@ -6580,10 +5502,169 @@ fn row_and_tile_sliders_paint_their_track_thumb_and_fill() {
 }
 
 #[test]
+fn a_disabled_slider_fades_as_one_and_no_track_shows_through_its_thumb() {
+    let slider = crate::Slider::new("s", "Volume", "volume", Slider::new(0., 100., 1., 50.));
+    let (_, px) = painted(&slider.enabled(false).into(), 200, 40);
+    let (left, right) = (bgra(&px, 200, (96., 20.)), bgra(&px, 200, (104., 20.)));
+    let above = bgra(&px, 200, (100., 14.));
+    assert_eq!(
+        (left, right),
+        (above, above),
+        "over the fill, the track and neither"
+    );
+    assert!(above[3] > 60 && above[3] < 200, "faded: {above:?}");
+}
+
+#[test]
+fn every_field_that_ends_a_row_takes_the_same_width_and_gives_way() {
+    let fields: [(&str, Node); 4] = [
+        ("e", crate::Entry::new("e", "Name", "noop", "").into()),
+        ("p", crate::PasswordEntry::new("p", "Key", "noop").into()),
+        (
+            "k",
+            crate::PasswordEntry::new("k", "Key", "noop")
+                .peek("Show", "Hide", "noop")
+                .into(),
+        ),
+        (
+            "s",
+            crate::SearchEntry::new("s", "Find", "noop", "", "Clear").into(),
+        ),
+    ];
+    for (key, field) in fields {
+        let row: Node = crate::ListRow::new("row", "A title of a few words to give way")
+            .trailing(field)
+            .into();
+        for (width, least, most) in [(600, 240., 240.), (300, 150., 225.)] {
+            let (s, _) = painted(&row, width, 80);
+            let w = s.rect(&key.into()).unwrap()[2];
+            assert!((least..=most).contains(&w), "{key} in {width}: {w}");
+        }
+    }
+}
+
+#[test]
+fn a_disabled_fields_hint_is_in_the_disabled_ink() {
+    for key in [false, true] {
+        let ink_of = |on: bool| {
+            let field: Node = if key {
+                crate::PasswordEntry::new("f", "Key", "noop")
+                    .placeholder("MMMM")
+                    .enabled(on)
+                    .into()
+            } else {
+                crate::Entry::new("f", "Name", "noop", "")
+                    .placeholder("MMMM")
+                    .enabled(on)
+                    .into()
+            };
+            let (_, px) = painted(&field, 240, 40);
+            px.chunks(4).map(|p| p[3]).max().unwrap()
+        };
+        assert!(ink_of(false) < ink_of(true), "password: {key}");
+    }
+    // With its buttons inside, whichever side of them it is disabled on.
+    for before in [false, true] {
+        let field = crate::PasswordEntry::new("f", "Key", "noop").placeholder("MMMM");
+        let field = if before { field.enabled(false) } else { field };
+        let field = field.peek("Show", "Hide", "peek").submit("Go", "go");
+        let field: Node = if before { field } else { field.enabled(false) }.into();
+        let (s, px) = painted(&field, 240, 40);
+        assert!(
+            px.chunks(4).all(|p| p[3] < 200),
+            "nothing at full ink: {before}"
+        );
+        // Tab reaches none of its parts.
+        let mut s = s;
+        s.key(KeyInput::Tab);
+        assert_eq!(s.focus(), None, "disabled before: {before}");
+    }
+}
+
+#[test]
+fn a_row_that_opens_something_ends_in_the_kits_arrow() {
+    let row: Node = crate::ListRow::new("r", "Displays")
+        .trailing(Node::text("value", "Auto", style(14.)))
+        .chevron()
+        .action("open")
+        .into();
+    let (s, _) = painted(&row, 300, 60);
+    let (value, arrow) = (rect(&s, "value"), rect(&s, "r/chevron"));
+    assert!(value[0] + value[2] < arrow[0], "after what the row holds");
+    let inset = 300. - (arrow[0] + arrow[2]);
+    assert_eq!(inset, rect(&s, "r/title")[0], "at the row's inset");
+}
+
+#[test]
+fn a_disabled_popover_button_is_in_the_disabled_ink() {
+    let ink_of = |on: bool| {
+        let b = crate::PopoverButton::new("t", "Date", "nd-pan-down", Node::spacer("c"))
+            .label("Today")
+            .enabled(on);
+        let (_, px) = painted(&b.into(), 200, 60);
+        px.chunks(4).map(|p| p[3]).max().unwrap()
+    };
+    let (on, off) = (ink_of(true), ink_of(false));
+    assert!(on > 200 && off < 120, "on {on}, off {off}");
+}
+
+#[test]
+fn what_opened_a_list_or_a_popover_shows_as_held_until_it_closes() {
+    let t = tokens();
+    let list = || vec!["One".to_owned(), "Two".into()];
+    let triggers: [Node; 4] = [
+        crate::DropDown::new("t", "Speed", "speed", list(), 0).into(),
+        crate::MenuButton::new("t", "Power", "power", "nd-system-shutdown", list()).into(),
+        crate::PopoverButton::new("t", "Volume", "nd-audio-volume-high", Node::spacer("c")).into(),
+        crate::PopoverButton::new("t", "Date", "nd-pan-down", Node::spacer("c"))
+            .label("Today")
+            .into(),
+    ];
+    for view in triggers {
+        let mut s = laid(&view, (200., 60.), 1.);
+        let r = rect(&s, "t");
+        let draw = |s: &mut ViewState| {
+            s.frame(&t, Instant::now());
+            let mut c = nk_render::Canvas::new(200, 60, 1.);
+            s.paint(&mut c, t.with_types(&types()), &mut |_, _| None, None)
+                .unwrap();
+            c.finish()
+        };
+        let rest = draw(&mut s);
+        s.pointer_motion(r[0] + r[2] / 2., r[1] + r[3] / 2.);
+        s.button(true, Instant::now());
+        let held = draw(&mut s);
+        s.button(false, Instant::now());
+        s.pointer_leave();
+        s.blur();
+        s.set_expanded(Some("t".into()));
+        let open = draw(&mut s);
+        assert!(open == held && open != rest, "held while open: {view:?}");
+        s.set_expanded(None);
+        assert!(draw(&mut s) == rest, "at rest once closed: {view:?}");
+    }
+}
+
+#[test]
+fn a_drop_down_fills_to_its_edges_as_the_button_beside_it() {
+    let drop = crate::DropDown::new("d", "Speed", "speed", vec!["Normal".into()], 0);
+    let (s, px) = painted(&drop.into(), 200, 60);
+    let r = rect(&s, "d");
+    let mid = r[0] + r[2] / 2.;
+    assert!(bgra(&px, 200, (mid, r[1]))[3] > 0, "its top row");
+    assert!(
+        bgra(&px, 200, (mid, r[1] + r[3] - 1.))[3] > 0,
+        "its last row"
+    );
+}
+
+#[test]
 fn semantic_keys_bind_the_actual_component_role_and_retire_old_bindings() {
     let owner = Key::from("pw");
     let root = || nk_a11y::Node::new(1, nk_a11y::Role::Window, "W");
-    let mut s = laid(&field_view("●●●", 9, 9, true), (360., 100.), 1.);
+    let secret: Node = crate::PasswordEntry::new("pw", "Password", "typed").into();
+    let plain: Node = crate::Entry::new("pw", "Password", "typed", "abc").into();
+    let mut s = laid(&secret, (360., 100.), 1.);
     let tree = s.semantics(root(), 2);
     let password = tree
         .nodes
@@ -6597,7 +5678,7 @@ fn semantic_keys_bind_the_actual_component_role_and_retire_old_bindings() {
         "requests use the actual role published by the component"
     );
     s.layout(
-        &field_view("abc", 3, 3, false),
+        &plain,
         (360., 100.),
         1.,
         tokens().with_types(&types()),
@@ -6886,7 +5967,7 @@ fn disclosure_endpoints_match_settings_chevron_vectors_at_both_scales() {
                     width: 16.,
                     height: 16.,
                 },
-                t.look.primary,
+                t.look.dim,
             );
             assert_eq!(
                 actual.finish(),
@@ -6994,7 +6075,7 @@ fn an_entry_at_the_end_of_a_row_keeps_a_field_s_width() {
         1.,
     );
     let [_, _, w, h] = rect(&entry, "f");
-    assert_eq!(w, 5. * h, "empty, it is not folded to its padding");
+    assert_eq!(w, 7.5 * h, "empty, it is not folded to its padding");
     let password = laid(
         &row(crate::PasswordEntry::new("f", "Name", "edit").into()),
         (400., 100.),
@@ -7023,7 +6104,6 @@ fn keyed_list_box_marks_the_model_key_and_reports_it_even_with_duplicate_labels(
             keys.iter()
                 .map(|&key| (key.into(), crate::ListBoxOption::new("Ideas")))
                 .collect(),
-            style(14.),
             Some(&active),
         )
         .into()
@@ -7063,7 +6143,6 @@ fn list_box_moves_focus_before_activating_and_publishes_one_selected_row() {
                 .into_iter()
                 .map(crate::ListBoxOption::new)
                 .collect(),
-            style(14.),
         )
         .selected(Some(selected))
         .into()
@@ -7116,7 +6195,6 @@ fn a_list_box_option_that_cannot_be_chosen_is_skipped_and_named_so() {
             crate::ListBoxOption::new("Duplicate").enabled(false),
             crate::ListBoxOption::new("Extend"),
         ],
-        style(14.),
     )
     .selected(Some(0))
     .into();
@@ -7156,9 +6234,7 @@ fn down_from_a_search_reaches_its_suggestions_and_up_comes_back() {
                     crate::ListBoxOption::new("Madrid").subtitle("Europe"),
                     crate::ListBoxOption::new("Managua").subtitle("Americas"),
                 ],
-                style(14.),
             )
-            .subtitle_style(style(12.))
             .into(),
         ],
     )
@@ -7187,7 +6263,6 @@ fn down_from_a_search_reaches_its_suggestions_and_up_comes_back() {
                 "Matching cities",
                 "choose",
                 vec![crate::ListBoxOption::new("Madrid")],
-                style(14.),
             )
             .into(),
         ],
@@ -7197,33 +6272,6 @@ fn down_from_a_search_reaches_its_suggestions_and_up_comes_back() {
     plain.key(KeyInput::Tab);
     plain.key(KeyInput::Down);
     assert_eq!(plain.focus(), Some(&Key::from("city/input")));
-}
-
-/// #1148: a crumb said which folder and a switch which state only in the app's head; the
-/// click reached the app with no value, and the app ignored it.
-#[test]
-fn a_path_crumb_and_a_switch_report_their_value_when_clicked() {
-    let path = std::path::PathBuf::from("/home/u/Docs");
-    let view: Node = crate::Column::new(
-        "root",
-        vec![
-            crate::assemblies::PathBar::new("bar", &path, "crumb", style(14.)).into(),
-            crate::ListRow::new("row", "Hidden", style(14.))
-                .trailing(crate::Switch::new("sw", "Hidden", "hidden", false))
-                .into(),
-        ],
-    )
-    .into();
-    let mut s = laid(&view, (600., 200.), 1.);
-    let mut click = |k: &str| {
-        let r = rect(&s, k);
-        s.pointer_motion(r[0] + r[2] / 2., r[1] + r[3] / 2.);
-        assert!(s.button(true, Instant::now()).is_none());
-        s.button(false, Instant::now()).expect("activates").value
-    };
-    assert_eq!(click("bar/part/0"), Some(Value::Index(0)));
-    assert_eq!(click("bar/part/2"), Some(Value::Index(2)));
-    assert_eq!(click("sw"), Some(Value::Bool(true)));
 }
 
 /// Whether the kit's separator (pure red in the test tokens) shows on the pixel rows around `y`.
@@ -7241,11 +6289,7 @@ fn separator_at(px: &[u8], width: usize, y: f64) -> bool {
 #[test]
 fn the_kit_draws_a_separator_between_list_rows_and_nowhere_else() {
     let t = tokens();
-    let row = |k: &str| -> Node {
-        crate::ListRow::new(k, k, style(14.))
-            .subtitle("under it", style(12.))
-            .into()
-    };
+    let row = |k: &str| -> Node { crate::ListRow::new(k, k).subtitle("under it").into() };
     let view = Node::column(
         "list",
         vec![
@@ -7293,7 +6337,7 @@ fn the_kit_draws_a_separator_between_list_rows_and_nowhere_else() {
         .into_iter()
         .map(crate::ListBoxOption::new)
         .collect();
-    let view: Node = crate::ListBox::new("lb", "Choices", "pick", options, style(14.))
+    let view: Node = crate::ListBox::new("lb", "Choices", "pick", options)
         .selected(Some(1))
         .into();
     let s = laid(&view, (300., 400.), 1.);
@@ -7321,11 +6365,7 @@ fn a_list_row_wraps_its_text_to_its_width_and_never_widens_it() {
     let long = "a second line far longer than the column it sits in, so that it has to wrap";
     let view = Node::column(
         "list",
-        vec![
-            crate::ListRow::new("a", "A title", style(14.))
-                .subtitle(long, style(12.))
-                .into(),
-        ],
+        vec![crate::ListRow::new("a", "A title").subtitle(long).into()],
     );
     let s = laid(&view, (200., 400.), 1.);
     let row = rect(&s, "a");
@@ -7399,8 +6439,8 @@ fn a_time_field_steps_and_types_its_hours_and_minutes() {
     let view: Node = crate::Column::new(
         "root",
         vec![
-            crate::TimeField::new("from", "Turns on", "set", "23:30", style(14.)).into(),
-            crate::Button::new("after", "After", "after", style(14.)).into(),
+            crate::TimeField::new("from", "Turns on", "set", "23:30").into(),
+            crate::Button::new("after", "After", "after").into(),
         ],
     )
     .into();
@@ -7467,8 +6507,7 @@ fn arrangement_reports_logical_drag_and_can_cancel_it() {
     }];
     let size = (220., 120.);
     let projection = crate::ArrangementProjection::fit(&items, size, 10.);
-    let node =
-        crate::Arrangement::view("arrangement", size, projection, items, TextStyle::default());
+    let node = crate::Arrangement::view("arrangement", size, projection, items);
     let mut state = ViewState::new(1);
     let now = Instant::now();
     state.layout(
@@ -7522,8 +6561,7 @@ fn an_offset_drag_stays_anchored_to_the_press_outside_the_control() {
         movable: true,
     }];
     let projection = crate::ArrangementProjection::fit(&items, size, 10.);
-    let node =
-        crate::Arrangement::view("arrangement", size, projection, items, TextStyle::default());
+    let node = crate::Arrangement::view("arrangement", size, projection, items);
     let mut state = laid(&node, size, 1.);
     let now = Instant::now();
     state.pointer_motion(50., 40.);
@@ -7571,7 +6609,7 @@ fn an_arrangement_names_each_display_in_the_middle_of_its_rectangle() {
     })
     .collect::<Vec<_>>();
     let projection = crate::ArrangementProjection::fit(&items, size, 10.);
-    let node = crate::Arrangement::view("arrangement", size, projection, items, style(14.));
+    let node = crate::Arrangement::view("arrangement", size, projection, items);
     let view = laid(&node, size, 1.);
     for i in 0..2 {
         let display = view.rect(&format!("monitor-{i}").into()).unwrap();
@@ -7606,7 +6644,7 @@ fn arrangement_has_pointer_states_and_a_keyboard_choice_group() {
         })
         .collect::<Vec<_>>();
     let projection = crate::ArrangementProjection::fit(&items, size, 10.);
-    let node = crate::Arrangement::view("arrangement", size, projection, items, style(14.));
+    let node = crate::Arrangement::view("arrangement", size, projection, items);
     let mut view = laid(&node, size, 1.);
     let tree = view.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "Displays"), 2);
     for (i, name) in ["Display 1", "Display 2"].into_iter().enumerate() {
@@ -7744,9 +6782,7 @@ fn a_focused_cursor_blinks_as_gtks_and_stays_after_ten_seconds_without_a_key() {
     s.request(&Key::from("pw"), false);
     let t0 = s.caret_since_for_tests();
     let at = |ms: u64| t0 + Duration::from_millis(ms);
-    // Off, a host that never wakes for it keeps it steady.
-    assert_eq!(s.caret_phase(at(900)), (true, None));
-    s.set_caret_blink(true);
+    // With nothing to turn it on.
     assert_eq!(s.caret_phase(at(100)), (true, Some(at(800))));
     assert_eq!(s.caret_phase(at(900)), (false, Some(at(1200))));
     assert_eq!(s.caret_phase(at(1300)), (true, Some(at(2000))));
@@ -7757,214 +6793,6 @@ fn a_focused_cursor_blinks_as_gtks_and_stays_after_ten_seconds_without_a_key() {
     // Nothing focused that takes text: no cursor to blink.
     s.blur();
     assert_eq!(s.caret_phase(at(900)), (true, None));
-}
-
-/// A 400×200 picture: its left half red, its right half blue.
-fn halves() -> std::sync::Arc<nk_render::Raster> {
-    let (w, h) = (400usize, 200usize);
-    let mut px = Vec::with_capacity(w * h * 4);
-    for _ in 0..h {
-        for x in 0..w {
-            px.extend_from_slice(if x < w / 2 {
-                &[255, 0, 0, 255]
-            } else {
-                &[0, 0, 255, 255]
-            });
-        }
-    }
-    std::sync::Arc::new(nk_render::Raster::from_rgba(400, 200, px).unwrap())
-}
-const HALVES: (u32, u32) = (400, 200);
-fn cropper(crop: crate::Crop) -> Node {
-    crate::ImageCropper::new("c", "Picture", "Zoom", "crop", "photo", HALVES, crop)
-        .description("Drag it, or use the arrow keys")
-        .into()
-}
-
-#[test]
-fn a_crop_is_a_square_inside_its_picture() {
-    use crate::Crop;
-    let whole = Crop::whole(HALVES);
-    assert_eq!((whole.x, whole.y, whole.side), (100., 0., 200.));
-    assert_eq!(whole.zoom(HALVES), 1.);
-    let tall = Crop::whole((200, 400));
-    assert_eq!((tall.x, tall.y, tall.side), (0., 100., 200.));
-    // Zoomed round its centre, no further in than MAX_ZOOM nor out than the shorter side.
-    let twice = whole.zoomed(HALVES, 2.);
-    assert_eq!((twice.x, twice.y, twice.side), (150., 50., 100.));
-    assert_eq!(whole.zoomed(HALVES, 9.).side, 50.);
-    assert_eq!(twice.zoomed(HALVES, 0.5), whole);
-    assert_eq!(whole.zoomed(HALVES, f64::NAN), whole);
-    // Moved, never past an edge; a square larger than the picture is the whole of it.
-    assert_eq!(whole.moved(HALVES, -500., 30.).x, 0.);
-    assert_eq!(whole.moved(HALVES, 500., 0.).x, 200.);
-    assert_eq!(whole.moved(HALVES, 0., 30.).y, 0.);
-    let huge = Crop {
-        x: -5.,
-        y: f64::INFINITY,
-        side: 900.,
-    };
-    assert_eq!(
-        huge.kept(HALVES),
-        Crop {
-            x: 0.,
-            y: 0.,
-            side: 200.
-        }
-    );
-    let odd = Crop {
-        x: 199.6,
-        y: 0.2,
-        side: 200.4,
-    };
-    assert_eq!(odd.pixels(HALVES), [200, 0, 200]);
-}
-
-#[test]
-fn the_picture_follows_the_pointer_and_the_arrows_and_the_slider_zooms() {
-    let now = Instant::now();
-    let mut s = laid(&cropper(crate::Crop::whole(HALVES)), (400., 420.), 1.);
-    let area = rect(&s, "c");
-    assert_eq!((area[2], area[3]), (320., 320.), "the kit's side");
-    let zoom = rect(&s, "c/zoom");
-    assert_eq!(
-        (zoom[0], zoom[2]),
-        (area[0] + 28., 264.),
-        "the slider spans the picture's width between the glyphs and their gaps"
-    );
-    let centre = (area[0] + 160., area[1] + 160.);
-    // Dragged 32 px right at 1.6 px a picture pixel: the picture 20 px right, the square
-    // 20 px left of where it was.
-    s.pointer_motion(centre.0, centre.1);
-    assert!(
-        s.button(true, now).is_none(),
-        "a press alone reports nothing"
-    );
-    s.pointer_motion(centre.0 + 32., centre.1);
-    let live = s.take_drag_change().expect("reported while it moves");
-    assert_eq!(live.action, "crop");
-    let moved = crate::Crop {
-        x: 80.,
-        y: 0.,
-        side: 200.,
-    };
-    assert_eq!(live.value, Some(Value::Crop(moved)));
-    // Past the picture's edge it stops there.
-    s.pointer_motion(centre.0 + 300., centre.1);
-    let edge = s.take_drag_change().unwrap();
-    assert_eq!(
-        edge.value,
-        Some(Value::Crop(crate::Crop { x: 0., ..moved }))
-    );
-    let end = s.button(false, now).expect("released, it activates");
-    assert_eq!(end.value, Some(Value::Crop(crate::Crop { x: 0., ..moved })));
-    assert_eq!(
-        s.typed_value(&"c".into()),
-        Some(Value::Crop(crate::Crop { x: 0., ..moved })),
-        "shown where it was left until the app shows its own"
-    );
-
-    // The app shows the whole picture again; the arrows move it a twentieth of the square.
-    let mut s = laid(&cropper(crate::Crop::whole(HALVES)), (400., 420.), 1.);
-    s.pointer_motion(centre.0, centre.1);
-    s.button(true, now);
-    s.button(false, now);
-    assert_eq!(s.focus(), Some(&Key::from("c")));
-    let left = s.key(KeyInput::Left).expect("an arrow moves it");
-    assert_eq!(
-        left.value,
-        Some(Value::Crop(crate::Crop {
-            x: 110.,
-            y: 0.,
-            side: 200.
-        })),
-        "the picture left: the square right"
-    );
-    assert!(
-        s.key(KeyInput::Up).is_none(),
-        "at the top edge already: nothing changes, nothing is reported"
-    );
-
-    // Tab goes on to the zoom slider, whose Page Up is ten steps; it reports on the same
-    // action, and `apply` turns the zoom into the square, round its centre.
-    assert!(s.key(KeyInput::Tab).is_none());
-    assert_eq!(s.focus(), Some(&Key::from("c/zoom")));
-    let zoom = s.key(KeyInput::PageUp).expect("the slider reports");
-    assert_eq!(
-        (zoom.action.as_str(), zoom.value.clone()),
-        ("crop", Some(Value::Number(1.5)))
-    );
-    let zoom = s
-        .request_value(&"c/zoom".into(), 2.)
-        .expect("the slider reports on the same action");
-    let crop = crate::ImageCropper::apply(crate::Crop::whole(HALVES), HALVES, zoom.value.as_ref());
-    assert_eq!(
-        crop,
-        Some(crate::Crop {
-            x: 150.,
-            y: 50.,
-            side: 100.
-        })
-    );
-    assert_eq!(
-        crate::ImageCropper::apply(crate::Crop::whole(HALVES), HALVES, Some(&Value::Bool(true))),
-        None
-    );
-}
-
-#[test]
-fn a_reader_hears_the_picture_and_its_zoom_slider() {
-    let mut s = laid(&cropper(crate::Crop::whole(HALVES)), (400., 420.), 1.);
-    let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "w"), 2);
-    let picture = tree
-        .nodes
-        .values()
-        .find(|n| n.name == "Picture")
-        .expect("the picture is a node");
-    assert_eq!(picture.role, nk_a11y::Role::Image);
-    assert_eq!(picture.description, "Drag it, or use the arrow keys");
-    assert_eq!(picture.actions, vec![nk_a11y::Action::Focus]);
-    let zoom = tree.nodes.values().find(|n| n.name == "Zoom").unwrap();
-    assert_eq!(zoom.role, nk_a11y::Role::Slider);
-    assert_eq!(
-        zoom.value.as_ref().map(|v| (v.min, v.max, v.current)),
-        Some((1., 4., 1.))
-    );
-}
-
-#[test]
-fn the_picture_fills_the_circle_and_is_veiled_outside_it() {
-    let node = cropper(crate::Crop::whole(HALVES));
-    let t = tokens();
-    let mut s = laid(&node, (400., 420.), 1.);
-    let reference =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../assets/icons/nidara");
-    let mut glyphs = crate::Glyphs::new(nk_icons::Icons::new("", &[], &reference).unwrap());
-    glyphs.set_pictures([("photo".to_owned(), halves())].into());
-    let mut c = nk_render::Canvas::new(400, 420, 1.);
-    s.frame(&t, Instant::now());
-    s.paint_with_glyphs(&mut c, t.with_types(&types()), &mut glyphs, None, false)
-        .unwrap();
-    let px = c.finish();
-    let area = rect(&s, "c");
-    let at = |fx: f64, fy: f64| bgra(&px, 400, (area[0] + fx * 320., area[1] + fy * 320.));
-    // The square is the picture's middle: red on its left, blue on its right, in full
-    // inside the circle.
-    let (red, blue) = (at(0.3, 0.5), at(0.7, 0.5));
-    assert!(red[2] > 240 && red[0] < 15, "red inside: {red:?}");
-    assert!(blue[0] > 240 && blue[2] < 15, "blue inside: {blue:?}");
-    // A corner is outside the circle: the same red, veiled to under half.
-    let corner = at(0.03, 0.03);
-    assert!(corner[2] > 80 && corner[2] < 140, "veiled red: {corner:?}");
-    // The circle's edge, nearly white, on the square's top.
-    let edge = at(0.5, 0.5 / 320.);
-    assert!(edge.iter().take(3).all(|&c| c > 200), "the edge: {edge:?}");
-
-    // Without its picture, the surface stands in, veiled the same.
-    let (s2, plain) = painted(&node, 400, 420);
-    let a2 = rect(&s2, "c");
-    let mid = bgra(&plain, 400, (a2[0] + 160., a2[1] + 160.));
-    assert!(mid[2] < 200, "no picture, no red: {mid:?}");
 }
 
 /// A deck of two pages: "a" scrolls a tall column under an entry, "b" is one line. `listed`
@@ -8001,16 +6829,6 @@ fn deck(visible: &str, listed: bool) -> Node {
         crate::DeckPage::lazy("b")
     });
     crate::PageDeck::new("deck", visible, pages).into()
-}
-fn relaid(s: &mut ViewState, view: &Node, at: Instant) {
-    s.layout(
-        view,
-        (360., 300.),
-        1.,
-        tokens().with_types(&types()),
-        &mut backend(),
-        at,
-    );
 }
 
 #[test]
@@ -8121,84 +6939,6 @@ fn a_deck_that_repeats_a_page_reports_it() {
     );
 }
 
-/// A path of pages: "list" at the bottom, then "item" pushed over it when `pushed`.
-fn nav(pushed: bool) -> Node {
-    let list = || -> Node {
-        crate::Column::new(
-            "list",
-            vec![crate::Entry::new("list/filter", "Filter", "edit", "").into()],
-        )
-        .into()
-    };
-    let mut path = vec![if pushed {
-        crate::NavigationPage::lazy("list", "Files")
-    } else {
-        crate::NavigationPage::new("list", "Files", list())
-    }];
-    if pushed {
-        path.push(crate::NavigationPage::new(
-            "item",
-            "Properties",
-            Node::text("item/line", "Size", style(14.)),
-        ));
-    }
-    crate::NavigationStack::with_header("nav", path, "back", style(16.), style(14.)).into()
-}
-
-#[test]
-fn a_navigation_stack_slides_a_pushed_page_in_from_the_end_and_a_popped_one_from_the_start() {
-    let t0 = Instant::now();
-    let x = |s: &ViewState, k: &str| rect(s, k)[0];
-    let mut s = laid(&nav(false), (360., 300.), 1.);
-    let field = s.component_instance(&Key::from("list/filter"));
-    let home = x(&s, "list/filter");
-    assert!(
-        s.rect(&Key::from("nav/back")).is_none(),
-        "nothing to go back to"
-    );
-    relaid(&mut s, &nav(true), t0);
-    let start = x(&s, "item/line");
-    relaid(&mut s, &nav(true), t0 + Duration::from_secs(1));
-    let end = x(&s, "item/line");
-    assert!(start > end + 30., "pushed: from the end, {start} → {end}");
-    assert!(s.rect(&Key::from("nav/back")).is_some());
-    // Popped: the page under it comes back from the start, with the state it had.
-    relaid(&mut s, &nav(false), t0 + Duration::from_secs(2));
-    let start = x(&s, "list/filter");
-    assert!(
-        start < home - 30.,
-        "popped: from the start, {start} → {home}"
-    );
-    assert_eq!(s.component_instance(&Key::from("list/filter")), field);
-    relaid(&mut s, &nav(false), t0 + Duration::from_secs(3));
-    assert_eq!(x(&s, "list/filter"), home);
-}
-
-#[test]
-fn with_reduced_motion_a_navigation_stack_does_not_slide() {
-    let t0 = Instant::now();
-    let mut s = laid(&nav(false), (360., 300.), 1.);
-    let mut settled = laid(&nav(true), (360., 300.), 1.);
-    settled.set_reduced_motion(true);
-    s.set_reduced_motion(true);
-    relaid(&mut s, &nav(true), t0);
-    assert_eq!(rect(&s, "item/line"), rect(&settled, "item/line"));
-}
-
-#[test]
-fn a_navigation_stacks_back_button_is_named_after_the_page_under_it() {
-    let s = laid(&nav(true), (360., 300.), 1.);
-    let back = s
-        .placed()
-        .iter()
-        .find(|p| p.key == Key::from("nav/back"))
-        .unwrap();
-    let What::Control(c) = &back.what else {
-        panic!("not a control")
-    };
-    assert_eq!(c.name, "Back to Files");
-}
-
 fn spinner_view(on: bool) -> Node {
     let mut row = vec![Node::text("label", "Loading", style(14.))];
     if on {
@@ -8245,172 +6985,6 @@ fn a_spinner_turns_with_the_views_clock() {
         crate::components::spinner_phase(0.25, std::time::Duration::from_secs(1)),
         0.25
     );
-}
-
-fn empty(width: f64, offer: bool) -> ViewState {
-    let mut e = crate::EmptyState::new("empty", "nd-folder", "No Files Here", style(20.))
-        .description(
-            "Files you put in this folder show up here. Drag some in, or make a new one from the menu.",
-            style(14.),
-        );
-    if offer {
-        e = e.child(crate::Button::new(
-            "empty/new",
-            "New Folder",
-            "new-folder",
-            style(14.),
-        ));
-    }
-    laid(&e.into(), (width, 600.), 1.)
-}
-
-#[test]
-fn an_empty_state_centres_its_texts_at_most_the_tokens_width() {
-    let max = tokens().status.empty_width;
-    let s = empty(900., false);
-    let d = rect(&s, "empty/description");
-    assert!(d[2] <= max + 0.5, "at most {max} wide, got {}", d[2]);
-    assert!(
-        d[2] > max / 2.,
-        "and it uses that room to wrap, got {}",
-        d[2]
-    );
-    let centre = |r: Rect| r[0] + r[2] / 2.;
-    assert!((centre(d) - 450.).abs() < 1., "centred: {d:?}");
-    assert!((centre(rect(&s, "empty/title")) - 450.).abs() < 1.);
-    assert!((centre(rect(&s, "empty/icon")) - 450.).abs() < 1.);
-    let icon = rect(&s, "empty/icon");
-    assert_eq!(icon[2], tokens().status.empty_icon);
-    assert!(icon[1] > 0., "centred down the page too");
-    // Narrower than the tokens' width, it wraps in what it has.
-    let s = empty(240., false);
-    assert!(rect(&s, "empty/description")[2] <= 240.);
-}
-
-#[test]
-fn an_empty_states_offer_is_a_live_control_under_its_texts() {
-    let mut s = empty(600., true);
-    let d = rect(&s, "empty/description");
-    let b = rect(&s, "empty/new");
-    assert!(b[1] >= d[1] + d[3], "under the description");
-    s.key(KeyInput::Tab);
-    assert_eq!(s.focus(), Some(&Key::from("empty/new")));
-}
-
-#[test]
-fn a_loading_empty_state_shows_a_spinner_instead_of_its_glyph() {
-    let e = crate::EmptyState::new("empty", "nd-folder", "Loading Files", style(20.)).loading();
-    let s = laid(&e.into(), (600., 600.), 1.);
-    assert!(s.rect(&Key::from("empty/icon")).is_none());
-    assert!(s.rect(&Key::from("empty/spinner")).is_some());
-    assert!(s.animating());
-}
-
-fn toasted(toast: Option<crate::Toast>) -> Node {
-    crate::ToastOverlay::new(
-        "page",
-        Node::column(
-            "content",
-            vec![crate::Button::new("content/go", "Go", "go", style(14.)).into()],
-        ),
-        toast,
-    )
-    .into()
-}
-fn saved() -> crate::Toast {
-    crate::Toast::new("saved", "File saved", style(14.), "dismiss", "Close").button("Undo", "undo")
-}
-
-#[test]
-fn a_toast_reports_its_dismiss_action_with_its_id_when_its_time_is_up() {
-    let t0 = Instant::now();
-    let mut s = laid(&toasted(None), (400., 300.), 1.);
-    relaid(&mut s, &toasted(Some(saved())), t0);
-    let after = tokens().status.toast_timeout;
-    assert!(s.due(t0 + after / 2).is_empty(), "not yet");
-    let due = s.due(t0 + after + Duration::from_millis(1));
-    assert_eq!(due.len(), 1);
-    assert_eq!(due[0].action, "dismiss");
-    assert_eq!(due[0].value, Some(Value::Text("saved".into())));
-    assert!(
-        s.due(t0 + after * 2).is_empty(),
-        "reported once, until the app takes it away"
-    );
-    // A new toast in its place starts its own time.
-    let next = crate::Toast::new("moved", "File moved", style(14.), "dismiss", "Close")
-        .timeout(Duration::from_secs(1));
-    relaid(&mut s, &toasted(Some(next)), t0 + after * 2);
-    assert!(
-        s.due(t0 + after * 2 + Duration::from_millis(900))
-            .is_empty()
-    );
-    assert_eq!(s.due(t0 + after * 2 + Duration::from_secs(1)).len(), 1);
-}
-
-#[test]
-fn a_toast_waits_while_the_pointer_is_on_it_and_one_that_stays_never_goes() {
-    let t0 = Instant::now();
-    let mut s = laid(&toasted(None), (400., 300.), 1.);
-    relaid(&mut s, &toasted(Some(saved())), t0);
-    let after = tokens().status.toast_timeout;
-    relaid(&mut s, &toasted(Some(saved())), t0 + Duration::from_secs(1));
-    let pane = rect(&s, "page/pane");
-    s.pointer_motion(pane[0] + 4., pane[1] + pane[3] / 2.);
-    assert!(s.due(t0 + after * 3).is_empty(), "held while pointed at");
-    s.pointer_leave();
-    assert!(
-        s.due(t0 + after * 3 + after / 2).is_empty(),
-        "its time starts again"
-    );
-    assert_eq!(s.due(t0 + after * 4 + Duration::from_millis(1)).len(), 1);
-    let mut s = laid(&toasted(None), (400., 300.), 1.);
-    relaid(&mut s, &toasted(Some(saved().stays())), t0);
-    assert!(s.due(t0 + after * 10).is_empty());
-}
-
-#[test]
-fn a_toast_sits_at_the_bottom_centre_over_the_content_with_live_buttons() {
-    let t0 = Instant::now();
-    let mut s = laid(&toasted(None), (360., 300.), 1.);
-    assert!(s.announcement().is_none());
-    relaid(&mut s, &toasted(Some(saved())), t0);
-    settle(&mut s, &tokens(), &mut backend(), t0);
-    let pane = rect(&s, "page/pane");
-    assert!(
-        (pane[0] + pane[2] / 2. - 180.).abs() < 1.,
-        "centred: {pane:?}"
-    );
-    let inset = tokens().spacing.px(tokens().status.toast_inset);
-    assert_eq!(pane[1] + pane[3], 300. - inset, "at the bottom: {pane:?}");
-    assert!(
-        rect(&s, "content/go")[1] < pane[1],
-        "over the content, which stays"
-    );
-    assert_eq!(s.announcement().as_deref(), Some("File saved"));
-    let close = s
-        .placed()
-        .iter()
-        .find(|p| p.key == Key::from("page/close"))
-        .unwrap();
-    let What::Control(c) = &close.what else {
-        panic!("not a control")
-    };
-    assert_eq!(c.name, "Close");
-    assert!(s.rect(&Key::from("page/button")).is_some(), "its Undo");
-}
-
-#[test]
-fn a_toast_going_away_is_drawn_from_memory_while_it_closes() {
-    let t0 = Instant::now();
-    let mut s = laid(&toasted(None), (400., 300.), 1.);
-    relaid(&mut s, &toasted(Some(saved())), t0);
-    relaid(&mut s, &toasted(Some(saved())), t0 + Duration::from_secs(2));
-    relaid(&mut s, &toasted(None), t0 + Duration::from_secs(3));
-    assert!(
-        s.rect(&Key::from("page/title")).is_some(),
-        "still there while it closes"
-    );
-    assert!(s.announcement().is_none(), "nothing more to say");
 }
 
 fn adaptive(with_medium: bool) -> Node {
@@ -8520,7 +7094,7 @@ mod constraint_tests;
 #[cfg(feature = "visual-inspector")]
 #[test]
 fn inspection_reports_rings_without_exporting_text_or_commands() {
-    let view: Node = Button::new("probe", "Private sample", "private-action", style(14.)).into();
+    let view: Node = Button::new("probe", "Private sample", "private-action").into();
     let mut state = laid(&view, (240., 80.), 1.);
     let before = state.inspection_geometry();
     let dump = serde_json::to_string(&before).unwrap();
@@ -8531,119 +7105,6 @@ fn inspection_reports_rings_without_exporting_text_or_commands() {
     assert_eq!(after[0]["focused"], true);
     assert_eq!(after[0]["ring_requested"], true);
     assert!(after[0]["ring"].is_array());
-}
-
-#[test]
-fn a_section_keeps_its_heading_and_note_close_and_sections_apart() {
-    let section = |k: &str, note: &str| {
-        Section::new(
-            k,
-            Label::new(format!("{k}/heading"), "Group", style(14.)),
-            Group::new(
-                format!("{k}/card"),
-                crate::ListRow::new(format!("{k}/item"), "Item", style(14.)),
-            ),
-        )
-        .footer(Label::new(format!("{k}/note"), note, style(12.)))
-    };
-    let long = "A note long enough to need more than one line in a narrow form, so that it \
-                must wrap rather than widen the section past the room it was given";
-    let form = Column::new(
-        "form",
-        vec![section("a", long).into(), section("b", "Short").into()],
-    )
-    .gap(Section::SPACING)
-    .padding(Padding::all(Space::S3));
-    let mut state = ViewState::new(1);
-    let mut text = backend();
-    state.layout(
-        &form.into(),
-        (320., 600.),
-        1.,
-        tokens().with_types(&types()),
-        &mut text,
-        Instant::now(),
-    );
-    let rect = |key: &str| state.rect(&key.into()).unwrap();
-    let bottom = |key: &str| rect(key)[1] + rect(key)[3];
-    // The note lines up with the heading and the rows' text, inside the card's width.
-    assert_eq!(rect("a/note")[0], rect("a/heading")[0]);
-    assert_eq!(rect("a/note")[0], rect("a/item/title")[0]);
-    assert!(rect("a/note")[0] + rect("a/note")[2] <= rect("a/card")[0] + rect("a/card")[2]);
-    // A long note wraps instead of widening the section.
-    assert_eq!(rect("a")[2], rect("b")[2]);
-    assert!(rect("a/note")[3] > rect("b/note")[3]);
-    // Heading, group and note sit closer together than one section to the next.
-    assert_eq!(rect("a/card")[1] - bottom("a/heading"), 8.);
-    assert_eq!(rect("a/note")[1] - bottom("a/card"), 8.);
-    assert_eq!(rect("b")[1] - bottom("a"), 24.);
-}
-
-#[test]
-fn form_section_width_and_heading_follow_available_room_and_row_padding() {
-    let section = Section::new(
-        "section",
-        Label::new("heading", "Group", style(14.)),
-        Group::new("card", crate::ListRow::new("item", "Item", style(14.))),
-    );
-    let form = Column::new("form", vec![section.into()])
-        .padding(Padding::all(Space::S3))
-        .centered_width(600.);
-    let root = Node::column("root", vec![form.into(), Node::column("full", vec![])]);
-    let mut state = ViewState::new(1);
-    let mut text = backend();
-    for width in [960., 400., 600.] {
-        state.layout(
-            &root,
-            (width, 500.),
-            1.,
-            tokens().with_types(&types()),
-            &mut text,
-            Instant::now(),
-        );
-        let rect = |key: &str| state.rect(&key.into()).unwrap();
-        let capped = width.min(600.);
-        assert_eq!(rect("form")[2], capped);
-        assert_eq!(rect("form")[0], (width - capped) / 2.);
-        assert_eq!(rect("full")[2], width);
-        assert_eq!(rect("card")[2], capped - 24.);
-        assert_eq!(rect("heading")[0], rect("item/title")[0]);
-    }
-}
-
-#[test]
-fn a_tile_with_no_control_is_one_named_group_saying_what_it_shows() {
-    use crate::assemblies::{Tile, TileContent, TileSize};
-    let t = tokens();
-    let base = TextStyle::default();
-    let gauge = Tile::new(
-        "gauge",
-        TileSize::Wide,
-        TileContent::Custom(Box::new(Node::column(
-            "gauge/rings",
-            vec![Node::slot("gauge/ring", 34.)],
-        ))),
-        &t.tile,
-        &base,
-    )
-    .named("CPU & memory")
-    .description("CPU 12% · RAM 46%");
-    let mut state = laid(&gauge.into(), (200., 100.), 1.);
-    let tree = state.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "Test"), 2);
-    let group = tree
-        .nodes
-        .values()
-        .find(|n| n.name == "CPU & memory")
-        .expect("the tile is heard by its name");
-    assert_eq!(group.role, nk_a11y::Role::Grouping);
-    assert_eq!(group.description, "CPU 12% · RAM 46%");
-    // Its pane is glass only: no unnamed panel beside the group.
-    assert!(
-        tree.nodes
-            .values()
-            .all(|n| n.role != nk_a11y::Role::Panel || n.id == 1),
-        "{tree:?}"
-    );
 }
 
 #[test]
@@ -8698,68 +7159,324 @@ fn a_resolved_margin_keeps_the_room_a_strut_kept() {
     }
 }
 
-/// A sidebar keeps its chosen page in view when the choice changes, as a page opened from
-/// elsewhere would otherwise be chosen out of sight; the same choice laid out again leaves a
-/// scroll the user made where it is.
 #[test]
-fn a_sidebar_brings_a_new_choice_into_view_and_leaves_the_users_scroll_alone() {
-    let list = |chosen: usize| -> Node {
-        crate::widgets::SidebarList::new("side")
-            .entries((0..30).map(|i| {
-                crate::widgets::SidebarEntry::new(
-                    format!("side/{i}"),
-                    format!("Page {i}"),
-                    "nd-globe",
-                    format!("page:{i}"),
-                    style(14.),
-                    16.,
+fn a_component_scrolled_past_its_viewport_paints_nothing_outside_it() {
+    let parts: [(&str, Node); 3] = [
+        ("password", PasswordEntry::new("it", "Key", "key").into()),
+        ("field", Entry::new("it", "Name", "name", "Ada").into()),
+        ("time", TimeField::new("it", "Time", "time", "10:30").into()),
+    ];
+    for (what, part) in parts {
+        // The viewport ends in the middle of it, over room that is another view's.
+        let page = Column::new(
+            "page",
+            vec![
+                Scroll::new(
+                    "scroll",
+                    Column::new("in", vec![Spacer::new("top").height(80.).into(), part]),
                 )
-                .selected(i == chosen)
-            }))
-            .into()
-    };
-    let shows = |s: &ViewState, i: usize| {
-        let r = rect(s, &format!("side/{i}"));
-        let v = rect(s, "side/scroll");
-        r[1] >= v[1] - 0.5 && r[1] + r[3] <= v[1] + v[3] + 0.5
-    };
-    let (t, ty) = (tokens(), types());
-    let mut s = ViewState::new(1000);
-    let lay = |s: &mut ViewState, n: &Node| {
-        s.layout(
-            n,
-            (240., 300.),
-            1.,
-            t.with_types(&ty),
-            &mut backend(),
-            Instant::now(),
+                .height(96.)
+                .into(),
+                Spacer::new("below").height(104.).into(),
+            ],
         )
-    };
-    lay(&mut s, &list(25));
-    assert!(shows(&s, 25), "a launch on a page far down shows it");
-    s.scroll_region(&"side/scroll".into(), ScrollBy::Pixels(-1e9));
-    lay(&mut s, &list(25));
-    assert!(shows(&s, 0) && !shows(&s, 25), "the user's scroll stays");
-    lay(&mut s, &list(20));
-    assert!(shows(&s, 20), "a new choice comes into view");
-    // A window first laid out taller, then at its own size, still shows its choice; a
-    // resize after the user scrolled it away leaves their scroll.
-    let mut s = ViewState::new(1000);
-    let at = |s: &mut ViewState, n: &Node, h: f64| {
-        s.layout(
-            n,
-            (240., h),
-            1.,
-            t.with_types(&ty),
-            &mut backend(),
-            Instant::now(),
+        .into();
+        let s = laid(&page, (200., 200.), 1.);
+        let r = s.rect(&"it".into()).unwrap();
+        assert!(r[1] < 96. && r[1] + r[3] > 100., "{what}: {r:?}");
+        let mut c = nk_render::Canvas::new(200, 200, 1.);
+        s.paint(
+            &mut c,
+            tokens().with_types(&types()),
+            &mut |_, _| None,
+            None,
         )
+        .unwrap();
+        let pixels = c.finish();
+        let lit = |rows: std::ops::Range<usize>| {
+            pixels[rows.start * 800..rows.end * 800]
+                .chunks(4)
+                .any(|p| p[3] > 0)
+        };
+        assert!(lit(80..96), "{what} shows in its viewport");
+        assert!(!lit(96..200), "{what} is painted over what lies below");
+    }
+}
+
+/// The accent of a default button made of glass is asked of Hyalo, never painted over it.
+#[test]
+fn a_default_glass_button_asks_the_glass_for_its_accent() {
+    let view: Node = crate::Button::new("ok", "Save", "save")
+        .appearance(crate::ButtonAppearance::Default)
+        .glass()
+        .into();
+    let mut s = laid(&view, (200., 60.), 1.);
+    let tk = tokens();
+    let b = tk.button.primary;
+    let at = |s: &mut ViewState| {
+        let f = s.frame(&tk, Instant::now());
+        assert_eq!(f.states.len(), 1);
+        f.states[0].wash
     };
-    at(&mut s, &list(29), 400.);
-    at(&mut s, &list(29), 300.);
-    assert!(shows(&s, 29), "a resize keeps the choice in view");
-    s.scroll_region(&"side/scroll".into(), ScrollBy::Pixels(-1e9));
-    at(&mut s, &list(29), 300.);
-    at(&mut s, &list(29), 280.);
-    assert!(!shows(&s, 29), "a resize leaves the user's scroll");
+    let of = |c: nk_render::Color| c.components.map(f64::from);
+    assert_eq!(at(&mut s), of(b.background));
+    let r = rect(&s, "ok");
+    s.pointer_motion(r[0] + 4., r[1] + 4.);
+    assert_eq!(at(&mut s), of(b.hover));
+    s.button(true, Instant::now());
+    assert_eq!(at(&mut s), of(b.pressed));
+}
+
+/// A piece of glass is tinted; what lies on glass, or is on, has its exact colour.
+#[test]
+fn glass_is_tinted_and_what_lies_on_it_or_is_on_is_exact() {
+    let tk = tokens();
+    let button = || crate::Button::new("it", "Save", "x");
+    let asked = |view: Node, on_glass: bool| {
+        let mut s = laid(&view, (120., 60.), 1.);
+        s.set_on_glass(on_glass);
+        let r = rect(&s, "it");
+        s.pointer_motion(r[0] + 4., r[1] + 4.);
+        let state = s.frame(&tk, Instant::now()).states[0];
+        (state.wash, state.levels)
+    };
+    let exact = |(wash, levels): ([f64; 4], Option<[f64; 6]>)| {
+        assert!(wash[3] > 0.);
+        levels == Some(nk_wayland::StateRegion::solid(wash))
+    };
+    for a in [
+        crate::ButtonAppearance::Normal,
+        crate::ButtonAppearance::Default,
+    ] {
+        assert_eq!(
+            asked(button().appearance(a).glass().into(), false).1,
+            None,
+            "glass itself: {a:?}"
+        );
+        assert!(
+            exact(asked(button().appearance(a).into(), true)),
+            "on glass: {a:?}"
+        );
+    }
+    let tile = |on: bool| {
+        let face = Node::spacer("face").width(60.).height(40.);
+        let control = Node::control("it", "Focus", "focus", face).on(on);
+        Node::pane("tile", Corner::Fixed(8), control)
+    };
+    let on = asked(tile(true), false);
+    assert_eq!(on.0, tk.look.on.components.map(f64::from));
+    assert!(exact(on));
+    assert_eq!(asked(tile(false), false).1, None);
+}
+
+/// Whatever fills itself with a colour, on glass it asks Hyalo for it and paints none.
+#[test]
+fn on_glass_a_fill_is_asked_of_hyalo_and_never_painted() {
+    let button = |key: &str, a| -> Node { crate::Button::new(key, "", "x").appearance(a).into() };
+    let parts: Vec<(&str, Node)> = vec![
+        ("normal", button("it", crate::ButtonAppearance::Normal)),
+        ("default", button("it", crate::ButtonAppearance::Default)),
+        ("red", button("it", crate::ButtonAppearance::Destructive)),
+        ("menu row", {
+            let mut n = Node::button("it", "", "x", style(14.));
+            let Kind::Control(c) = &mut n.kind else {
+                unreachable!()
+            };
+            c.part = Some(Box::new(crate::Part::MenuRow(crate::components::MenuRow {
+                label: String::new(),
+                selected: false,
+                mark: crate::components::RowMark::Action,
+            })));
+            n
+        }),
+    ];
+    let tk = tokens();
+    for (what, node) in parts {
+        let mut s = laid(&node.width(80.).height(40.), (80., 40.), 1.);
+        s.pointer_motion(40., 20.);
+        let middle = |s: &ViewState| {
+            let mut c = nk_render::Canvas::new(80, 40, 1.);
+            s.paint(&mut c, tk.with_types(&types()), &mut |_, _| None, None)
+                .unwrap();
+            c.finish()[(20 * 80 + 10) * 4 + 3]
+        };
+        assert!(s.frame(&tk, Instant::now()).states.is_empty(), "{what}");
+        assert!(middle(&s) > 0, "{what} paints itself off glass");
+        s.set_on_glass(true);
+        let f = s.frame(&tk, Instant::now());
+        assert_eq!(f.states.len(), 1, "{what}");
+        assert!(f.states[0].wash[3] > 0., "{what}");
+        assert_eq!(middle(&s), 0, "{what} lays a colour over the glass");
+    }
+}
+
+/// A pane over what its own surface draws goes to a layer of its own, with its glass and what
+/// is asked of it; without one the view paints it on a ground, so it never floats unseen.
+#[test]
+fn a_pane_over_content_has_a_layer_or_a_ground() {
+    let tk = tokens();
+    let look = tk.clone();
+    let press = Node::button("press", "", "x", style(14.));
+    let view = Node::overlay("w", Node::column("page", vec![]).width(200.).height(100.)).layer_at(
+        20.,
+        30.,
+        Node::pane("over", Corner::Fixed(8), press.width(60.).height(40.)).over_content(),
+    );
+    // Glass in a painted card needs not say it.
+    for (card, over) in [(true, 1), (false, 0)] {
+        let glass = Node::pane(
+            "glass",
+            Corner::Fixed(8),
+            Node::spacer("in").width(40.).height(20.),
+        );
+        let inside = if card {
+            Node::frame("card", Corner::Fixed(8), glass)
+        } else {
+            Node::column("plain", vec![glass])
+        };
+        assert_eq!(laid(&inside, (200., 100.), 1.).over_panes().len(), over);
+    }
+    let mut s = laid(&view, (200., 100.), 1.);
+    s.pointer_motion(50., 50.);
+    let alpha = |s: &ViewState| {
+        let mut c = nk_render::Canvas::new(200, 100, 1.);
+        s.paint(&mut c, look.with_types(&types()), &mut |_, _| None, None)
+            .unwrap();
+        c.finish()[(50 * 200 + 30) * 4 + 3]
+    };
+    let key = Key::from("over");
+    assert_eq!(s.over_panes(), vec![key.clone()]);
+    let f = s.frame(&tk, Instant::now());
+    assert!(
+        f.panes.is_empty() && f.states.is_empty(),
+        "not the window's"
+    );
+    assert!(alpha(&s) > 0, "painted on a ground");
+    s.set_over([key.clone()].into());
+    let f = s.frame(&tk, Instant::now());
+    assert!(
+        f.panes.is_empty() && f.states.is_empty(),
+        "not the window's"
+    );
+    let (layer, _) = s.over_rect(&key).unwrap();
+    assert_eq!(layer, [12., 22., 76., 56.]);
+    let own = s.over_glass(&key).unwrap();
+    assert_eq!((own.panes[0].pane.x, own.panes[0].pane.y), (8., 8.));
+    assert_eq!(own.states.len(), 1, "the press is its layer's");
+    assert_eq!(alpha(&s), 0, "the window draws none of it");
+}
+
+/// A component that paints a fill of its own says what it does on glass (`over_glass`), or is
+/// here because what it paints is its content and not a colour on the glass.
+#[test]
+fn every_fill_of_a_component_answers_for_the_glass() {
+    let content = [
+        ("arrangement", "a drawing of the displays"),
+        ("badge", "a label's plate"),
+        ("capacity_bar", "a gauge"),
+        ("check", "its mark"),
+        ("color_plane", "the colours to choose from"),
+        ("count_badge", "a label's plate"),
+        ("cropper", "a picture and its frame"),
+        ("field", "the text's selection and caret"),
+        ("level_bar", "a gauge"),
+        ("long_list", "rows of a page's list, any number of them"),
+        ("map", "the map"),
+        ("paned", "the divider's line"),
+        ("password", "the caret and the hidden characters"),
+        ("picture", "a picture"),
+        ("picture_grid", "tiles of a page"),
+        ("progress_bar", "a gauge"),
+        ("shape", "a drawing"),
+        ("shortcut_hint", "a key's cap"),
+        ("slider", "a track and its thumb"),
+        ("surface", "washes the view hands it off glass only"),
+        ("swatch", "the colour to choose"),
+        ("switch", "a track and its thumb"),
+        ("tab_overview", "cards of a page"),
+        ("text_view", "the text's selection and caret"),
+        ("time_field", "the text's selection"),
+    ];
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/src/components");
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|e| e != "rs") {
+            continue;
+        }
+        let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+        let source = std::fs::read_to_string(&path).unwrap();
+        let fills = source.contains(".rounded_rect(") || source.contains("canvas.rect(");
+        let answers = source.contains("over_glass()");
+        let listed = content.iter().any(|(n, _)| *n == name);
+        assert!(
+            !fills || answers || listed,
+            "{name} paints a fill and never asks whether it lies on glass (toolkit/GLASS.md)"
+        );
+        assert!(!listed || (fills && !answers), "{name} needs no exception");
+    }
+}
+
+/// The Control Center's kind of glass has white text in both modes (`toolkit/GLASS.md`), and it
+/// is the kind that says so: no tile or card asks for a colour.
+#[test]
+fn what_lies_on_the_control_centers_glass_is_white_in_the_light_appearance_too() {
+    let mut light = tokens();
+    light.look.primary = nk_render::Color::new([0., 0., 0., 1.]);
+    light.dark = Some(Arc::new(tokens()));
+    let of = |kind: crate::GlassKind| -> Node {
+        crate::Frame::new(
+            "card",
+            Corner::Token(Radius::Lg),
+            Node::text("card/t", "Wi-Fi", style(14.)),
+        )
+        .glass_kind(kind)
+        .into()
+    };
+    let brightest = |kind| {
+        let s = laid(&of(kind), (120., 30.), 1.);
+        let mut c = nk_render::Canvas::new(120, 30, 1.);
+        s.paint(&mut c, light.with_types(&types()), &mut |_, _| None, None)
+            .unwrap();
+        let drawn = c.finish();
+        assert!(drawn.chunks(4).any(|p| p[3] > 200), "the text is drawn");
+        drawn.chunks(4).map(|p| p[0]).max().unwrap()
+    };
+    assert_eq!(brightest(crate::GlassKind::Panel), 0, "follows the mode");
+    assert!(brightest(crate::GlassKind::ControlCenter) > 200);
+}
+
+#[test]
+fn a_surface_declares_each_kind_of_glass_apart() {
+    let frame = |key: &str, kind| -> Node {
+        crate::Frame::new(
+            key,
+            Corner::Pill,
+            Node::text(format!("{key}/t"), "Wi-Fi", style(14.)),
+        )
+        .glass_kind(kind)
+        .into()
+    };
+    let view = Node::row(
+        "r",
+        vec![
+            frame("a", crate::GlassKind::Panel),
+            frame("b", crate::GlassKind::ControlCenter),
+            frame("c", crate::GlassKind::ControlCenter),
+        ],
+    );
+    let mut s = laid(&view, (300., 40.), 1.);
+    let frame = s.frame(&tokens(), Instant::now());
+    let (tone, shadow) = plain_glass();
+    let kinds: Vec<_> = frame
+        .kinds(tone, shadow)
+        .into_iter()
+        .map(|(kind, group)| (kind, group.shapes.len()))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            (crate::GlassKind::Panel, 1),
+            (crate::GlassKind::ControlCenter, 2)
+        ]
+    );
 }

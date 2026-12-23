@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Navigation and inventory state. The final progress screen is still simulated.
-use super::{atlas::Atlas, location::Detection, region::*};
+//! Navigation and inventory state.
+use super::{
+    i18n::{self, LANGUAGES},
+    location::Detection,
+    region::*,
+};
 use nk::{Value, assemblies::SidebarLayout};
 use std::time::{Duration, Instant};
 
@@ -18,15 +22,16 @@ pub enum Step {
 use Step::*;
 pub const STEPS: [Step; 7] = [Welcome, Region, Disk, Account, System, Summary, Run];
 impl Step {
+    /// Its key, the key of its name and its icon.
     pub fn info(self) -> (&'static str, &'static str, &'static str) {
         match self {
-            Welcome => ("welcome", "Bienvenida", "nd-hand"),
-            Region => ("region", "Región", "nd-globe"),
-            Disk => ("disk", "Disco", "nd-drive-harddisk"),
-            Account => ("account", "Cuenta", "nd-avatar-default"),
-            System => ("system", "Sistema", "nd-cpu"),
-            Summary => ("summary", "Resumen", "nd-clipboard-list"),
-            Run => ("run", "Instalación", "nd-rocket"),
+            Welcome => ("welcome", "step.welcome", "nd-hand"),
+            Region => ("region", "step.region", "nd-globe"),
+            Disk => ("disk", "step.disk", "nd-drive-harddisk"),
+            Account => ("account", "step.account", "nd-avatar-default"),
+            System => ("system", "step.system", "nd-cpu"),
+            Summary => ("summary", "step.summary", "nd-clipboard-list"),
+            Run => ("run", "step.run", "nd-rocket"),
         }
     }
     pub fn index(self) -> usize {
@@ -34,20 +39,6 @@ impl Step {
     }
 }
 
-pub const LANGUAGES: [&str; 12] = [
-    "Español",
-    "English",
-    "Deutsch",
-    "Français",
-    "Italiano",
-    "Nederlands",
-    "Polski",
-    "Português (Brasil)",
-    "Português (Portugal)",
-    "Русский",
-    "中文（简体）",
-    "日本語",
-];
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Review {
     #[default]
@@ -66,17 +57,20 @@ pub struct Model {
     pub zone: usize,
     pub compact: bool,
     pub room: super::room::Room,
-    pub atlas: Atlas,
+    /// How often the map was asked to look at the chosen place.
+    pub look: u64,
     pub online: bool,
+    pub clock: super::clock::Clock,
     pub detection: Detection,
     pub keyboard: usize,
+    manual_region: bool,
     manual_keyboard: bool,
     pub variant: usize,
     pub sample_text: String,
     minute: i64,
     pub storage: super::disk::Storage,
     pub verifying: bool,
-    pub qemu: bool,
+    pub live: bool,
     pub job: Option<super::backend::Job>,
     pub system: super::system::Setup,
     pub account: super::account::Profile,
@@ -87,15 +81,14 @@ pub struct Model {
 }
 
 impl Model {
-    pub fn new(qemu: bool) -> Self {
+    pub fn new(live: bool) -> Self {
         let mut m = Self {
-            qemu,
-            region: find("Europe/Madrid").unwrap().0,
-            keyboard: suggested("ES"),
+            live,
             ..Self::default()
         };
-        if !qemu {
-            m.storage.drives = super::disk::samples();
+        m.speak(i18n::index());
+        if !live {
+            m.storage.drives = super::disk::preview();
             m.system.preview(0);
         }
         m
@@ -107,14 +100,14 @@ impl Model {
         m
     }
     pub fn busy(&self) -> bool {
-        self.verifying || self.job.as_ref().is_some_and(|job| job.result.is_none())
+        self.verifying || self.job.as_ref().is_some_and(super::backend::Job::running)
     }
     pub fn scanning(&self) -> bool {
         self.storage.scanning || self.verifying
     }
 
     pub fn inventory(&mut self, result: super::hardware::Scan, now: Instant) {
-        if !self.qemu || !self.scanning() {
+        if !self.live || !self.scanning() {
             return;
         }
         let verifying = std::mem::take(&mut self.verifying);
@@ -141,21 +134,18 @@ impl Model {
             && let Some(i) = fresh
             && let Some(plan) = self.storage.plan().and_then(|d| self.install_plan(&d))
         {
-            let Ok(creds) = self.account.credentials(&plan) else {
+            let Ok(creds) = self.account.credentials(&plan, self.storage.passphrase()) else {
                 self.enter(Account, now);
                 return;
             };
-            if super::backend::matches_disk(&plan.target)
-                && let Ok(config) =
-                    plan.offline_config(&inventory.base, &inventory.drives[i].target)
-            {
-                self.job = Some(super::backend::launch(&plan, &config, creds, now));
+            if let Ok(config) = plan.offline_config(&inventory.base, &inventory.drives[i].target) {
+                let job = super::backend::launch(&plan, &config, creds, now);
                 self.enter(Run, now);
+                self.job = Some(job);
                 return;
             }
             self.storage = Default::default();
-            self.storage.notice =
-                Some("La configuración no es compatible con el perfil offline de la ISO.");
+            self.storage.notice = Some("scan.incompatible");
             self.step = Disk;
             self.review = Review::Overview;
             return;
@@ -163,13 +153,13 @@ impl Model {
         self.system.platform = inventory.platform;
         self.system.detect(inventory.adapters);
         let notice = if changed {
-            Some("La unidad ha cambiado o ya no está disponible. Selecciona de nuevo el destino.")
+            Some("scan.changed")
         } else if verifying {
-            Some("Ha cambiado el hardware. Revisa el disco y las opciones de sistema.")
+            Some("scan.hardware")
         } else if inventory.drives.is_empty() {
-            Some("No se han encontrado discos de destino. El medio de arranque está excluido.")
+            Some("scan.none")
         } else if inventory.drives.iter().all(|d| d.blocked.is_some()) {
-            Some("No hay destinos disponibles. Conecta un disco vacío y vuelve a detectar.")
+            Some("scan.unavailable")
         } else {
             None
         };
@@ -184,25 +174,28 @@ impl Model {
         self.step = Disk;
     }
 
+    /// The console map in use while the disk is unlocked, before the desktop's keyboard.
+    pub fn keymap(&self) -> &'static str {
+        self.choice().map_or("us", |k| k.console)
+    }
+    pub fn choice(&self) -> Option<nidara_installer::Keyboard> {
+        nidara_installer::Keyboard::new(KEYBOARDS.get(self.keyboard)?.code, self.variant)
+    }
+
     /// The reviewed snapshot is independent of the later verification scan.
     pub fn install_plan(&self, disk: &super::disk::Plan) -> Option<nidara_installer::InstallPlan> {
-        use nidara_installer::{InstallPlan, Kernel, Keyboard};
+        use nidara_installer::{InstallPlan, Kernel};
         self.account.problem().is_none().then_some(())?;
-        let locales = [
-            "es_ES", "en_US", "de_DE", "fr_FR", "it_IT", "nl_NL", "pl_PL", "pt_BR", "pt_PT",
-            "ru_RU", "zh_CN", "ja_JP",
-        ];
         Some(InstallPlan {
             target: disk.drive.target.clone(),
             mode: disk.mode,
-            filesystem: self.storage.root_fs(),
             encrypted: self.storage.encrypted,
             username: self.account.username.clone(),
             full_name: self.account.name.trim().into(),
             hostname: self.account.hostname.clone(),
             timezone: COUNTRIES.get(self.region)?.zones.get(self.zone)?.id,
-            locale: locales.get(self.language)?,
-            keyboard: Keyboard::new(KEYBOARDS.get(self.keyboard)?.code, self.variant)?,
+            locale: LANGUAGES.get(self.language)?.locale,
+            keyboard: self.choice()?,
             kernel: *[Kernel::Linux, Kernel::Lts, Kernel::Zen].get(self.system.kernel)?,
             nvidia: self.system.enabled(),
         })
@@ -231,7 +224,7 @@ impl Model {
                 && (step.index() <= Account.index() || self.account.problem().is_none()))
     }
     pub fn destructive(&self) -> bool {
-        self.qemu || self.storage.plan().is_some_and(|p| p.erased)
+        self.live || self.storage.plan().is_some_and(|p| p.erased)
     }
     pub fn forward(&self) -> Option<Step> {
         if self.review == Review::Editing {
@@ -258,7 +251,7 @@ impl Model {
         {
             return;
         }
-        if !self.qemu {
+        if !self.live {
             self.enter(step, now);
             return;
         }
@@ -277,17 +270,30 @@ impl Model {
     }
     fn enter(&mut self, step: Step, now: Instant) {
         self.review = Review::Overview;
-        self.atlas.reset();
         self.detection = Detection::Idle;
         self.account.visible = [false; 2];
+        self.storage.visible = [false; 2];
         self.step = step;
         self.installation = Default::default();
-        if step == Run && !self.qemu {
+        if step == Run && !self.live {
             self.installation.start(now);
         }
     }
+    /// The language answers for the region, and the region for the keyboard, until the person does.
+    fn speak(&mut self, language: usize) {
+        self.language = language;
+        i18n::set(language);
+        if !self.manual_region {
+            let (country, zone) = find(LANGUAGES[language].zone).unwrap();
+            self.locate(country, zone);
+        }
+    }
     pub fn select_location(&mut self, country: usize, zone: usize) {
-        self.atlas.center((country, zone), self.reduced);
+        self.manual_region = true;
+        self.locate(country, zone);
+    }
+    fn locate(&mut self, country: usize, zone: usize) {
+        self.look += 1;
         self.detection = Detection::Idle;
         self.region = country;
         self.zone = zone;
@@ -301,7 +307,7 @@ impl Model {
     }
     pub fn tick(&mut self, now: Instant) -> bool {
         if self.step == Step::Region {
-            let minute = jiff::Timestamp::now().as_second().div_euclid(60);
+            let minute = self.clock.now().as_second().div_euclid(60);
             return std::mem::replace(&mut self.minute, minute) != minute;
         }
         if let Some(job) = &mut self.job {
@@ -310,10 +316,25 @@ impl Model {
         self.step == Step::Run && self.installation.tick(now)
     }
     pub fn act(&mut self, action: &str, value: Option<Value>, now: Instant) {
-        if self.job.is_some() || self.scanning() {
+        if self.scanning() {
             return;
         }
-        if self.qemu && self.step == Disk && action == "rescan" {
+        if let Some(job) = &self.job {
+            use super::installation::End;
+            match (action, job.status().end) {
+                ("run-details", _) => self.installation.details = !self.installation.details,
+                ("restart" | "shutdown", Some(End::Done)) => super::backend::power(action),
+                // The disk has changed, so the choice starts again from a fresh inventory.
+                ("try-again", Some(End::Failed(..))) => {
+                    self.job = None;
+                    self.enter(Disk, now);
+                    self.storage.scanning = true;
+                }
+                _ => {}
+            }
+            return;
+        }
+        if self.live && self.step == Disk && action == "rescan" {
             self.storage.scanning = true;
             return;
         }
@@ -349,8 +370,15 @@ impl Model {
                     self.review = Review::Editing;
                 }
             }
-            (key @ ("world" | "closer" | "farther" | "center"), _) if self.step == Region => {
-                self.atlas.tool(key, (self.region, self.zone), self.reduced)
+            ("clock" | "date", Some(Value::Text(text))) if self.step == Region => {
+                let zone = COUNTRIES[self.region].zones[self.zone].id;
+                self.clock.choose(&text, zone, now)
+            }
+            ("map-place", Some(value)) if self.step == Region => {
+                let place = value.as_custom::<nk::MapPlace>();
+                if let Some((country, zone)) = place.and_then(proposed) {
+                    self.select_location(country, zone);
+                }
             }
             ("detect", _) if self.step == Region && self.online => {
                 self.detection = Detection::Waiting
@@ -371,27 +399,28 @@ impl Model {
                 | "restart"),
                 v,
             ) if self.step == Run => self.installation.act(key, v, now),
-            ("language", Some(Value::Index(n))) if n < LANGUAGES.len() => self.language = n,
+            ("language", Some(Value::Index(n))) if n < LANGUAGES.len() => self.speak(n),
             ("choose-region", Some(Value::Index(n))) if n < COUNTRIES.len() => {
-                self.select_location(n, 0)
+                let (country, zone) = proposed_in(places().countries[n]);
+                self.select_location(country, zone)
             }
             ("choose-zone", Some(Value::Index(n))) if n < COUNTRIES[self.region].zones.len() => {
                 self.detection = Detection::Idle;
                 self.select_location(self.region, n)
             }
             ("layout", Some(Value::Index(n))) if n < KEYBOARDS.len() => {
-                self.keyboard = n;
+                self.keyboard = places().layouts[n];
                 self.manual_keyboard = true;
                 self.variant = 0;
             }
-            ("variant", Some(Value::Index(n))) if n < variants(self.keyboard).len() => {
+            ("variant", Some(Value::Index(n))) if n < KEYBOARDS[self.keyboard].len() => {
                 self.variant = n;
                 self.manual_keyboard = true;
             }
             ("try-keyboard", Some(Value::Text(s))) => self.sample_text = s,
             (
-                key @ ("choose-disk" | "whole" | "alongside" | "manual" | "root" | "filesystem"
-                | "encryption"),
+                key @ ("choose-disk" | "whole" | "alongside" | "encryption" | "phrase"
+                | "phrase-confirm" | "phrase-reveal" | "phrase-repeat"),
                 v,
             ) if self.step == Disk => self.storage.act(key, v),
             (key @ ("kernel" | "nvidia" | "preview-gpu"), v) if self.step == System => {

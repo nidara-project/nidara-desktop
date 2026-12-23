@@ -277,7 +277,7 @@ it opened collapsed; otherwise it was part of the window. The native window does
 
 - **The sidebar is always a surface of its own**: a layer (`nidara-layers-v1`, a synchronized
   subsurface) **above** the content, collapsed or not, with **the shell's glass — the menus'**
-  (piece `panel` of `TONES`, `ui/lib/nidara-kit/platform/glass-material.ts`: tone, blur, rim,
+  (piece `panel` of `toolkit/tokens/glass.json`: tone, blur, rim,
   shadow by size).
 - **Collapsing gives the space back** (owner, 2026-10-19): the sidebar layer slides out and the
   content's leading inset goes to 0 **with it, on the same curve** — the content is laid out

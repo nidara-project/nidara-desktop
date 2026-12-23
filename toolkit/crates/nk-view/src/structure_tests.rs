@@ -191,7 +191,7 @@ fn a_reader_hears_a_split_pane_holding_a_separator_it_may_set() {
 }
 
 fn bar(view_width: f64) -> ViewState {
-    let button = |k: &str| Button::new(k, k, k, style(14.));
+    let button = |k: &str| Button::new(k, k, k);
     let view = Node::column(
         "page",
         vec![
@@ -255,7 +255,7 @@ fn an_action_bar_at_the_top_has_its_line_under_it() {
         vec![
             ActionBar::new("bar", "Tools")
                 .top()
-                .start(Button::new("go", "Go", "go", style(14.)))
+                .start(Button::new("go", "Go", "go"))
                 .into(),
             Spacer::new("content").into(),
         ],
@@ -271,7 +271,7 @@ fn tags(names: &[&str], named: bool) -> Node {
         "tags",
         names
             .iter()
-            .map(|n| Button::new(*n, *n, "tag", style(14.)).into())
+            .map(|n| Button::new(*n, *n, "tag").into())
             .collect(),
     );
     Node::column(

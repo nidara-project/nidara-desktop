@@ -142,13 +142,12 @@ pub fn page(m: &Tabs, t: &TypeScale) -> Vec<Node> {
         })
         .collect();
     let view = nk::TabView::new(VIEW_KEY, "Open folders", tabs, m.shown, "tabs-choose")
-        .close("tabs-close", "Close")
-        .overview(
-            nk::assemblies::TabOverview::new(m.overview, "tabs-overview", "Open tabs")
-                .new_tab("tabs-new", "New tab")
-                .search("tabs-search", &m.query, "Search tabs", "Clear search")
-                .no_matches("No tabs found"),
-        );
+        .close("tabs-close", "Close");
+    let view = nk::assemblies::TabOverview::new(m.overview, "tabs-overview", "Open tabs")
+        .new_tab("tabs-new", "New tab")
+        .search("tabs-search", &m.query, "Search tabs", "Clear search")
+        .no_matches("No tabs found")
+        .over(view);
     let all_open = FOLDERS.iter().all(|f| m.open.contains(&f.0));
     vec![crate::pages::section(
         "tb2",
@@ -160,7 +159,7 @@ pub fn page(m: &Tabs, t: &TypeScale) -> Vec<Node> {
                 nk::Row::new(
                     "tb2/bar",
                     vec![
-                        nk::Button::new("tb2/new", "New tab", "tabs-new", body.clone())
+                        nk::Button::new("tb2/new", "New tab", "tabs-new")
                             .enabled(!all_open)
                             .into(),
                         nk::TabButton::new(

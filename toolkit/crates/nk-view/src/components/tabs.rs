@@ -207,7 +207,31 @@ impl TabItem {
     }
 }
 
+impl TabItem {
+    /// Its fill, when it has one, and how much it matters on glass.
+    fn fill(&self, cx: &Read<'_>) -> Option<(u8, Color)> {
+        let tokens = cx.look.tokens;
+        let i = cx.interaction;
+        if self.selected {
+            return Some((0, tokens.look.surface));
+        }
+        let ink = tokens.look.primary;
+        (i.enabled && (i.hover || i.pressed)).then(|| {
+            let share = ink.components[3] * tokens.list.hover_opacity;
+            (1, ink.with_alpha(share))
+        })
+    }
+}
 impl Component for TabItem {
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        match self.fill(cx).filter(|_| cx.over_glass()) {
+            Some((priority, fill)) => super::menu_row::filled(priority, fill),
+            None => Glass::default(),
+        }
+    }
+    fn corner(&self) -> Corner {
+        Corner::Token(crate::Radius::Sm)
+    }
     fn body(&self, cx: &Build<'_>) -> Node {
         cx.child.clone()
     }
@@ -278,12 +302,8 @@ impl Component for TabItem {
         let radius = tokens.radii.px(crate::Radius::Sm);
         let r = cx.rect;
         cx.canvas.clip(rect(&cx.visible));
-        if self.selected {
-            let fill = cx.ink(tokens.look.surface);
-            cx.canvas.rounded_rect(rect(&r), radius, fill);
-        } else if cx.interaction.enabled && (cx.interaction.hover || cx.interaction.pressed) {
-            let ink = tokens.look.primary;
-            let fill = cx.ink(ink.with_alpha(ink.components[3] * tokens.list.hover_opacity));
+        if let Some((_, fill)) = self.fill(&cx.read).filter(|_| !cx.read.over_glass()) {
+            let fill = cx.ink(fill);
             cx.canvas.rounded_rect(rect(&r), radius, fill);
         }
         cx.canvas.pop_clip();
@@ -299,7 +319,7 @@ impl Component for TabItem {
 
 /// A tab's close button, in the strip or on an overview's card: a control of its own,
 /// `label` its name, closing `tab` on a release over it. The keys pass it by.
-pub(crate) fn tab_close(
+pub fn tab_close(
     key: Key,
     label: String,
     action: String,
@@ -339,7 +359,26 @@ pub struct TabClose {
     tab: Key,
 }
 
+impl TabClose {
+    fn fill(cx: &Read<'_>) -> Option<Color> {
+        let tokens = cx.look.tokens;
+        let i = cx.interaction;
+        let share = match (i.enabled, i.pressed, i.hover) {
+            (true, true, _) => 2. * tokens.list.hover_opacity,
+            (true, _, true) => tokens.list.hover_opacity,
+            _ => return None,
+        };
+        let ink = tokens.look.primary;
+        Some(ink.with_alpha(ink.components[3] * share))
+    }
+}
 impl Component for TabClose {
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        match Self::fill(cx).filter(|_| cx.over_glass()) {
+            Some(fill) => super::menu_row::filled(1, fill),
+            None => Glass::default(),
+        }
+    }
     fn body(&self, cx: &Build<'_>) -> Node {
         cx.child.clone()
     }
@@ -353,22 +392,22 @@ impl Component for TabClose {
         None
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
-        if phase != PaintPhase::Under || !cx.interaction.enabled {
+        if phase != PaintPhase::Under || cx.read.over_glass() {
             return;
         }
-        let tokens = cx.look.tokens;
-        let share = if cx.interaction.pressed {
-            2. * tokens.list.hover_opacity
-        } else if cx.interaction.hover {
-            tokens.list.hover_opacity
-        } else {
+        let Some(fill) = Self::fill(&cx.read) else {
             return;
         };
-        let ink = tokens.look.primary;
-        let fill = cx.ink(ink.with_alpha(ink.components[3] * share));
+        let fill = cx.ink(fill);
         let r = cx.rect;
         cx.canvas.clip(rect(&cx.visible));
         cx.canvas.rounded_rect(rect(&r), r[2].min(r[3]) / 2., fill);
         cx.canvas.pop_clip();
     }
+}
+
+/// The identifier a tab's page is kept under once seen: the view's key and the tab's.
+pub fn thumbnail_id(view: &Key, tab: &Key) -> String {
+    let part = |key: &Key| key.0.replace('%', "%25").replace('/', "%2F");
+    format!("nk:tab/{}/{}", part(view), part(tab))
 }

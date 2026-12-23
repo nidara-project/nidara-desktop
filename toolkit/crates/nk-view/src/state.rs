@@ -117,6 +117,8 @@ impl From<nk_wayland::ScrollAmount> for ScrollBy {
 /// What of a page Page Up and Page Down move, and a wheel detent's step: the viewport's
 /// height to this power. Both are GTK's (`GtkViewport`, `GtkScrolledWindow`), which the TS
 /// shell scrolled with.
+/// The least side a control takes a click over, whatever it draws (VIEW.md §13.4).
+const TARGET: f64 = 24.;
 const PAGE: f64 = 0.9;
 const STEP_POWER: f64 = 2. / 3.;
 
@@ -135,32 +137,45 @@ pub struct DeclaredPane {
     pub pane: Pane,
     pub clip: Option<Rect>,
     pub opacity: f64,
+    pub kind: crate::GlassKind,
 }
 impl Declaration {
     /// The panes as material groups in the surface's tone and shadow, in order: one group
     /// per run of panes that share a clip and an opacity (`add_shape_clipped`).
     pub fn groups(&self, tone: Tone, shadow: Shadow) -> Vec<Group> {
-        let mut out: Vec<(Option<Rect>, f64, Vec<Pane>)> = vec![];
+        self.kinds(tone, shadow).into_iter().map(|g| g.1).collect()
+    }
+    /// The same, each group with its kind of glass: a run of one kind is one group.
+    pub fn kinds(&self, tone: Tone, shadow: Shadow) -> Vec<(crate::GlassKind, Group)> {
+        type Run = (crate::GlassKind, Option<Rect>, f64, Vec<Pane>);
+        let mut out: Vec<Run> = vec![];
         for p in &self.panes {
             match out.last_mut() {
-                Some((clip, opacity, shapes)) if *clip == p.clip && *opacity == p.opacity => {
+                Some((kind, clip, opacity, shapes))
+                    if *kind == p.kind && *clip == p.clip && *opacity == p.opacity =>
+                {
                     shapes.push(p.pane)
                 }
-                _ => out.push((p.clip, p.opacity, vec![p.pane])),
+                _ => out.push((p.kind, p.clip, p.opacity, vec![p.pane])),
             }
         }
         out.into_iter()
-            .map(|(clip, opacity, shapes)| Group {
-                clip: clip.map(|c| MaterialRect {
-                    x: c[0],
-                    y: c[1],
-                    width: c[2],
-                    height: c[3],
-                }),
-                opacity,
-                tone,
-                shadow,
-                shapes,
+            .map(|(kind, clip, opacity, shapes)| {
+                (
+                    kind,
+                    Group {
+                        clip: clip.map(|c| MaterialRect {
+                            x: c[0],
+                            y: c[1],
+                            width: c[2],
+                            height: c[3],
+                        }),
+                        opacity,
+                        tone,
+                        shadow,
+                        shapes,
+                    },
+                )
             })
             .collect()
     }
@@ -222,8 +237,8 @@ pub struct TooltipAt {
 }
 
 pub struct ViewState {
-    /// The text cursor blinks (`set_caret_blink`); off, it is drawn steady.
-    caret_blink: bool,
+    #[cfg(feature = "visual-inspector")]
+    inspector: live_inspector::Inspector,
     /// When the cursor last had to be seen: the last key, press or focus.
     caret_since: Instant,
     /// Whether this frame draws the cursor, from `frame`'s time.
@@ -305,21 +320,34 @@ pub struct ViewState {
     /// A pane drawn on a layer of its own over the surface (`lift`): a window's sidebar,
     /// whose glass must show the page under it.
     lifted: Option<Key>,
+    /// All of the view lies on the glass of its surface (`set_on_glass`).
+    on_glass: bool,
+    /// The panes over the surface's own content that the host put on layers.
+    over: HashSet<Key>,
+    /// Their glass and washes, in each layer's coordinates (`frame` sets them).
+    over_glass: Vec<(Key, Declaration)>,
+    /// The washes on such panes the view paints itself, no layer to be had.
+    over_painted: HashMap<Key, Vec<StateRegion>>,
     capture: Option<PointerCapture>,
     host_requests: Vec<HostRequest>,
     clicks: u8,
     last_click: Option<(Key, Instant, (f64, f64))>,
+    /// A test's own span; otherwise the tokens' (`Tokens::double_click`).
     double_click: Option<Duration>,
     /// Semantic item targets retain their owner key, component identity and value.
     options: HashMap<NodeId, (Key, std::any::TypeId, Value)>,
 }
+
+/// The room round a pane on a layer of its own for a focus ring outside it.
+const OVER_ROOM: f64 = 8.;
 
 impl ViewState {
     /// `id_base`: where this view's region ids start, so they never meet the surface's
     /// others on the same material.
     pub fn new(id_base: u32) -> Self {
         Self {
-            caret_blink: false,
+            #[cfg(feature = "visual-inspector")]
+            inspector: Default::default(),
             caret_since: Instant::now(),
             caret_on: true,
             epoch: Instant::now(),
@@ -368,6 +396,10 @@ impl ViewState {
             slides: true,
             whole: false,
             lifted: None,
+            on_glass: false,
+            over: HashSet::new(),
+            over_glass: vec![],
+            over_painted: HashMap::new(),
             capture: None,
             host_requests: Vec::new(),
             clicks: 1,
@@ -386,6 +418,11 @@ impl ViewState {
     /// layer's pointer on in window coordinates.
     pub fn lift(&mut self, key: Option<Key>) {
         self.lifted = key;
+    }
+    /// Says the whole surface is one glass its host declares (a menu's, a popover's): what
+    /// its controls ask of the glass comes in `frame`'s states, for that glass.
+    pub fn set_on_glass(&mut self, on: bool) {
+        self.on_glass = on;
     }
     fn lifted_root(&self) -> Option<usize> {
         let key = self.lifted.as_ref()?;
@@ -415,7 +452,7 @@ impl ViewState {
             .position(|p| &p.key == key)
             .is_some_and(|i| self.under(i, root))
     }
-    pub(crate) fn is_in_subtree(&self, key: &Key, root: &Key) -> bool {
+    pub fn is_in_subtree(&self, key: &Key, root: &Key) -> bool {
         let Some(root) = self.index(root) else {
             return false;
         };
@@ -432,7 +469,11 @@ impl ViewState {
     /// back in the layer's coordinates.
     pub fn lift_out(&self, frame: &mut Declaration) -> Option<Declaration> {
         let root = self.lifted_root()?;
-        let o = self.lifted_rect()?;
+        Some(self.take_out(root, self.lifted_rect()?, frame))
+    }
+    /// The glass and washes of the pane `root` and what it holds, out of `frame` and into
+    /// the coordinates of a layer at `o`.
+    fn take_out(&self, root: usize, o: Rect, frame: &mut Declaration) -> Declaration {
         let keys: HashSet<&Key> = (0..self.placed.len())
             .filter(|&i| self.under(i, root))
             .map(|i| &self.placed[i].key)
@@ -451,7 +492,7 @@ impl ViewState {
             .into_iter()
             .partition(|s| ids.contains(&s.id));
         frame.states = kept;
-        Some(Declaration {
+        Declaration {
             panes: panes
                 .into_iter()
                 .map(|mut p| {
@@ -469,7 +510,71 @@ impl ViewState {
                     s
                 })
                 .collect(),
+        }
+    }
+
+    /// The panes over the surface's own content that show now, for the host to put on layers.
+    pub(crate) fn over_panes(&self) -> Vec<Key> {
+        let sidebar = self.lifted_root();
+        (0..self.placed.len())
+            .filter(|&i| {
+                let p = &self.placed[i];
+                p.over
+                    && p.alpha > 0.
+                    && self.shown(i)
+                    && !sidebar.is_some_and(|root| self.under(i, root))
+            })
+            .map(|i| self.placed[i].key.clone())
+            .collect()
+    }
+    /// Which of them are on layers.
+    pub(crate) fn set_over(&mut self, keys: HashSet<Key>) {
+        self.over = keys;
+    }
+    pub(crate) fn over_glass(&self, key: &Key) -> Option<&Declaration> {
+        self.over_glass
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, d)| d)
+    }
+    /// The place of such a pane's layer in the surface, with room for a focus ring, and what
+    /// of it may show.
+    pub(crate) fn over_rect(&self, key: &Key) -> Option<(Rect, Option<Rect>)> {
+        let p = &self.placed[self.index(key)?];
+        let r = p.rect;
+        let (x, y) = ((r[0] - OVER_ROOM).floor(), (r[1] - OVER_ROOM).floor());
+        let right = (r[0] + r[2] + OVER_ROOM).ceil();
+        let bottom = (r[1] + r[3] + OVER_ROOM).ceil();
+        Some(([x, y, right - x, bottom - y], p.clip))
+    }
+    /// The pane on a layer that node `i` is drawn with. None: the surface.
+    fn layer_of(&self, i: usize) -> Option<usize> {
+        let sidebar = self.lifted_root();
+        std::iter::successors(Some(i), |&j| self.placed[j].parent).find(|&j| {
+            let p = &self.placed[j];
+            Some(j) == sidebar || (p.over && self.over.contains(&p.key))
         })
+    }
+    /// Takes the glass over the surface's own content out of the surface's.
+    fn split_over(&mut self, frame: &mut Declaration) {
+        self.over_glass.clear();
+        self.over_painted.clear();
+        let sidebar = self.lifted_root();
+        for i in 0..self.placed.len() {
+            if !self.placed[i].over || sidebar.is_some_and(|root| self.under(i, root)) {
+                continue;
+            }
+            let key = self.placed[i].key.clone();
+            if self.over.contains(&key) {
+                if let Some((rect, _)) = self.over_rect(&key) {
+                    let glass = self.take_out(i, rect, frame);
+                    self.over_glass.push((key, glass));
+                }
+            } else {
+                let glass = self.take_out(i, [0.; 4], frame);
+                self.over_painted.insert(key, glass.states);
+            }
+        }
     }
 
     /// Enable measurement clocks for explicit CPU probes; normal layout leaves them off.
@@ -493,7 +598,7 @@ impl ViewState {
     pub(crate) fn focus_first_under(&mut self, root: &Key) -> bool {
         let key = self.first_focusable_under(root);
         if let Some(key) = key {
-            self.request(&key, false);
+            self.focus_automatically(&key);
             true
         } else {
             false
@@ -532,7 +637,7 @@ impl ViewState {
     }
     /// Ask only the focused component about Enter; no unconditional activation
     /// fallback. A modal/default-action host owns the unhandled case.
-    pub(crate) fn enter(&mut self) -> (bool, Option<Activated>) {
+    pub fn enter(&mut self) -> (bool, Option<Activated>) {
         let Some(i) = self
             .focus
             .as_ref()
@@ -648,6 +753,8 @@ impl ViewState {
     ) {
         let tokens = look.tokens;
         self.whole = false;
+        #[cfg(feature = "visual-inspector")]
+        self.inspector_text(text);
         let before: HashMap<Key, Rect> = self
             .laid
             .iter()
@@ -790,16 +897,15 @@ impl ViewState {
     /// Keep a countdown for each placed component that asks for one: a new one, or one for
     /// another identity, starts now; one whose component left stops.
     fn count_down(&mut self) {
-        let fallback = self
-            .tokens
-            .as_ref()
-            .map_or(Duration::from_secs(5), |t| t.status.toast_timeout);
+        let Some(tokens) = self.tokens.as_ref() else {
+            return;
+        };
         let mut next = HashMap::new();
         for p in &self.placed {
-            let Some(timer) = p.part().and_then(|part| part.component().timer()) else {
+            let Some(timer) = p.part().and_then(|part| part.component().timer(tokens)) else {
                 continue;
             };
-            let after = timer.after.unwrap_or(fallback);
+            let after = timer.after;
             let kept = self
                 .timers
                 .remove(&p.key)
@@ -860,8 +966,7 @@ impl ViewState {
         // that keeps turning never settles, so under inspection the paint clock stands still.
         #[cfg(feature = "visual-inspector")]
         {
-            static STILL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-            if *STILL.get_or_init(|| std::env::var("NK_INSPECT_KIT").as_deref() == Ok("1")) {
+            if still() {
                 self.clock = 0.;
                 return;
             }
@@ -1076,31 +1181,6 @@ impl ViewState {
         self.control(i).enabled
     }
 
-    /// A focused display component whose owner handles its editor.
-    pub fn editing(&self) -> Option<&Key> {
-        let key = self.focus.as_ref()?;
-        self.index(key)
-            .filter(|&i| {
-                self.placed[i]
-                    .part()
-                    .is_some_and(|p| p.component().owner_edits())
-            })
-            .map(|_| key)
-    }
-    pub fn caret(&self, key: &Key) -> Option<Rect> {
-        let i = self.index(key)?;
-        self.placed[i].part()?.component().caret(&self.context(i))
-    }
-    #[cfg(test)]
-    pub(crate) fn selection(&self, key: &Key) -> Vec<Rect> {
-        self.index(key)
-            .and_then(|i| {
-                self.placed[i]
-                    .part()
-                    .map(|p| p.component().selection(&self.context(i)))
-            })
-            .unwrap_or_default()
-    }
     pub fn typed_value(&self, key: &Key) -> Option<Value> {
         let i = self.index(key)?;
         self.placed[i]
@@ -1123,7 +1203,8 @@ impl ViewState {
                 .tokens
                 .as_ref()
                 .expect("laid view")
-                .with_types(self.types.as_ref().expect("laid type scale")),
+                .with_types(self.types.as_ref().expect("laid type scale"))
+                .on(p.glass_kind),
             rect: p.rect,
             visible: p.visible().unwrap_or(p.rect),
             interaction: self.interaction(i),
@@ -1135,6 +1216,7 @@ impl ViewState {
             clicks: self.clicks,
             owns_mark: self.holds_mark(i),
             fading: self.fading.contains_key(&p.key),
+            on_glass: self.on_glass,
             state: self.components.get(&p.key),
             placed: &self.placed,
             text: &self.text,
@@ -1150,10 +1232,16 @@ impl ViewState {
         };
         let c = self.control(owner);
         let key = Some(&self.placed[owner].key);
+        let open = self.enabled(owner)
+            && self.placed[owner].part().is_some_and(|p| {
+                p.component()
+                    .open(self.components.get(&self.placed[owner].key))
+            });
         Interaction {
             hover: self.hover.as_ref() == key || c.shown == Some(FixedState::Hover),
             pressed: (self.press.as_ref() == key && self.hover.as_ref() == key)
-                || c.shown == Some(FixedState::Press),
+                || c.shown == Some(FixedState::Press)
+                || open,
             focus_ring: (self.focus_visible && self.focus.as_ref() == key)
                 || c.shown == Some(FixedState::Focus),
             enabled: self.enabled(owner),
@@ -1189,7 +1277,11 @@ impl ViewState {
         let p = &self.placed[i];
         let read = Read {
             key: &p.key,
-            look: self.tokens.as_ref()?.with_types(self.types.as_ref()?),
+            look: self
+                .tokens
+                .as_ref()?
+                .with_types(self.types.as_ref()?)
+                .on(p.glass_kind),
             rect: p.rect,
             visible: p.visible().unwrap_or(p.rect),
             interaction,
@@ -1205,6 +1297,7 @@ impl ViewState {
             clicks: self.clicks,
             owns_mark,
             fading: self.fading.contains_key(&key),
+            on_glass: self.on_glass,
             state: None,
             placed: &self.placed,
             text: &self.text,
@@ -1215,10 +1308,16 @@ impl ViewState {
             .as_ref()
             .filter(|capture| capture.key == key)
             .map(|capture| capture.origin);
-        self.components
-            .input_context(&key, &mut effects, read, capture_origin, |cx| {
+        self.components.input_context(
+            &key,
+            &mut effects,
+            read,
+            capture_origin,
+            (self.now, self.motion.reduced),
+            |cx| {
                 event(part.component(), cx);
-            });
+            },
+        );
         self.pending |= effects.redraw;
         match effects.capture {
             Capture::Take => {
@@ -1295,7 +1394,9 @@ impl ViewState {
     pub fn component_errors(&self) -> Vec<(Key, String)> {
         self.components.errors()
     }
-    pub fn set_double_click_ms(&mut self, ms: u32) {
+    /// Another span than the tokens', for a test's presses.
+    #[cfg(test)]
+    pub(crate) fn set_double_click_ms(&mut self, ms: u32) {
         self.double_click = Some(Duration::from_millis(ms.into()));
     }
     #[cfg(feature = "ime-gates")]
@@ -1346,7 +1447,12 @@ impl ViewState {
         self.respond(&target.owner, request)
     }
     pub fn key_event(&mut self, key: &nk_wayland::Key) -> (bool, Option<Activated>) {
+        #[cfg(feature = "visual-inspector")]
+        if self.inspector_key(key) {
+            return (true, None);
+        }
         self.wake_caret();
+        let ring = self.focus_visible;
         if let Some(i) = self
             .focus
             .as_ref()
@@ -1355,6 +1461,7 @@ impl ViewState {
             && let Some(effects) = self.component_input(i, |c, cx| c.key_event(cx, key))
             && effects.handled
         {
+            self.focus_visible = ring || effects.keyboard_focus;
             return (true, self.activated(i, effects));
         }
         match crate::KeyInput::from_key(key) {
@@ -1363,6 +1470,11 @@ impl ViewState {
         }
     }
     pub fn ime(&mut self, batch: &nk_wayland::ImeBatch) -> Option<Activated> {
+        #[cfg(feature = "visual-inspector")]
+        if self.inspecting() {
+            self.inspector_type(batch.commit.as_deref().unwrap_or_default());
+            return None;
+        }
         self.wake_caret();
         let i = self
             .focus
@@ -1399,7 +1511,7 @@ impl ViewState {
         part.component().reports_drag().then(|| key.clone())
     }
 
-    pub(crate) fn take_drag_change(&mut self) -> Option<Activated> {
+    pub fn take_drag_change(&mut self) -> Option<Activated> {
         let key = self.reported_drag()?;
         let action = self.control(self.index(&key)?).action.clone();
         let value = self.components.take_changed(&key)?;
@@ -1590,14 +1702,107 @@ impl ViewState {
         if self.on_bar(pt).is_some() {
             return None;
         }
+        let live = |i: &usize| self.enabled(*i) && self.control(*i).pointer && self.shown(*i);
+        let drawn = |i: &usize| self.placed[*i].visible().is_some_and(|r| inside(r, pt));
+        let exact = self.controls().filter(live).filter(drawn).last();
+        // Smaller than `TARGET`, a control takes a click a little around it: what lies there
+        // and is no control, or the control it is in, gives way.
+        let off = |i: usize| {
+            let r = self.placed[i].visible()?;
+            let far = |p: f64, at: f64, size: f64| (p - at - size / 2.).abs();
+            let (x, y) = (far(pt.0, r[0], r[2]), far(pt.1, r[1], r[3]));
+            let near = x <= (r[2] / 2.).max(TARGET / 2.) && y <= (r[3] / 2.).max(TARGET / 2.);
+            let cut = self.placed[i].clip.is_some_and(|c| !inside(c, pt));
+            (near && !cut).then_some((x - r[2] / 2.).max(0.) + (y - r[3] / 2.).max(0.))
+        };
+        let around = self
+            .controls()
+            .filter(live)
+            .filter(|&i| exact.is_none_or(|e| i != e && self.under(i, e)))
+            .filter_map(|i| Some((i, off(i)?)))
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        around.map(|(i, _)| i).or(exact)
+    }
+
+    /// What `audit` clicks: every control the pointer reaches at its middle, and where. A
+    /// sample held in one state (`shown`) is a picture of a control.
+    pub(crate) fn audit_targets(&self) -> Vec<(Key, (f64, f64))> {
+        self.controls()
+            .filter(|&i| self.enabled(i) && self.control(i).shown.is_none())
+            .filter_map(|i| {
+                let r = self.placed[i].visible()?;
+                let at = (r[0] + r[2] / 2., r[1] + r[3] / 2.);
+                (self.hit(at) == Some(i)).then(|| (self.placed[i].key.clone(), at))
+            })
+            .collect()
+    }
+    /// Every live control the pointer would reach at its middle, disabled ones included.
+    pub(crate) fn audit_controls(&self) -> Vec<crate::audit::Tried> {
+        self.controls()
+            .filter(|&i| self.control(i).shown.is_none() && self.control(i).pointer)
+            .filter(|&i| self.control(i).revealed_with.is_none())
+            .filter_map(|i| {
+                let rect = self.placed[i].visible()?;
+                let at = (rect[0] + rect[2] / 2., rect[1] + rect[3] / 2.);
+                let enabled = self.enabled(i);
+                if enabled && self.hit(at) != Some(i) {
+                    return None;
+                }
+                let part = self.placed[i].part()?.component();
+                let reach = TARGET / 2. - 0.1;
+                let takes = |dx: f64, dy: f64| self.hit((at.0 + dx, at.1 + dy)).is_some();
+                let roomy = takes(-reach, 0.) && takes(reach, 0.) && takes(0., -reach);
+                Some(crate::audit::Tried {
+                    key: self.placed[i].key.clone(),
+                    rect,
+                    at,
+                    enabled,
+                    roomy: roomy && takes(0., reach),
+                    // A plain control (a switch, a checkbox, a card) is pressed as a whole; one
+                    // that is swiped away follows the pointer instead.
+                    presses: self.control(i).swipe.is_none()
+                        && (part.press_behavior().is_some()
+                            || matches!(self.placed[i].part(), Some(crate::Part::Surface(_)))),
+                    on_press: part.activates_on_press(),
+                    // A toggle that is on still flips; a choice already made does nothing, and
+                    // neither does the one an accent fill marks (a sidebar's page).
+                    selected: part.selected()
+                        && (matches!(self.placed[i].part(), Some(crate::Part::Surface(s)) if s.accent)
+                            || !matches!(
+                                self.control(i).role,
+                                crate::Role::Toggle | crate::Role::Check
+                            )),
+                    shows: part
+                        .focus_outline(&self.context(i))
+                        .map_or(rect, |outline| outline.bounds),
+                })
+            })
+            .collect()
+    }
+    /// The controls Tab must stop at: all that take keys, but for a group's, which is one stop.
+    pub(crate) fn audit_stops(&self) -> Vec<Key> {
         self.controls()
             .filter(|&i| {
                 self.enabled(i)
-                    && self.control(i).pointer
+                    && self.control(i).keys
                     && self.shown(i)
-                    && self.placed[i].visible().is_some_and(|r| inside(r, pt))
+                    && matches!(self.membership(i), Membership::None)
             })
-            .last()
+            .map(|i| self.placed[i].key.clone())
+            .collect()
+    }
+    /// Whether the ring has an outline to draw on `key`.
+    pub(crate) fn audit_ring(&self, key: &Key) -> bool {
+        self.index(key).is_some_and(|i| {
+            // A sample held in one state already shows it.
+            if self.control(i).shown.is_some() {
+                return true;
+            }
+            self.placed[i]
+                .part()
+                .and_then(|p| p.component().focus_outline(&self.context(i)))
+                .is_some()
+        })
     }
 
     /// The tooltip due where the pointer is, or else on what the keyboard focused: the
@@ -1672,6 +1877,10 @@ impl ViewState {
     pub fn pointer_motion(&mut self, x: f64, y: f64) -> bool {
         let revealed = self.revealed();
         self.pointer = Some((x, y));
+        #[cfg(feature = "visual-inspector")]
+        if self.inspecting() {
+            return true;
+        }
         if self.bar_motion((x, y)) {
             self.rehover();
             return true;
@@ -1815,10 +2024,33 @@ impl ViewState {
     /// off past the dismiss distance or settles it back, and activates nothing then (`tick`
     /// reports the fling), except with reduced motion, where the fling lands at once.
     pub fn button(&mut self, pressed: bool, now: Instant) -> Option<Activated> {
-        self.wake_caret();
         self.button_with_modifiers(pressed, now, nk_wayland::PointerModifiers::default())
     }
     pub fn button_with_modifiers(
+        &mut self,
+        pressed: bool,
+        now: Instant,
+        modifiers: nk_wayland::PointerModifiers,
+    ) -> Option<Activated> {
+        self.wake_caret();
+        #[cfg(feature = "visual-inspector")]
+        {
+            if self.inspecting() {
+                if pressed {
+                    self.inspector_mark();
+                }
+                return None;
+            }
+            let activated = self.press_or_release(pressed, now, modifiers);
+            if pressed {
+                self.inspector_press();
+            }
+            activated
+        }
+        #[cfg(not(feature = "visual-inspector"))]
+        self.press_or_release(pressed, now, modifiers)
+    }
+    fn press_or_release(
         &mut self,
         pressed: bool,
         now: Instant,
@@ -1859,11 +2091,12 @@ impl ViewState {
                 k == &key
                     && self
                         .double_click
+                        .or_else(|| self.tokens.as_ref().map(|t| t.double_click))
                         .is_some_and(|span| now.saturating_duration_since(*t) <= span)
                     && (pt.0 - at.0).abs() <= 4.
                     && (pt.1 - at.1).abs() <= 4.
             }) {
-                2
+                self.clicks.saturating_add(1)
             } else {
                 1
             };
@@ -1892,7 +2125,7 @@ impl ViewState {
             })?;
             self.press = effects.arm.then_some(key.clone());
             self.focus_visible = false;
-            if self.editing().is_some() || self.text_input().focused {
+            if self.text_input().focused {
                 if self.focus.as_ref() != Some(&key) {
                     self.blur_key(self.focus.clone());
                 }
@@ -1955,6 +2188,7 @@ impl ViewState {
         result
     }
     fn key_inner(&mut self, k: KeyInput) -> Option<Activated> {
+        let ring = self.focus_visible;
         if let Some(i) = self.focus.as_ref().and_then(|key| self.index(key))
             && let Some(effects) = self.component_input(i, |c, cx| {
                 if let Some(press) = c.press_behavior() {
@@ -1967,7 +2201,8 @@ impl ViewState {
             })
             && effects.handled
         {
-            self.focus_visible |= effects.keyboard_focus;
+            // A key never hides the ring, even where it moves the focus as a press would.
+            self.focus_visible = ring || effects.keyboard_focus;
             return self.activated(i, effects);
         }
         if let Some(chosen) = self.strip_end(k) {
@@ -2231,8 +2466,8 @@ impl ViewState {
         };
         self.scroll_by(s, by.pixels(self.placed[s].rect[3]))
     }
-    #[cfg(test)]
-    pub(crate) fn component_instance(&self, key: &Key) -> u64 {
+    #[cfg(any(test, feature = "testing"))]
+    pub fn component_instance(&self, key: &Key) -> u64 {
         self.components.instance(key)
     }
     /// A region's offset: what was asked since the last layout, else what was laid out.
@@ -2529,13 +2764,21 @@ impl ViewState {
                         }
                         .filter(|c| *c != r),
                         opacity: p.formed,
+                        kind: p.glass_kind,
                     })
                 }
                 _ => None,
             })
             .collect();
-        // (priority, pane, control, wash); priority 4 is rest.
-        let mut regions: Vec<(u8, Option<usize>, usize, [f64; 4])> = vec![];
+        // What one control asks of the glass; priority 4 is rest.
+        struct Asked {
+            priority: u8,
+            pane: Option<usize>,
+            control: usize,
+            wash: [f64; 4],
+            solid: bool,
+        }
+        let mut regions: Vec<Asked> = vec![];
         for i in self.controls().collect::<Vec<_>>() {
             if !self.shown(i)
                 || !self.placed[i]
@@ -2544,43 +2787,64 @@ impl ViewState {
             {
                 continue;
             }
-            let Some((priority, wash)) = self.placed[i].part().and_then(|p| {
+            let Some(((priority, wash), solid)) = self.placed[i].part().and_then(|p| {
                 let read = self.context(i);
-                p.component()
-                    .glass(&Read {
-                        look: tokens.with_types(read.look.types),
-                        ..read
-                    })
-                    .lit
+                let glass = p.component().glass(&Read {
+                    look: tokens
+                        .with_types(read.look.types)
+                        .on(self.placed[i].glass_kind),
+                    ..read
+                });
+                glass.lit.map(|lit| (lit, glass.solid))
             }) else {
                 continue;
             };
-            regions.push((priority, self.placed[i].pane, i, wash));
+            regions.push(Asked {
+                priority,
+                pane: self.placed[i].pane,
+                control: i,
+                wash,
+                solid,
+            });
         }
-        regions.sort_by_key(|r| r.0);
+        regions.sort_by_key(|r| r.priority);
         let mut spent: HashMap<Option<usize>, usize> = HashMap::new();
         let mut dropped = 0;
+        let mut over = None;
+        let on_glass = self.on_glass;
         // Hyalo's budget is per pane of glass; what is off glass the view paints, unbudgeted.
-        for r in regions.iter_mut().filter(|r| r.0 < 4 && r.1.is_some()) {
-            let n = spent.entry(r.1).or_default();
+        for r in regions
+            .iter_mut()
+            .filter(|r| r.priority < 4 && (r.pane.is_some() || on_glass))
+        {
+            let n = spent.entry(r.pane).or_default();
             if *n >= crate::Frame::BUDGET {
-                r.3[3] = 0.;
+                r.wash[3] = 0.;
                 dropped += 1;
+                over = r.pane;
             } else {
                 *n += 1;
             }
         }
         if dropped > 0 && !self.overflow_logged {
             eprintln!(
-                "nk-view: {dropped} state washes over the budget of {} per pane were dropped",
-                crate::Frame::BUDGET
+                "nk-view: {dropped} state washes over the budget of {} per pane were dropped ({})",
+                crate::Frame::BUDGET,
+                over.map_or("", |i| self.placed[i].key.0.as_str())
             );
             self.overflow_logged = true;
         }
         let mut states = vec![];
         let mut lit = HashSet::new();
         self.painted.clear();
-        for (_, pane, i, wash) in regions {
+        for Asked {
+            pane,
+            control: i,
+            wash,
+            solid,
+            ..
+        } in regions
+        {
             let key = self.placed[i].key.clone();
             if wash[3] > 0. {
                 lit.insert(key.clone());
@@ -2594,10 +2858,14 @@ impl ViewState {
                 .part()
                 .map(|p| p.component().corner())
                 .unwrap_or(crate::Corner::Pill);
-            if pane.is_none() {
+            // A field that frames its editor has that frame's corner.
+            let radius = self.placed[i]
+                .part()
+                .and_then(|p| p.component().editor_radius(self.context(i).look, r))
+                .unwrap_or_else(|| corner.of(r[2], r[3], &tokens.radii));
+            if pane.is_none() && !on_glass {
                 if wash[3] > 0. {
-                    self.painted
-                        .insert(i, (r, corner.of(r[2], r[3], &tokens.radii), wash));
+                    self.painted.insert(i, (r, radius, wash));
                 }
                 continue;
             }
@@ -2609,14 +2877,20 @@ impl ViewState {
                     width: r[2],
                     height: r[3],
                 },
-                radius: corner.of(r[2], r[3], &tokens.radii),
+                radius,
                 wash,
-                levels: washes.levels_of(wash),
+                levels: if solid {
+                    Some(StateRegion::solid(wash))
+                } else {
+                    tokens.on(self.placed[i].glass_kind).washes.levels_of(wash)
+                },
                 fade_ms: washes.fade_ms,
             });
         }
         self.lit = lit;
-        Declaration { panes, states }
+        let mut frame = Declaration { panes, states };
+        self.split_over(&mut frame);
+        frame
     }
 
     /// The semantic tree: `root` holds a panel per pane and, in tree order, each control (by
@@ -2908,23 +3182,28 @@ impl ViewState {
     pub fn focus_visible(&self) -> bool {
         self.focus.is_some() && self.focus_visible
     }
-    /// The focus stays where it is without its ring, as when the pointer put it there.
-    /// Blink the text cursor, as GTK does: on for two thirds of `CARET_BLINK`, off for the
-    /// rest, and steady again `CARET_BLINK_FOR` after the last key. Only a host that wakes
-    /// at `caret_deadline` turns it on; one that does not would leave it hidden.
-    pub fn set_caret_blink(&mut self, on: bool) {
-        self.caret_blink = on;
-    }
-
-    /// When the cursor next shows or hides, while it blinks; a host wakes then and draws a
-    /// frame.
+    /// When the text cursor next shows or hides. It blinks in every view, as GTK's: on for two
+    /// thirds of `CARET_BLINK`, off for the rest, and steady `CARET_BLINK_FOR` after the last
+    /// key or press. A host wakes then and calls `blink_caret` (`Host::tick` does).
     pub fn caret_deadline(&self, now: Instant) -> Option<Instant> {
         self.caret_phase(now).1
+    }
+
+    /// What a password field draws: its dots, or its characters while revealed.
+    #[cfg(test)]
+    pub(crate) fn password_text(&self, key: &Key) -> Option<String> {
+        crate::components::password::drawn(self.components.get(key)?)
     }
 
     #[cfg(test)]
     pub(crate) fn caret_since_for_tests(&self) -> Instant {
         self.caret_since
+    }
+
+    /// Shows or hides the cursor when its time has come; whether that changed.
+    pub fn blink_caret(&mut self, now: Instant) -> bool {
+        let shown = self.caret_phase(now).0;
+        std::mem::replace(&mut self.caret_on, shown) != shown
     }
 
     pub(crate) fn wake_caret(&mut self) {
@@ -2933,7 +3212,10 @@ impl ViewState {
     }
 
     pub(crate) fn caret_phase(&self, now: Instant) -> (bool, Option<Instant>) {
-        if !self.caret_blink || !self.text_input().focused {
+        let writing = self.text_input().focused;
+        #[cfg(feature = "visual-inspector")]
+        let writing = writing || self.inspector_writing();
+        if still() || !writing {
             return (true, None);
         }
         let since = now.saturating_duration_since(self.caret_since);
@@ -2956,6 +3238,11 @@ impl ViewState {
     /// Whether the focus ring is showing: the keyboard brought the focus.
     pub fn ring_shown(&self) -> bool {
         self.focus_visible
+    }
+
+    /// A popover opened from the keyboard: its first control shows where the keys are.
+    pub(crate) fn show_ring(&mut self) {
+        self.focus_visible = self.focus.is_some();
     }
 
     pub fn hide_ring(&mut self) {
@@ -3001,7 +3288,7 @@ impl ViewState {
         icons: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
         fallback: Option<&Declaration>,
     ) -> Result<(), String> {
-        self.paint_part(canvas, look, icons, fallback, false, None)
+        self.paint_part(canvas, look, icons, fallback, None, None)
     }
     /// What `paint` leaves out: the lifted pane and what it holds, in window coordinates, for
     /// a canvas whose origin is the layer's (`Canvas::at` with `lifted_rect`).
@@ -3011,7 +3298,25 @@ impl ViewState {
         look: ComponentContext<'_>,
         icons: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
     ) -> Result<(), String> {
-        self.paint_part(canvas, look, icons, None, true, None)
+        let Some(root) = self.lifted_root() else {
+            return Ok(());
+        };
+        self.paint_part(canvas, look, icons, None, Some(root), None)
+    }
+    /// The pane `key` over the surface's own content, for its layer; `app_icons` holds the
+    /// pictures and application icons in it.
+    pub(crate) fn paint_over(
+        &self,
+        key: &Key,
+        canvas: &mut Canvas,
+        look: ComponentContext<'_>,
+        icons: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
+        app_icons: Option<&mut crate::Glyphs>,
+    ) -> Result<(), String> {
+        let Some(root) = self.index(key) else {
+            return Ok(());
+        };
+        self.paint_part(canvas, look, icons, None, Some(root), app_icons)
     }
     /// `paint`, with the pictures and application icons `glyphs` holds as well as its
     /// interface glyphs.
@@ -3023,13 +3328,21 @@ impl ViewState {
         fallback: Option<&Declaration>,
         lifted: bool,
     ) -> Result<(), String> {
+        let layer = if lifted {
+            let Some(root) = self.lifted_root() else {
+                return Ok(());
+            };
+            Some(root)
+        } else {
+            None
+        };
         let mut app_icons = glyphs.clone();
         self.paint_part(
             canvas,
             look,
             &mut |n, s| glyphs.get(n, s),
             fallback,
-            lifted,
+            layer,
             Some(&mut app_icons),
         )
     }
@@ -3039,7 +3352,6 @@ impl ViewState {
         look: ComponentContext<'_>,
         part: &dyn Fn(usize) -> bool,
     ) {
-        let tokens = look.tokens;
         for (i, p) in self.placed.iter().enumerate() {
             if !part(i)
                 || !matches!(p.what, What::Control(_))
@@ -3053,6 +3365,7 @@ impl ViewState {
             if !interaction.enabled || !interaction.focus_ring {
                 continue;
             }
+            let look = look.on(p.glass_kind);
             let cx = Read {
                 look,
                 ..self.context(i)
@@ -3067,7 +3380,7 @@ impl ViewState {
                 if let Some(clip) = outline.clip {
                     canvas.clip(rect(&clip));
                 }
-                let style = &tokens.focus;
+                let style = &look.tokens.focus;
                 let out = style.gap + style.width;
                 let bounds = style.outside(outline.bounds);
                 canvas.rounded_ring_corners(
@@ -3093,15 +3406,11 @@ impl ViewState {
         look: ComponentContext<'_>,
         icons: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
         fallback: Option<&Declaration>,
-        lifted: bool,
+        layer: Option<usize>,
         mut app_icons: Option<&mut crate::Glyphs>,
     ) -> Result<(), String> {
         let tokens = look.tokens;
-        let root = self.lifted_root();
-        let part = |i: usize| match root {
-            Some(r) => self.under(i, r) == lifted,
-            None => !lifted,
-        };
+        let part = |i: usize| self.layer_of(i) == layer;
         if let Some(frame) = fallback {
             for s in frame.states.iter().filter(|s| s.wash[3] > 0.) {
                 let c = nk_render::Color::new([
@@ -3139,6 +3448,9 @@ impl ViewState {
             let Some(visible) = p.visible().filter(|_| p.alpha > 0.) else {
                 continue;
             };
+            // What lies on glass takes that glass's colours (`Tokens::on`).
+            let look = look.on(p.glass_kind);
+            let tokens = look.tokens;
             let ink = |c: nk_render::Color| c.with_alpha(c.components[3] * p.alpha as f32);
             // A rule: the same line along its longer side, hidden next to a lit neighbour.
             if p.rule {
@@ -3197,10 +3509,13 @@ impl ViewState {
                 let Some(owner) = p.control.filter(|&o| o != i) else {
                     return ink(c);
                 };
-                // A disabled control's text and glyphs, in the disabled ink. One without an
-                // action is a marker, not a control turned off (the NC's today).
+                // A disabled control's text and glyphs, in the disabled ink. A plain one
+                // without an action is a marker, not a control turned off (the NC's today); a
+                // popover's button reports none and is a control all the same.
                 let o = self.control(owner);
-                if !o.enabled && !o.action.is_empty() {
+                let marker = o.action.is_empty()
+                    && matches!(self.placed[owner].part(), Some(crate::Part::Surface(_)));
+                if !o.enabled && !marker {
                     return ink(tokens.look.disabled);
                 }
                 let c = self.placed[owner]
@@ -3226,6 +3541,10 @@ impl ViewState {
                         .unwrap_or(crate::Corner::Pill),
                     _ => crate::Corner::Fixed(0),
                 };
+                // Cut once, here, by what it scrolls in: a component need not remember to.
+                if let Some(cut) = p.clip {
+                    canvas.clip(rect(&cut));
+                }
                 component.component().paint(
                     &mut Paint {
                         canvas,
@@ -3251,9 +3570,27 @@ impl ViewState {
                     },
                     PaintPhase::Under,
                 );
+                if p.clip.is_some() {
+                    canvas.pop_clip();
+                }
                 continue;
             }
             match &p.what {
+                What::Pane(corner) if p.over && layer.is_none() => {
+                    // Glass over the surface's own content with no layer to be had: a ground
+                    // that hides it, as a menu's without the compositor's glass, and its washes.
+                    let m = &tokens.dropdown.menu;
+                    let r = corner.of(p.rect[2], p.rect[3], &tokens.radii);
+                    canvas.clip(rect(&visible));
+                    canvas.rounded_rect(rect(&p.rect), r, ink(m.background));
+                    canvas.rounded_ring(rect(&p.rect), r, m.border, ink(m.border_color));
+                    for s in self.over_painted.get(&p.key).into_iter().flatten() {
+                        let b = [s.bounds.x, s.bounds.y, s.bounds.width, s.bounds.height];
+                        let wash = nk_render::Color::new(s.wash.map(|v| v as f32));
+                        canvas.rounded_rect(rect(&b), s.radius, ink(wash));
+                    }
+                    canvas.pop_clip();
+                }
                 What::Frame(corner) => {
                     // A frame without glass: its background, and its border inside its edge.
                     let f = &tokens.frame;
@@ -3316,27 +3653,16 @@ impl ViewState {
                         if alpha < 1. {
                             canvas.push_opacity(alpha);
                         }
-                        if icon.round {
-                            // A person's picture fills its circle, as every avatar does.
-                            canvas.clip_rounded_rect(rect(&p.rect), p.rect[2].min(p.rect[3]) / 2.);
-                            canvas.image(&art, rect(&p.rect), nk_render::ImageFit::Cover);
-                            canvas.pop_clip();
-                        } else {
-                            canvas.image(&art, rect(&p.rect), nk_render::ImageFit::Contain);
-                        }
+                        canvas.image(&art, rect(&p.rect), nk_render::ImageFit::Contain);
                         if alpha < 1. {
                             canvas.pop_opacity();
-                        }
-                        if icon.mark {
-                            avatar_mark(canvas, &p.rect, content(c), content(tokens.look.surface));
                         }
                         if p.clip.is_some() {
                             canvas.pop_clip();
                         }
                         continue;
                     }
-                    // A picture with no glyph to stand in for it draws nothing; an avatar
-                    // without its picture draws the default one (`app_fallback`).
+                    // A picture with no glyph to stand in for it (`app_fallback`) draws nothing.
                     if icon.picture && icon.app_fallback.is_none() {
                         continue;
                     }
@@ -3344,9 +3670,6 @@ impl ViewState {
                     if let Some(glyph) = icons(name, icon.size) {
                         canvas.clip(rect(&visible));
                         canvas.icon(&glyph, rect(&p.rect), content(c));
-                        if icon.mark {
-                            avatar_mark(canvas, &p.rect, content(c), content(tokens.look.surface));
-                        }
                         canvas.pop_clip();
                     }
                 }
@@ -3360,6 +3683,7 @@ impl ViewState {
             if let (Some(component), Some(visible)) =
                 (p.part(), p.visible().filter(|_| p.alpha > 0.))
             {
+                let look = look.on(p.glass_kind);
                 let corner = match &p.what {
                     What::Control(_) => p
                         .part()
@@ -3367,6 +3691,9 @@ impl ViewState {
                         .unwrap_or(crate::Corner::Pill),
                     _ => crate::Corner::Fixed(0),
                 };
+                if let Some(cut) = p.clip {
+                    canvas.clip(rect(&cut));
+                }
                 component.component().paint(
                     &mut Paint {
                         canvas,
@@ -3392,6 +3719,9 @@ impl ViewState {
                     },
                     PaintPhase::Over,
                 );
+                if p.clip.is_some() {
+                    canvas.pop_clip();
+                }
             }
         }
         self.paint_focus(canvas, look, &part);
@@ -3399,13 +3729,15 @@ impl ViewState {
             if let (Some(bar), Some(g)) = (self.bars.get(&self.placed[s].key), self.bar_geometry(s))
             {
                 bar.paint(
-                    &tokens.scrollbar,
+                    &tokens.on(self.placed[s].glass_kind).scrollbar,
                     &g,
                     nk_text::Point { x: 0., y: 0. },
                     canvas,
                 );
             }
         }
+        #[cfg(feature = "visual-inspector")]
+        self.inspector_paint(canvas, &part);
         Ok(())
     }
 }
@@ -3463,29 +3795,24 @@ fn overlaps(a: Rect, b: Rect) -> bool {
 #[path = "focus_tests.rs"]
 mod focus_tests;
 
+/// The inspector's private captures must be the same twice: nothing turns or blinks.
+fn still() -> bool {
+    #[cfg(feature = "visual-inspector")]
+    {
+        static STILL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *STILL.get_or_init(|| std::env::var("NK_INSPECT_KIT").as_deref() == Ok("1"))
+    }
+    #[cfg(not(feature = "visual-inspector"))]
+    false
+}
 /// GTK's `gtk-cursor-blink-time`: one whole blink, shown then hidden.
 const CARET_BLINK: Duration = Duration::from_millis(1200);
 /// GTK's `gtk-cursor-blink-timeout`: after this long without a key the cursor stays.
 const CARET_BLINK_FOR: Duration = Duration::from_secs(10);
 
-/// The avatar's mark: a dot in the ink on its circle's lower right, at 45°, in a ring of the
-/// surface's well so it reads on any photograph.
-fn avatar_mark(canvas: &mut Canvas, r: &Rect, ink: nk_render::Color, well: nk_render::Color) {
-    let side = r[2].min(r[3]);
-    let radius = (side * 0.11).max(3.);
-    let gap = (side * 0.035).max(1.5);
-    let d = std::f64::consts::FRAC_1_SQRT_2 * side / 2.;
-    let (cx, cy) = (r[0] + r[2] / 2. + d, r[1] + r[3] / 2. + d);
-    let at = |rad: f64| nk_text::Rect {
-        x: (cx - rad) as f32,
-        y: (cy - rad) as f32,
-        width: (2. * rad) as f32,
-        height: (2. * rad) as f32,
-    };
-    canvas.rounded_rect(at(radius + gap), radius + gap, well);
-    canvas.rounded_rect(at(radius), radius, ink);
-}
-
 #[cfg(feature = "visual-inspector")]
 #[path = "inspection.rs"]
 mod inspection;
+#[cfg(feature = "visual-inspector")]
+#[path = "live_inspector.rs"]
+mod live_inspector;

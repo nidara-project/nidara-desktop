@@ -79,9 +79,12 @@ impl Component for Check {
         } else {
             (s.background, s.border_color)
         };
+        // On, it answers as a default button does: the accent lighter, then darker.
+        let accent = &tokens.button.primary;
+        let checked = accent.answering(interaction).unwrap_or(s.checked);
         canvas.clip(rect(&visible));
-        canvas.rounded_rect(rect(&r), radius, fade(mix(fill, s.checked, t)));
-        canvas.rounded_ring(rect(&r), radius, s.border, fade(mix(edge, s.checked, t)));
+        canvas.rounded_rect(rect(&r), radius, fade(mix(fill, checked, t)));
+        canvas.rounded_ring(rect(&r), radius, s.border, fade(mix(edge, checked, t)));
         if t > 0. {
             let on = |c: nk_render::Color| fade(c.with_alpha(c.components[3] * t));
             if self.radio {

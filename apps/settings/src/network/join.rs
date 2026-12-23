@@ -2,7 +2,7 @@
 //! Manual Wi-Fi profiles. Network1 handles activation and storage.
 use super::{ChoiceContext, button, group, item_text};
 use crate::exports::Exports;
-use nk::{Node, Secret, Space, Type, TypeScale, Value, Weight};
+use nk::{Node, Secret, Space, TypeScale, Value};
 use std::{collections::HashMap, path::PathBuf};
 use zbus::zvariant::{OwnedValue, Value as Wire};
 
@@ -186,11 +186,10 @@ impl Join {
         e: &Exports,
         error: Option<&str>,
     ) -> Result<Vec<Node>, String> {
-        let body = || types.style(Type::Body, Weight::Regular);
         let key = format!("network/join/{}", self.id);
         let action = |field| cx.action("join-edit", field, "");
         let list_row = |field: &str, title: &str, control: Node| {
-            nk::ListRow::new(format!("{key}/{field}/row"), title, body())
+            nk::ListRow::new(format!("{key}/{field}/row"), title)
                 .trailing(control)
                 .into()
         };
@@ -258,14 +257,13 @@ impl Join {
                     .enabled(!self.busy)
                     .into(),
                 ),
-                nk::ListRow::new(format!("{key}/ca/row"), cert, body())
-                    .subtitle(filename, types.style(Type::Small, Weight::Regular))
+                nk::ListRow::new(format!("{key}/ca/row"), cert)
+                    .subtitle(filename)
                     .trailing(button(
                         &format!("{key}/ca"),
                         "settings.native.select",
                         cx.action("join-certificate", "", ""),
                         !self.busy,
-                        types,
                         e,
                     )?)
                     .into(),
@@ -286,14 +284,7 @@ impl Join {
             ));
         }
         let mut rows = Vec::new();
-        group(
-            &mut rows,
-            &key,
-            "settings.network.ap.other",
-            fields,
-            types,
-            e,
-        )?;
+        group(&mut rows, &key, "settings.network.ap.other", fields, e)?;
         if let Some(error) = error {
             rows.push(super::label(&format!("{key}/error"), error, types, e)?);
         }
@@ -306,7 +297,6 @@ impl Join {
                         "settings.native.cancel",
                         cx.action("join-back", "", ""),
                         !self.busy,
-                        types,
                         e,
                     )?,
                     button(
@@ -318,7 +308,6 @@ impl Join {
                         },
                         cx.action("join-apply", "", ""),
                         !self.busy && self.valid(),
-                        types,
                         e,
                     )?,
                 ],

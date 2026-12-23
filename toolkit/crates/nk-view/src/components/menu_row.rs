@@ -27,6 +27,32 @@ impl MenuRow {
         i.enabled && (i.hover || i.focus_ring || i.pressed)
     }
 }
+/// A lit row's corner: `dropdown.menu`'s `rowRadius`.
+pub const ROW_CORNER: crate::Corner = crate::Corner::Token(crate::Radius::Sm);
+/// The colour of a lit row of a menu, darker while pressed.
+pub fn lit_fill(m: &crate::MenuStyle, i: Interaction) -> Color {
+    let mut fill = m.accent;
+    if i.pressed {
+        for v in &mut fill.components[..3] {
+            *v *= 1. - m.pressed_black as f32;
+        }
+    }
+    fill
+}
+/// A fill of what lies on glass: this very colour, drawn by Hyalo as part of the glass.
+pub fn filled(priority: u8, fill: Color) -> Glass {
+    Glass {
+        solid: true,
+        ..tinted(priority, fill)
+    }
+}
+/// A piece that is glass itself, in a colour: its glass is tinted with it.
+pub(super) fn tinted(priority: u8, fill: Color) -> Glass {
+    Glass {
+        lit: Some((priority, fill.components.map(f64::from))),
+        solid: false,
+    }
+}
 impl Component for MenuRow {
     fn focus_outline(&self, _cx: &Read<'_>) -> Option<FocusOutline> {
         None
@@ -81,19 +107,23 @@ impl Component for MenuRow {
             m.text
         })
     }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        if !cx.over_glass() || !self.lit(cx) {
+            return Glass::default();
+        }
+        filled(0, lit_fill(&cx.look.tokens.dropdown.menu, cx.interaction))
+    }
+    fn corner(&self) -> crate::Corner {
+        ROW_CORNER
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {
             return;
         }
         let m = &cx.look.tokens.dropdown.menu;
         let lit = self.lit(&cx.read);
-        if lit {
-            let mut bg = m.accent;
-            if cx.interaction.pressed {
-                for v in &mut bg.components[..3] {
-                    *v *= 1. - m.pressed_black as f32;
-                }
-            }
+        if lit && !cx.read.over_glass() {
+            let bg = lit_fill(m, cx.interaction);
             cx.canvas.clip(rect(&cx.visible));
             cx.canvas
                 .rounded_rect(rect(&cx.rect), m.row_radius, cx.ink(bg));

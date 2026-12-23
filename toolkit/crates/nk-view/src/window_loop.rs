@@ -115,6 +115,17 @@ pub trait WindowModel {
         request.accept();
     }
 
+    /// A question that stops the window until it is answered, with the control of the page
+    /// that asked it: the focus returns there. The loop opens it as a modal window over this
+    /// one once the page is committed, then calls `answered`. Return it from the state that
+    /// waits for the answer, and None as soon as `answered` has taken it: it opens again
+    /// while it is returned. An alert that cannot open answers `Cancel`.
+    fn alert(&self) -> Option<(crate::Key, crate::dialogs::Alert)> {
+        None
+    }
+    /// The answer to `alert`. The page is rebuilt after it.
+    fn answered(&mut self, _answer: crate::dialogs::DialogAnswer) {}
+
     /// Read any ready background results without blocking.
     fn poll(&mut self) -> bool {
         false
@@ -327,6 +338,40 @@ impl<Model: WindowModel> WindowLoop<'_, Model> {
         self.host
             .commit(window, |host| page(title, model, host.look()))
     }
+
+    fn ask(&mut self, window: &mut Surface) -> Result<()> {
+        if !self.configured || window.is_closed() {
+            return Ok(());
+        }
+        let Some((launcher, alert)) = self.model.alert() else {
+            return Ok(());
+        };
+        let (title, model) = (self.band_title, &self.model);
+        let (appearance, exports) = (&mut self.appearance, &self.exports);
+        let reduced_motion = &mut self.reduced_motion;
+        let answer = self.host.run_alert(
+            window,
+            &launcher,
+            alert,
+            || {
+                let appearance = appearance.poll(exports);
+                if let Some((_, reduced)) = &appearance {
+                    *reduced_motion = *reduced;
+                }
+                Ok(crate::dialogs::DialogUpdate {
+                    appearance,
+                    ..Default::default()
+                })
+            },
+            |host| page(title, model, host.look()),
+        )?;
+        if window.is_closed() {
+            return Ok(());
+        }
+        self.model.answered(answer);
+        self.dirty = true;
+        self.commit(window)
+    }
 }
 
 impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
@@ -380,7 +425,8 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
         self.refresh_if_dirty(window)?;
         let actions = self.host.idle()?;
         self.actions(actions, None, window);
-        self.commit(window)
+        self.commit(window)?;
+        self.ask(window)
     }
 
     fn event(&mut self, event: Event, window: &mut Surface) -> Result<()> {
@@ -419,7 +465,8 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
             return window.request_close(self);
         }
         self.actions(actions, serial, window);
-        self.commit(window)
+        self.commit(window)?;
+        self.ask(window)
     }
 
     fn paint(&mut self, frame: Frame) -> Result<nk_wayland::Painted> {

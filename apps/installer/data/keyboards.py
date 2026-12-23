@@ -1,17 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Refresh the Spanish offline XKB catalogue on the Arch image builder.
+"""Refresh the offline XKB catalogue on the Arch image builder, then run names.py.
 
-Like ui/lib/keyboards.ts, join the full xkeyboard-config catalogue with
+Columns: layout, variant, console map, "us" where the US layout must go with it to type an
+account name, regions. Like ui/lib/keyboards.ts, join the full xkeyboard-config catalogue with
 systemd's optional bridge and the console maps actually provided by kbd.
 """
 from collections import defaultdict
 from pathlib import Path
-import gettext
 import re
-import unicodedata
+import subprocess
 
 share = Path('/usr/share')
-translate = gettext.translation('xkeyboard-config', languages=['es']).gettext
 layouts = {}
 section = ''
 for line in (share / 'X11/xkb/rules/base.lst').read_text().splitlines():
@@ -21,10 +20,10 @@ for line in (share / 'X11/xkb/rules/base.lst').read_text().splitlines():
         code, name = line.split(None, 1)
         if section == '! layout':
             if code != 'custom':
-                layouts[code] = {'': translate(name)}
+                layouts[code] = {'': name}
         else:
             layout, label = name.split(':', 1)
-            layouts[layout][code] = translate(label.strip())
+            layouts[layout][code] = label.strip()
 
 available = set()
 for root in (share / 'keymaps', share / 'kbd/keymaps', Path('/usr/lib/kbd/keymaps')):
@@ -63,25 +62,24 @@ for line in (share / 'systemd/kbd-model-map').read_text().splitlines():
                     regions[code].add(tag.split('-')[1].upper())
 
 
-def sort_key(code):
-    return unicodedata.normalize('NFD', layouts[code][''].lower())
+def latin(code, variant):
+    """Whether the layout's first level writes a to z. Some national ones lack a letter or two."""
+    text = subprocess.check_output(['xkbcli', 'compile-keymap', '--layout', code, '--variant', variant], text=True)
+    letters = set()
+    for body in re.findall(r'key\s+<\w+>\s*\{(.*?)\};', text[text.index('xkb_symbols'):], re.S):
+        level = re.search(r'\[\s*([^],\s]+)', re.sub(r'\[(?:1|Group1)\]', '', body))
+        if level and re.fullmatch('[a-z]', level[1]):
+            letters.add(level[1])
+    return len(letters) > 13
 
 
 assert 'us' in available and len(layouts) > 90
 with Path(__file__).with_name('keyboards.tsv').open('w') as stream:
-    for code in sorted(layouts, key=sort_key):
-        base = layouts[code]['']
+    for code in sorted(layouts):
         fallback = resolve(bridge[code, '']) or 'us'
-        for variant, name in layouts[code].items():
+        for variant in layouts[code]:
             console = resolve(bridge[code, variant]) or fallback
-            if variant and name.startswith(base + ' (') and name.endswith(')'):
-                name = name[len(base)+2:-1]
-                name = name[:1].upper() + name[1:]
-            if variant and base.endswith(')') and name.startswith(base[:-1] + ', '):
-                name = name[len(base)+1:-1]
-                name = name[:1].upper() + name[1:]
-            if variant and list(layouts[code].values()).count(layouts[code][variant]) > 1:
-                name += f' · {variant}'
             assert re.fullmatch(r'[a-zA-Z0-9_-]+', code + variant)
             assert re.fullmatch(r'[a-zA-Z0-9_-]+(?:[.][a-zA-Z0-9_-]+)*', console)
-            print(code, variant, name, console, ','.join(sorted(regions[code])) or '-', sep='\t', file=stream)
+            print(code, variant, console, 'latin' if latin(code, variant) else 'us',
+                  ','.join(sorted(regions[code])) or '-', sep='\t', file=stream)

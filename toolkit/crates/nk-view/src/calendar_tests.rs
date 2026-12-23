@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 use crate::{
     calendar::{Date, Weekday},
-    tests::style,
     *,
 };
 use std::time::Instant;
 
 fn lay(s: &mut ViewState, date: &str, enabled: bool) {
-    let calendar = Calendar::new("cal", "choose", date.parse().unwrap(), style(14.))
+    let calendar = Calendar::new("cal", "choose", date.parse().unwrap())
         .today(Date::new(2024, 2, 14).unwrap(), "Today")
         .weekdays(
             Weekday::Sunday,
@@ -18,7 +17,7 @@ fn lay(s: &mut ViewState, date: &str, enabled: bool) {
         "page",
         vec![
             calendar.into(),
-            Button::new("after", "After", "after", style(14.)).into(),
+            Button::new("after", "After", "after").into(),
         ],
     )
     .into();
@@ -35,6 +34,30 @@ fn lay(s: &mut ViewState, date: &str, enabled: bool) {
         "{:?}",
         s.component_errors()
     );
+}
+#[test]
+fn a_calendar_in_a_popover_shows_every_day_whole() {
+    let calendar: Node = Calendar::new("cal", "choose", "2024-02-29".parse().unwrap())
+        .heading("septiembre 2024", "Mes anterior", "Mes siguiente")
+        .into();
+    let mut s = ViewState::new(100);
+    let page = Row::new(
+        "page",
+        vec![Column::new("popover", vec![calendar]).width(300.).into()],
+    );
+    s.layout(
+        &page.into(),
+        (400., 500.),
+        1.,
+        crate::tests::tokens().with_types(&crate::tests::types()),
+        &mut crate::tests::backend(),
+        Instant::now(),
+    );
+    let label = s.rect(&"cal/2024-02-28/label".into()).unwrap();
+    let day = s.rect(&"cal/2024-02-28".into()).unwrap();
+    assert!(label[0] >= day[0] && label[0] + label[2] <= day[0] + day[2]);
+    assert!(label[2] > 14., "both figures: {label:?}");
+    assert!(day[2] >= 32. && day[3] >= 32., "{day:?}");
 }
 fn expect(a: Option<Activated>, date: &str) {
     let a = a.expect("date reported");
@@ -126,15 +149,42 @@ fn calendar_stops_at_the_supported_years() {
 }
 
 #[test]
+fn a_calendar_and_a_time_keep_their_own_width_in_a_wide_column() {
+    let mut s = ViewState::new(100);
+    let view = Node::column(
+        "content",
+        vec![
+            Calendar::new("own", "choose", Date::new(2024, 2, 29).unwrap()).into(),
+            TimeField::new("time", "Time", "set", "09:30").into(),
+        ],
+    );
+    s.layout(
+        &view,
+        (1040., 620.),
+        1.,
+        crate::tests::tokens().with_types(&crate::tests::types()),
+        &mut crate::tests::backend(),
+        Instant::now(),
+    );
+    let day = s.rect(&"own/2024-02-08".into()).unwrap();
+    assert!(
+        (day[2] - day[3]).abs() < 12.,
+        "a day is about square: {day:?}"
+    );
+    let time = s.rect(&"time".into()).unwrap();
+    assert!(time[0] < 1. && time[2] < 120., "{time:?}");
+}
+
+#[test]
 fn calendar_partial_weeks_align_with_full_weeks_when_stretched() {
     let mut s = ViewState::new(100);
-    let calendar = Calendar::new(
+    let calendar = Node::from(Calendar::new(
         "wide",
         "choose",
         Date::new(2024, 2, 29).unwrap(),
-        style(14.),
-    );
-    let view = Node::group("card", Node::column("content", vec![calendar.into()]));
+    ))
+    .across(Align::Stretch);
+    let view = Node::group("card", Node::column("content", vec![calendar]));
     for scale in [1., 1.25] {
         s.layout(
             &view,

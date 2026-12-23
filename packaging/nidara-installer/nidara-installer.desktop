@@ -1,9 +1,9 @@
 [Desktop Entry]
 Name=Install Nidara
 Comment=Install this system on a disk
-# A real Exec, unlike nidara-settings.desktop: the installer is an ordinary
-# application window with its own binary, not a shell surface reached through IPC.
-Exec=nidara-installer
+# Without --live it is a preview that never writes. With it, it still refuses to
+# install anywhere but on Nidara's own live medium.
+Exec=nidara-installer --live
 Icon=system-software-install
 Type=Application
 Categories=System;

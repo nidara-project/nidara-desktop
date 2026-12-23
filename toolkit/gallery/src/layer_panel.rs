@@ -42,15 +42,8 @@ impl ShellSurfaceModel for Panel {
                     nk::Row::new(
                         "layer-panel/buttons",
                         vec![
-                            nk::Button::new(
-                                "layer-panel/press",
-                                "Press",
-                                "layer-press",
-                                body.clone(),
-                            )
-                            .into(),
-                            nk::Button::new("layer-panel/close", "Close", "layer-close", body)
-                                .into(),
+                            nk::Button::new("layer-panel/press", "Press", "layer-press").into(),
+                            nk::Button::new("layer-panel/close", "Close", "layer-close").into(),
                         ],
                     )
                     .gap(Space::S2)

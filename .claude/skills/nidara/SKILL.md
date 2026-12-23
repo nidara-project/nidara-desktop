@@ -49,7 +49,7 @@ content, response eligibility and asynchronous replies. Start at `toolkit/DIALOG
 ## What each program is built from
 
 The desktop's programs are Rust on the kit (`apps/`, one Cargo workspace with `toolkit/`). One
-TS bundle is left, the installer, which does not ship with the desktop:
+TS bundle is left in the tree, the old installer, which no package ships any more:
 
 | Bundle | Source | Output binary | Role |
 |---|---|---|---|
@@ -57,14 +57,13 @@ TS bundle is left, the installer, which does not ship with the desktop:
 | **Settings** | `apps/settings/` (Rust since #1103 8z) | `/usr/bin/nidara-settings` | Independent settings application (#571) |
 | ~~Greeter~~ | — | — | **Gone in #1195 step 4**: the login screen is `nidara-lock` in login mode, under our own login manager `session/login` (`nidara-login`); greetd is not used (`references/dev-workflow.md` → "The login manager") |
 | ~~Lockscreen~~ | — | — | **Rust since #1195**: `apps/lockscreen/` → `/usr/lib/nidara/nidara-lock`, an ext-session-lock-v1 client of the kit, started by Hyalo through `bin/nidara-lock` (`references/dev-workflow.md` → "The lock screen") |
-| **Installer** | `ui/installer/` | `build/nidara-installer` | The live medium's installer — a GTK4 front-end over `archinstall` |
+| **Installer** | `apps/installer/` (Rust; the old TS one is `ui/installer/`) | `/usr/bin/nidara-installer` | The live medium's installer, a front-end over `archinstall` |
 
-The installer has its own `app.ts`, `package.json` and `scripts/bundle.sh` invocation; the kit it loads is built from `ui/lib/` (`npm run build` there). The lock screen left the TS bundles for Rust in #1195, the greeter went with greetd in its step 4, and the shell and Settings in #1204.
+The old TS installer has its own `app.ts`, `package.json` and `scripts/bundle.sh` invocation; the kit it loads is built from `ui/lib/` (`npm run build` there). The lock screen left the TS bundles for Rust in #1195, the greeter went with greetd in its step 4, and the shell and Settings in #1204.
 
 ⚠️ **The installer does not ship with the desktop** (a split package), **archinstall owns the
 disk**, and **every refusal belongs on the page that asked**: `references/installer.md` before
-touching `packaging/nidara/PKGBUILD`, `ui/installer/steps/run.ts`, `lib/disk-config.ts` or
-`lib/bootloader.ts`.
+touching `packaging/nidara/PKGBUILD` or `apps/installer/`.
 
 ## The thirteen inviolable commandments
 
@@ -131,8 +130,9 @@ intent holds for the Rust desktop too.
     `nidara-material-v1`; the window controls are Hyalo's entirely (`nidara-window-controls-v1`).
     The app draws content and owns input, focus and accessibility; it paints glass or a wash
     itself only as the fallback when the protocol is absent. Missing a capability → extend the
-    protocol, never copy it in the client (owner, 2026-10-26). Full rule and the known
-    departures: `references/design-system.md`, "Who draws what on glass".
+    protocol, never copy it in the client (owner, 2026-10-26). **A piece of
+    glass is tinted; what lies on glass, or is on or chosen, has its exact colour, and Hyalo
+    draws both.** All the rules, the kinds and which piece uses what: `toolkit/GLASS.md`.
 
 13. **Only kit components. Never a widget by hand.** (Owner's decision, 2026-11-12, #1079.) Every
     interface (a shell surface, a Settings page, a dialog, an outside app) is built only from the
@@ -180,6 +180,36 @@ intent holds for the Rust desktop too.
     → "The focus grab: the host holds it"); never call `Surface::set_focus_grab` beside a host. The input stays the glass, so the press also
     reaches the window under it. Whole-surface input is only the fallback without the grab.
 
+## Toolkit, library, apps: who decides what
+
+Three layers, each depending only on the one before it. Read this before adding or changing
+anything on screen.
+
+| Layer | Where | It decides |
+|---|---|---|
+| **Toolkit** | `toolkit/crates/nk-view` | how a piece works: states, keyboard, pointer, focus, readers, placing (GTK's part) |
+| **Library** | `toolkit/crates/nk-library` | Nidara's look and its ready-made pieces: sections, sidebars, avatars, cards (libadwaita's part) |
+| **Apps** | `apps/` | which pieces, with which words and data, and what happens; nothing else |
+
+- **A size, a text style, a width or a gap belongs to the piece, never to the screen that uses
+  it.** If a constructor asks each app for one, and every app passes the same or, worse, a
+  different one, the piece is wrong: take the argument out and settle it once. This is how a
+  row's icon came to be 18, 20, 24 and 28 px, and a two-line alert 800 px wide.
+- **When two screens differ, or one looks wrong, fix the piece.** Never the screen. Look for the
+  rule first (`toolkit/VIEW.md`, then this skill): if it is written, apply it; if it is not,
+  write it where the piece is, in the same change.
+- **An option is added to the piece only when two real uses need it**, with the usual case as
+  the default (`.chevron()`, `.icon(name)`, `DialogContent::wide`).
+- **Colour on glass is Hyalo's.** Never lay a filled shape over glass to tint it.
+- **The gallery only reflects the kit.** It builds each sample as an app would and assembles
+  nothing by hand; a sample that needs help shows a fault of the piece. Library pieces are on
+  the library's pages (`each_piece_is_in_its_layer`).
+- **A piece is finished** when it is in its layer and needs nothing from above; works whole by
+  itself; has its rule written in one place; the gallery shows it as it is, in every state, on
+  glass and off, light and dark; and `nk::audit` passes on it with pointer and keyboard,
+  enabled and disabled. Look at it on glass too: pictures once came out empty there while
+  every other sample was right.
+
 ## Stepped input in the Rust toolkit
 
 Slider attaches `Drag` and `Step` (#1200). The widget declares its axis, track and range.
@@ -206,9 +236,9 @@ Before doing anything that touches code:
 - **Working on independent Settings** → `references/architecture.md` → "Settings is its own application" (the bus entry, process role, IPC, rollback). It is the Rust app since #1103 8z; `bin/nidara-settings` starts it.
 - **Changing dock/bar/CC behaviour** → the Rust shell, `apps/shell/` (its `SESSION.md`, `ICONS.md`, `B3.*.md`) and `toolkit/VIEW.md`; `references/architecture.md` and `references/state-and-ipc.md` for IPC and the rules that outlived the TS shell.
 - **Editing SCSS, restyling anything, working on the design tokens** → read `references/design-system.md`.
-- **Anything about how the glass behaves** (its kinds, shadows, veil, a control's answer to its backdrop) → `references/design-system.md` → "The glass material": the ONE base and its exceptions. Do not give a piece behaviour of its own.
+- **Anything about how the glass behaves** (its kinds, shadows, veil, a control's answer to its backdrop) → `toolkit/GLASS.md`, the one page: the kinds and their exceptions, and which colour each piece takes; the values in `toolkit/tokens/glass.json`. Do not give a piece behaviour of its own.
 - **Adding a session service or a setting** → the session daemon, `session/daemon/` (`Config1` in `src/config/`), and `references/state-and-ipc.md`.
-- **Working on the installer, build, or session boot** → read `references/dev-workflow.md`.
+- **Working on the build or session boot** → read `references/dev-workflow.md`.
 - **Touching the Assistant** (`bin/nidara-agent`, a wire lane, or what it can perceive) → read `references/dev-workflow.md`: the fake-brain walk, the wire-lane re-sync procedure, and the terminal bench for perception claims (a model that answers from a stale read looks identical in the island — only the log tells you).
 - **Porting an existing GTK or SwiftUI app to the Kit** (by hand, with an agent, or translating `.ui`/Blueprint) → `references/porting.md`, with `toolkit/gallery/catalogue.json` as the component map.
 - **Debugging something weird, or considering a refactor** → check `references/tech-debt.md` first — it might already be a known issue, or a **standing decision** telling you not to do what you were about to do. It holds only what is still owed; the bodies of resolved items live beside it in `references/tech-debt-resolved.md` (same numbers, never reused, indexed at the bottom of the live file).
@@ -279,8 +309,11 @@ waste real time when forgotten:
 `toolkit/VIEW.md` → "How an app writes it", and `references/rust-kit.md` → "Shell views (nk-view)"
 lists them with their sections). One form: `new` + setters + `.into()` into a `Vec<Node>`;
 `use nk::prelude::*` for `grow`/`width`/`height`. `Node`'s constructors are crate-private. A new
-component is born as an `nk::` type in `crates/nk-view/src/widgets.rs`, never as a `Node::`
-function.
+component is born as an `nk::` type, never as a `Node::` function. **Two packages stand behind
+`nk::`**: the toolkit (`crates/nk-view`, how a piece works, as GTK) and Nidara's library over it
+(`crates/nk-library`, its own pieces and `nk::assemblies`, as libadwaita). The toolkit cannot name
+the library; decide which one a piece belongs to first (`toolkit/VIEW.md` → "The toolkit and the
+library").
 
 The rest — native structural widgets, `nk-platform` appearance, every component's rules
 (lists, fields, focus, pictures, the file chooser, dialogs), **glass only for what lies over

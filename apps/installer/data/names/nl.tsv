@@ -1,0 +1,1286 @@
+c	AF	Afghanistan
+c	AX	Åland
+c	AL	Albanië
+c	DZ	Algerije
+c	AS	Amerikaans-Samoa
+c	VI	Amerikaanse Maagdeneilanden
+c	AD	Andorra
+c	AO	Angola
+c	AI	Anguilla
+c	AQ	Antarctica
+c	AG	Antigua en Barbuda
+c	AR	Argentinië
+c	AM	Armenië
+c	AW	Aruba
+c	AU	Australië
+c	AZ	Azerbeidzjan
+c	BS	Bahama’s
+c	BH	Bahrein
+c	BD	Bangladesh
+c	BB	Barbados
+c	BY	Belarus
+c	BE	België
+c	BZ	Belize
+c	BJ	Benin
+c	BM	Bermuda
+c	BT	Bhutan
+c	BO	Bolivia
+c	BA	Bosnië en Herzegovina
+c	BW	Botswana
+c	BR	Brazilië
+c	IO	Brits Indische Oceaanterritorium
+c	VG	Britse Maagdeneilanden
+c	BN	Brunei
+c	BG	Bulgarije
+c	BF	Burkina Faso
+c	BI	Burundi
+c	KH	Cambodja
+c	CA	Canada
+c	BQ	Caribisch Nederland
+c	CF	Centraal-Afrikaanse Republiek
+c	CL	Chili
+c	CN	China
+c	CX	Christmaseiland
+c	CC	Cocoseilanden
+c	CO	Colombia
+c	KM	Comoren
+c	CG	Congo-Brazzaville
+c	CD	Congo-Kinshasa
+c	CK	Cookeilanden
+c	CR	Costa Rica
+c	CU	Cuba
+c	CW	Curaçao
+c	CY	Cyprus
+c	DK	Denemarken
+c	DJ	Djibouti
+c	DM	Dominica
+c	DO	Dominicaanse Republiek
+c	DE	Duitsland
+c	EC	Ecuador
+c	EG	Egypte
+c	SV	El Salvador
+c	GQ	Equatoriaal-Guinea
+c	ER	Eritrea
+c	EE	Estland
+c	SZ	Eswatini
+c	ET	Ethiopië
+c	FO	Faeröer
+c	FK	Falklandeilanden
+c	FJ	Fiji
+c	PH	Filipijnen
+c	FI	Finland
+c	FR	Frankrijk
+c	GF	Frans-Guyana
+c	PF	Frans-Polynesië
+c	TF	Franse Gebieden in de zuidelijke Indische Oceaan
+c	GA	Gabon
+c	GM	Gambia
+c	GE	Georgië
+c	GH	Ghana
+c	GI	Gibraltar
+c	GD	Grenada
+c	GR	Griekenland
+c	GL	Groenland
+c	GP	Guadeloupe
+c	GU	Guam
+c	GT	Guatemala
+c	GG	Guernsey
+c	GN	Guinee
+c	GW	Guinee-Bissau
+c	GY	Guyana
+c	HT	Haïti
+c	HN	Honduras
+c	HU	Hongarije
+c	HK	Hongkong SAR van China
+c	IE	Ierland
+c	IS	IJsland
+c	IN	India
+c	ID	Indonesië
+c	IQ	Irak
+c	IR	Iran
+c	IM	Isle of Man
+c	IL	Israël
+c	IT	Italië
+c	CI	Ivoorkust
+c	JM	Jamaica
+c	JP	Japan
+c	YE	Jemen
+c	JE	Jersey
+c	JO	Jordanië
+c	KY	Kaaimaneilanden
+c	CV	Kaapverdië
+c	CM	Kameroen
+c	KZ	Kazachstan
+c	KE	Kenia
+c	KG	Kirgizië
+c	KI	Kiribati
+c	UM	Kleine afgelegen eilanden van de Verenigde Staten
+c	KW	Koeweit
+c	HR	Kroatië
+c	LA	Laos
+c	LS	Lesotho
+c	LV	Letland
+c	LB	Libanon
+c	LR	Liberia
+c	LY	Libië
+c	LI	Liechtenstein
+c	LT	Litouwen
+c	LU	Luxemburg
+c	MO	Macau SAR van China
+c	MG	Madagaskar
+c	MW	Malawi
+c	MV	Maldiven
+c	MY	Maleisië
+c	ML	Mali
+c	MT	Malta
+c	MA	Marokko
+c	MH	Marshalleilanden
+c	MQ	Martinique
+c	MR	Mauritanië
+c	MU	Mauritius
+c	YT	Mayotte
+c	MX	Mexico
+c	FM	Micronesia
+c	MD	Moldavië
+c	MC	Monaco
+c	MN	Mongolië
+c	ME	Montenegro
+c	MS	Montserrat
+c	MZ	Mozambique
+c	MM	Myanmar (Birma)
+c	NA	Namibië
+c	NR	Nauru
+c	NL	Nederland
+c	NP	Nepal
+c	NI	Nicaragua
+c	NC	Nieuw-Caledonië
+c	NZ	Nieuw-Zeeland
+c	NE	Niger
+c	NG	Nigeria
+c	NU	Niue
+c	KP	Noord-Korea
+c	MK	Noord-Macedonië
+c	MP	Noordelijke Marianen
+c	NO	Noorwegen
+c	NF	Norfolk
+c	UG	Oeganda
+c	UA	Oekraïne
+c	UZ	Oezbekistan
+c	OM	Oman
+c	TL	Oost-Timor
+c	AT	Oostenrijk
+c	PK	Pakistan
+c	PW	Palau
+c	PS	Palestijnse gebieden
+c	PA	Panama
+c	PG	Papoea-Nieuw-Guinea
+c	PY	Paraguay
+c	PE	Peru
+c	PN	Pitcairneilanden
+c	PL	Polen
+c	PT	Portugal
+c	PR	Puerto Rico
+c	QA	Qatar
+c	RE	Réunion
+c	RO	Roemenië
+c	RU	Rusland
+c	RW	Rwanda
+c	KN	Saint Kitts en Nevis
+c	LC	Saint Lucia
+c	VC	Saint Vincent en de Grenadines
+c	BL	Saint-Barthélemy
+c	MF	Saint-Martin
+c	PM	Saint-Pierre en Miquelon
+c	SB	Salomonseilanden
+c	WS	Samoa
+c	SM	San Marino
+c	ST	Sao Tomé en Principe
+c	SA	Saoedi-Arabië
+c	SN	Senegal
+c	RS	Servië
+c	SC	Seychellen
+c	SL	Sierra Leone
+c	SG	Singapore
+c	SH	Sint-Helena
+c	SX	Sint-Maarten
+c	SI	Slovenië
+c	SK	Slowakije
+c	SD	Soedan
+c	SO	Somalië
+c	ES	Spanje
+c	SJ	Spitsbergen en Jan Mayen
+c	LK	Sri Lanka
+c	SR	Suriname
+c	SY	Syrië
+c	TJ	Tadzjikistan
+c	TW	Taiwan
+c	TZ	Tanzania
+c	TH	Thailand
+c	TG	Togo
+c	TK	Tokelau
+c	TO	Tonga
+c	TT	Trinidad en Tobago
+c	TD	Tsjaad
+c	CZ	Tsjechië
+c	TN	Tunesië
+c	TR	Turkije
+c	TM	Turkmenistan
+c	TC	Turks- en Caicoseilanden
+c	TV	Tuvalu
+c	UY	Uruguay
+c	VU	Vanuatu
+c	VA	Vaticaanstad
+c	VE	Venezuela
+c	GB	Verenigd Koninkrijk
+c	AE	Verenigde Arabische Emiraten
+c	US	Verenigde Staten
+c	VN	Vietnam
+c	WF	Wallis en Futuna
+c	EH	Westelijke Sahara
+c	ZM	Zambia
+c	ZW	Zimbabwe
+c	ZA	Zuid-Afrika
+c	GS	Zuid-Georgia en Zuidelijke Sandwicheilanden
+c	KR	Zuid-Korea
+c	SS	Zuid-Soedan
+c	SE	Zweden
+c	CH	Zwitserland
+z	Europe/Andorra	Andorra
+z	Asia/Dubai	Dubai
+z	Asia/Kabul	Kabul
+z	America/Antigua	Antigua
+z	America/Anguilla	Anguilla
+z	Europe/Tirane	Tirana
+z	Asia/Yerevan	Jerevan
+z	Africa/Luanda	Luanda
+z	Antarctica/McMurdo	McMurdo
+z	Antarctica/Casey	Casey
+z	Antarctica/Davis	Davis
+z	Antarctica/DumontDUrville	Dumont-d’Urville
+z	Antarctica/Mawson	Mawson
+z	Antarctica/Palmer	Palmer
+z	Antarctica/Rothera	Rothera
+z	Antarctica/Syowa	Showa
+z	Antarctica/Troll	Troll
+z	Antarctica/Vostok	Vostok
+z	America/Argentina/Buenos_Aires	Buenos Aires
+z	America/Argentina/Cordoba	Córdoba
+z	America/Argentina/Salta	Salta
+z	America/Argentina/Jujuy	Jujuy
+z	America/Argentina/Tucuman	Tucumán
+z	America/Argentina/Catamarca	Catamarca
+z	America/Argentina/La_Rioja	La Rioja
+z	America/Argentina/San_Juan	San Juan
+z	America/Argentina/Mendoza	Mendoza
+z	America/Argentina/San_Luis	San Luis
+z	America/Argentina/Rio_Gallegos	Río Gallegos
+z	America/Argentina/Ushuaia	Ushuaia
+z	Pacific/Pago_Pago	Pago Pago
+z	Europe/Vienna	Wenen
+z	Australia/Lord_Howe	Lord Howe
+z	Antarctica/Macquarie	Macquarie
+z	Australia/Hobart	Hobart
+z	Australia/Melbourne	Melbourne
+z	Australia/Sydney	Sydney
+z	Australia/Broken_Hill	Broken Hill
+z	Australia/Brisbane	Brisbane
+z	Australia/Lindeman	Lindeman
+z	Australia/Adelaide	Adelaide
+z	Australia/Darwin	Darwin
+z	Australia/Perth	Perth
+z	Australia/Eucla	Eucla
+z	America/Aruba	Aruba
+z	Europe/Mariehamn	Mariehamn
+z	Asia/Baku	Bakoe
+z	Europe/Sarajevo	Sarajevo
+z	America/Barbados	Barbados
+z	Asia/Dhaka	Dhaka
+z	Europe/Brussels	Brussel
+z	Africa/Ouagadougou	Ouagadougou
+z	Europe/Sofia	Sofia
+z	Asia/Bahrain	Bahrein
+z	Africa/Bujumbura	Bujumbura
+z	Africa/Porto-Novo	Porto-Novo
+z	America/St_Barthelemy	Saint-Barthélemy
+z	Atlantic/Bermuda	Bermuda
+z	Asia/Brunei	Brunei
+z	America/La_Paz	La Paz
+z	America/Kralendijk	Kralendijk
+z	America/Noronha	Fernando de Noronha
+z	America/Belem	Belém
+z	America/Fortaleza	Fortaleza
+z	America/Recife	Recife
+z	America/Araguaina	Araguaína
+z	America/Maceio	Maceió
+z	America/Bahia	Bahia
+z	America/Sao_Paulo	São Paulo
+z	America/Campo_Grande	Campo Grande
+z	America/Cuiaba	Cuiabá
+z	America/Santarem	Santarém
+z	America/Porto_Velho	Porto Velho
+z	America/Boa_Vista	Boa Vista
+z	America/Manaus	Manaus
+z	America/Eirunepe	Eirunepé
+z	America/Rio_Branco	Rio Branco
+z	America/Nassau	Nassau
+z	Asia/Thimphu	Thimphu
+z	Africa/Gaborone	Gaborone
+z	Europe/Minsk	Minsk
+z	America/Belize	Belize
+z	America/St_Johns	Saint John’s
+z	America/Halifax	Halifax
+z	America/Glace_Bay	Glace Bay
+z	America/Moncton	Moncton
+z	America/Goose_Bay	Goose Bay
+z	America/Blanc-Sablon	Blanc-Sablon
+z	America/Toronto	Toronto
+z	America/Iqaluit	Iqaluit
+z	America/Atikokan	Atikokan
+z	America/Winnipeg	Winnipeg
+z	America/Resolute	Resolute
+z	America/Rankin_Inlet	Rankin Inlet
+z	America/Regina	Regina
+z	America/Swift_Current	Swift Current
+z	America/Edmonton	Edmonton
+z	America/Cambridge_Bay	Cambridge Bay
+z	America/Inuvik	Inuvik
+z	America/Vancouver	Vancouver
+z	America/Creston	Creston
+z	America/Dawson_Creek	Dawson Creek
+z	America/Fort_Nelson	Fort Nelson
+z	America/Whitehorse	Whitehorse
+z	America/Dawson	Dawson
+z	Indian/Cocos	Cocoseilanden
+z	Africa/Kinshasa	Kinshasa
+z	Africa/Lubumbashi	Lubumbashi
+z	Africa/Bangui	Bangui
+z	Africa/Brazzaville	Brazzaville
+z	Europe/Zurich	Zürich
+z	Africa/Abidjan	Abidjan
+z	Pacific/Rarotonga	Rarotonga
+z	America/Santiago	Santiago
+z	America/Coyhaique	Coyhaique
+z	America/Punta_Arenas	Punta Arenas
+z	Pacific/Easter	Paaseiland
+z	Africa/Douala	Douala
+z	Asia/Shanghai	Sjanghai
+z	Asia/Urumqi	Ürümqi
+z	America/Bogota	Bogotá
+z	America/Costa_Rica	Costa Rica
+z	America/Havana	Havana
+z	Atlantic/Cape_Verde	Kaapverdië
+z	America/Curacao	Curaçao
+z	Indian/Christmas	Christmaseiland
+z	Asia/Nicosia	Nicosia
+z	Asia/Famagusta	Famagusta
+z	Europe/Prague	Praag
+z	Europe/Berlin	Berlijn
+z	Europe/Busingen	Büsingen
+z	Africa/Djibouti	Djibouti
+z	Europe/Copenhagen	Kopenhagen
+z	America/Dominica	Dominica
+z	America/Santo_Domingo	Santo Domingo
+z	Africa/Algiers	Algiers
+z	America/Guayaquil	Guayaquil
+z	Pacific/Galapagos	Galápagos
+z	Europe/Tallinn	Tallinn
+z	Africa/Cairo	Caïro
+z	Africa/El_Aaiun	El Aaiún
+z	Africa/Asmara	Asmara
+z	Europe/Madrid	Madrid
+z	Africa/Ceuta	Ceuta
+z	Atlantic/Canary	Canarische Eilanden
+z	Africa/Addis_Ababa	Addis Abeba
+z	Europe/Helsinki	Helsinki
+z	Pacific/Fiji	Fiji
+z	Atlantic/Stanley	Stanley
+z	Pacific/Chuuk	Chuuk
+z	Pacific/Pohnpei	Pohnpei
+z	Pacific/Kosrae	Kosrae
+z	Atlantic/Faroe	Faeröer
+z	Europe/Paris	Parijs
+z	Africa/Libreville	Libreville
+z	Europe/London	Londen
+z	America/Grenada	Grenada
+z	Asia/Tbilisi	Tbilisi
+z	America/Cayenne	Cayenne
+z	Europe/Guernsey	Guernsey
+z	Africa/Accra	Accra
+z	Europe/Gibraltar	Gibraltar
+z	America/Nuuk	Nuuk
+z	America/Danmarkshavn	Danmarkshavn
+z	America/Scoresbysund	Ittoqqortoormiit
+z	America/Thule	Thule
+z	Africa/Banjul	Banjul
+z	Africa/Conakry	Conakry
+z	America/Guadeloupe	Guadeloupe
+z	Africa/Malabo	Malabo
+z	Europe/Athens	Athene
+z	Atlantic/South_Georgia	Zuid-Georgia
+z	America/Guatemala	Guatemala
+z	Pacific/Guam	Guam
+z	Africa/Bissau	Bissau
+z	America/Guyana	Guyana
+z	Asia/Hong_Kong	Hongkong
+z	America/Tegucigalpa	Tegucigalpa
+z	Europe/Zagreb	Zagreb
+z	America/Port-au-Prince	Port-au-Prince
+z	Europe/Budapest	Boedapest
+z	Asia/Jakarta	Jakarta
+z	Asia/Pontianak	Pontianak
+z	Asia/Makassar	Makassar
+z	Asia/Jayapura	Jayapura
+z	Europe/Dublin	Dublin
+z	Asia/Jerusalem	Jeruzalem
+z	Europe/Isle_of_Man	Isle of Man
+z	Asia/Kolkata	Calcutta
+z	Indian/Chagos	Chagosarchipel
+z	Asia/Baghdad	Bagdad
+z	Asia/Tehran	Teheran
+z	Atlantic/Reykjavik	Reykjavik
+z	Europe/Rome	Rome
+z	Europe/Jersey	Jersey
+z	America/Jamaica	Jamaica
+z	Asia/Amman	Amman
+z	Asia/Tokyo	Tokio
+z	Africa/Nairobi	Nairobi
+z	Asia/Bishkek	Bisjkek
+z	Asia/Phnom_Penh	Phnom Penh
+z	Pacific/Tarawa	Tarawa
+z	Pacific/Kanton	Kanton
+z	Pacific/Kiritimati	Kiritimati
+z	Indian/Comoro	Comores
+z	America/St_Kitts	Saint Kitts
+z	Asia/Pyongyang	Pyongyang
+z	Asia/Seoul	Seoul
+z	Asia/Kuwait	Koeweit
+z	America/Cayman	Cayman
+z	Asia/Almaty	Alma-Ata
+z	Asia/Qyzylorda	Qyzylorda
+z	Asia/Qostanay	Qostanay
+z	Asia/Aqtobe	Aqtöbe
+z	Asia/Aqtau	Aqtau
+z	Asia/Atyrau	Atıraw
+z	Asia/Oral	Oral
+z	Asia/Vientiane	Vientiane
+z	Asia/Beirut	Beiroet
+z	America/St_Lucia	Saint Lucia
+z	Europe/Vaduz	Vaduz
+z	Asia/Colombo	Colombo
+z	Africa/Monrovia	Monrovia
+z	Africa/Maseru	Maseru
+z	Europe/Vilnius	Vilnius
+z	Europe/Luxembourg	Luxemburg
+z	Europe/Riga	Riga
+z	Africa/Tripoli	Tripoli
+z	Africa/Casablanca	Casablanca
+z	Europe/Monaco	Monaco
+z	Europe/Chisinau	Chișinău
+z	Europe/Podgorica	Podgorica
+z	America/Marigot	Marigot
+z	Indian/Antananarivo	Antananarivo
+z	Pacific/Majuro	Majuro
+z	Pacific/Kwajalein	Kwajalein
+z	Europe/Skopje	Skopje
+z	Africa/Bamako	Bamako
+z	Asia/Yangon	Rangoon
+z	Asia/Ulaanbaatar	Ulaanbaatar
+z	Asia/Hovd	Khovd
+z	Asia/Macau	Macau
+z	Pacific/Saipan	Saipan
+z	America/Martinique	Martinique
+z	Africa/Nouakchott	Nouakchott
+z	America/Montserrat	Montserrat
+z	Europe/Malta	Malta
+z	Indian/Mauritius	Mauritius
+z	Indian/Maldives	Maldiven
+z	Africa/Blantyre	Blantyre
+z	America/Mexico_City	Mexico-Stad
+z	America/Cancun	Cancun
+z	America/Merida	Mérida
+z	America/Monterrey	Monterrey
+z	America/Matamoros	Matamoros
+z	America/Chihuahua	Chihuahua
+z	America/Ciudad_Juarez	Ciudad Juárez
+z	America/Ojinaga	Ojinaga
+z	America/Mazatlan	Mazatlán
+z	America/Bahia_Banderas	Bahía de Banderas
+z	America/Hermosillo	Hermosillo
+z	America/Tijuana	Tijuana
+z	Asia/Kuala_Lumpur	Kuala Lumpur
+z	Asia/Kuching	Kuching
+z	Africa/Maputo	Maputo
+z	Africa/Windhoek	Windhoek
+z	Pacific/Noumea	Nouméa
+z	Africa/Niamey	Niamey
+z	Pacific/Norfolk	Norfolk
+z	Africa/Lagos	Lagos
+z	America/Managua	Managua
+z	Europe/Amsterdam	Amsterdam
+z	Europe/Oslo	Oslo
+z	Asia/Kathmandu	Kathmandu
+z	Pacific/Nauru	Nauru
+z	Pacific/Niue	Niue
+z	Pacific/Auckland	Auckland
+z	Pacific/Chatham	Chatham
+z	Asia/Muscat	Muscat
+z	America/Panama	Panama
+z	America/Lima	Lima
+z	Pacific/Tahiti	Tahiti
+z	Pacific/Marquesas	Marquesaseilanden
+z	Pacific/Gambier	Îles Gambier
+z	Pacific/Port_Moresby	Port Moresby
+z	Pacific/Bougainville	Bougainville
+z	Asia/Manila	Manilla
+z	Asia/Karachi	Karachi
+z	Europe/Warsaw	Warschau
+z	America/Miquelon	Saint-Pierre
+z	Pacific/Pitcairn	Pitcairn
+z	America/Puerto_Rico	Puerto Rico
+z	Asia/Gaza	Gaza
+z	Asia/Hebron	Hebron
+z	Europe/Lisbon	Lissabon
+z	Atlantic/Madeira	Madeira
+z	Atlantic/Azores	Azoren
+z	Pacific/Palau	Palau
+z	America/Asuncion	Asunción
+z	Asia/Qatar	Qatar
+z	Indian/Reunion	Réunion
+z	Europe/Bucharest	Boekarest
+z	Europe/Belgrade	Belgrado
+z	Europe/Kaliningrad	Kaliningrad
+z	Europe/Moscow	Moskou
+z	Europe/Kirov	Kirov
+z	Europe/Volgograd	Wolgograd
+z	Europe/Astrakhan	Astrakhan
+z	Europe/Saratov	Saratov
+z	Europe/Ulyanovsk	Ulyanovsk
+z	Europe/Samara	Samara
+z	Asia/Yekaterinburg	Jekaterinenburg
+z	Asia/Omsk	Omsk
+z	Asia/Novosibirsk	Novosibirsk
+z	Asia/Barnaul	Barnaul
+z	Asia/Tomsk	Tomsk
+z	Asia/Novokuznetsk	Novokuznetsk
+z	Asia/Krasnoyarsk	Krasnojarsk
+z	Asia/Irkutsk	Irkoetsk
+z	Asia/Chita	Chita
+z	Asia/Yakutsk	Jakoetsk
+z	Asia/Khandyga	Khandyga
+z	Asia/Vladivostok	Vladivostok
+z	Asia/Ust-Nera	Ust-Nera
+z	Asia/Magadan	Magadan
+z	Asia/Sakhalin	Sachalin
+z	Asia/Srednekolymsk	Srednekolymsk
+z	Asia/Kamchatka	Kamtsjatka
+z	Asia/Anadyr	Anadyr
+z	Africa/Kigali	Kigali
+z	Asia/Riyadh	Riyad
+z	Pacific/Guadalcanal	Guadalcanal
+z	Indian/Mahe	Mahé
+z	Africa/Khartoum	Khartoem
+z	Europe/Stockholm	Stockholm
+z	Asia/Singapore	Singapore
+z	Atlantic/St_Helena	Sint-Helena
+z	Europe/Ljubljana	Ljubljana
+z	Arctic/Longyearbyen	Longyearbyen
+z	Europe/Bratislava	Bratislava
+z	Africa/Freetown	Freetown
+z	Europe/San_Marino	San Marino
+z	Africa/Dakar	Dakar
+z	Africa/Mogadishu	Mogadishu
+z	America/Paramaribo	Paramaribo
+z	Africa/Juba	Juba
+z	Africa/Sao_Tome	Sao Tomé
+z	America/El_Salvador	El Salvador
+z	America/Lower_Princes	Beneden Prinsen Kwartier
+z	Asia/Damascus	Damascus
+z	Africa/Mbabane	Mbabane
+z	America/Grand_Turk	Grand Turk
+z	Africa/Ndjamena	N’Djamena
+z	Indian/Kerguelen	Kerguelen
+z	Africa/Lome	Lomé
+z	Asia/Bangkok	Bangkok
+z	Asia/Dushanbe	Doesjanbe
+z	Pacific/Fakaofo	Fakaofo
+z	Asia/Dili	Dili
+z	Asia/Ashgabat	Asjchabad
+z	Africa/Tunis	Tunis
+z	Pacific/Tongatapu	Tongatapu
+z	Europe/Istanbul	Istanboel
+z	America/Port_of_Spain	Port of Spain
+z	Pacific/Funafuti	Funafuti
+z	Asia/Taipei	Taipei
+z	Africa/Dar_es_Salaam	Dar es Salaam
+z	Europe/Simferopol	Simferopol
+z	Europe/Kyiv	Kiev
+z	Africa/Kampala	Kampala
+z	Pacific/Midway	Midway
+z	Pacific/Wake	Wake
+z	America/New_York	New York
+z	America/Detroit	Detroit
+z	America/Kentucky/Louisville	Louisville
+z	America/Kentucky/Monticello	Monticello, Kentucky
+z	America/Indiana/Indianapolis	Indianapolis
+z	America/Indiana/Vincennes	Vincennes, Indiana
+z	America/Indiana/Winamac	Winamac, Indiana
+z	America/Indiana/Marengo	Marengo, Indiana
+z	America/Indiana/Petersburg	Petersburg, Indiana
+z	America/Indiana/Vevay	Vevay, Indiana
+z	America/Chicago	Chicago
+z	America/Indiana/Tell_City	Tell City, Indiana
+z	America/Indiana/Knox	Knox, Indiana
+z	America/Menominee	Menominee
+z	America/North_Dakota/Center	Center, Noord-Dakota
+z	America/North_Dakota/New_Salem	New Salem, Noord-Dakota
+z	America/North_Dakota/Beulah	Beulah, Noord-Dakota
+z	America/Denver	Denver
+z	America/Boise	Boise
+z	America/Phoenix	Phoenix
+z	America/Los_Angeles	Los Angeles
+z	America/Anchorage	Anchorage
+z	America/Juneau	Juneau
+z	America/Sitka	Sitka
+z	America/Metlakatla	Metlakatla
+z	America/Yakutat	Yakutat
+z	America/Nome	Nome
+z	America/Adak	Adak
+z	Pacific/Honolulu	Honolulu
+z	America/Montevideo	Montevideo
+z	Asia/Samarkand	Samarkand
+z	Asia/Tashkent	Tasjkent
+z	Europe/Vatican	Vaticaanstad
+z	America/St_Vincent	Saint Vincent
+z	America/Caracas	Caracas
+z	America/Tortola	Tortola
+z	America/St_Thomas	Saint Thomas
+z	Asia/Ho_Chi_Minh	Ho Chi Minhstad
+z	Pacific/Efate	Efate
+z	Pacific/Wallis	Wallis & Futuna
+z	Pacific/Apia	Apia
+z	Asia/Aden	Aden
+z	Indian/Mayotte	Mayotte
+z	Africa/Johannesburg	Johannesburg
+z	Africa/Lusaka	Lusaka
+z	Africa/Harare	Harare
+k	al	Albanees
+v	plisi	Plisi
+v	veqilharxhi	Veqilharxhi
+k	et	Amhaars
+k	ara	Arabisch
+v	digits	Oost-Arabische cijfers
+v	azerty	AZERTY
+v	azerty_digits	AZERTY, Oost-Arabische cijfers
+v	buckwalter	Buckwalter
+v	mac	Macintosh
+v	mac-phonetic	Macintosh, fonetisch
+v	olpc	OLPC
+k	eg	Arabisch (Egypte)
+k	iq	Arabisch (Irak)
+v	ku	Koerdisch (Irak, Latijns Q)
+v	ku_alt	Koerdisch (Irak, Latijns Alt-Q)
+v	ku_f	Koerdisch (Irak, F)
+v	ku_ara	Koerdisch (Irak, Arabisch-Latijns)
+k	ma	Arabisch (Marokko)
+v	tifinagh	Berbers (Marokko, Tifinagh)
+v	tifinagh-alt	Berbers (Marokko, Tifinagh alternatief)
+v	tifinagh-alt-phonetic	Berbers (Marokko, Tifinagh fonetisch, alternatief)
+v	tifinagh-extended	Berbers (Marokko, Tifinagh uitgebreid)
+v	tifinagh-phonetic	Berbers (Marokko, Tifinagh fonetisch)
+v	tifinagh-extended-phonetic	Berbers (Marokko, Tifinagh fonetisch uitgebreid)
+v	french	Frans (Marokko)
+v	rif	Riffijns
+k	sy	Arabisch (Syrië)
+v	syc	Syrisch
+v	syc_phonetic	Syrisch (fonetisch)
+v	ku	Koerdisch (Syrië, Latijns Q)
+v	ku_alt	Koerdisch (Syrië, Latijns Alt-Q)
+v	ku_f	Koerdisch (Syrië, F)
+k	am	Armeens
+v	phonetic	Fonetisch
+v	phonetic-alt	Alternatief fonetisch
+v	eastern	Oosters
+v	eastern-alt	Alternatief Oosters
+v	western	Westers
+k	az	Azerbeidzjaans
+v	cyrillic	Cyrillisch
+v	standard	Azerbaijani (standard)
+k	ml	Bambara
+v	fr-oss	Frans (Mali, alternatief)
+v	us-mac	Engels (Mali, VS, Macintosh)
+v	us-intl	Engels (Mali, VS, internationaal)
+k	be	Belgisch
+v	oss	Alternatief
+v	oss_latin9	Enkel Latin-9, alternatief
+v	iso-alternate	ISO, alternatief
+v	nodeadkeys	Zonder dode toetsen
+v	wang	Wang 724 AZERTY
+k	bd	Bengaals
+v	probhat	Probhat
+k	dz	Berbers (Algerije, Latijns)
+v	ber	Berbers (Algerije, Tifinagh)
+v	azerty-deadkeys	Kabylisch (AZERTY, met dode toetsen)
+v	qwerty-gb-deadkeys	Kabylisch (QWERTY, GB, met dode toetsen)
+v	qwerty-us-deadkeys	Kabylisch (QWERTY, VS, met dode toetsen)
+v	ar	Arabisch (Algerije)
+k	mm	Birmaans
+v	zawgyi	Zawgyi
+v	mara	Mara
+v	mnw	Mon
+v	mnw-a1	Mon (A1)
+v	shn	Shan
+v	zgt	Shan (Zawgyi)
+k	ba	Bosnisch
+v	alternatequotes	Met guillemets
+v	unicode	Met Bosnische digrafen
+v	unicodeus	VS, met Bosnische digrafen
+v	us	VS
+k	brai	Braille
+v	left_hand	One-handed, left
+v	left_hand_invert	One-handed, left, inverted thumb
+v	right_hand	One-handed, right
+v	right_hand_invert	One-handed, right, inverted thumb
+k	bg	Bulgaars
+v	phonetic	Traditioneel fonetisch
+v	bas_phonetic	Nieuw fonetisch
+v	bekl	Verbeterd
+k	cn	Chinees
+v	altgr-pinyin	Hanyu pinyin (dode toetsen via AltGr))
+v	mon_trad	Mongools (Bichig)
+v	mon_trad_todo	Mongools (Todo)
+v	mon_trad_xibe	Mongools (Xibe)
+v	mon_trad_manchu	Mongools (Manchu)
+v	mon_trad_galik	Mongools (Galik)
+v	mon_todo_galik	Mongools (Todo Galik)
+v	mon_manchu_galik	Mongools (Manchu Galik)
+v	tib	Tibetaans
+v	tib_asciinum	Tibetaans (met ASCII-cijfers)
+v	ug	Oeigoers
+k	af	Dari
+v	ps	Pashto
+v	uz	Oezbeeks (Afghanistan)
+v	fa-olpc	Afghanistan, OLPC
+v	ps-olpc	Pashto (Afghanistan, OLPC)
+v	uz-olpc	Oezbeeks (Afghanistan, OLPC)
+k	dk	Deens
+v	nodeadkeys	Spaans (zonder dode toetsen)
+v	winkeys	Windows
+v	mac	Macintosh
+v	mac_nodeadkeys	Macintosh, zonder dode toetsen
+v	dvorak	Dvorak
+k	mv	Dhivehi
+k	de	Duits
+v	deadacute	Dode aigu
+v	deadgraveacute	Dode grave en aigu
+v	deadtilde	Dode tilde
+v	nodeadkeys	Zonder dode toetsen
+v	e1	E1
+v	e2	E2
+v	T3	T3
+v	us	VS
+v	dvorak	Dvorak
+v	mac	Macintosh
+v	mac_nodeadkeys	Macintosh, zonder dode toetsen
+v	neo	Neo 2
+v	qwerty	QWERTY
+v	dsb	Nedersorbisch
+v	dsb_qwertz	Nedersorbisch (QWERTZ)
+v	ro	Roemeens (Duitsland)
+v	ro_nodeadkeys	Roemeens (Duitsland, zonder dode toetsen)
+v	ru	Russisch (Duitsland, fonetisch)
+v	tr	Turks (Duitsland)
+k	at	Duits (Oostenrijk)
+v	nodeadkeys	Zonder dode toetsen
+v	mac	Macintosh
+k	ch	Duits (Zwitserland)
+v	de_nodeadkeys	Zonder dode toetsen
+v	de_mac	Macintosh
+v	legacy	Historisch
+v	fr	Frans (Zwitserland)
+v	fr_nodeadkeys	Frans (Zwitserland, zonder dode toetsen)
+v	fr_mac	Frans (Zwitserland, Macintosh)
+k	bt	Dzongkha
+k	au	Engels (Australië)
+k	gb	Engels (GB)
+v	extd	Uitgebreid, Windows
+v	intl	Internationaal, met dode toetsen
+v	dvorak	Dvorak
+v	dvorakukp	Dvorak, met Britse leestekens
+v	mac	Macintosh
+v	mac_intl	Macintosh, internationaal
+v	colemak	Colemak
+v	colemak_dh	Colemak-DH
+v	gla	Schots-Gaelisch
+v	pl	Pools (Brits toetsenbord)
+k	gh	Engels (Ghana)
+v	generic	Meertalig
+v	gillbt	GILLBT
+v	akan	Akaans
+v	avn	Avatime
+v	ewe	Ewe
+v	fula	Fula
+v	ga	Ga
+v	hausa	Hausa (Ghana)
+k	cm	Engels (Kameroen)
+v	french	Frans (Kameroen)
+v	qwerty	Kameroens meertalig (QWERTY, internationaal)
+v	azerty	Kameroens (AZERTY, internationaal)
+v	dvorak	Kameroens (Dvorak, internationaal)
+v	mmuock	Mmuock
+k	nz	Engels (Nieuw Zeeland)
+v	mao	Maori
+k	ng	Engels (Nigeria)
+v	hausa	Hausa (Nigeria)
+v	igbo	Igbo
+v	yoruba	Yoruba
+k	us	Engels (VS)
+v	euro	Euroteken op 5
+v	intl	Internationaal, met dode toetsen
+v	alt-intl	Alternatief internationaal
+v	altgr-intl	Engels (internationaal, dode toetsen via AltGr)
+v	mac	English (Macintosh, ABC, ANSI)
+v	mac-iso	English (Macintosh, ABC, ISO)
+v	colemak	Engels (Colemak)
+v	colemak_dh	Engels (Colemak-DH)
+v	colemak_dh_wide	Engels (Colemak-DH, breed)
+v	colemak_dh_ortho	Engels (Colemak-DH, ortholineair)
+v	colemak_dh_iso	Engels (Colemak-DH, ISO)
+v	colemak_dh_wide_iso	Engels (Colemak-DH, breed, ISO)
+v	dvorak	Engels (Dvorak)
+v	dvorak-intl	Engels (Dvorak, internationaal, met dode toetsen)
+v	dvorak-alt-intl	Engels (Dvorak, alternatief internationaal)
+v	dvorak-l	English (Dvorak, one-handed, left)
+v	dvorak-r	English (Dvorak, one-handed, right)
+v	dvorak-classic	Engels (Dvorak, klassiek)
+v	dvp	Engels (programmeer-Dvorak)
+v	dvorak-mac	English (Dvorak, Macintosh, ANSI)
+v	dvorak-mac-iso	English (Dvorak, Macintosh, ISO)
+v	norman	Engels (Norman)
+v	symbolic	Symbolen
+v	workman	Engels (Workman)
+v	workman-intl	Engels (Workman, internationaal, met dode toetsen)
+v	olpc2	Engels (de delen-/vermenigvuldigen-toetsen schakelen de indeling)
+v	chr	Cherokee
+v	haw	Hawaïaans
+v	rus	Russisch (VS, fonetisch)
+v	hbs	Servo-Kroatisch (VS)
+k	za	Engels (Zuid-Afrika)
+k	epo	Esperanto
+v	legacy	Historisch
+k	ee	Estisch
+v	nodeadkeys	Zonder dode toetsen
+v	dvorak	Dvorak
+v	us	VS
+k	fo	Faeröers
+v	nodeadkeys	Zonder dode toetsen
+k	ph	Filipijns
+v	qwerty-bay	QWERTY, Baybayin
+v	capewell-dvorak	Capewell-Dvorak, Latijns
+v	capewell-dvorak-bay	Capewell-Dvorak, Baybayin
+v	capewell-qwerf2k6	Capewell-QWERF 2006, Latijns
+v	capewell-qwerf2k6-bay	Capewell-QWERF 2006, Baybayin
+v	colemak	Colemak, Latijns
+v	colemak-bay	Colemak, Baybayin
+v	dvorak	Dvorak, Latijns
+v	dvorak-bay	Dvorak, Baybayin
+k	fi	Fins
+v	winkeys	Windows
+v	classic	Klassiek
+v	nodeadkeys	Klassiek, zonder dode toetsen
+v	mac	Macintosh
+v	smi	Noord-Samisch (Finland)
+k	fr	Frans
+v	nodeadkeys	Zonder dode toetsen
+v	oss	Alternatief
+v	oss_nodeadkeys	Alternatief, zonder dode toetsen
+v	oss_latin9	Alternatief, enkel Latin-9
+v	latin9	Historisch, alternatief
+v	latin9_nodeadkeys	Historisch, alternatief, zonder dode toetsen
+v	azerty	AZERTY
+v	afnor	AZERTY, AFNOR
+v	bepo	BÉPO
+v	bepo_latin9	BÉPO, enkel Latin-9
+v	bepo_afnor	BÉPO, AFNOR
+v	dvorak	Dvorak
+v	ergol	French (Ergo‑L)
+v	ergol_iso	French (Ergo‑L, ISO variant)
+v	mac	Macintosh
+v	us	VS
+v	bre	Bretons (Frankrijk)
+v	oci	Occitaans
+v	geo	Georgisch (Frankrijk, AZERTY Tskapo)
+k	ca	Frans (Canada)
+v	fr-dvorak	Dvorak
+v	fr-legacy	Historisch
+v	multix	Canadees (CSA)
+v	eng	Engels (Canada)
+v	ike	Inuktitut
+k	cd	Frans (Democratische Republiek Congo)
+k	tg	Frans (Togo)
+k	ge	Georgisch
+v	ergonomic	Ergonomisch
+v	mess	MESS
+v	os	Ossetisch (Georgië)
+v	ru	Russisch (Georgisch)
+k	gr	Grieks
+v	simple	Eenvoudig
+v	nodeadkeys	Zonder dode toetsen
+v	polytonic	Meertonig
+k	il	Hebreeuws
+v	si2	SI-1452-2
+v	lyx	Lyx
+v	phonetic	Fonetisch
+v	biblical	Bijbels, Tiro
+k	hu	Hongaars
+v	standard	Standaard
+v	nodeadkeys	Zonder dode toetsen
+v	qwerty	QWERTY
+v	101_qwertz_comma_dead	QWERTZ, 101 toetsen, komma, met dode toetsen
+v	101_qwertz_comma_nodead	QWERTZ, 101 toetsen, komma, zonder dode toetsen
+v	101_qwertz_dot_dead	QWERTZ, 101 toetsen, punt, met dode toetsen
+v	101_qwertz_dot_nodead	QWERTZ, 101 toetsen, punt, zonder dode toetsen
+v	101_qwerty_comma_dead	QWERTY, 101 toetsen, komma, met dode toetsen
+v	101_qwerty_comma_nodead	QWERTY, 101 toetsen, komma, zonder dode toetsen
+v	101_qwerty_dot_dead	QWERTY, 101 toetsen, punt, met dode toetsen
+v	101_qwerty_dot_nodead	QWERTY, 101 toetsen, punt, zonder dode toetsen
+v	102_qwertz_comma_dead	QWERTZ, 102 toetsen, komma, met dode toetsen
+v	102_qwertz_comma_nodead	QWERTZ, 102 toetsen, komma, zonder dode toetsen
+v	102_qwertz_dot_dead	QWERTZ, 102 toetsen, punt, met dode toetsen
+v	102_qwertz_dot_nodead	QWERTZ, 102 toetsen, punt, zonder dode toetsen
+v	102_qwerty_comma_dead	QWERTY, 102 toetsen, komma, met dode toetsen
+v	102_qwerty_comma_nodead	QWERTY, 102 toetsen, komma, zonder dode toetsen
+v	102_qwerty_dot_dead	QWERTY, 102 toetsen, punt, met dode toetsen
+v	102_qwerty_dot_nodead	QWERTY, 102 toetsen, punt, zonder dode toetsen
+k	ie	Iers
+v	UnicodeExpert	UnicodeExpert
+v	CloGaelach	CloGaelach
+v	ogam	Ogham
+v	ogam_is434	Ogham (IS434)
+k	is	IJslands
+v	mac_legacy	Macintosh, historisch
+v	mac	Macintosh
+v	dvorak	Dvorak
+k	in	Indisch
+v	asm-kagapa	Assamees (KaGaPa, fonetisch)
+v	ben	Bengaals (India)
+v	ben_probhat	Bengaals (India, Probhat)
+v	ben_baishakhi	Bengaals (India, Baishakhi)
+v	ben_bornona	Bengaals (India, Bornona)
+v	ben-kagapa	Bengaals (India, KaGaPa, fonetisch)
+v	ben_gitanjali	Bengaals (India, Gitanjali)
+v	ben_inscript	Bengaals (India, Baishakhi InScript)
+v	eng	Engels (India, met roepieteken)
+v	guj	Gujarati
+v	guj-kagapa	Gujarati (KaGaPa, fonetisch)
+v	bolnagri	Hindi (Bolnagri)
+v	hin-wx	Hindi (Wx)
+v	hin-kagapa	Hindi (KaGaPa, fonetisch)
+v	kan	Kannada
+v	kan-kagapa	Kannada (KaGaPa, fonetisch)
+v	mal	Malayalam
+v	mal_lalitha	Malayalam (Lalitha)
+v	mal_enhanced	Malayalam (verbeterd InScript, met roepieteken)
+v	mal_poorna	Malayalam (Poorna, verbeterd InScript)
+v	mara	Mara
+v	mni	Manipuri (Meitei)
+v	mar-kagapa	Marathi (KaGaPa, fonetisch)
+v	marathi	Marathi (verbeterd InScript)
+v	ori	Odia
+v	ori-bolnagri	Odia (Bolnagri)
+v	ori-wx	Odia (Wx)
+v	guru	Punjabi (Gurmukhi)
+v	jhelum	Punjabi (Gurmukhi Jhelum)
+v	san-kagapa	Sanskriet (KaGaPa, fonetisch)
+v	sat	Santali (Ol Chiki)
+v	tamilnet	Tamil (TamilNet '99)
+v	tamilnet_tamilnumbers	Tamil (TamilNet '99 met Tamil-cijfertekens)
+v	tamilnet_TAB	Tamil (TamilNet '99, TAB-codering)
+v	tamilnet_TSCII	Tamil (TamilNet '99, TSCII-codering)
+v	tam	Tamil (InScript, met internationale cijfertekens)
+v	tam_tamilnumbers	Tamil (InScript, met Tamil-cijfertekens)
+v	tel	Telugu
+v	tel-kagapa	Telugu (KaGaPa, fonetisch)
+v	tel-sarala	Telugu (Sarala)
+v	urd-phonetic	Urdu (fonetisch)
+v	urd-phonetic3	Urdu (alternatief fonetisch)
+v	urd-winkeys	Urdu (Windows)
+v	iipa	Indiaas (fonetisch, IPA)
+k	id	Indonesisch (Latijns)
+v	melayu-phonetic	Indonesisch (Pegon, fonetisch)
+v	melayu-phoneticx	Indonesisch (Pegon, uitgebreid fonetisch)
+v	pegon-phonetic	Indonesisch (Pegon, anders fonetisch)
+v	javanese	Javaans
+k	it	Italiaans
+v	nodeadkeys	Zonder dode toetsen
+v	winkeys	Windows
+v	mac	Macintosh
+v	us	VS
+v	ibm	IBM 142
+v	fur	Friulisch (Italië)
+v	scn	Siciliaans
+v	geo	Georgisch (Italië)
+k	jp	Japans
+v	kana	Kana
+v	OADG109A	OADG 109A
+v	mac	Macintosh
+v	dvorak	Dvorak
+k	kz	Kazachs
+v	kazrus	Met Russisch
+v	ext	Uitgebreid
+v	latin	Latijns
+v	ruskaz	Russisch (Kazachstan, met Kazachs)
+k	kh	Khmer (Cambodja)
+k	kg	Kirgizisch
+v	phonetic	Fonetisch
+k	kr	Koreaans
+v	kr104	101/104-toetsen compatibel
+k	hr	Kroatisch
+v	alternatequotes	Met guillemets
+v	unicode	Met Kroatische digrafen
+v	unicodeus	VS, met Kroatische digrafen
+v	us	VS
+k	la	Lao
+v	stea	STEA
+k	lv	Lets
+v	apostrophe	Apostrof
+v	tilde	Tilde
+v	fkey	F
+v	modern	Modern, Latijns
+v	modern-cyr	Modern, Cyrillisch
+v	ergonomic	Ergonomisch, ŪGJRMV
+v	adapted	Aangepast
+k	lt	Litouws
+v	std	Standaard
+v	us	VS
+v	ibm	IBM
+v	lekp	LEKP
+v	lekpa	LEKPa
+v	ratise	Ratise
+v	sgs	Samogitisch
+k	mk	Macedonisch
+v	nodeadkeys	Zonder dode toetsen
+k	my	Maleis (Jawi, arabisch toetsenbord)
+v	phonetic	Maleis (Jawi, fonetisch)
+k	mt	Maltees
+v	us	VS
+v	alt-us	VS, met AltGr-extras
+v	alt-gb	GB, met AltGr-extras
+k	md	Moldavisch
+v	gag	Gagauz (Moldavië)
+k	mn	Mongools
+k	me	Montenegrijns
+v	cyrillic	Cyrillisch
+v	cyrillicyz	Cyrillisch, ZE en ZHE omgewisseld
+v	cyrillicalternatequotes	Cyrillisch, met guillemets
+v	latinunicode	Latijns, Unicode
+v	latinyz	Latijns, QWERTY
+v	latinunicodeyz	Latijns, Unicode, QWERTY
+v	latinalternatequotes	Latijns, met guillemets
+k	gn	N'Ko (AZERTY)
+k	nl	Nederlands
+v	us	VS
+v	mac	Macintosh
+v	std	Standaard
+k	np	Nepalees
+k	no	Noors
+v	nodeadkeys	Zonder dode toetsen
+v	winkeys	Windows
+v	mac	Macintosh
+v	mac_nodeadkeys	Macintosh, zonder dode toetsen
+v	colemak	Colemak
+v	colemak_dh	Colemak-DH
+v	colemak_dh_wide	Colemak-DH, breed
+v	dvorak	Dvorak
+v	smi	Noord-Samisch (Noorwegen)
+v	smi_nodeadkeys	Noord-Samisch (Noorwegen, zonder dode toetsen)
+k	ua	Oekraïens
+v	phonetic	Fonetisch
+v	typewriter	Typemachine
+v	winkeys	Windows
+v	winkeysenhanced	Ukrainian (Windows Enhanced)
+v	macOS	MacOS
+v	legacy	Historisch
+v	homophonic	Homofonisch
+v	crh	Krim-Tataars (Turks Q)
+v	crh_f	Krim-Tataars (Turks F)
+v	crh_alt	Krim-Tataars (Turks Alt-Q)
+k	uz	Oezbeeks
+v	latin	Latijns
+k	ir	Perzisch
+v	pes_keypad	Met Perzisch cijferblok
+v	winkeys	Windows
+v	azb	Azerbeidzjaans (Iran)
+v	ku	Koerdisch (Iran, Latijns Q)
+v	ku_alt	Koerdisch (Iran, Latijns Alt-Q)
+v	ku_f	Koerdisch (Iran, F)
+v	ku_ara	Koerdisch (Iran, Arabisch-Latijns)
+k	pl	Pools
+v	legacy	Historisch
+v	qwertz	QWERTZ
+v	dvorak	Dvorak
+v	dvorak_quotes	Dvorak, met Poolse aanhalingstekens op aanhalingstekentoets
+v	dvorak_altquotes	Dvorak, met Poolse aanhalingstekens op toets 1
+v	dvp	Programmeer-Dvorak
+v	csb	Kasjoebisch
+v	szl	Silezisch
+v	ru_phonetic_dvorak	Russisch (Polen, fonetisch Dvorak)
+k	pt	Portugees
+v	nodeadkeys	Zonder dode toetsen
+v	mac	Macintosh
+v	mac_nodeadkeys	Macintosh, zonder dode toetsen
+v	nativo	Nativo
+v	nativo-us	Nativo voor VS-toetsenborden
+v	nativo-epo	Esperanto (Portugal, Nativo)
+k	br	Portugees (Brazilië)
+v	nodeadkeys	Zonder dode toetsen
+v	dvorak	Dvorak
+v	nativo	Nativo
+v	nativo-us	Nativo voor VS-toetsenborden
+v	thinkpad	IBM/Lenovo ThinkPad
+v	thinkpad_nodeadkeys	Portuguese (Brazil, IBM/Lenovo ThinkPad, no dead keys)
+v	nativo-epo	Esperanto (Brazilië, Nativo)
+v	rus	Russisch (Brazilië, fonetisch)
+k	ro	Roemeens
+v	std	Standaard
+v	winkeys	Windows
+k	ru	Russisch
+v	phonetic	Fonetisch
+v	phonetic_winkeys	Fonetisch, Windows
+v	phonetic_YAZHERTY	Fonetisch, YAZHERTY
+v	phonetic_azerty	Fonetisch, AZERTY
+v	phonetic_dvorak	Fonetisch, Dvorak
+v	typewriter	Typemachine
+v	ruchey_ru	Technisch, Cyrillisch
+v	ruchey_en	Technisch, Latijns
+v	legacy	Historisch
+v	typewriter-legacy	Typemachine, historisch
+v	dos	DOS
+v	mac	Macintosh
+v	ab	Abchazisch (Rusland)
+v	bak	Basjkiers
+v	cv	Tsjoevasjisch
+v	cv_latin	Tsjoevasjisch (Latijns)
+v	xal	Kalmyk
+v	kom	Komi
+v	chm	Mari
+v	os_legacy	Ossetisch (historisch)
+v	os_winkeys	Ossetisch (Windows)
+v	srp	Servisch (Rusland)
+v	tt	Tatar
+v	udm	Udmurts
+v	sah	Jakoets
+k	rs	Servisch
+v	alternatequotes	Cyrillisch, met guillemets
+v	yz	Cyrillisch, ZE en ZHE omgewisseld
+v	latin	Latijns
+v	latinalternatequotes	Latijns, met guillemets
+v	latinunicode	Latijns, Unicode
+v	latinyz	Latijns, QWERTY
+v	latinunicodeyz	Latijns, Unicode, QWERTY
+v	rue	Pannonisch Rusyn
+k	lk	Singalees (fonetisch)
+v	us	Singalees (VS)
+v	tam_unicode	Tamil (Sri Lanka, TamilNet '99)
+v	tam_TAB	Tamil (Sri Lanka, TamilNet '99, TAB-codering)
+k	si	Sloveens
+v	alternatequotes	Met guillemets
+v	us	VS
+k	sk	Slowaaks
+v	bksl	Extra backslash
+v	qwerty	QWERTY
+v	qwerty_bksl	QWERTY, extra backslash
+k	es	Spaans
+v	nodeadkeys	Zonder dode toetsen
+v	deadtilde	Dode tilde
+v	winkeys	Windows
+v	dvorak	Dvorak
+v	ast	Asturisch (Spanje, met onderpunts H en L)
+v	cat	Catalaans (Spanje, met middenpunts L)
+k	latam	Spaans (Latijns-Amerika)
+v	nodeadkeys	Zonder dode toetsen
+v	deadtilde	Dode tilde
+v	dvorak	Dvorak
+v	colemak	Colemak
+k	ke	Swahili (Kenia)
+v	kik	Kikuyu
+k	tz	Swahili (Tanzania)
+k	tj	Tadzjieks
+v	legacy	Historisch
+k	tw	Taiwanees
+v	indigenous	Oorspronkelijk
+v	saisiyat	Saisiyat (Taiwan)
+k	th	Thai
+v	tis	TIS-820.2538
+v	pat	Pattachote
+v	mnc	Manoonchai
+k	cz	Tsjechisch
+v	bksl	Extra backslash
+v	qwerty	QWERTY
+v	qwerty_bksl	QWERTY, extra backslash
+v	winkeys	QWERTZ, Windows
+v	winkeys-qwerty	QWERTY, Windows
+v	qwerty-mac	QWERTY, Macintosh
+v	ucw	UCW, alleen lettertekens met accenten
+v	dvorak-ucw	VS, Dvorak, UCW-ondersteuning
+v	rus	Russisch (Tsjechië, fonetisch)
+k	bw	Tswana
+k	tm	Turkmeens
+v	alt	Alt-Q
+k	tr	Turks
+v	f	F
+v	e	E
+v	alt	Alt-Q
+v	intl	Internationaal, met dode toetsen
+v	ku	Koerdisch (Turkije, Latijns Q)
+v	ku_f	Koerdisch (Turkije, F)
+v	ku_alt	Koerdisch (Turkije, Latijns Alt-Q)
+k	pk	Urdu (Pakistan)
+v	urd-crulp	CRULP
+v	urd-nla	NLA
+v	pak_urdu_phonetic	Urdu (Pak Urdu Phonetic)
+v	ara	Arabisch (Pakistan)
+v	snd	Sindhi (M.B. Sindhi)
+v	brahui	Brahui (Pakistan)
+k	vn	Viëtnamees
+v	us	VS
+v	fr	Frankrijk
+k	by	Wit-Russisch
+v	legacy	Historisch
+v	latin	Latijns
+v	intl	Internationaal
+v	phonetic	Fonetisch
+v	typographic	Belarusian (typo.)
+v	ru	Russisch (Wit-Rusland)
+k	sn	Wolof
+k	se	Zweeds
+v	nodeadkeys	Zonder dode toetsen
+v	dvorak	Dvorak
+v	us_dvorak	Dvorak, internationaal
+v	svdvorak	Svdvorak
+v	colemak	Swedish (Colemak)
+v	mac	Macintosh
+v	us	VS
+v	swl	Zweedse gebarentaal
+v	smi	Noord-Samisch (Zweden)
+v	rus	Russisch (Zweden, fonetisch)
+m	1	januari
+m	2	februari
+m	3	maart
+m	4	april
+m	5	mei
+m	6	juni
+m	7	juli
+m	8	augustus
+m	9	september
+m	10	oktober
+m	11	november
+m	12	december
+w	1	ma
+w	2	di
+w	3	wo
+w	4	do
+w	5	vr
+w	6	za
+w	7	zo
+f	week	1
+f	date	%d-%m-%Y

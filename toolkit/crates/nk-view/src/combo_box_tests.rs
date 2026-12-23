@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! The combo box (VIEW.md §37): a text field with a list of texts to choose from, one Tab
 //! stop, which a reader hears as a text input that opens.
-use crate::{components::Request, tests::style, *};
+use crate::{components::Request, *};
 use std::time::Instant;
 
 const FONTS: [&str; 3] = ["Inter", "Noto Sans", "Cantarell"];
@@ -19,7 +19,7 @@ fn view(text: &str) -> Node {
             )
             .width(200.)
             .into(),
-            Button::new("after", "After", "after", style(14.)).into(),
+            Button::new("after", "After", "after").into(),
         ],
     )
     .into()

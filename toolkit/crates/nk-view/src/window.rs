@@ -14,10 +14,10 @@ use crate::frame::WindowChromeStyle;
 use crate::host::{Glyphs, Type, TypeScale, Weight};
 use crate::host_view::requests::{Convergence, OverlayRequest};
 use crate::host_view::{Host, HostView, Takes, ViewId};
-use crate::sidebar_layout::{SidebarLabels, SidebarLayout};
 use crate::state::{Activated, Declaration, KeyInput, ScrollBy, ViewState};
 use crate::tokens::{Space, Tokens};
 use crate::view::{Key, Node};
+use crate::window_layout::{LayoutTime, WindowLayout};
 use nk_a11y::Request;
 use nk_platform::{exports::Exports, material::panel::PanelMaterial, portal::Appearance};
 use nk_text::TextBackend;
@@ -119,6 +119,8 @@ pub struct WindowStyle {
     pub tokens: Tokens,
     pub types: TypeScale,
     pub panel: PanelMaterial,
+    /// The Control Center's kind of glass, one in both modes (`GlassKind::ControlCenter`).
+    pub control_center: PanelMaterial,
     pub frame: WindowChromeStyle,
     pub background: [f64; 3],
     pub dark: bool,
@@ -130,26 +132,36 @@ impl WindowStyle {
         Ok(Self {
             tokens: Tokens::load(e, a)?,
             types: TypeScale::load(e, a)?,
-            panel: PanelMaterial::load(e.glass.clone(), a.dark, a.reduce_transparency)?,
+            panel: PanelMaterial::load(&e.glass, "panel", a.dark, a.reduce_transparency)?,
+            control_center: PanelMaterial::load(
+                &e.glass,
+                "controlCenter",
+                true,
+                a.reduce_transparency,
+            )?,
             frame: WindowChromeStyle::load(e, a)?,
             background: [bg[0] as f64, bg[1] as f64, bg[2] as f64],
             dark: a.dark,
         })
     }
-    /// What a frame declares to Hyalo: each pane's glass in its own step of the panel
+    /// What a frame declares to Hyalo: each pane's glass in its own step of its kind's
     /// material, by its short side, and the frame's washes.
     pub fn glass(&self, frame: &Declaration) -> Option<Material> {
         let base = self.panel.at(0.).ok()?;
         let groups = frame
-            .groups(base.tone, base.shadow)
+            .kinds(base.tone, base.shadow)
             .into_iter()
-            .map(|mut g| {
+            .map(|(kind, mut g)| {
                 let side = g
                     .shapes
                     .iter()
                     .map(|s| s.width.min(s.height))
                     .fold(f64::INFINITY, f64::min);
-                if let Ok(m) = self.panel.at(side) {
+                let glass = match kind {
+                    crate::GlassKind::Panel => &self.panel,
+                    crate::GlassKind::ControlCenter => &self.control_center,
+                };
+                if let Ok(m) = glass.at(side) {
                     g.tone = m.tone;
                     g.shadow = m.shadow;
                 }
@@ -184,7 +196,7 @@ struct Preview {
 pub struct Window {
     modal_frame: Option<dialog::ModalFrame>,
     previews: std::collections::HashMap<Key, Preview>,
-    layout: Option<SidebarLayout>,
+    layout: Option<Box<dyn WindowLayout>>,
     page_fills_window: bool,
     suspended: bool,
     active: bool,
@@ -380,18 +392,9 @@ impl Window {
         }
     }
 
-    /// Give the window a sidebar, and back and forward, as Settings has (VIEW.md §13.2): the
-    /// page's sidebar is drawn, the band holds its toggle and back and forward before the
-    /// title, and Alt+Left and Right go back and forward. Without it a window has none of
-    /// them: its band holds the page's title alone, past the window controls. Before the
-    /// window is configured.
-    pub fn with_sidebar(self, labels: SidebarLabels) -> Self {
-        self.with_layout(SidebarLayout::new(labels))
-    }
-
     /// Place the split layout in the window's content and let it supply the navigation band.
-    pub fn with_layout(mut self, layout: SidebarLayout) -> Self {
-        self.layout = Some(layout);
+    pub fn with_layout(mut self, layout: impl WindowLayout) -> Self {
+        self.layout = Some(Box::new(layout));
         self
     }
 
@@ -450,7 +453,7 @@ impl Window {
         measured.natural_size(text).1
     }
 
-    pub(crate) fn font_catalogue(&self) -> Option<Box<dyn nk_text::FontCatalogue>> {
+    pub fn font_catalogue(&self) -> Option<Box<dyn nk_text::FontCatalogue>> {
         self.text.font_catalogue()
     }
     pub fn look(&self) -> &WindowStyle {
@@ -495,15 +498,34 @@ impl Window {
         self.page_fills_window = fill;
         self.lay(Instant::now());
     }
+    /// Change the window's layout in place, when it is an `L`, and place the page again.
+    pub fn edit_layout<L: WindowLayout>(&mut self, edit: impl FnOnce(&mut L)) {
+        let Some(layout) = &mut self.layout else {
+            return;
+        };
+        if let Some(layout) = (&mut **layout as &mut dyn std::any::Any).downcast_mut() {
+            edit(layout);
+            self.lay(Instant::now());
+        }
+    }
+    fn layout_time(&self, now: Instant) -> LayoutTime<'_> {
+        LayoutTime {
+            now,
+            motion: &self.look.tokens.motion,
+            reduced: self.reduced,
+        }
+    }
     /// Before show(), choose whether the split layout supplies its sidebar,
     /// toggle and history controls. Full-width pages keep the window's layers.
     pub fn set_navigation_visible(&mut self, visible: bool) {
         if let Some(layout) = &mut self.layout {
             layout.set_navigation(
                 visible,
-                Instant::now(),
-                &self.look.tokens.motion,
-                self.reduced,
+                LayoutTime {
+                    now: Instant::now(),
+                    motion: &self.look.tokens.motion,
+                    reduced: self.reduced,
+                },
             );
         }
     }
@@ -559,7 +581,7 @@ impl Window {
         out
     }
     pub fn sidebar_open(&self) -> bool {
-        self.layout.as_ref().is_some_and(SidebarLayout::open)
+        self.layout.as_ref().is_some_and(|layout| layout.open())
     }
 
     /// Lays the page out in the frame at `now`, and the band over it.
@@ -588,7 +610,11 @@ impl Window {
             return;
         };
         let f = &self.look.frame;
-        let motion = &self.look.tokens.motion;
+        let time = LayoutTime {
+            now,
+            motion: &self.look.tokens.motion,
+            reduced: self.reduced,
+        };
         let title = Node::text(
             "band/title/text",
             std::mem::take(&mut page.title),
@@ -596,10 +622,7 @@ impl Window {
         )
         .lines(1);
         let band = match &self.layout {
-            Some(layout) => {
-                let edge = layout.band_edge(f, now, motion);
-                layout.title_band(f, self.size, self.controls, edge, &page, title)
-            }
+            Some(layout) => layout.title_band(f, self.size, self.controls, time, &page, title),
             None => f.title_band(self.size, self.controls, title),
         };
         let bar = self.bar.node(&self.look);
@@ -608,7 +631,7 @@ impl Window {
                 let leading = self
                     .layout
                     .as_ref()
-                    .map_or(0., |layout| layout.page_room(f, now, motion));
+                    .map_or(0., |layout| layout.page_room(f, time));
                 Self::measured_height(
                     bar,
                     (self.size.0 - leading).max(1.),
@@ -622,7 +645,7 @@ impl Window {
                 .height((self.size.1 - f.band - f.content_gap - menu_height).max(0.));
         }
         let main = match &self.layout {
-            Some(layout) => layout.content(f, self.size, now, motion, page, bar),
+            Some(layout) => layout.content(f, self.size, time, page, bar),
             None => f.page_view(0., page.content, bar),
         };
         // The frame moves the sidebar's glass and the content's panes itself as the sidebar
@@ -631,7 +654,6 @@ impl Window {
         // the model, a reveal opening, still slides what it moved.
         let framed = self.sliding || self.layout_animating(now) || self.size != self.laid_size;
         page!(self).set_slides(!framed);
-        page!(self).set_double_click_ms(f.double_click_ms);
         self.laid_size = self.size;
         let opened = self.take_previews(&main);
         let f = &self.look.frame;
@@ -781,10 +803,10 @@ impl Window {
         }
     }
 
-    fn layout_animating(&self, now: Instant) -> bool {
+    pub fn layout_animating(&self, now: Instant) -> bool {
         self.layout
             .as_ref()
-            .is_some_and(|layout| layout.animating(now, &self.look.tokens.motion))
+            .is_some_and(|layout| layout.animating(self.layout_time(now)))
     }
 
     fn set_layout_visibility(&mut self, toggle: bool) {
@@ -792,10 +814,15 @@ impl Window {
             return;
         };
         let now = Instant::now();
+        let time = LayoutTime {
+            now,
+            motion: &self.look.tokens.motion,
+            reduced: self.reduced,
+        };
         if toggle {
-            layout.toggle(now, &self.look.tokens.motion, self.reduced);
+            layout.toggle(time);
         } else {
-            layout.dismiss(now, &self.look.tokens.motion, self.reduced);
+            layout.dismiss(time);
         }
         self.sliding = true;
         self.lay(now);
@@ -856,7 +883,14 @@ impl Window {
                 .views
                 .tooltip_wait(Instant::now(), &self.look.tokens.tooltip)
                 .map_or(100, |d| d.as_millis().clamp(1, 100) as u32);
-            tip.min(100)
+            // And when a text cursor shows or hides.
+            let now = Instant::now();
+            let popover = self.views.popover().map(|(_, _, p)| p.view());
+            std::iter::once(page_ref!(self))
+                .chain(popover)
+                .filter_map(|view| view.caret_deadline(now))
+                .map(|at| at.saturating_duration_since(now).as_millis().clamp(1, 100) as u32)
+                .fold(tip.min(100), u32::min)
         }
     }
 
@@ -979,6 +1013,7 @@ impl Window {
         for a in ticked.into_iter().flatten() {
             self.route(a, &mut out);
         }
+        self.paint_dirty |= page!(self).blink_caret(now);
         // A toast whose time is up reports its dismiss action (§23).
         for a in page!(self).due(now) {
             self.route(a, &mut out);
@@ -1148,9 +1183,7 @@ impl Window {
             return Ok((true, out));
         }
         let history = match &event {
-            Event::Key(key) if self.layout.as_ref().is_some_and(|layout| layout.navigation) => {
-                SidebarLayout::history_key(key)
-            }
+            Event::Key(key) => self.layout.as_ref().and_then(|l| l.navigation_key(key)),
             _ => None,
         };
         if let Event::Key(key) = &event
@@ -1301,7 +1334,7 @@ impl Window {
                     && self
                         .layout
                         .as_ref()
-                        .is_some_and(SidebarLayout::over_content) =>
+                        .is_some_and(|layout| layout.over_content()) =>
             {
                 self.set_layout_visibility(false);
                 true
@@ -1512,6 +1545,7 @@ impl Window {
             self.views.show(self.band_view, self.has_band());
         }
         self.views.lower_pane(window, self.page_view);
+        self.views.drop_over(window, self.page_view);
         if let Some(id) = self.blur_layer.take()
             && let Err(error) = window.destroy_layer(id)
         {
@@ -1612,9 +1646,11 @@ impl Window {
     /// The window's glass and washes, with the lifted content presented on its own layer.
     /// A hidden projection leaves its layer empty and out of the pointer's way.
     fn take_frame(&mut self, window: &mut Surface) -> Result<()> {
-        if self.band_layer.is_none() {
+        if self.has_band() && self.band_layer.is_none() {
             return Ok(());
         }
+        self.views
+            .place_over(window, self.page_view, self.blur_layer)?;
         self.last = page!(self).frame(&self.look.tokens, Instant::now());
         let (tokens, types, glyphs) = (&self.look.tokens, &self.look.types, &mut self.glyphs);
         let look = &self.look;
@@ -1626,6 +1662,22 @@ impl Window {
             |f| look.glass(f),
             |c, state| state.paint_with_glyphs(c, tokens.with_types(types), glyphs, None, true),
         )?;
+        let painted = self.views.sync_over(
+            window,
+            self.page_view,
+            |f| look.glass(f),
+            |c, state, key| {
+                let look = tokens.with_types(types);
+                let mut app_icons = glyphs.clone();
+                state.paint_over(
+                    key,
+                    c,
+                    look,
+                    &mut |n, s| glyphs.get(n, s),
+                    Some(&mut app_icons),
+                )
+            },
+        )? && painted;
         // A layer with both buffers busy: tried again on the next turn.
         self.paint_dirty |= !painted;
         Ok(())
@@ -1641,9 +1693,10 @@ impl Window {
         };
         let now = Instant::now();
         let f = &self.look.frame;
-        let room = self.layout.as_ref().map_or(0., |layout| {
-            layout.page_room(f, now, &self.look.tokens.motion)
-        });
+        let room = self
+            .layout
+            .as_ref()
+            .map_or(0., |layout| layout.page_room(f, self.layout_time(now)));
         let r = f.header_rect(self.size, room);
         let size = (r[2].ceil() as u32, r[3].ceil() as u32);
         window.set_position(blur, r[0], r[1])?;
@@ -2051,5 +2104,30 @@ impl Window {
             color: self.look.background,
             level: None,
         })
+    }
+}
+
+/// What tests ask of a window that never opened.
+#[cfg(any(test, feature = "testing"))]
+#[doc(hidden)]
+impl Window {
+    pub fn page_state(&self) -> &ViewState {
+        page_ref!(self)
+    }
+    pub fn band_state(&self) -> &ViewState {
+        self.views.view(self.band_view).state()
+    }
+    pub fn size(&self) -> (f64, f64) {
+        self.size
+    }
+    pub fn resize(&mut self, size: (f64, f64), scale: f64) {
+        (self.size, self.scale) = (size, scale);
+    }
+    pub fn lay_now(&mut self) {
+        self.lay(Instant::now());
+    }
+    /// The picture kept under `name`, a page's captured one among them.
+    pub fn held_picture(&self, name: &str) -> Option<std::sync::Arc<nk_render::Raster>> {
+        self.glyphs.picture(name)
     }
 }

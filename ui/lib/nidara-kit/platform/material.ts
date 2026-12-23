@@ -42,7 +42,7 @@ import { FLUID_CRYSTAL_PRESETS, type FluidCrystalSelection, type FluidCrystalSpe
  * The TONE (owner 2026-10-11): how the glass treats the backdrop under each pane is the
  * reference's own filter, stage by stage as it was measured — saturation, a ceiling, levels, a
  * wash, the ambient — with each kind of pane's values (`GlassTone`, `trackGlassPiece`, the
- * material's table in glass-material.ts). It replaced a tint that thickened per pixel to keep
+ * material's table in toolkit/tokens/glass.json). It replaced a tint that thickened per pixel to keep
  * white text legible, and the shadow under the glass that made up what that tint lacked; the
  * Control Center and the Notification Center still lie on a FIXED veil (`trackVeilRegion`).
  *
@@ -320,7 +320,7 @@ const modeGlass = new Set<Gtk.Widget>()
 /**
  * The glass of `widget`'s SURFACE follows the system's light/dark mode, as the reference's
  * dock does (owner, 2026-10-08): dark glass in dark mode, a light veil in light mode — the
- * material decides how (`glassFollowsMode`, glass-material.ts). Its content follows the mode
+ * material decides how (`glassFollowsMode`, toolkit/tokens/glass.json). Its content follows the mode
  * too, which is the bundle's to paint; pair it with `trackNoInk`.
  */
 export function trackModeGlass(widget: Gtk.Widget): void {
@@ -349,7 +349,7 @@ const glassPieces = new WeakMap<Gtk.Widget, GlassPiece>()
 
 /**
  * Every pane of glass inside `widget` is a `piece` — the material gives each kind its own tone
- * (glass-material.ts): the dock, the Control Center, a large panel. The nearest container wins;
+ * (toolkit/tokens/glass.json): the dock, the Control Center, a large panel. The nearest container wins;
  * a pane in none is a `control`, or a `panel` on a popover's surface (a menu, a tooltip).
  */
 export function trackGlassPiece(widget: Gtk.Widget, piece: GlassPiece): void {
@@ -518,7 +518,7 @@ function placeVeilRegions(native: Gtk.Native, veil: VeilParams, glass: GlassPara
         })
         if (!panes.length || veil.strength <= 0) continue
         // The core: the box of its panes, `inset` inside it — where the reference's own veil
-        // starts to fall (glass-material.ts, veilInset). Until 2026-10-12 it reached the panes'
+        // starts to fall (toolkit/tokens/glass.json, veilInset). Until 2026-10-12 it reached the panes'
         // refraction OUTSIDE the box, and the fall began 40 px late.
         const x0 = Math.min(...panes.map(s => s.x)) + veil.inset
         const y0 = Math.min(...panes.map(s => s.y)) + veil.inset

@@ -12,7 +12,7 @@ falls back to English at runtime.
 
 **Who reads them**: `scripts/export-settings-data.mjs` → `/usr/share/nidara/settings-data/i18n/`,
 which every Rust program reads through `nk-platform` (`Exports`); `session/daemon/build.rs`,
-which embeds Power1's strings.
+which embeds Power1's strings; `apps/installer/src/i18n.rs`, which embeds `installer.*`.
 
 ## Notes for translators
 

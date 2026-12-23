@@ -3,23 +3,14 @@
 //! it or the keyboard reaches it, in its two looks: pointing, for a row of alike icons (a
 //! player's buttons, as the dock's), and plain, the default (a field, a long one that wraps).
 //! Fictional content.
-use nk::{Ink, Node, Padding, Space, Type, TypeScale, Weight, Widget};
+use nk::{Ink, Node, Space, Type, TypeScale, Weight, Widget};
 
 /// A button that is only an icon, in a row of alike ones: a reader calls it `name`, the
 /// tooltip says more and points at the one it names.
 fn icon_button(key: &str, name: &str, glyph: &str, tip: &str) -> nk::Button {
-    nk::Button::with_child(
-        key,
-        name,
-        "noop",
-        nk::Row::new(
-            format!("{key}/row"),
-            vec![nk::Image::new(format!("{key}/glyph"), glyph, 16.).into()],
-        )
-        .padding(Padding::all(Space::S2)),
-    )
-    .glass()
-    .pointing_tooltip(tip)
+    nk::Button::icon(key, name, glyph, "noop")
+        .glass()
+        .pointing_tooltip(tip)
 }
 
 pub fn page(t: &TypeScale) -> Vec<Node> {
@@ -92,7 +83,7 @@ pub fn page(t: &TypeScale) -> Vec<Node> {
                         .placeholder("Playlist name")
                         .tooltip("Up to 40 characters")
                         .into(),
-                    nk::Button::new("tt/sync", "Sync library", "noop", body.clone())
+                    nk::Button::new("tt/sync", "Sync library", "noop")
                         .tooltip(
                             "Looks for new songs in the Music folder and in the folders you \
                              added, and removes the ones that are gone. Your playlists stay \

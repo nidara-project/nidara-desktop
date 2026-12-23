@@ -29,8 +29,10 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Over a base | `nk::Overlay` |
 | Sibling and parent anchors (§42) | `nk::ConstraintLayout` |
 | Tiles on cells; a scrolled region; open and close in place | `nk::Grid`, `nk::Scroll`, `nk::Revealer` |
-| A heading, a group of rows and an optional note under it | `nk::Section::new(key, label, group)`, `.footer(label)` |
+| A heading, a group of rows and an optional note under it | `nk::Section::new(key, title, group)`, `.footer(text)` |
 | Settings' card; a frame, painted or of glass | `nk::Group`, `nk::Frame` (`.glass()`) |
+| What a whole is divided into (§44) | `nk::CapacityBar`, `nk::CapacityPart`, `nk::CapacityInk` |
+| Areas of the world to choose from (§43) | `nk::Map`, `nk::MapShapes`, `nk::MapMarker` |
 | Room; a row not built; room a surface or an app paints (§12.3) | `nk::Spacer`, `nk::Placeholder`, `nk::DrawingArea` (`DrawingArea::painted`, `nk::DrawingAreaFrame`) |
 | Text; a glyph | `nk::Label`, `nk::Image` |
 | A picture at a size; pictures to choose one of | `nk::Picture`, `nk::PictureGrid` |
@@ -38,30 +40,63 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | On/off; checkbox or radio | `nk::Switch`, `nk::CheckButton` |
 | One of several; one of a few; colour samples | `nk::DropDown`, `nk::SegmentedControl`, `nk::ColorSwatches` |
 | A value in a range; one at a list row's end | `nk::Slider` (`nk::SliderRange`), `nk::SliderEnd` |
-| Text the kit edits; text the app edits; search | `nk::Entry`, `nk::EntryText`, `nk::SearchEntry` |
+| Text the kit edits; search | `nk::Entry`, `nk::SearchEntry` |
 | A header that shows what follows; a long list | `nk::Expander`, `nk::ListView` |
 | Pages of which one shows at a time (§20); pages pushed over one another (§21) | `nk::PageDeck` of `nk::DeckPage`s; `nk::NavigationStack` of `nk::NavigationPage`s |
 | Work of unknown length; a view with nothing to show yet (§22) | `nk::Spinner`, `nk::EmptyState` |
-| A line between two things; a level the app measures; text that goes to an address (§35) | `nk::Separator`, `nk::LevelBar`, `nk::Link` |
+| A line between two things; a level the app measures; text that goes to an address (§35) | `nk::Separator`, `nk::LevelBar`, `nk::ProgressBar`, `nk::Link` |
 | A number typed or stepped; a message under a field; an app's About (§36) | `nk::NumberField`, `nk::InlineFeedback`, `nk::assemblies::About` |
 | Two panes and the divider between them; a row of commands along an edge; children that go on to a new line; a text field that offers texts to choose from (§37) | `nk::Paned`, `nk::ActionBar`, `nk::FlowBox`, `nk::ComboBox` |
 | A short message that goes by itself (§23) | `nk::ToastOverlay` with an `nk::Toast` |
 | A part of a view in other forms at other widths (§24) | `nk::Adaptive` |
 | Rows of cells under columns, sorted from the headers; a tree of them (§25) | `nk::Table` (`nk::TableColumn`, `nk::TableRow`, `nk::TableSource`, `nk::TableSort`) |
 | Pages chosen from a strip of tabs that the app opens and closes (§26) | `nk::TabView` of `nk::Tab`s |
-| Every tab as a card with its page's picture, and the button that opens it (§30) | `TabView::overview(nk::assemblies::TabOverview)`, `nk::TabButton` |
+| Every tab as a card with its page's picture, and the button that opens it (§30) | `nk::assemblies::TabOverview::over(tab_view)`, `nk::TabButton` |
 | An app's windows, each its picture over its title, to choose one (§31) | `nk::assemblies::WindowChooser` of `nk::assemblies::WindowEntry`s |
 | What a node says of itself when the pointer rests on it (§27) | `.tooltip(text)` on any node, `.pointing_tooltip(text)` with a pointer; `nk::Tooltip` and `nk::TooltipTiming` on a surface of its own |
 | A popup of controls the user acts on, opened by a button and pointing at it (§28) | `nk::PopoverButton`; `nk::Popover` on a surface of its own |
 | The keys of a shortcut on keycaps; an app's shortcuts in a dialog with a search (§29) | `nk::ShortcutHint`; `nk::assemblies::ShortcutsDialog` of `nk::assemblies::ShortcutsSection`s of `nk::assemblies::Shortcut`s |
 | File browser views | `nk::assemblies::PlacesSidebar`, `nk::assemblies::FileList`, `nk::assemblies::PathBar` over `nk::files` |
 | Font preview and modal chooser | `nk::FontButton`, `nk::assemblies::FontDialog` with `nk::assemblies::FontChoice` |
-| A colour by hue, saturation and brightness; a modal chooser that previews as it goes | `nk::ColorEditor` of an `nk::Hsv` (an area and `SliderRange::hue`); `nk::assemblies::ColorDialog` |
+| A colour by hue, saturation and brightness; a modal chooser that previews as it goes | `nk::ColorEditor` of an `nk::Hsv` (an area and `SliderRange::hue`, each showing its whole range at any size); `nk::assemblies::ColorDialog` |
 | Single-selection list inside a group | `nk::ListBox`, `nk::ListBoxOption` |
 | A row of a list or a group of rows; a sidebar's page; a menu's row | `nk::ListRow`, `nk::SidebarEntry`, `nk::MenuItem` |
 
 `Node` stays the tree's one value (what `Window` and `ViewState` take), but its constructors
 are the kit's own: the rest of this file names the public types.
+
+## The toolkit and the library
+
+Two packages stand behind the one name `nk::`, as libadwaita stands over GTK:
+
+| Package | What it is | What goes in it |
+|---|---|---|
+| `crates/nk-view`, **the toolkit** | How each piece works: layout, input, focus, the reader, motion, the window and its dialogs | A piece GTK itself has, or one the others need |
+| `crates/nk-library`, **the library** | Nidara's own pieces and ready-made assemblies: `Badge`, `EmptyState`, `Toast`, `Section`, `Map`, `ImageCropper`, the sidebar, the tab overview, the file views, the tiles, the notification card | A piece GTK leaves to libadwaita or to the app |
+| `crates/nidara-kit`, **`nk::`** | Both, re-exported; the only one an app depends on | Nothing of its own |
+
+- **Mixing them does not compile.** The library depends on the toolkit, so the toolkit cannot
+  name a library piece. When the toolkit needs something from one, the toolkit gains a general
+  mechanism and the library uses it; never the reverse.
+- **An app cannot make pieces.** `nk_view::making::Make` is the door to `Node`'s constructors for
+  the crates that make pieces. `nidara-kit` hides it, and a `compile_fail` test there keeps it
+  hidden.
+- **What the toolkit offers a piece made outside it:**
+  - `Part::custom(component)` puts any `Component` in a node; `Part::as_custom::<T>()` reads it
+    back. `Value::custom(v)` and `Value::as_custom::<T>()` carry a value the toolkit does not
+    know (a `Crop`, a `MapPlace`).
+  - `tokens.sheet.style::<T>()` reads a style of the piece's own (`SheetStyle`), once per
+    appearance. The library's are methods of `Tokens` through `LibraryTokens` (`tokens.tile()`,
+    `tokens.badge()`), in `nk::prelude`. They are read when first drawn, so
+    `every_style_reads_from_the_generated_export` tries them all against the real export.
+  - `WindowLayout` lays a window's content its own way (`Window::with_layout`,
+    `Window::edit_layout`); `SidebarLayout` is the library's.
+  - `TabView::cover` shows a page over a tab view's pages; `TabOverview::over(view)` uses it.
+- **Dialog and Alert are the toolkit's** (GTK has `GtkAlertDialog`; they are tied to the window's
+  modal host), as are `Group` and `ListRow`, which `ListBox` is made from. `nk::assemblies` still
+  lists the dialogs, whose types live in `nk_view::dialogs`.
+- **Tests** of a library piece live in `nk-library`, over the shared helpers of
+  `nk_view::testing` (feature `testing`, for tests only).
 
 ## The kit's levels (#1296, owner 2026-12-06)
 
@@ -90,6 +125,32 @@ Rules that follow:
 - **An assembly can always be done without.** Whatever it does, an app can also build from the
   widgets it uses. A window without a sidebar is a window, not a "simple" one.
 
+### Every piece brings its type
+
+A piece writes its own text in its own step of the type scale; an app never hands it one. The
+step is part of what the piece is, as its padding is, so a row, a badge or an empty state reads
+the same in every program:
+
+| Step | Pieces |
+|---|---|
+| Body | `Link`, `TimeField`, `Calendar` (today in Bold), `SliderEnd`'s value, `ListRow`'s title (so `ListBox` too), `SidebarEntry`, `PathBar`, `Toast`, `EmptyState`'s description, `Arrangement`, the back button of `NavigationStack::with_header` |
+| Body at Medium | `Section`'s heading |
+| Small | `ListRow`'s second line, `Section`'s note, `InlineFeedback`; at Medium, `Button`, `DropDown` and `SegmentedControl`, from their tokens |
+| Caption | `ShortcutHint`; at Medium, `Badge`, a `SidebarList` section's heading and `FileList`'s column titles |
+| Title2 at Bold | `EmptyState`'s title |
+| Title3 at Medium | the title of `NavigationStack::with_header` |
+| Its own size | `Avatar`, from its disc |
+
+- **It is an `nk::TypeStyle`**: a step and a weight, `(Type, Weight)`, or one of its names
+  (`TypeStyle::BODY`, `SMALL`, `CAPTION`). It is looked up in the window's type scale when the
+  text is laid out, so a view needs no scale to be written and follows the user's font size.
+- **`nk::Label` is the one piece that asks**: what a text is for is the app's to say. It takes
+  an `nk::TypeStyle` or a whole `TextStyle`.
+- **An exception is asked for by name**, after the piece is made:
+  `ListRow::title_style`, `InlineFeedback::style`. Where a piece has no such setter, its step is not the app's to change.
+- **`FileList` still takes a whole style**, which also sizes its columns. The desktop's tiles,
+  icon grid and notification card take the `base` they scale their own sizes from.
+
 ### Where each piece is today
 
 What this table records:
@@ -101,9 +162,9 @@ What this table records:
 
 | Level | Pieces | Today |
 |---|---|---|
-| 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files` | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
+| 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files`, `nk-world` (the countries `nk::Map` draws, added by the apps that show one) | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
 | 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Constraints`, `Overlay` (with its `OverlayChild` items), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Frame` (glass or painted), `Drawing` and `DrawingArea` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Transition`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `transition.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
-| 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `ComboBox`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`, `Calendar`, `NumberField`; `Entry`, `TextView`, `PasswordEntry`, `SearchEntry`, `EntryText`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `FlowBox`, `Paned`, `ActionBar`, `ImageCropper`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. → A widget reading its style from its host itself, not passed in, comes with #1200's base |
+| 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `ProgressBar`, `CapacityBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `ComboBox`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`, `Calendar`, `NumberField`; `Entry`, `TextView`, `PasswordEntry`, `SearchEntry`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `FlowBox`, `Paned`, `ActionBar`, `ImageCropper`, `Map`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. ✅ A widget reads its measures and its type from its host, never passed in ("Every piece brings its type") |
 | 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ColorDialog`, `ShortcutsDialog`, `About`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `IconGridLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). ✅ All of them are in `nk::assemblies` (#1296 point 5), off the root beside `Button`, under today's names: #1294 decides the names (`IconGridLayout` is proposed as `IconGridLayout`) |
 | Host | The window (`AppWindow` with `run_single_page`; `nk::Window` and `run_window` from #1295); popups opened by a window | → Only a toplevel has one. Every other surface is hosted by hand: the shell's control centre (`cc.rs`, `ccedit.rs`, `ccdetail.rs`), launcher, notification centre and banners, and the lock screen. Each keeps its own `ViewState`, paint, reader tree, pointer and keys, and the catalogue's "Desktop layer" row says "hand". → One host for every surface kind |
 
@@ -177,7 +238,9 @@ title band and lifts the requested pane where the surface supports layers. Setti
 chooser and the gallery opt in with `Window::with_layout`. `Window::with_sidebar` constructs
 the same assembly for existing callers. A `SidebarList` keeps its chosen entry in view: when
 the choice changes, from a click, a key or the app, the list scrolls to it once; while the
-choice stays the same, the user's own scroll is left alone (`Node::follows_choice`).
+choice stays the same, the user's own scroll is left alone (`Node::follows_choice`). An app that
+changes its language while open gives the assembly's own names (`SidebarLabels`) again with
+`Window::set_sidebar_labels`; the page shown and the history stay.
 
 ### API, in outline
 One view (`nk::HostView`, built):
@@ -539,6 +602,7 @@ It has to be rebuilt anyway, and it is the surface with the most visible faults.
 
 ```
 toolkit/crates/nk-view     nk-view → nk-text, nk-render, nk-a11y, nk-wayland (material types)
+toolkit/crates/nk-library  nk-library → nk-view and the crates it uses, nk-files, nk-platform
 ```
 
 - `nk-view` depends on nothing in `apps/shell`. The shell depends on it.
@@ -568,7 +632,7 @@ The node kinds are closed:
 | Kind | What it is | Children |
 |---|---|---|
 | `Stack` | Places its children along one axis, with gap, padding and alignment | any |
-| `Frame` | A frame around its child: with `.glass()` one piece of Hyalo glass, a card with its own state budget (§4); without, a background and border the view paints (`FrameStyle`, `toolkit/tokens/frame.json`) | one |
+| `Frame` | A frame around its child: with `.glass()` one piece of Hyalo glass, a card with its own state budget (§4), of the common kind or of the one `.glass_kind(nk::GlassKind)` names (`GLASS.md`, "The kinds"); without, a background and border the view paints (`FrameStyle`, `toolkit/tokens/frame.json`) | one |
 | `Text` | One `nk-text` layout: a style token and a string | none |
 | `Icon` | An interface glyph (`nd-` name) or a shared app icon (`icon_memory.rs`) | none |
 | `Spacer` | Takes the space left on the main axis, shared equally between spacers | none |
@@ -650,31 +714,11 @@ The surface receives only the effect: `Activated(key, action)`.
 
 **Who draws what** (CONTRACT.md "Who draws what on glass"; commandment 12):
 
-- **Hover and press are Hyalo's washes.** For each glass `Frame`, `nk-view` produces that pane's
-  `StateRegion`s (`nk-wayland::control_material`), with the wash and fade taken from the exported
-  glass tokens (`tokens/glass.json`, its `states`: hover 8 %, press, destructive hover and
-  press, 150 ms), as the old Tree's control recipe read them. A surface writes
-  no wash value. The bar's client-painted 8 % goes away when the bar is ported.
-- **The focus ring is content**, drawn by `nk-view`, as `nk-widgets` did (D8). It follows the
-  control's shape and spends no wash.
-- **Without the material protocol (D5)**, `nk-view` paints the same washes in the client, from
-  the same tokens: one fallback path, not one per surface.
-- **Off glass, the view paints them** (owner, 2026-11-12). Hyalo draws a wash only where there
-  is glass (`add_state_region` in `nidara-material-v1`), so a control with no glass `Frame` above it, a
-  row of a group, gets its hover, press and marked wash painted by `nk-view` under its content,
-  from the same tokens and with the same fade. It declares nothing to Hyalo and spends no
-  budget. This is not imitating the compositor: there is no glass there for it to draw on, and
-  the protocol is not to be extended for it.
-- **Glass is a property** (owner, 2026-11-27, #1195). Any component can be made of glass,
-  as it is: `nk::Button::new(…).glass()`, `nk::PasswordEntry::new(…).glass()`, a row. The kit
-  puts a pane in the component's own shape under it when it expands the tree (key
-  `<key>/glass`, presentational, taking the component's place in its stack: grow, width,
-  height); the component sees `Read::is_glass()` and stops painting its rest (fill, border:
-  the glass is that), its hover and press are Hyalo's states on that glass, and its focus ring
-  follows the same outline, because there is one. A part inside it (`Read::over_glass()`, a
-  field's submit button) takes Hyalo's states too. A default button keeps its accent fill on
-  the glass. Wrapping a control in a glass `Frame` by hand to get glass is the mistake this replaces:
-  two outlines, and the ring on the inner one. A glass `Frame` is for a card that holds things.
+- **On glass, hover, press and any fill are asked of Hyalo; off glass the view paints them**, from
+  the same tokens (`tokens/glass.json`, its `states`) and with the same fade. The rules, glass as
+  a property of a component and glass over the window's own content are in
+  [GLASS.md](GLASS.md).
+- **The focus ring is content**, drawn by `nk-view`. It follows the control's shape.
 - **Disabled is content.** An enabled-`false` control that has an action draws its text and
   glyphs in `--nidara-text-disabled`. One with no action is a marker (the NC's today), drawn as
   it is.
@@ -1025,7 +1069,7 @@ its stepping, clamping and keys are written once:
 - **Keys.** Left/Down a step back, Right/Up a step on, Page Up/Down `pageSteps` (10), Home/End
   the ends, as Settings has them.
 - **Disabled.** The track, the fill and the thumb at `range.slider.disabledOpacity`, as the
-  switch's and the check's.
+  switch's and the check's, faded as one: the track never shows through the thumb.
 - **Readers.** An AT-SPI slider with its value, minimum, maximum and step and the value's text;
   `SetValue` is a change like any other.
 - **What the surface gets.** `Activated { key, action }` carrying the new value, on every change
@@ -1036,35 +1080,36 @@ its stepping, clamping and keys are written once:
   The release still reports the final value.
 - **Look.** Two, from tokens, never numbers in the surface: the **row slider** of a list
   (`components.json` `range.slider`: track 6, thumb 9, fill at 0.9, its value said beside it), and
-  the **tile slider** of the CC (§12.4), which fills its tile as today. Hover, press and focus are
-  §4's; the thumb is the hover's silhouette.
+  the **tile slider** of the CC (§12.4), which fills its tile as today. Focus is §4's. It shows
+  no hover and no press of its own: its thumb is opaque and it answers by moving, from the press
+  (§13.4, rule 3). On glass the thumb is the silhouette Hyalo is told of.
 
 ### 12.2 Text field
 
-`nk::EntryText::new(key, name, action, EntryState { shown, caret, anchor, secret }, style)`: one line of text being
-typed. nk-view **shows** it (its text, the caret and the selection), focuses it, gives the input
-method the caret's rect and gives readers the field. It does **not edit** it: the text belongs to
-whoever owns it, which edits it with its own rules. In Settings that is `nk-text`'s `Editor`; in
-the CC it is `ccauth`'s password form, which bounds the length, refuses a paste that outlived its
-question or field, and has no way to copy. Those rules are tested and guard secrets, so moving
-the CC does not rewrite them.
+`nk::Entry`, `nk::PasswordEntry` and `nk::SearchEntry` edit their own text: caret, selection,
+clipboard and the input method are the kit's, and the app hears the new text. There is no field
+an app edits by itself and the kit only shows.
 
-- **A secret never enters the view.** The view is `Debug` and serializable, so a secret field is
-  handed over as its bullets, one per character as typed, with the caret and the selection as
-  offsets into them. Its reader node is a `Password` with EditableText and no text.
-- **Focus.** A press or Tab focuses a field; a press never activates it. While a field has the
-  focus, `ViewState::editing()` names it (a press anywhere else ends that), and the surface sends typed keys and the input
-  method's text to its editor before §4's keys. Enter activates the field's action (submit);
-  Tab and Shift+Tab move on; Escape is the surface's.
-- **Input method.** `ViewState::caret(key)` is the caret's rect on the surface, for
-  `TextInput`.
+- **A secret never enters the view.** The view is `Debug` and serializable, so `PasswordEntry`
+  keeps its text apart. Its reader node is a `Password` with no text.
+- **Width.** Every framed field, a search and a password included, prefers 7.5 field heights
+  (240 px) and gives way to 5 where a row is short, so the fields of a form end up alike with
+  no measure from the app. In a stretching column it takes the column. `.width(px)` is for a
+  value of a known length (a number, a code) or a column of controls of one width.
+- **Its hint and its glyphs.** The placeholder and the buttons inside a field (clear, show,
+  submit, − and +) are in the dim ink, and in the disabled ink with their field.
+- **Focus.** A press or Tab focuses a field; a press never activates it. Enter activates the
+  field's action (submit); Tab and Shift+Tab move on; Escape is the surface's.
 - **Look.** The caret is drawn while the field holds the focus, in the primary ink, 1 px wide and
   a line tall; the selection in the accent at 30 %, as the `search` component has it.
-- **Blinking.** A host that turns it on (`ViewState::set_caret_blink`) gets GTK's blink:
-  shown for two thirds of 1.2 s, hidden for the rest, steady again 10 s after the last key,
-  press or focus. It must wake at `ViewState::caret_deadline` and draw a frame; a host that
-  does not leaves it off, and the caret is drawn steady, never stuck hidden. The lock screen
-  has it on.
+- **Blinking.** The cursor of every field blinks as GTK's, on every surface, and no app turns
+  it on: shown for two thirds of 1.2 s, hidden for the rest, steady again 10 s after the last
+  key, press or focus. `Window` and `ShellSurface` wake for it. A surface with a loop of its
+  own wakes at `Host::caret_deadline` and calls `Host::tick`.
+- **Pointer.** In every field a press puts the cursor under the pointer, Shift extends the
+  selection and a drag carries it. Twice takes the word and three times the line. A password
+  is taken whole by the second press, since where its words end is not said. It draws every
+  character and scrolls, as `Entry` does.
 
 ### 12.3 Painted slot
 
@@ -1153,8 +1198,8 @@ in the owner's session with their OK.
 picks one of several things keeps its check mark (§12.3); a switch is for a setting that is
 on or off.
 
-- **The switch is the control, not its row** (owner, 2026-11-12, #1079). A list row is
-  `nk::Row` holding its text and `nk::Switch::new(key, name, action, on)`: a control
+- **The switch is the control, not its row** (owner, 2026-11-12, #1079). A list row ends with
+  it (`nk::ListRow::trailing`, §13.6): `nk::Switch::new(key, name, action, on)` is a control
   (`Role::Toggle`, `marked(on)`, pill corner) that holds the drawn track
   (`nk::Switch::drawn(key/track, on)`). Only the switch takes hover, press and the click; the
   row's text does nothing, and takes `Ink::Disabled` itself when the switch is disabled, since
@@ -1162,6 +1207,9 @@ on or off.
   by the row (`name`) with its checked state, as GTK says a switch. A row that activates as a
   whole is an app's choice (a row property), never the default.
 - **Focus** follows the track via the shared external outline (§13.4).
+- **On, it answers in the accent**: lighter under the pointer, darker while held, as a default
+  button does (`button.primary`). Its fill covers the hover drawn under it, so without this it
+  would show none. The checkbox and the radio do the same (§13.5).
 - **Measures and colours are the native switch's** (`components.json` `switch`,
   `toolkit/tokens/switch.json`): 44×24, a pill track in `trackColor` turning `checkedColor`,
   its 1 px border in `borderColor` turning `checkedBorderColor`, a thumb in `thumbColor` kept
@@ -1264,6 +1312,11 @@ If a worker saves the draft, the model can check its result in `poll` and
 answer there. Answering on the worker itself does not wake the window.
 The next event or idle poll delivers that decision.
 
+To confirm an action, return an `Alert` from `WindowModel::alert` with the control that asked,
+and take its answer in `answered`: the loop opens it as a modal window over this one
+(`toolkit/DIALOGS.md`). Never build a confirmation as a page. The installer's erase question
+is the example (`apps/installer/src/summary.rs`).
+
 `WindowOptions::new` starts a resizable window, as in
 `toolkit/gallery/src/one_page.rs`. `fit_content` gives a close-only window
 that recomputes its logical size from its content, tokens and output scale,
@@ -1365,7 +1418,9 @@ reference. What it does:
   paints it chosen: a border of the accent inside the card's edge over a fill of the accent
   (`choices.card`). An app never paints that state itself.
 - **Two kinds of button, by where they lie.** Over content (a window's band, a toolbar over a
-  page) a button is glass: a control in a pane, whose hover and press Hyalo draws. In a page's
+  page) a button is glass: a control in a pane, whose hover and press Hyalo draws. The default
+  button's accent is Hyalo's too: levels of the glass (`Glass::levels`, `button.json`
+  `primary.glassLift` and `glassWhite`), never a fill the view paints over it. In a page's
   content it is `nk::Button` (`Part::Button`), Settings' row button from `components.json`
   `button` (`toolkit/tokens/button.json`): the surface fill, a 1 px border, the `sm` corner, the
   label in 14 × 5 of padding and at least 32 tall, hover and pressed in the surface's own tones
@@ -1380,6 +1435,12 @@ reference. What it does:
 - **A page per component**, showing each of its states (normal, hover, pressed, focus,
   disabled, on, checked, mixed) side by side. A page names the component's CATALOG.md entry and
   its GTK4 and AppKit equivalents.
+- **The pages are in layers** (`LAYERS` in `gallery/src/pages.rs`), and a component is on one
+  page, in its layer: the materials (glass, text, icons, focus), the toolkit's controls,
+  writing, content and structure, the library, the shell's own pieces, and whole applications.
+  `each_piece_is_in_its_layer` holds every type `nk-library` exports, and `nk::assemblies`, to
+  the library's and the shell's pages.
+- **Glass is shown over a picture**, since it is seen by what is behind it.
 - **A status page** lists the whole catalogue (`toolkit/gallery/catalogue.json`): which
   components the kit has, which it lacks, and which surfaces use each one.
 - **It follows the user's appearance** (light, dark, reduced transparency, accent) and runs at
@@ -1409,6 +1470,20 @@ decides the rest. Each component has three layers, kept apart:
    tabs, a list, a menu) is one stop, moved within by the arrows. The ring shows only after
    keyboard use or an explicit reader focus request. A dialog's initial focus and
    later automatic focus changes preserve the current visibility of the indicator.
+   So a click never shows the ring, wherever it sends the focus (a search's clear button
+   gives it back to the field); a key never hides it; and every stop of Tab shows
+   something: the ring, or the fill of a menu's row. Only a reader's request goes through
+   `ViewState::request`; a component asks with `HostRequest::Focus`, which keeps the
+   indicator as it is.
+
+   **These rules are tried, not eyed.** `nk::audit::focus` clicks, tabs to and presses Enter
+   on every control of a page; `nk::audit::pointer` tries rules 2, 3, 5 and 8: hover shows,
+   press shows and differs from it (by a change a person sees, on the part that shows it: a
+   checkbox's mark), release acts, leaving first does not, the control goes
+   back to rest, a disabled one answers nothing, and a click 12 px off the middle finds a
+   control. Both report what breaks. The gallery, the installer and Settings run them in
+   their tests (`every_control_of_every_*`); a new page is covered by being in one of them. `NK_SETTINGS_SCHEMA` (a saved `nidara-ipc describeConfig`)
+   makes the Settings test try every page of the manifest.
 
    **One focus ring (#1103 step 5b).** The view paints it after all component content
    in the current normal/lifted pass. Components return `FocusOutline` geometry only
@@ -1431,10 +1506,8 @@ decides the rest. Each component has three layers, kept apart:
    whole chrome to its inner editor. Fields keep their
    normal border on focus: only this ring is a focus signal. Menu rows retain their
    accent selection and opt out. Disabled, hidden and pointer-only focus have no ring.
-   Frameless DisplayField lends the union of its control box and the text box padded
-   by entry.padding_x + entry.border and entry.min_height; its input/reader bounds
-   stay unchanged, and the outline must not cross glyphs or the caret. The renderer
-   clips the inward stroke to its own bounds: CPU stroke tails must not escape them.
+   The outline must not cross glyphs or the caret. The renderer clips the inward stroke to its
+   own bounds: CPU stroke tails must not escape them.
 
 5. **Disabled**: no hover, press or Tab stop; faded to the component's `disabledOpacity`, its
    text in the disabled ink; readers still find it, as unavailable.
@@ -1443,7 +1516,9 @@ decides the rest. Each component has three layers, kept apart:
    under the pointer in a menu (the exception already in force).
 7. **Cursor**: the arrow everywhere; the I-beam over editable text; resize arrows over dividers;
    the hand only over a link.
-8. **Target**: at least 24 × 24 px takes a click, whatever is drawn (WCAG 2.2, 2.5.8).
+8. **Target**: at least 24 × 24 px takes a click, whatever is drawn (WCAG 2.2, 2.5.8). The
+   view gives it (`ViewState::hit`): around a smaller control, what is no control, or the
+   control it lies in, gives way; a component never pads itself for it.
 9. **Keys**: Space activates the focused control; Enter the default button; Escape closes what
    lies on top (a menu, a popover, a dialog, a sidebar over the page) and gives focus back to
    what opened it.
@@ -1506,19 +1581,23 @@ decides the rest. Each component has three layers, kept apart:
 
 ### 13.5 Checkbox and radio
 
-`nk::CheckButton::new(key, name, action, on)` and `nk::CheckButton::radio(key, name, action,
-chosen)`: a `Gtk.CheckButton`, alone or grouped. Put the control first in a `nk::Row` with its
-label after it, as a settings page does.
+`nk::CheckButton::new(key, label, action, on)` and `nk::CheckButton::radio(key, label, action,
+chosen)`: a `Gtk.CheckButton`, alone or grouped, with its text beside it.
 
-- **The mark is the control, not its row** (owner, 2026-11-12, as the switch's, §12.6). The
-  control (`Role::Check` or `Role::Radio`, `marked(on)`) holds the drawn mark
-  (`nk::CheckButton::drawn(key/mark, on)` or `nk::CheckButton::radio_drawn(key/mark, chosen)`); only it takes hover, press
-  and the click. The label does nothing and takes `Ink::Disabled` itself when the control is
-  disabled. A reader hears one check box or radio button, named by the row, with its checked
-  state.
+- **The text is part of it** (§13.4, rule 1). The control (`Role::Check` or `Role::Radio`,
+  `marked(on)`) holds the drawn mark and the label, and a click on either marks it. It is no
+  wider than the two: the room left in the row does nothing. Hover, press and the focus ring
+  show on the mark only, and disabled the label takes `Ink::Disabled` with it. A long label
+  wraps beside the mark, which stays on its first line. Never put a label of your own beside
+  one.
+- **`.mark_only()` leaves the box alone**, for one whose text stands elsewhere (a table's
+  column, a tile). Only the box answers, and the label is what a reader calls it.
+  `nk::CheckButton::drawn(key, on)` and `radio_drawn` are the mark with no control, inside a
+  row or a card that is itself the control.
 - **Off glass, the view paints every state** (§13.2): no wash and nothing for Hyalo. The box
   is the surface with its border, lifted under the pointer (`hover`, `hoverBorder`) and darker
-  while pressed; checked, it fills with the accent and carries a tick in its foreground; a
+  while pressed; checked, it fills with the accent, which answers the pointer as the switch's
+  does (§12.6), and carries a tick in its foreground; a
   chosen radio keeps a band of the window's background inside its border, leaving the accent
   as its dot. Disabled, all of it is drawn at `disabledOpacity`. Its focus uses the shared
   external outline (§13.4), outside the border, as the switch's does.
@@ -1536,7 +1615,7 @@ Not carried yet: the mixed (indeterminate) checkbox; no surface asks for it.
 
 ### 13.6 List row
 
-`nk::ListRow::new(key, title, style)`, with `.subtitle(..)`, `.trailing(..)`, `.action(..)`
+`nk::ListRow::new(key, title)`, with `.subtitle(..)`, `.trailing(..)`, `.action(..)`
 and `.enabled(..)`:
 The kit's general row in a list or a group of rows, in any app and for anything
 (`Adw.ActionRow`, a row of a SwiftUI `List`): its title, an optional second line under it in
@@ -1556,6 +1635,11 @@ a piece is, not who used it first.
   `nk::Switch::drawn`, a mark): a control inside a control would be two things to press, and the
   builder refuses it in debug builds. A row that flips a setting it shows takes
   `Role::Toggle` and `marked(on)`, so a reader hears a toggle.
+- **A row that starts with a glyph takes it from `.icon(name)`**: one size for every row and list
+  option. `.leading(..)` is for what is not a glyph: an application's icon, a person's picture.
+- **A row that opens something ends in `.chevron()`**, a page or a dialog: the kit's arrow, dim,
+  after whatever else the row ends with, and in the disabled ink with its row. `nk::Expander`'s
+  is the same arrow, turned while open. An app never places one itself.
 - **The kit draws the line between rows** (#1156), as the old layer did: between two
   `nk::ListRow`s next to each other in one stack (a group's rows, an `nk::ListBox`), a hairline
   of `list.separator` (its physical pixels, its `--nidara-border`) midway between them, from where
@@ -1567,9 +1651,10 @@ a piece is, not who used it first.
 - **Form pages.** Use `nk::Column::centered_width(host.look().frame.content)`
   on a stretched column in a vertical stack, including the content of a
   window. The limit includes padding. Narrow windows use all available
-  space. Omit it for full-width views. Use `nk::Section::new(key, label, group)`
-  for a heading above a group of plain rows, and `.footer(label)` for a note
-  under it. Heading and note share the row inset, and the note wraps. A
+  space. Omit it for full-width views. Use `nk::Section::new(key, title, group)`
+  for a heading above a group of plain rows, and `.footer(text)` for a note
+  under it. Both are plain text: the section writes them in its own type, and
+  `.footer_ink` is for a note that warns. Heading and note share the row inset, and the note wraps. A
   leading icon still moves its own row's text. A section's parts stand
   `Space::S2` apart; stack sections `nk::Section::SPACING` (`Space::S6`) apart,
   so each heading and note reads with its own group.
@@ -1579,15 +1664,19 @@ a piece is, not who used it first.
   (`Gtk.ListView`'s default, and every file list): its rows are many and its selection is the
   boundary.
 
+A field after a row's words keeps its preferred width while they can go on to another line, down
+to a third of the row, so the fields of a form stay in one column.
+
 ### 13.7 Slider row
 
-A list row (§13.6) that ends in `nk::SliderEnd::new(key, name, action, range, value_style)`
+A list row (§13.6) that ends in `nk::SliderEnd::new(key, name, action, range)`
 (with `.icons(..)` and `.enabled(..)`): Settings' slider row (`NidaraSliderRow`).
 
 - **The slider at the kit's width** (`range.slider.width`), its value after it at `valueGap`,
   and, when it has them, a glyph either side of it (`icons`: the lesser end's, the greater
   end's, as Brightness has) at `iconSize`, `iconGap` away, its ink at `iconOpacity`
   (`nk::Image::alpha`). All of it from the exported `range.slider`, read into `SliderStyle`.
+- **The value is in Body**, the row's own step, everywhere.
 - **The value never moves the slider.** Its text is laid out as wide as the widest of the
   range's ends (`nk::Label::room`), so 5 % and 100 % take the same room.
 - **The row does not respond**; the slider does (§13.6). A reader finds one slider named by the
@@ -1599,15 +1688,15 @@ A list row (§13.6) that ends in `nk::SliderEnd::new(key, name, action, range, v
 ### 13.8 Sidebar entry
 
 A window's sidebar is `nk::SidebarList::new(key)`, with `.entries(..)` for a section without a
-heading and `.section(heading, caption_style, ..)` for a titled one. The list scrolls on its
+heading and `.section(heading, ..)` for a titled one. The list scrolls on its
 own, so the wheel over it never scrolls the page. Its padding, the space between entries and
 between sections, and the headings' ink are the kit's. Each app passes only the entries.
 `.search(SearchEntry)` puts a search field over them (Settings' search), in line with the
 entries and outside the scroll, so it stays while they move; what it finds is the app's to show.
 
-`nk::SidebarEntry::new(key, title, glyph, action, style, glyph_size).selected(..)`:
-a page a window's sidebar offers (`Gtk.StackSidebar`'s row), its glyph at the frame's glyph size
-(`WindowChromeStyle::icon`) and its title, in the kit's padding at the `sm` corner.
+`nk::SidebarEntry::new(key, title, glyph, action).selected(..)`:
+a page a window's sidebar offers (`Gtk.StackSidebar`'s row), its glyph in the one size every
+sidebar's has (the header's, `WindowChromeStyle::icon`) and its title, in the kit's padding at the `sm` corner.
 
 - **The selected entry is the accent** (owner, 2026-11-12, D1, as macOS's source list): its
   wash is `--nidara-accent`, declared to Hyalo on glass and painted by the view off it, and
@@ -1623,7 +1712,7 @@ a page a window's sidebar offers (`Gtk.StackSidebar`'s row), its glyph at the fr
 option with an arrow; a list row ends with it (§13.6).
 
 - **The trigger is off glass** (§13.2, `Part::Dropdown`): the view fills it with
-  `dropdown.trigger`'s tone inside its border, lighter under the pointer and darker while
+  `dropdown.trigger`'s tone to its edges, as tall as the button beside it, lighter under the pointer and darker while
   pressed; its focus ring is the shared external outline (§13.4). Its label is the chosen option after the
   `labelMargin`, the arrow (`nd-pan-down`) at the end inside the padding. The selected label sets its preferred
   width. Use `.reserve_widest()` to keep that width stable across choices. Beside an
@@ -1632,6 +1721,10 @@ option with an arrow; a list row ends with it (§13.6).
   Its single line ellipsizes before the arrow. The list and the semantic tree retain
   every full option. Disabled, its fill
   is at `disabledOpacity` and what it holds in `Ink::Disabled`.
+- **What opened something shows as held until it closes**: a drop-down, a menu button and a
+  popover's button take their pressed tone while their list or popover is open, wherever the
+  pointer goes (GTK's `:checked` menu button; a menu bar's heading does it in the accent).
+  `Component::open` says it, once for all of them.
 - **Its list is the window's** (`Window`). Activated (a click, Enter, Space, Up or Down, or a
   reader), the trigger does not report: the window opens its list in a popup
   (`open_menu_popup`) below it, at least as wide as the trigger and measured against the widest row.
@@ -1659,7 +1752,7 @@ option with an arrow; a list row ends with it (§13.6).
   an option chooses it whether the list is open or not. While it is open, the options have their
   rows' places in the popup, and the row the keyboard is on is the focused one.
 - **Measures, tones and fonts** are `components.json` `dropdown` (`toolkit/tokens/dropdown.json`),
-  read into `DropdownStyle`: the trigger's 14 × 4 padding in a 2 border, at the `sm` corner,
+  read into `DropdownStyle`: the trigger's 14 × 4 padding and 2 more on every side, at the `sm` corner,
   `fse-small` at `fw-medium`; the list's rows 9 × 6, `inset` 6 from a 1 border at the `md`
   corner, the tick 14 in a `check.ts` stroke of 2.2. Nothing is a default.
 
@@ -1683,7 +1776,9 @@ Settings' dock size and gaming mode presets are this.
   as a button, with no gap between. The view paints each one's tone inside the group's outline
   cut to it, so only the group's two ends are rounded (`radius`) and the joins are square. An
   unchosen segment is `background`, `hover` under the pointer, `pressed` while pressed, with the
-  outline's `border` and a line before it; the chosen one is `selectedColor` to its edges with
+  outline's `border` and a line between two of them. The chosen one lies on that outline as a
+  piece of its own, as tall as it and rounded on every side (`radius`), the shape it has on
+  glass, with no line beside it: `selectedColor` with
   `selectedText`, lighter by `selectedHoverWhite` under the pointer and darker by
   `selectedPressedBlack` while pressed. Disabled, all of it is at `disabledOpacity`.
 - **The focus ring** goes round the whole control at its rounded ends, with the shared gap
@@ -1931,8 +2026,10 @@ layout, motion or host.
 Raw keys (symbol, text, Ctrl/Shift/Alt) reach the focused component before the common
 navigation mapping. Typed Unicode, visual and word movement, Home/End, extended selection,
 Backspace/Delete, select-all, undo/redo and cut/copy/paste reuse Editor. Pointer press focuses
-and captures; drag extends; a double press selects a word. Window passes the existing
-header double-click interval. Blur is a separate component callback from cancellation,
+and captures; drag extends; a double press selects a word. How long a double
+press takes is `Tokens::double_click`, so every view knows it: a dialog's, the lock screen's
+and the shell's panels as well as a window's page. The search glyph is part of its field: a
+press on it is a press at the text's start. Blur is a separate component callback from cancellation,
 so retiring an editor's composition does not discard another control's pending input.
 Disabling, hiding or removing the focused field ends its IME context and makes stale replies
 ineligible.
@@ -2127,6 +2224,12 @@ host with a message, optional detail and appearance-update callback. Both return
 `gallery/src/dialogs.rs` is the public-API example. Settings' older `DialogTree` and font
 chooser remain unchanged until their conversion step.
 
+A response is made by what it does: `DialogButton::cancel`, `accept`, `destructive` or `new`,
+each with an id and a label, and `.enabled(false)` while it cannot answer. That also places and
+colours it, so an application never sets a button's looks or order. The title, the body and the
+responses share one left and one right edge. An alert's message is Body and its detail Small in
+the dim ink.
+
 Response IDs must be unique. At most one cancel (first) and one default (last) are allowed;
 a destructive response cannot be default. Content consumes Enter before the default:
 IME composition, a field's own submit and list row opening retain their behavior. Escape
@@ -2171,7 +2274,8 @@ primary/destructive records; ordinary button and shared focus recipes are preser
 `nk::PasswordEntry` keeps the secret in retained state and lays out a dot per character,
 "●" (U+25CF), GTK's own choice for its password entries; "•" was too small to count.
 `.submit(label, action)` puts a submit button inside it, at its end, and `.peek(show, hide,
-action)` an eye before it (GTK's `show-peek-icon`): it reports `action`, the app flips
+action)` an eye, alone or before that button (GTK's `show-peek-icon`). Never put a button of
+your own beside the field for it. The eye reports `action`, the app flips
 `.revealed(bool)`, and the characters are then drawn as typed. Readers and the input method
 still get a password with no text. The app gives the focus back to the field after the eye
 (the lock screen does), as GTK's peek icon never takes it.
@@ -2218,6 +2322,8 @@ commands and the host owns it.
   the dropdown's rows (`Part::MenuRow`, `dropdown.menu`), so the row under the pointer or the
   keyboard is filled with the accent; a disabled row is drawn in `look.disabled` and is never
   lit. A separator is a 1 px rule with `S1` above and below it.
+- **Its panel is one**: `PopupMenu::drawn(key, rows, style)` is the same panel drawn in place,
+  for a page that shows what a menu looks like. Never build it from a `Frame`.
 - **Placement** (`MenuPlacement`): the anchor in the host surface's coordinates, the side,
   the grab serial, whether it was opened from the keyboard (its first command is lit at once;
   opened by the pointer, nothing is until it moves), `pointer` for a glass bubble pointing at
@@ -2288,7 +2394,7 @@ is popping.
   comes in from the end, the page under it comes back from the start.
 - **Back and the title.** In a window, the frame serves it: the app sets `Page { title: <top
   page's title>, can_back: path.len() > 1 }` and pops on `SidebarLayout::BACK`. Where there is no frame to
-  do it (a dialog), `NavigationStack::with_header(key, path, back, title_style, label_style)`
+  do it (a dialog), `NavigationStack::with_header(key, path, back)`
   draws a header above the pages: a back button named "Back to <page under>" holding the
   `nd-pan-start` glyph and that page's title, which reports `back`, and the top page's title.
   The header is made of `nk::Button`, `nk::Row`, `nk::Image` and `nk::Label`; its text is the
@@ -2316,9 +2422,9 @@ as it handles `back`), the swipe gesture, and a page that asks not to be popped.
   size with a floor, the arc's length, the period of a turn, the text colour (never the accent,
   which marks selection) over a ring in the border colour.
 
-`nk::EmptyState::new(key, icon, title, title_style)` is a view with nothing to show yet
+`nk::EmptyState::new(key, icon, title)` is a view with nothing to show yet
 (`Adw.StatusPage`, SwiftUI's `ContentUnavailableView`): a large dim glyph, the title, then
-optionally `.description(text, style)` dimmer under it and `.child(node)` — what it offers to do
+optionally `.description(text)` dimmer under it and `.child(node)` — what it offers to do
 about it, usually an `nk::Button`, which stays a live control. `.loading()` puts a spinner in
 place of the glyph, `.no_icon()` leaves both out, `.compact()` takes the smaller glyph for a pane
 or a popup.
@@ -2338,7 +2444,7 @@ app says it in its label), and an empty state's own scroll when its texts outgro
 
 `nk::ToastOverlay::new(key, content, toast)` is a view with room for a toast at its bottom
 (`Adw.ToastOverlay`): `content` as it is, and over it the `nk::Toast` the app has on show, if
-any. `nk::Toast::new(id, title, style, dismiss, close)` is the message; `.button(label, action)`
+any. `nk::Toast::new(id, title, dismiss, close)` is the message; `.button(label, action)`
 adds one to act on it (Undo), `.timeout(d)` changes how long it stays, `.stays()` keeps it until
 the app takes it away.
 
@@ -2526,7 +2632,10 @@ something and takes nothing (§27); a menu is a popover whose content is a list 
   it at once; what its controls do reaches the app as activations, as the page's own do. It
   stays open while its controls are used; a choice that ends its work closes it with
   `Window::dismiss_popover()` (`Gtk.Popover.popdown`). Its button disabled or gone, it
-  closes.
+  closes. It opens centred on the button; the pointer never enters a corner's arc.
+- **A value edited in a popover.** `.label(text)` draws the button as a drop-down, the text
+  and an arrow in a field, and tells a reader the text as its description: a date whose
+  popover is a `Calendar`.
 - **Size.** As wide as its content asks at its natural size, between `popover.json`'s
   `minWidth` and `maxWidth`, `padding` round it; as tall as its content at that width. A
   change in its content grows or shrinks it.
@@ -2555,7 +2664,7 @@ drawing), and one on a side other than below in an app window.
 
 ## 29. Shortcut hint and shortcuts dialog (#1275)
 
-**The hint.** `nk::ShortcutHint::new(key, accelerator, style)` draws the keys of a keyboard
+**The hint.** `nk::ShortcutHint::new(key, accelerator)` draws the keys of a keyboard
 shortcut, each on a keycap: `Gtk.ShortcutLabel`, a menu's key equivalent in AppKit. It is never
 a control (no pointer, no Tab stop, no hover).
 
@@ -2566,8 +2675,7 @@ a control (no pointer, no Tab stop, no hover).
 - **What it shows.** The modifiers first, always in one order (Super, Ctrl, Alt, Shift)
   whatever order they were written in, then the key: a letter as printed on the key, the
   arrows as arrows, `Page_Down` as "Page Down". A keycap is never narrower than it is tall.
-  Measures and colours are `toolkit/tokens/shortcut.json`'s; the text style is the caller's
-  (Caption, as the dialog's).
+  Measures and colours are `toolkit/tokens/shortcut.json`'s; its text is Caption.
 - **What a reader hears.** One label for the whole hint, "Ctrl+Shift+N" (the arrows by their
   names), not one word per keycap. This is the drawings' `Component::label`, beside
   `Component::image`: a drawing in no control that says something is a label or an image, and
@@ -2590,7 +2698,7 @@ app's own shortcut (the app binds Ctrl+? itself).
 
 ## 30. Tab overview and tab button (#1275)
 
-`TabView::overview(nk::assemblies::TabOverview::new(open, toggle, name))` shows every tab of the view as a
+`nk::assemblies::TabOverview::new(open, toggle, name).over(tab_view)` shows every tab of the view as a
 card in a grid, in the view's place while `open` (`Adw.TabOverview`; Safari's and Firefox's tab
 overview). Each card holds the tab's page as it was last seen, above its glyph and title, and a
 close button when the tab closes. `nk::TabButton::new(key, name, count, action)` is the button
@@ -2738,8 +2846,8 @@ never controls, so a reader hears none of them; the control they belong to says 
   draws none of its own).
 - `nk::Shape::Line`: one device pixel across its rectangle, handed from one pixel to the next
   (`nk::hand_over`) as it moves rather than split across two, which reads as a blurred line.
-- `nk::ProgressBar` (`Gtk.ProgressBar`): how far something has come, filling along its width: a
-  dark rim and a faint track, so it reads over any picture, and the fill.
+- `nk::ProgressBar::over_picture(ink)` (GTK's `.osd`): the progress bar of §35 drawn over a
+  picture, with a dark rim and a faint track so it reads on anything.
 - `nk::CountBadge` (SwiftUI's `.badge(n)`): how many wait, a pill in `--nidara-danger`
   (`Look::danger`) with the figure in the primary ink. Not `nk::Badge`, which states a fact.
 - `nk::ControlArea`: a control with no look, placed over what the drawing shows, so the keyboard
@@ -2802,7 +2910,11 @@ signal, a disk, a password's strength (`Gtk.LevelBar`, `NSLevelIndicator`, Swift
   the spinner (content, never the accent); `--nidara-warning` and `--nidara-danger` past the
   marks. A sliver of fill keeps its rounded ends.
 
-`nk::Link::new(key, label, uri, style)` is text that goes to an address (`Gtk.LinkButton`,
+`nk::ProgressBar::new(key, share)` (`Gtk.ProgressBar`) is how far a task has come: in a page,
+the same bar with the accent as its fill, heard as a progress bar with its percent (or
+`.value_text(text)`). `.over_picture(ink)` is that bar over an icon or a photograph (§34).
+
+`nk::Link::new(key, label, uri)` is text that goes to an address (`Gtk.LinkButton`,
 SwiftUI's `Link`).
 
 - **Its host opens it.** Activated (a press, Enter, Space or a reader), it asks its host
@@ -2816,7 +2928,8 @@ SwiftUI's `Link`).
 - **A reader hears a link**, by its label, with its address as the `uri` attribute.
 - **Its look** (`button.json` `link`): its text in the primary ink, underlined `underline` px
   thick, `underlineGap` px under the first line's baseline (`TextCache::baseline`); the button's
-  hover and pressed tones fill the room around the text. Its focus ring is the kit's.
+  hover and pressed tones fill the room around the text (`paddingX`, `paddingY`), with the `sm`
+  corner its focus ring also takes.
 
 Not carried yet: a link inside running text (`Gtk.Label`'s markup links), a visited state, a
 level bar in discrete blocks (`Gtk.LevelBar`'s discrete mode), and a separator with a title.
@@ -2849,7 +2962,7 @@ Three more of the catalogue's missing pieces: two level 2 widgets and a level 3 
 - **Its glyphs** are `search.json`'s `decreaseIcon` and `increaseIcon` (`nd-value-decrease`,
   `nd-value-increase`), with the field's round wash on hover.
 
-`nk::InlineFeedback::{info, warning, error}(key, text, style)` is a short message next to what it
+`nk::InlineFeedback::{info, warning, error}(key, text)` is a short message next to what it
 is about (`Gtk.Label` with `.error` and a described-by relation; AppKit's inline validation text).
 
 - **Its kind is its colour**: a note dim with the information glyph, a warning in
@@ -2955,7 +3068,7 @@ Modeless companions are covered in §40. Independent document lifetimes remain p
 
 ## 38. Calendar (#1370)
 
-`nk::Calendar::new(key, changed, date, style)` is a level 2 single-date picker
+`nk::Calendar::new(key, changed, date)` is a level 2 single-date picker
 (Gtk.Calendar, the graphical NSDatePicker, SwiftUI's graphical DatePicker). Supply
 an `nk::calendar::Date` and rebuild with the ISO date in `Value::Text`. The app
 owns the selection. Moving to a different month selects the same day or that
@@ -2967,6 +3080,10 @@ month buttons with `.heading(title, previous, next)` on each rebuild. The option
 `.today(date, name)` marks the local day in bold and names it for readers.
 The app supplies the day so that a change of time zone or midnight can update it.
 
+The month buttons are arrows named, and explained by a tooltip, with `previous` and `next`.
+A day is a square of a button's height: the calendar is as wide as its days and starts at its
+place's leading edge, never stretched (a `TimeField` likewise), so it also fits a popover. Days are
+plain numbers: only the chosen one is filled, and another one while the pointer is on it.
 The month is a named group. Each valid day is a radio button named by its full
 date. Blank cells have no action. Tab visits the two month buttons and the selection.
 Left and Right move one day, Up and Down one week, Page Up and Page Down one month,
@@ -3095,10 +3212,10 @@ rule and its vertical rule. References use the child's own key.
 use nk::constraint::{Item, Rule::*};
 
 let toolbar = nk::ConstraintLayout::new("tools", vec![
-    Item::new(nk::Button::new("back", "Back", "back", style.clone()), Start, Center),
-    Item::new(nk::Label::new("title", title, style.clone()).wrap(),
+    Item::new(nk::Button::new("back", "Back", "back"), Start, Center),
+    Item::new(nk::Label::new("title", title, nk::TypeStyle::BODY).wrap(),
         Between("back".into(), "save".into(), nk::Space::S3), Center),
-    Item::new(nk::Button::new("save", "Save", "save", style), End, Center),
+    Item::new(nk::Button::new("save", "Save", "save"), End, Center),
 ])?;
 ```
 
@@ -3122,3 +3239,107 @@ The kit fits text at the resolved width before calculating height. The layout
 adds no reader stop. Paint, Tab and reader traversal follow declaration order.
 Run `NK_GALLERY_CONSTRAINTS=1 toolkit/gallery/check-headless.sh` for the
 interactive title example at both scales.
+
+## 43. Map
+
+`nk::Map::new(key, name, action, shapes, labels)` (level 2; `Shumate.SimpleMap`, `MKMapView`,
+SwiftUI's `Map`): areas drawn from their outlines, moved and zoomed in place, one of them chosen
+with a click. Offline and without tiles. The gallery's Map page shows it.
+
+- **The outlines are data.** `nk::MapShapes` holds them, shared: a rebuilt view never copies
+  them. A `MapShape` is one piece of land with its holes, in degrees, of an `area` the app knows
+  by an identifier. `nk-world` (`nk_world::countries()`) has the countries by ISO 3166 code, from
+  Natural Earth's public domain 1:50m. It is a crate of its own, which `nidara-kit` does not
+  re-export: the outlines are a megabyte, for the apps that show a map to add. An app can bring
+  other outlines (a building, a region).
+- **What the app says**, each time it builds the view: the areas' `.names()` in the person's
+  language, the `.selected()` one, the `.markers()`, and where to `.look_at(view, request)`.
+  `MapView` is a place and a zoom in times the whole world's size, so it does not depend on the
+  map's own size.
+- **What the map keeps**: where it looks once the person moves it. It glides to a new
+  `look_at`, and back to the same one when `request` changes. No timer or event queue in the app.
+  `.back(text, name)` gives the person that way back: a button in the lower corner saying what
+  is chosen. The names keep clear of it, as they do of the other buttons, so an app never lays a
+  control of its own over the map.
+- **Choosing** reports the action with a `MapPlace` (`value.as_custom::<nk::MapPlace>()`): the area, and the longitude and
+  latitude of the click, for an app that tells apart two places of one area. The sea reports
+  nothing. `MapShapes::mainland(longitude, latitude)` says whether that is the area's largest
+  piece, for an app that answers differently on its islands. An island smaller than ten pixels is taken from beside it.
+- **Pointer.** A drag past three pixels moves it; the wheel zooms round the pointer and, at
+  either end of the zoom, scrolls the page again.
+- **Keyboard.** One Tab stop. The arrows move it, + and − zoom, Home shows the whole world, End goes
+  back to `look_at` (with `.back()`), and Enter chooses what is under the cross, which shows at the middle while the keyboard has it.
+- **Readers** hear an image that takes the focus, described by the app's `.description()` and,
+  focused, by the name of the area under the cross; and the three buttons, named by
+  `MapLabels`. A map is not the only way to choose: give the same choice in a list too.
+- **Names** are written the largest area first, at the middle of the area's widest part (found
+  from the outline: the centre of the bounds can be at sea), only where they fit, meet no other
+  and do not lie over a neighbour. The pointed area is named in the corner.
+- **Colours and measures** are `toolkit/tokens/map.json`. The buttons are glass over the map
+  (`.over_content()`, GLASS.md); the names lie on a plate the map paints.
+- A component that moves by itself uses `Input::now` and `Input::reduced` from `arrange`, and
+  asks for the next step with `effects.redraw`.
+
+## 44. Capacity bar
+
+`nk::CapacityBar::new(key, name, parts)` (level 2): what something finite is divided into, in
+order, such as a disk's partitions. `nk::LevelBar` is one level in a range; this is several parts
+of a whole. Read only. The gallery shows it under Waiting and levels.
+
+- **A part** is `CapacityPart::new(name, amount, ink)` with an optional `.detail("120 GB")`. The
+  amounts share one unit, any; the whole is their sum, so room nobody uses is a part too.
+- **Its ink says what it is**, not a colour: `Accent` for the one this is about, `Neutral` for
+  the others in use, `Warning`, `Danger`, `Success`, and `Free`, which is hatched.
+- **A tiny part stays visible**: none is drawn under `capacity.minPart`, and the rest give up
+  that room in proportion. The bar is therefore not a ruler; the details carry the numbers.
+- `.legend()` names each part under the bar beside its dot, but one marked
+  `CapacityPart::unlisted()`, which is only drawn and said. An app with a table of its own uses
+  `CapacityBar::dot(key, ink)` in its rows. `.thickness(px)` fits it to its place.
+- **A reader** hears one image, its name and every part in words, legend or not.
+
+## 45. Avatar
+
+`nk::Avatar::new(key, name, size)` (level 2, `Adw.Avatar`) is a person. With
+`.picture(Some(id))` it is their picture cut to a circle. Without one it is the first letters
+of the first and last words of the name, white on a disc: the colour is one of the palette's
+accents, chosen by the name (the same in every program) and darkened until white reads on it
+(`nk_platform::colors::under_white`). An empty name shows the default glyph on a neutral disc.
+`.mark(true)` puts a dot on its lower right. Pass `None` for a person who has no picture, never
+an identifier the surface was not given. Decoration to a reader: the name beside it says who.
+Text over a fill of its own uses `Ink::OnColor`, white in either mode.
+
+## 46. The live inspector
+
+A program built with `--features visual-inspector` and started through
+`scripts/dev/inspect-live [gallery|installer|settings]` can be inspected in the person's own
+session. F12 turns pointing on: the control under the pointer is outlined and a click chooses
+it instead of activating it. A panel at the window's corner then takes the note: Enter saves it,
+Escape drops it, Up takes what holds the chosen thing. A saved mark is a number on its corner;
+pressing it opens it again, to change it or remove it with Delete. Each mark goes to
+`marks.jsonl` in the local directory the script prints, with its key, its rect, what holds it
+and the view's geometry. A press in a text field also writes where the pointer was and where
+the cursor landed. No text, value or name of a control is written, only
+those notes. A build without the feature
+has none of it. `ViewState` does it, so a window, its band and its popovers all have it; an open
+menu, which takes the pointer itself, does not. The private inspector
+(`scripts/dev/visual-inspector/README.md`) stays the automatic one.
+
+## 47. Button
+
+`nk::Button` (`Gtk.Button`) in its three forms:
+
+- **`new(key, label, action)`**: labelled. The label's step is the tokens' (`button.json`
+  `fontSize` and `fontWeight`: Small, Medium), the same as the dropdown and the segmented
+  control beside it, whatever the button's place or importance. An app cannot change it:
+  importance is `.appearance(Default)`, never a bigger letter.
+- **`icon(key, name, glyph, action)`**: only a glyph, round, as tall as a labelled one, with
+  nothing drawn at rest. `name` is what a reader calls it. Never build one with a row and a
+  padding.
+- **`with_child(key, name, action, child)`**: a card, a tile or a row that is one control. Its
+  content draws itself.
+
+`.appearance` is `Normal`, `Default` (the action the page is for) or `Destructive`. `.glass()`
+makes it glass over content, and its states are then Hyalo's (§13.2). As a toggle it is
+`.role(Role::Toggle).marked(on)`, in the accent while on. Disabled, its fill, border and label
+fade and it answers nothing. `buttons_share_one_type_and_one_height` holds the measures; its
+states are tried in every page by `nk::audit` (§13.4).

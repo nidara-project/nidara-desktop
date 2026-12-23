@@ -385,7 +385,7 @@ mod shadow_tests {
     use super::*;
     use crate::protocols::material::ShadowLaw;
 
-    /// The reference's, as the kit sends it (glass-material.ts SHADOWS, dark face).
+    /// The reference's, as the kit sends it (toolkit/tokens/glass.json SHADOWS, dark face).
     const DARK: ShadowLaw = ShadowLaw { opacity: [0.013, 0.175], blur: [2.0, 17.0], offset: 8.0 };
 
     #[test]

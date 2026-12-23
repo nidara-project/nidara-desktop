@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Source-port pilot for Plain's note-list selection. See ../PLAIN-NOTES.md.
 use nk::{
-    Activated, ActivationRequest, Key, Node, Padding, Space, Type, TypeScale, Value, Weight,
-    WindowModel, WindowOptions, WindowStyle,
+    Activated, ActivationRequest, Key, Node, Padding, Space, Type, Value, Weight, WindowModel,
+    WindowOptions, WindowStyle,
 };
 
 struct Note {
@@ -103,10 +103,8 @@ impl WindowModel for Notes {
                             )
                         })
                         .collect(),
-                    body.clone(),
                     self.selected_id.as_ref(),
-                )
-                .subtitle_style(look.types.style(Type::Small, Weight::Regular)),
+                ),
             )
             .into()
         };
@@ -144,9 +142,7 @@ pub(super) fn run() -> Result<(), String> {
     )
 }
 
-pub(super) fn gallery(types: &TypeScale) -> Vec<Node> {
-    let body = types.style(Type::Body, Weight::Regular);
-    let subtitle = types.style(Type::Small, Weight::Regular);
+pub(super) fn gallery() -> Vec<Node> {
     let entries = [
         (
             "By key",
@@ -161,18 +157,11 @@ pub(super) fn gallery(types: &TypeScale) -> Vec<Node> {
             "The SwiftUI reference was read from source. The original was not run.",
         ),
     ];
-    let mut children = vec![
-        nk::Button::new(
-            "plain-notes/open",
-            "Open notes list",
-            "plain-notes-open",
-            body.clone(),
-        )
-        .into(),
-    ];
+    let mut children =
+        vec![nk::Button::new("plain-notes/open", "Open notes list", "plain-notes-open").into()];
     children.extend(entries.into_iter().map(|(title, details)| {
-        nk::ListRow::new(format!("plain-notes/{title}"), title, body.clone())
-            .subtitle(details, subtitle.clone())
+        nk::ListRow::new(format!("plain-notes/{title}"), title)
+            .subtitle(details)
             .into()
     }));
     children

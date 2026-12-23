@@ -35,7 +35,6 @@ impl WindowModel for Inspector {
                     "Show details"
                 },
                 "details",
-                body.clone(),
             )
             .into(),
         ];

@@ -10,7 +10,7 @@ use super::*;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Link {
     pub label: String,
-    pub style: nk_text::TextStyle,
+    pub style: crate::TypeStyle,
     pub uri: String,
     /// The app takes it: activating reports the control's action with the address, and the
     /// host opens nothing.
@@ -18,6 +18,10 @@ pub struct Link {
 }
 
 impl Component for Link {
+    /// Its tones and its focus ring share one corner.
+    fn corner(&self) -> Corner {
+        Corner::Token(crate::tokens::Radius::Sm)
+    }
     fn press_behavior(&self) -> Option<Press> {
         Some(Press)
     }
@@ -51,12 +55,20 @@ impl Component for Link {
             .down(crate::Align::Center)
             .margin_px(b.link_padding.0, b.link_padding.1)
     }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        let i = cx.interaction;
+        if !cx.over_glass() || !i.enabled || !(i.hover || i.pressed) {
+            return Glass::default();
+        }
+        let b = &cx.look.tokens.button;
+        super::menu_row::filled(1, if i.pressed { b.pressed } else { b.hover })
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {
             return;
         }
         let b = cx.look.tokens.button;
-        let radius = cx.look.tokens.radii.px(crate::tokens::Radius::Sm);
+        let radius = cx.corner.of(cx.rect[2], cx.rect[3], &cx.look.tokens.radii);
         let interaction = cx.interaction;
         let alpha = cx.alpha as f32;
         let ink = |c: nk_render::Color| c.with_alpha(c.components[3] * alpha);
@@ -68,7 +80,10 @@ impl Component for Link {
             .and_then(|(key, _)| cx.read.text.baseline(key));
         let text = cx.look.tokens.look.primary;
         cx.canvas.clip(rect(&visible));
-        if interaction.enabled && (interaction.pressed || interaction.hover) {
+        if !cx.read.over_glass()
+            && interaction.enabled
+            && (interaction.pressed || interaction.hover)
+        {
             let tone = if interaction.pressed {
                 b.pressed
             } else {

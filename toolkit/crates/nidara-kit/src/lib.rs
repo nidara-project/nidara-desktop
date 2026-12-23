@@ -9,12 +9,34 @@
 //! ```ignore
 //! nk::Column::new("page", vec![
 //!     nk::Label::new("page/title", "Profile", title).into(),
-//!     nk::Button::new("page/save", "Save", "save", body).into(),
+//!     nk::Button::new("page/save", "Save", "save").into(),
 //! ])
 //! .gap(nk::Space::S3)
 //! ```
 //!
-//! The pieces live in `nk-view`, the kit's base; this crate is its public name.
+//! Two layers live behind this one name (VIEW.md, "The toolkit and the library"): the toolkit
+//! (`nk-view`: how each piece works, as GTK) and Nidara's library over it (`nk-library`: its own
+//! pieces and assemblies, as libadwaita). The library uses the toolkit; the toolkit cannot name
+//! the library, since it does not depend on it. An app chooses pieces from both and assembles
+//! none by hand: what makes pieces (`nk_view::making`) is not here.
 pub use nk_files as files;
+pub use nk_library::*;
 pub use nk_text::TextStyle;
 pub use nk_view::*;
+
+/// Ready-made assemblies, the library's, and the toolkit's dialogs.
+pub mod assemblies {
+    pub use nk_library::assemblies::*;
+    pub use nk_view::dialogs::*;
+}
+/// Every piece's setters: `use nk::prelude::*;`.
+pub mod prelude {
+    pub use nk_library::{LibraryTokens, SidebarWindow};
+    pub use nk_view::prelude::*;
+}
+/// The door for the crates that make pieces is closed to apps:
+/// ```compile_fail
+/// use nk::making::Make;
+/// ```
+#[allow(hidden_glob_reexports)]
+mod making {}

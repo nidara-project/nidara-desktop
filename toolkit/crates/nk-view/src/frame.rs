@@ -44,6 +44,9 @@ pub struct WindowChromeStyle {
     /// The page's room the window layout keeps beside an open sidebar; narrower, the
     /// sidebar opens over the content (`WINDOW_LAYOUT.content`).
     pub content: f64,
+    /// How wide a dialog and an alert are, unless their answers need more.
+    pub dialog: f64,
+    pub alert: f64,
 }
 
 fn number(v: &serde_json::Value, what: &str) -> Result<f64, String> {
@@ -99,6 +102,8 @@ impl WindowChromeStyle {
                 &e.statics["ts"]["WINDOW_LAYOUT"]["content"],
                 "WINDOW_LAYOUT.content",
             )?,
+            dialog: number(&h["dialog"]["form"], "header.dialog.form")?,
+            alert: number(&h["dialog"]["alert"], "header.dialog.alert")?,
             blur: nk_wayland::Blur {
                 size: number(&blur["size"], "glass blur.panel.size")?,
                 passes: if reduce {
@@ -127,11 +132,7 @@ impl WindowChromeStyle {
                 .min(1.)
             },
             opaque: reduce,
-            double_click_ms: h["titlebar"]["doubleClickMs"]
-                .as_u64()
-                .filter(|v| *v > 0)
-                .and_then(|v| v.try_into().ok())
-                .ok_or("components.json: no header.titlebar.doubleClickMs")?,
+            double_click_ms: crate::tokens::double_click_from(h)?.as_millis() as u32,
         };
         if 2. * style.inset >= style.sidebar || style.band < style.inset {
             return Err("components.json: the header's inset does not fit its sidebar".into());
@@ -140,7 +141,7 @@ impl WindowChromeStyle {
     }
 
     /// The page scrolls to the window edges and starts below its title band.
-    pub(crate) fn page_view(&self, leading: f64, content: Node, bar: Option<Node>) -> Node {
+    pub fn page_view(&self, leading: f64, content: Node, bar: Option<Node>) -> Node {
         let top = self.content_gap + if bar.is_some() { 0. } else { self.band };
         let scroll = Node::scroll(
             "frame/content",
@@ -177,11 +178,7 @@ impl WindowChromeStyle {
         )
     }
 
-    pub(crate) fn band_span(
-        &self,
-        size: (f64, f64),
-        controls: Option<ControlsLayout>,
-    ) -> (f64, f64) {
+    pub fn band_span(&self, size: (f64, f64), controls: Option<ControlsLayout>) -> (f64, f64) {
         let at = controls.map(|c| (c, self.controls_at(size, c)));
         let start = match at {
             Some((c, (x, _))) if c.side == ControlsSide::Left => x + c.width + self.gap,
@@ -194,7 +191,7 @@ impl WindowChromeStyle {
         (start, end)
     }
 
-    pub(crate) fn band_base(&self, width: f64) -> Node {
+    pub fn band_base(&self, width: f64) -> Node {
         Node::overlay(
             "band",
             Node::column("band/base", vec![])
@@ -203,20 +200,24 @@ impl WindowChromeStyle {
         )
     }
 
-    pub(crate) fn title_row(&self, title: Node, start: f64, end: f64) -> Node {
+    pub fn title_row(&self, title: Node, start: f64, end: f64) -> Node {
         Node::row("band/title", vec![title.grow()])
             .align(Align::Center)
             .width((end - start).max(0.))
             .height(self.band)
     }
 
-    pub(crate) fn title_band(
+    pub fn title_band(
         &self,
         size: (f64, f64),
         controls: Option<ControlsLayout>,
         title: Node,
     ) -> Node {
-        let (start, end) = self.band_span(size, controls);
+        let (mut start, end) = self.band_span(size, controls);
+        if start <= self.inset {
+            // Nothing before it in the band: where the content of a card at the inset starts.
+            start += self.title_gap;
+        }
         self.band_base(size.0)
             .layer_at(start, 0., self.title_row(title, start, end))
     }

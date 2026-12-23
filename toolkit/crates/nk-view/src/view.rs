@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! The view: a value a surface builds from its model on each change (VIEW.md §2).
+use crate::TypeStyle;
 use crate::tokens::{Radii, Radius, Space};
-use nk_text::TextStyle;
 use serde::{Deserialize, Serialize};
 
 /// A node's identity, taken from the surface's model (a notification's id, a group's key),
@@ -138,12 +138,12 @@ pub enum Kind {
 /// A list row (VIEW.md §13.6): the kit's general row in a list or a group of rows, in any
 /// app and for anything — its title, an optional second line under it, what it starts and
 /// ends with. Settings was its first user; the name says what it is (#1156).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct ListRow {
     pub title: String,
-    pub title_style: TextStyle,
+    pub title_style: TypeStyle,
     pub subtitle: Option<String>,
-    pub subtitle_style: TextStyle,
+    pub subtitle_style: TypeStyle,
     /// What the row ends with. In a row that is not activatable: a control that responds on its
     /// own (`switch_control`, a button, a slider). In an activatable one: what it shows, drawn
     /// only (`Node::switch`, a mark, a chevron), since the row is then the control.
@@ -152,7 +152,25 @@ pub struct ListRow {
     /// The row responds as a whole and reports this action (GNOME's activatable row). Off by
     /// default: the control in it responds, not the row.
     pub action: Option<String>,
+    /// It ends in the arrow of a row that opens something, after `trailing`.
+    pub chevron: bool,
     pub disabled: bool,
+}
+
+impl Default for ListRow {
+    fn default() -> Self {
+        Self {
+            title: String::new(),
+            title_style: TypeStyle::BODY,
+            subtitle: None,
+            subtitle_style: TypeStyle::SMALL,
+            trailing: None,
+            leading: None,
+            action: None,
+            chevron: false,
+            disabled: false,
+        }
+    }
 }
 
 /// What a list row ends with when its control is a slider (VIEW.md §13.7): Settings' slider
@@ -164,23 +182,9 @@ pub struct SliderEnd {
     /// Reported on every change; read the value with `ViewState::value`.
     pub action: String,
     pub slider: Slider,
-    pub value_style: TextStyle,
     /// The glyphs at its lesser and greater ends (`nd-` names), as Brightness has.
     pub icons: Option<[String; 2]>,
     pub disabled: bool,
-}
-
-/// An entry of a window's sidebar (VIEW.md §13.8): a page the app can show.
-#[derive(Clone, Debug)]
-pub struct SidebarEntry {
-    pub title: String,
-    /// Its glyph's `nd-` name.
-    pub glyph: String,
-    /// Reported when it is chosen.
-    pub action: String,
-    /// It is the page shown.
-    pub selected: bool,
-    pub style: TextStyle,
 }
 
 /// Something that opens and closes in place, unrolling downward (VIEW.md §6).
@@ -311,6 +315,8 @@ pub struct Padding {
     pub left: Option<Space>,
 }
 pub(crate) const ROW_INSET: Space = Space::S3;
+/// The glyph a row starts with.
+pub(crate) const ROW_GLYPH: f64 = 20.;
 
 impl Padding {
     /// No side set.
@@ -447,6 +453,16 @@ impl Corner {
     }
 }
 
+/// Which of the kinds of glass a frame is made of (`toolkit/GLASS.md`, "The kinds").
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GlassKind {
+    /// The common glass: it follows the appearance's mode.
+    #[default]
+    Panel,
+    /// The Control Center's tiles and the notifications: one tone in both modes, and what
+    /// lies on it is always in the dark appearance's colours (white text).
+    ControlCenter,
+}
 /// A frame around its child (`Gtk.Frame`, `NSBox`, SwiftUI's `GroupBox`): its bounds are its
 /// child's (VIEW.md §5). With `glass` it is one piece of Hyalo glass, declared to the compositor;
 /// without, the view paints its background and border (`FrameStyle`) under the child.
@@ -456,6 +472,12 @@ pub struct Frame {
     /// Hyalo glass, not a painted background.
     #[serde(default = "yes")]
     pub glass: bool,
+    /// Glass over what its own surface draws (`Node::over_content`).
+    #[serde(default)]
+    pub over: bool,
+    /// Which glass it is, with `glass` (`toolkit/GLASS.md`, "The kinds").
+    #[serde(default)]
+    pub kind: GlassKind,
     /// Its glass and content are formed at this, times a reveal's or a swipe's (§12.7).
     #[serde(default = "one")]
     pub opacity: f64,
@@ -498,12 +520,14 @@ pub enum Ink {
     /// Something good (`--nidara-success`), whatever the accent: a battery charging, a check
     /// that passed.
     Success,
+    /// White in either mode: what lies on a disc or a pill filled with a colour of its own.
+    OnColor,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Text {
     pub text: String,
-    pub style: TextStyle,
+    pub style: TypeStyle,
     pub ink: Ink,
     /// None: an interface label, one line, never cut (a label that does not fit is a wording
     /// problem). Some(n): text from outside, wrapped to n lines and ended in an ellipsis; its
@@ -535,12 +559,6 @@ pub struct Icon {
     /// Its ink's opacity on top of the ink's own (a slider's flanking glyphs).
     #[serde(default = "opaque")]
     pub alpha: f64,
-    /// A person's picture (`nk::Avatar`): cut to a circle and filled, never letterboxed.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub round: bool,
-    /// A dot on its lower right: the avatar's mark (a session already open, #1195 L3).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub mark: bool,
 }
 fn opaque() -> f64 {
     1.
@@ -599,7 +617,7 @@ impl Control {
     pub fn selected(&self) -> bool {
         self.part.as_ref().is_some_and(|p| p.component().selected())
     }
-    fn configure(&mut self, property: crate::components::Configure) {
+    pub fn configure(&mut self, property: crate::components::Configure) {
         match &self.part {
             Some(part) => self.part = Some(Box::new(part.configured(property))),
             None => crate::diagnostics::critical(format!(
@@ -608,16 +626,6 @@ impl Control {
         }
     }
 }
-/// Colour samples: one radio group, each choice reports `"{action}:{n}"`.
-#[derive(Clone, Debug)]
-pub struct ColorSwatches {
-    pub name: String,
-    pub colors: Vec<(String, nk_render::Color)>,
-    pub chosen: usize,
-    pub action: String,
-    pub disabled: bool,
-}
-
 /// A segmented choice (VIEW.md §13.10, GTK's linked toggle buttons): one choice of a few, all
 /// shown side by side, the chosen one in the accent. Choosing one reports `"{action}:{n}"`.
 #[derive(Clone, Debug)]
@@ -652,17 +660,6 @@ pub enum FixedState {
 }
 fn yes() -> bool {
     true
-}
-
-/// What a text field shows (VIEW.md §12.2). The owner of the text edits it; the view only
-/// shows it. A secret field is handed over as its bullets, never its text.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct EntryState {
-    pub shown: String,
-    /// The caret and the selection's other end, as byte offsets into `shown`.
-    pub caret: usize,
-    pub anchor: usize,
-    pub secret: bool,
 }
 
 /// What a slider holds: its value in a range, and how the value is said. The rules (steps,
@@ -913,11 +910,29 @@ impl Node {
             Kind::Frame(Frame {
                 corner,
                 glass: true,
+                over: false,
+                kind: GlassKind::Panel,
                 opacity: 1.,
                 notice: None,
                 child: Box::new(child),
             }),
         )
+    }
+    /// A pane that lies over what its own surface draws (a map's buttons): its host puts it on
+    /// a layer of its own, so its glass shows that content and not what is behind the window.
+    pub(crate) fn over_content(mut self) -> Self {
+        if let Kind::Frame(p) = &mut self.kind {
+            p.over = true;
+        }
+        self
+    }
+    /// Which glass a frame is made of; it is glass from then on.
+    pub(crate) fn glass_kind(mut self, kind: GlassKind) -> Self {
+        if let Kind::Frame(p) = &mut self.kind {
+            p.glass = true;
+            p.kind = kind;
+        }
+        self
     }
     /// A group: a card on the window's background, not glass (see `Kind::Group`).
     pub(crate) fn group(key: impl Into<Key>, child: Node) -> Self {
@@ -928,12 +943,16 @@ impl Node {
             }),
         )
     }
-    pub(crate) fn text(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
+    pub(crate) fn text(
+        key: impl Into<Key>,
+        text: impl Into<String>,
+        style: impl Into<TypeStyle>,
+    ) -> Self {
         Self::new(
             key,
             Kind::Text(Text {
                 text: text.into(),
-                style,
+                style: style.into(),
                 ink: Ink::Primary,
                 lines: None,
                 reserve: 0,
@@ -949,8 +968,6 @@ impl Node {
                 name: name.into(),
                 app_fallback: None,
                 picture: false,
-                round: false,
-                mark: false,
                 size,
                 ink: Ink::Primary,
                 alpha: 1.,
@@ -1018,23 +1035,19 @@ impl Node {
     pub(crate) fn slot(key: impl Into<Key>, size: f64) -> Self {
         Self::icon(key, "", size)
     }
-    /// A status badge (`nk::Badge`): `text` in `style`, in its pill; drawn, never a control.
-    pub(crate) fn badge(key: impl Into<Key>, text: impl Into<String>, style: TextStyle) -> Self {
-        Self::drawing(
-            key,
-            crate::Part::Badge(crate::components::Badge {
-                text: text.into(),
-                style,
-                icon: None,
-            }),
-        )
-    }
     /// A shortcut hint (`nk::ShortcutHint`): the keys of `accelerator`, in GTK's syntax, each
     /// on a keycap; drawn, never a control (VIEW.md §29).
-    pub(crate) fn shortcut_hint(key: impl Into<Key>, accelerator: &str, style: TextStyle) -> Self {
+    pub(crate) fn shortcut_hint(
+        key: impl Into<Key>,
+        accelerator: &str,
+        style: impl Into<TypeStyle>,
+    ) -> Self {
         Self::drawing(
             key,
-            crate::Part::ShortcutHint(crate::components::ShortcutHint::new(accelerator, style)),
+            crate::Part::ShortcutHint(crate::components::ShortcutHint::new(
+                accelerator,
+                style.into(),
+            )),
         )
     }
     /// A spinner (`nk::Spinner`), `size` across: drawn, never a control (VIEW.md §22).
@@ -1116,6 +1129,11 @@ impl Node {
             );
             line.push(t);
         }
+        if row.chevron {
+            line.push(
+                Self::icon(format!("{}/chevron", key.0), "nd-pan-end", 16.).ink(ink(Ink::Dim)),
+            );
+        }
         let line_key = match row.action {
             Some(_) => Key(format!("{}/line", key.0)),
             None => key.clone(),
@@ -1150,32 +1168,6 @@ impl Node {
             format!("{}/end", owner.0),
             crate::Part::SliderRow(crate::components::SliderRow { owner, end }),
         )
-    }
-    /// An entry of a window's sidebar (VIEW.md §13.8, GTK's `StackSidebar` row): its glyph at
-    /// `glyph_size` (the frame's, `WindowChromeStyle::icon`) and its title, in the kit's padding. The
-    /// selected one is filled with the accent and drawn in the accent's foreground (D1); a
-    /// reader hears a toggle, checked when it is the page shown.
-    pub(crate) fn sidebar_entry(key: impl Into<Key>, entry: SidebarEntry, glyph_size: f64) -> Self {
-        let key = key.into();
-        let k = |part: &str| format!("{}/{part}", key.0);
-        let line = Self::row(
-            k("row"),
-            vec![
-                Self::icon(k("icon"), entry.glyph, glyph_size),
-                Self::text(k("text"), entry.title.clone(), entry.style).lines(1),
-            ],
-        )
-        .gap(Space::S2)
-        .align(Align::Center)
-        .padding(Padding::symmetric(Space::S2, Space::S3));
-        let mut n = Self::control(key, entry.title, entry.action, line)
-            .role(Role::Toggle)
-            .marked(entry.selected)
-            .corner(Corner::Token(Radius::Sm));
-        if let Kind::Control(c) = &mut n.kind {
-            c.configure(crate::components::Configure::Accent(true));
-        }
-        n
     }
     /// Each node directly inside this one, in tree order.
     pub(crate) fn each_child<'a>(&'a self, f: &mut dyn FnMut(&'a Node)) {
@@ -1372,7 +1364,7 @@ impl Node {
         key: impl Into<Key>,
         label: impl Into<String>,
         action: impl Into<String>,
-        style: TextStyle,
+        style: impl Into<TypeStyle>,
     ) -> Self {
         let key = key.into();
         let label = label.into();
@@ -1387,7 +1379,7 @@ impl Node {
             c.part = Some(Box::new(crate::Part::Button(crate::components::Button {
                 appearance: crate::components::ButtonAppearance::Normal,
                 label,
-                style,
+                style: Some(style.into()),
                 selected: false,
                 corner: Corner::Token(Radius::Sm),
                 value: None,
@@ -1430,24 +1422,6 @@ impl Node {
             crate::Part::SegmentedControl(crate::components::SegmentedRow {
                 name: s.name,
                 options: s.options,
-                chosen: s.chosen,
-                action: s.action,
-                disabled: s.disabled,
-                shown: Vec::new(),
-            }),
-        )
-    }
-    /// A row of colour samples, with the exported swatch geometry and independent radio membership.
-    pub(crate) fn swatches(key: impl Into<Key>, s: ColorSwatches) -> Self {
-        Self::drawing(
-            key,
-            crate::Part::ColorSwatches(crate::components::SwatchRow {
-                name: s.name,
-                colors: s
-                    .colors
-                    .into_iter()
-                    .map(|(name, color)| (name, color.components))
-                    .collect(),
                 chosen: s.chosen,
                 action: s.action,
                 disabled: s.disabled,
@@ -1548,22 +1522,6 @@ impl Node {
         n
     }
 
-    /// An image cropper's picture (`nk::ImageCropper`): a control a reader hears as the image
-    /// it is, moved by dragging it or with the arrows.
-    pub(crate) fn crop_area(
-        key: impl Into<Key>,
-        name: impl Into<String>,
-        action: impl Into<String>,
-        area: crate::components::CropArea,
-    ) -> Self {
-        let key = key.into();
-        let body = Key(format!("{}/body", key.0));
-        let mut n = Self::control(key, name, action, Self::spacer(body));
-        if let Kind::Control(c) = &mut n.kind {
-            c.part = Some(Box::new(crate::Part::CropArea(area)));
-        }
-        n
-    }
     /// A colour editor's saturation and brightness area (`nk::ColorEditor`): a control a
     /// reader hears as a slider whose value says both.
     pub(crate) fn color_plane(
@@ -1578,40 +1536,6 @@ impl Node {
         if let Kind::Control(c) = &mut n.kind {
             c.role = Role::Slider;
             c.part = Some(Box::new(crate::Part::ColorPlane(plane)));
-        }
-        n
-    }
-    /// The whole image cropper (`nk::ImageCropper`): its picture and its zoom slider.
-    pub(crate) fn cropper(cropper: crate::components::Cropper) -> Self {
-        Self::drawing(
-            format!("{}/cropper", cropper.owner.0),
-            crate::Part::Cropper(cropper),
-        )
-    }
-    /// A text field (VIEW.md §12.2), its text in `style`; `action` is its Enter.
-    pub(crate) fn field(
-        key: impl Into<Key>,
-        name: impl Into<String>,
-        action: impl Into<String>,
-        field: EntryState,
-        style: TextStyle,
-    ) -> Self {
-        let key = key.into();
-        let text = Self::text(
-            format!("{}/text", key.0),
-            field.shown.clone(),
-            style.clone(),
-        );
-        let mut n = Self::control(key, name, action, text);
-        if let Kind::Control(c) = &mut n.kind {
-            c.role = Role::Field;
-            c.part = Some(Box::new(crate::Part::Field(
-                crate::components::DisplayField {
-                    field,
-                    style: style.clone(),
-                    surface: crate::components::Surface::default(),
-                },
-            )));
         }
         n
     }
@@ -1863,8 +1787,15 @@ impl Node {
         self
     }
     pub(crate) fn enabled(mut self, on: bool) -> Self {
-        if let Kind::Control(c) = &mut self.kind {
-            c.enabled = on;
+        match &mut self.kind {
+            Kind::Control(c) => c.enabled = on,
+            // A password field with buttons inside is a drawing round its controls.
+            Kind::Drawing(d) => {
+                if let crate::Part::PasswordSubmit(p) = d.part.as_mut() {
+                    p.disabled = !on;
+                }
+            }
+            _ => {}
         }
         self
     }
@@ -1897,6 +1828,13 @@ impl Node {
     pub(crate) fn keys_only(mut self) -> Self {
         if let Kind::Control(c) = &mut self.kind {
             c.pointer = false;
+        }
+        self
+    }
+    /// The component a control is.
+    pub(crate) fn part(mut self, part: crate::Part) -> Self {
+        if let Kind::Control(c) = &mut self.kind {
+            c.part = Some(Box::new(part));
         }
         self
     }

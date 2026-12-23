@@ -94,6 +94,9 @@ impl Component for NumberField {
             least: (0., look.tokens.entry.min_height),
         }
     }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        super::editable::chrome_glass(cx)
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase == PaintPhase::Under {
             super::editable::chrome(cx);
@@ -141,14 +144,13 @@ impl Component for NumberStep {
             request: Request::Step(self.by),
         });
     }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        super::search::round_wash_glass(cx)
+    }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {
             return;
         }
-        let r = super::search::round_wash(&cx.read);
-        if cx.interaction.enabled && (cx.interaction.hover || cx.interaction.pressed) {
-            cx.canvas
-                .rounded_rect(rect(&r), r[3] / 2., cx.ink(cx.look.tokens.button.hover));
-        }
+        super::search::round_wash_paint(cx);
     }
 }

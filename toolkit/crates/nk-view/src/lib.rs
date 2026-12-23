@@ -5,6 +5,9 @@
 //! derives hover, press and focus, and gives back what Hyalo draws (a pane per card and its
 //! state regions), the semantics, and the content paint. The surface keeps only its model
 //! and what an `Activated` means.
+/// The rules of behaviour, tried on whole pages by tests.
+#[doc(hidden)]
+pub mod audit;
 pub mod components;
 pub use components::{ArrangementItem, ArrangementProjection};
 pub use components::{
@@ -45,60 +48,42 @@ mod state;
 mod tokens;
 mod view;
 
-mod about_dialog;
-mod color_dialog;
-mod file_views;
-mod font_dialog;
-mod icon_grid;
 #[cfg(feature = "ime-gates")]
 pub mod ime_gate;
-mod notification_card;
-mod shortcuts_dialog;
-mod tiles;
 pub use nk_text::FontFace;
 mod frame;
 mod window;
 pub use frame::{WindowChromeStyle, graded_panes};
-mod sidebar_layout;
-pub use sidebar_layout::{HeaderBar, Sidebar, SidebarLabels};
-/// Level 3 (VIEW.md, "The levels"): ready-made assemblies built from the widgets, for the
-/// kind of app or surface that wants one, never the shape every window must take. The
-/// sidebar and its navigation, the standard dialogs, the file views, and the shell's cards,
-/// tiles, icon grid and choosers.
-pub mod assemblies {
-    pub use crate::about_dialog::{About, AboutLabels};
-    pub use crate::color_dialog::{ColorDialog, ColorDialogLabels};
-    pub use crate::components::WindowEntry;
-    pub use crate::file_views::{FileList, PathBar, PlacesSidebar};
-    pub use crate::font_dialog::{FontChoice, FontDialog, FontDialogLabels, FontSize};
-    pub use crate::icon_grid::{IconGridLayout, IconItem, icon_grid_layout};
-    pub use crate::notification_card::{NotificationAction, NotificationCard};
-    pub use crate::shortcuts_dialog::{
-        Shortcut, ShortcutsDialog, ShortcutsDialogLabels, ShortcutsSection,
-    };
-    pub use crate::sidebar_layout::SidebarLayout;
-    pub use crate::tiles::{SliderTile, Tile, TileAction, TileContent, TileSize};
-    pub use crate::widgets::{TabOverview, WindowChooser};
+/// The dialogs a program asks through (`Gtk.AlertDialog`, and the modal window under it).
+pub mod dialogs {
     pub use crate::window::{
         Alert, AlertCountdown, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate,
     };
 }
-pub use host::{Glyphs, Type, TypeScale, Weight};
+/// The door for the crates that make pieces. An app has no use for it: `nidara-kit` hides it.
+pub mod making;
+mod sheet;
+#[cfg(any(test, feature = "testing"))]
+#[doc(hidden)]
+pub mod testing;
+pub use sheet::{Sheet, SheetStyle};
+mod window_layout;
+pub use host::{Glyphs, Type, TypeScale, TypeStyle, Weight};
 pub use layout::{Fitted, Placed, Rect, TextCache, What, first_line_centre};
 pub use state::{
     Activated, Declaration, DeclaredPane, KeyInput, ScrollBy, Ticked, TooltipAt, ViewState,
 };
 pub use tokens::{
-    BadgeStyle, Bezier, ButtonStyle, CheckStyle, DisclosureStyle, DropdownStyle, EntryStyle,
-    FrameStyle, IconGridStyle, InkStyle, ListStyle, MenuStyle, Motion, NotificationStyle,
-    PictureGridStyle, PictureStyle, PopoverStyle, Radii, Radius, SegmentStyle, ShortcutStyle,
-    SliderStyle, Space, Spacing, SwatchStyle, SwitchStyle, TileStyle, Tokens, TooltipStyle,
-    TriggerStyle, Washes, parse_color,
+    Bezier, ButtonStyle, CheckStyle, DisclosureStyle, DropdownStyle, EntryStyle, FrameStyle,
+    InkStyle, ListStyle, MenuStyle, Motion, PictureGridStyle, PictureStyle, PopoverStyle, Radii,
+    Radius, SegmentStyle, ShortcutStyle, SliderStyle, Space, Spacing, SwitchStyle, Tokens,
+    TooltipStyle, TriggerStyle, Washes, parse_color,
 };
 pub use view::{
-    Align, Axis, Cell, Corner, FixedState, Ink, Justify, Key, Kind, Margin, Node, Notice,
-    OverlayChild, Padding, Place, Role, Wash,
+    Align, Axis, Cell, Corner, FixedState, GlassKind, Ink, Justify, Key, Kind, Margin, Node,
+    Notice, OverlayChild, Padding, Place, Role, Wash,
 };
+pub use window_layout::{LayoutTime, WindowLayout};
 /// What a node holds, by kind: for code that reads a built tree (tests, semantics), never for
 /// building one.
 pub mod node {
@@ -112,17 +97,14 @@ pub mod calendar {
     pub use jiff::civil::{Date, Weekday};
 }
 pub use widgets::{
-    ActionBar, Adaptive, Arrangement, Avatar, Badge, Button, Calendar, CheckButton, ColorEditor,
-    ColorEditorLabels, ColorSwatches, Column, ComboBox, ConstraintLayout, ControlArea,
-    ControlRange, CountBadge, Crop, DeckPage, DrawingArea, DropDown, EmptyState, Entry, EntryState,
-    EntryText, Expander, FlowBox, FontButton, Frame, Grid, Group, Image, ImageCropper,
-    InlineFeedback, Label, LevelBar, Link, ListBox, ListBoxOption, ListRow, ListView, MenuButton,
-    MenuItem, MenuSeparator, NavigationPage, NavigationStack, NumberField, Overlay, PageDeck,
-    Paned, PasswordEntry, Picture, PictureGrid, Placeholder, PopoverButton, ProgressBar, Revealer,
-    Row, Scroll, SearchEntry, Section, SegmentedControl, Separator, Shape, ShortcutHint,
-    SidebarEntry, SidebarList, Slider, SliderEnd, SliderRange, Spacer, Spinner, Switch, Tab,
-    TabButton, TabView, Table, TextView, TimeField, Toast, ToastOverlay, Widget, hand_over,
-    prelude,
+    ActionBar, Adaptive, Arrangement, Button, Calendar, CheckButton, ColorEditor,
+    ColorEditorLabels, Column, ComboBox, ConstraintLayout, ControlArea, ControlRange, DeckPage,
+    DrawingArea, DropDown, Entry, Expander, FlowBox, Frame, Grid, Group, Image, Label, LevelBar,
+    Link, ListBox, ListBoxOption, ListRow, ListView, MenuButton, MenuItem, MenuSeparator,
+    NumberField, Overlay, PageDeck, Paned, PasswordEntry, Picture, PictureGrid, Placeholder,
+    PopoverButton, ProgressBar, Revealer, Row, Scroll, SearchEntry, SegmentedControl, Separator,
+    Shape, ShortcutHint, Slider, SliderEnd, SliderRange, Spacer, Spinner, Switch, Tab, TabCover,
+    TabView, Table, TextView, TimeField, Widget, hand_over, prelude,
 };
 pub use window::{Window, WindowContent, WindowStyle};
 mod window_appearance;
@@ -178,13 +160,9 @@ mod popover_tests;
 #[cfg(test)]
 mod structure_tests;
 #[cfg(test)]
-mod tab_overview_tests;
-#[cfg(test)]
 mod tabs_tests;
 #[cfg(test)]
 mod tooltip_tests;
-#[cfg(test)]
-mod window_chooser_tests;
 
 #[cfg(test)]
 mod picture_tests;

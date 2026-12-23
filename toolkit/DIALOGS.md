@@ -8,7 +8,8 @@ The first commit records the contract; implementation and local acceptance follo
 One nk-view modal host owned by Window, content built with kit nodes, title and
 buttons from the application. Alert composes that host with a message and optional detail.
 One answer: a response button, or cancellation. At most one default and one cancel;
-destructive+default is a construction error. Cancel first, default last at the trailing
+destructive+default is a construction error. A response is built with `DialogButton::cancel`,
+`accept`, `destructive` or `new`, never by setting its flags. Cancel first, default last at the trailing
 end. A dialog has only close (cancel); an alert has no window controls. Outside presses
 do not dismiss. File/font/colour choosers, Settings' legacy DialogTree, sheets and extra
 nested-modal capabilities are outside this step. #1128 and #1130 remain separate.
@@ -152,8 +153,11 @@ its own sake. The root owns the glass and content uses ordinary kit nodes.
 ## Size and tokens
 
 Measure the actual expanded content, title and response row using existing kit metrics.
-The existing form preferred width caps the request. Hyalo fits a parented dialog to the
-usable area of its output. For a parentless dialog the caller also supplies size limits.
+A dialog is `header.dialog.form` wide and an alert `header.dialog.alert`, narrower: it asks one
+thing. Long answers, as some languages have, widen either; an alert's title goes on to more
+lines. A dialog of pictures or columns returns `true` from `DialogContent::wide` and takes up
+to a page's width. Hyalo fits a parented dialog to the usable area of its output.
+For a parentless dialog the caller also supplies size limits.
 The body can scroll between the header and the response row. If it contains a
 scrolling list or another viewport that handles the body's scrolling,
 `DialogContent::body_has_scroll` must return `true`. Give the viewport a preferred

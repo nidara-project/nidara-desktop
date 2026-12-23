@@ -314,12 +314,7 @@ fn link_host(link: crate::Link) -> (Host, crate::ViewId) {
 }
 
 fn link() -> crate::Link {
-    crate::Link::new(
-        "link",
-        "Nidara",
-        "https://nidara.org",
-        crate::tests::style(14.),
-    )
+    crate::Link::new("link", "Nidara", "https://nidara.org")
 }
 
 #[test]

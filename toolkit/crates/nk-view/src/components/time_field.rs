@@ -9,7 +9,7 @@ use super::*;
 pub struct TimeField {
     pub hour: u8,
     pub minute: u8,
-    pub style: nk_text::TextStyle,
+    pub style: crate::TypeStyle,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -231,7 +231,6 @@ impl Component for TimeField {
     }
     fn edit_command(&self, cx: &mut Input<'_>, command: EditCommand<'_>) {
         if let EditCommand::Digit(digit) = command {
-            cx.effects.keyboard_focus = true;
             self.digit(cx, digit);
         }
     }
@@ -270,6 +269,9 @@ impl Component for TimeField {
         } else {
             ink
         }
+    }
+    fn glass(&self, cx: &Read<'_>) -> Glass {
+        super::editable::chrome_glass(cx)
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {

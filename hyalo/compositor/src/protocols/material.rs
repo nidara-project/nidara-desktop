@@ -113,12 +113,23 @@ pub struct StateRegion {
     pub tone: [f64; 7],
 }
 
-/// The tone a state asks for: with levels, those at full strength while it is on; without, its
-/// wash — lift and gain both its colour, the strength its opacity, the colour laid over the glass.
+/// How much of the glass's own light and dark a colour asked at full strength keeps: over black
+/// the glass is the colour this much darker, over white this much of the way lighter to white.
+const TINT_DARKER: f64 = 0.2;
+const TINT_LIGHTER: f64 = 0.1;
+
+/// The tone a state asks for: with levels, those at full strength while it is on (a colour that
+/// is exactly itself is levels too: its lift and its gain are one); without, a glass of its
+/// colour, where what is behind still shows. A faint one (a hover) is as faint a change of it.
 pub fn tone_of(wash: [f64; 4], levels: Option<[f64; 6]>) -> [f64; 7] {
     match levels {
         Some(l) => [if wash[3] > 0.0 { 1.0 } else { 0.0 }, l[0], l[1], l[2], l[3], l[4], l[5]],
-        None => [wash[3], wash[0], wash[1], wash[2], wash[0], wash[1], wash[2]],
+        None => {
+            let [r, g, b, a] = wash;
+            let lift = |c: f64| c * (1.0 - TINT_DARKER * a);
+            let gain = |c: f64| c + (1.0 - c) * TINT_LIGHTER * a;
+            [a, lift(r), lift(g), lift(b), gain(r), gain(g), gain(b)]
+        }
     }
 }
 
@@ -1342,6 +1353,26 @@ mod tests {
         assert!(!p.present(&mut m, ms(250)).0, "settled");
         assert_eq!(m.shapes[0].answer, Some([0.0, 0.0]));
         assert!(!p.present(&mut m, ms(300)).1, "unchanged since: no new commit");
+    }
+
+    /// A colour asked of the glass is a glass of that colour: at full strength what is behind
+    /// still shows, and a hover's faint one is the wash it was to a hundredth.
+    #[test]
+    fn a_colour_tints_the_glass_and_never_covers_it() {
+        let shown = |wash: [f64; 4], behind: f64| {
+            let t = tone_of(wash, None);
+            let c = t[1] + (t[4] - t[1]) * behind;
+            behind + (c - behind) * t[0]
+        };
+        for c in [0.0, 0.25, 0.5, 1.0] {
+            let (black, white) = (shown([c, c, c, 1.0], 0.0), shown([c, c, c, 1.0], 1.0));
+            assert!(white - black > 0.09, "{c}: {black} to {white}");
+            assert!((shown([c, c, c, 1.0], 0.5) - c).abs() < 0.11, "{c} is still that colour");
+            for behind in [0.0, 0.5, 1.0] {
+                let laid = behind + (c - behind) * 0.12;
+                assert!((shown([c, c, c, 0.12], behind) - laid).abs() < 0.01, "{c} over {behind}");
+            }
+        }
     }
 
     #[test]
