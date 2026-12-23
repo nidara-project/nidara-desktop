@@ -6,5 +6,6 @@
   "count.one": "{n} cosa contada",
   "count.other": "{n} cosas contadas",
   "add": "Contar una más",
-  "hints": "Mostrar la introducción"
+  "hints": "Mostrar la introducción",
+  "about": "Acerca de esta app"
 }

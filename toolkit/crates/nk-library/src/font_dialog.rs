@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! A font selection draft hosted by the standard modal dialog.
+use crate::system_words;
 use nk_view::dialogs::{Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate};
 use nk_view::{
     Activated, Column, DropDown, Entry, FontFace, Key, Label, ListRow, ListSource, ListView, Node,
     RowInfo, SearchEntry, Space, Type, Value, Weight, Window, WindowContent,
 };
+use nk_view::{DialogHost, WindowDialog, WindowModel, window_dialog};
 
 use nk_text::{FontCatalogue, TextStyle};
 use nk_wayland::Surface;
@@ -96,6 +98,28 @@ pub struct FontDialogLabels {
     pub no_matches: String,
     pub sample: String,
 }
+impl FontDialogLabels {
+    /// The desktop's own words, in the session's language.
+    pub fn system() -> Self {
+        let text = system_words();
+        Self {
+            title: text("dialogs.font", "Choose a Font"),
+            close: text("settings.window.close", "Close"),
+            cancel: text("settings.native.cancel", "Cancel"),
+            choose: text("settings.native.select", "Select"),
+            search: text("settings.native.font.search", "Search fonts"),
+            clear_search: text("settings.native.font.clear", "Clear search"),
+            family: text("settings.native.font.families", "Font families"),
+            style: text("settings.native.font.styles", "Font styles"),
+            size: text("settings.native.font.points", "Point size"),
+            no_matches: text("settings.native.font.none", "No matching font families"),
+            sample: text(
+                "settings.native.font.preview",
+                "The quick brown fox jumps over the lazy dog",
+            ),
+        }
+    }
+}
 impl Default for FontDialogLabels {
     fn default() -> Self {
         Self {
@@ -126,7 +150,7 @@ impl FontDialog {
         Self {
             initial,
             monospace_only: false,
-            labels: FontDialogLabels::default(),
+            labels: FontDialogLabels::system(),
         }
     }
     pub fn labels(mut self, labels: FontDialogLabels) -> Self {
@@ -151,6 +175,20 @@ impl FontDialog {
         let spec = draft.dialog();
         let response = host.run_dialog(window, launcher, spec, &mut draft, parent_page)?;
         Ok(draft.answer(response))
+    }
+
+    /// It, over a window of `nk::run_window`: return it from `WindowModel::dialog`. `launcher`
+    /// is the control that asked. `answered` ends it, with the font or, on Cancel, None.
+    pub fn over<M: WindowModel>(
+        self,
+        launcher: impl Into<Key>,
+        answered: impl FnOnce(&mut M, Option<FontChoice>) + 'static,
+    ) -> WindowDialog<M> {
+        window_dialog(launcher, move |at: DialogHost<'_, M>| {
+            let font = self.choose(at.host, at.window, at.launcher, at.updates, at.page)?;
+            at.model.change(|m| answered(m, font));
+            Ok(())
+        })
     }
 
     /// Run the same font picker in a single independently mapped toplevel for

@@ -694,8 +694,95 @@ mod dialog {
         asking.then(|| nk::FileQuestion::open("Open").types("Pictures", ["image/png"]))
     }
 
-    fn font(chosen: &nk::assemblies::FontChoice) -> nk::Node {
-        nk::FontButton::new("font", chosen, "choose-font").into()
+    use nk::assemblies::{About, ColorDialog, FontChoice, FontDialog};
+    use nk::{Activated, ActivationRequest, Button, WindowDialog, WindowStyle};
+
+    enum Open {
+        About,
+        Color,
+        Font,
+        Rename(String),
+    }
+    struct App {
+        open: Option<Open>,
+        name: String,
+        color: nk::Hsv,
+        font: FontChoice,
+    }
+
+    impl nk::WindowModel for App {
+        fn content(&self, _: &WindowStyle) -> nk::Node {
+            nk::column![
+                nk::text(&self.name),
+                Button::new("rename", "Rename", "rename"),
+                Button::new("color", self.color.hex(), "color"),
+                nk::FontButton::new("font", &self.font, "font"),
+                Button::new("about", "About", "about"),
+            ]
+            .gap(nk::Space::S2)
+            .padding(nk::Padding::all(nk::Space::S4))
+            .into()
+        }
+
+        fn activate(&mut self, action: Activated, _: &mut ActivationRequest<'_>) -> bool {
+            self.open = match action.action.as_str() {
+                "rename" => Some(Open::Rename(self.name.clone())),
+                "color" => Some(Open::Color),
+                "font" => Some(Open::Font),
+                "about" => Some(Open::About),
+                _ => return false,
+            };
+            true
+        }
+
+        // What is open: the control that asked, and what its answer does. The words of the
+        // ready-made ones are in the person's language already.
+        fn dialog(&self) -> Option<WindowDialog<Self>> {
+            Some(match self.open.as_ref()? {
+                Open::About => About::new("Notes")
+                    .version("1.0")
+                    .over("about", |app: &mut App, _| app.open = None),
+                Open::Color => ColorDialog::new(self.color).over("color", App::colored),
+                Open::Font => FontDialog::new(self.font.clone()).over("font", App::lettered),
+                Open::Rename(_) => rename(),
+            })
+        }
+    }
+    impl App {
+        // None is Cancel.
+        fn colored(&mut self, color: Option<nk::Hsv>) {
+            self.open = None;
+            self.color = color.unwrap_or(self.color);
+        }
+        fn lettered(&mut self, font: Option<FontChoice>) {
+            self.open = None;
+            self.font = font.unwrap_or(self.font.clone());
+        }
+    }
+
+    // A Dialog of the app's own. The model keeps what is being edited.
+    fn rename() -> WindowDialog<App> {
+        WindowDialog::new("rename", "Rename")
+            .content(|app: &App, _| match &app.open {
+                Some(Open::Rename(to)) => nk::Entry::new("to", "Name", "to", to).into(),
+                _ => nk::text("").into(),
+            })
+            .changed(|app, action| {
+                app.open = action.text().map(|to| Open::Rename(to.into()));
+            })
+            .buttons(|app| {
+                let named = matches!(&app.open, Some(Open::Rename(to)) if !to.is_empty());
+                vec![
+                    DialogButton::cancel("cancel", "Cancel"),
+                    DialogButton::accept("ok", "Rename").enabled(named),
+                ]
+            })
+            .answered(|app, answer| {
+                let open = app.open.take();
+                if let (Some(Open::Rename(to)), DialogAnswer::Button(_)) = (open, answer) {
+                    app.name = to;
+                }
+            })
     }
 }
 
@@ -877,5 +964,16 @@ mod shortcuts {
             WindowShortcut::new("<Control>n", "new"),
             WindowShortcut::new("<Control>s", "save"),
         ]
+    }
+
+    // The list of them, returned from the model's `dialog` while it is open. An empty key: no
+    // control asked for it, a shortcut did.
+    fn list<App: nk::WindowModel + 'static>(closed: fn(&mut App)) -> nk::WindowDialog<App> {
+        use nk::assemblies::{Shortcut, ShortcutsDialog, ShortcutsSection};
+        let notes = vec![
+            Shortcut::new("New note", "<Control>n"),
+            Shortcut::new("Save", "<Control>s"),
+        ];
+        ShortcutsDialog::new(vec![ShortcutsSection::new("Notes", notes)]).over("", closed)
     }
 }

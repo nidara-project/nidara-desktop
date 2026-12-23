@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Optional application split layout, including the sidebar, its navigation and its motion.
-use nk_platform::exports::Exports;
 use nk_view::making::Make;
 use nk_view::{
     Activated, Align, Corner, Ink, Justify, Key, LayoutTime, Motion, Node, Role, ViewState, Window,
@@ -24,12 +23,7 @@ impl SidebarLabels {
     /// The desktop's own names for them, in the session's language: an app writes its own only
     /// when its sidebar is something else (an installer's steps).
     pub fn system() -> Self {
-        let exports = Exports::load(&Exports::root()).ok();
-        let text = |key: &str, english: &str| {
-            let exports = exports.as_ref();
-            let text = exports.and_then(|e| e.text(key).ok());
-            text.unwrap_or(english).to_owned()
-        };
+        let text = crate::system_words();
         let toggle = text("settings.window.sidebar-toggle", "Show or hide the sidebar");
         Self {
             show_sidebar: toggle.clone(),

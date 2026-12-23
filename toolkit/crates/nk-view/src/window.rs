@@ -471,6 +471,11 @@ impl Window {
         self.glyphs.set_app_icon_theme(theme);
         self.paint_dirty = true;
     }
+    /// Whether an icon of this name is found: an app's before it is installed is not.
+    pub fn has_icon(&self, name: &str, size: f64) -> bool {
+        let mut glyphs = self.glyphs.clone();
+        glyphs.app_icon(name, size).is_some() || glyphs.get(name, size).is_some()
+    }
     /// A new appearance from the portal.
     pub fn set_look(&mut self, look: WindowStyle, reduced: bool) {
         self.look = look;

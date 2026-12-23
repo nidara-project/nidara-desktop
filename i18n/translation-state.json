@@ -46,6 +46,12 @@
     "document.notFound": "dc2db6a4",
     "document.diskFull": "cf3a3d4d",
     "document.notText": "5cfa4296",
+    "dialogs.about": "357106a7",
+    "dialogs.color": "fcec42d3",
+    "dialogs.font": "2b3f499e",
+    "dialogs.shortcuts": "b465751c",
+    "dialogs.shortcuts.search": "a9000534",
+    "dialogs.shortcuts.none": "e911a6ab",
     "power1.alert.low": "0abb8d54",
     "power1.alert.critical": "df98178b",
     "power1.alert.remaining": "c8a8bba5",
@@ -1460,8 +1466,8 @@
   },
   "locales": {
     "de": {
-      "translated": 1131,
-      "of": 1456,
+      "translated": 1140,
+      "of": 1462,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1588,8 +1594,6 @@
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
         "settings.native.denied",
-        "settings.native.font.clear",
-        "settings.native.font.none",
         "settings.network.ethernet.details",
         "settings.network.ethernet.status.desc",
         "settings.network.ethernet.switch.desc",
@@ -1780,7 +1784,6 @@
         "shell.prompt.polkit.retry",
         "shell.prompt.polkit.title",
         "shell.prompt.wifi.title",
-        "shell.search.clear",
         "shell.status.connecting",
         "shell.status.do-not-disturb",
         "shell.status.muted",
@@ -1792,14 +1795,14 @@
       "stale": []
     },
     "es": {
-      "translated": 1456,
-      "of": 1456,
+      "translated": 1462,
+      "of": 1462,
       "untranslated": [],
       "stale": []
     },
     "fr": {
-      "translated": 1131,
-      "of": 1456,
+      "translated": 1140,
+      "of": 1462,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1926,8 +1929,6 @@
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
         "settings.native.denied",
-        "settings.native.font.clear",
-        "settings.native.font.none",
         "settings.network.ethernet.details",
         "settings.network.ethernet.status.desc",
         "settings.network.ethernet.switch.desc",
@@ -2118,7 +2119,6 @@
         "shell.prompt.polkit.retry",
         "shell.prompt.polkit.title",
         "shell.prompt.wifi.title",
-        "shell.search.clear",
         "shell.status.connecting",
         "shell.status.do-not-disturb",
         "shell.status.muted",
@@ -2130,8 +2130,8 @@
       "stale": []
     },
     "it": {
-      "translated": 1131,
-      "of": 1456,
+      "translated": 1140,
+      "of": 1462,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2258,8 +2258,6 @@
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
         "settings.native.denied",
-        "settings.native.font.clear",
-        "settings.native.font.none",
         "settings.network.ethernet.details",
         "settings.network.ethernet.status.desc",
         "settings.network.ethernet.switch.desc",
@@ -2450,7 +2448,6 @@
         "shell.prompt.polkit.retry",
         "shell.prompt.polkit.title",
         "shell.prompt.wifi.title",
-        "shell.search.clear",
         "shell.status.connecting",
         "shell.status.do-not-disturb",
         "shell.status.muted",
@@ -2462,8 +2459,8 @@
       "stale": []
     },
     "ja": {
-      "translated": 1131,
-      "of": 1456,
+      "translated": 1140,
+      "of": 1462,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2590,8 +2587,6 @@
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
         "settings.native.denied",
-        "settings.native.font.clear",
-        "settings.native.font.none",
         "settings.network.ethernet.details",
         "settings.network.ethernet.status.desc",
         "settings.network.ethernet.switch.desc",
@@ -2782,7 +2777,6 @@
         "shell.prompt.polkit.retry",
         "shell.prompt.polkit.title",
         "shell.prompt.wifi.title",
-        "shell.search.clear",
         "shell.status.connecting",
         "shell.status.do-not-disturb",
         "shell.status.muted",
@@ -2794,8 +2788,8 @@
       "stale": []
     },
     "nl": {
-      "translated": 1131,
-      "of": 1456,
+      "translated": 1140,
+      "of": 1462,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2922,8 +2916,6 @@
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
         "settings.native.denied",
-        "settings.native.font.clear",
-        "settings.native.font.none",
         "settings.network.ethernet.details",
         "settings.network.ethernet.status.desc",
         "settings.network.ethernet.switch.desc",
@@ -3114,7 +3106,6 @@
         "shell.prompt.polkit.retry",
         "shell.prompt.polkit.title",
         "shell.prompt.wifi.title",
-        "shell.search.clear",
         "shell.status.connecting",
         "shell.status.do-not-disturb",
         "shell.status.muted",
@@ -3126,8 +3117,8 @@
       "stale": []
     },
     "pl": {
-      "translated": 1131,
-      "of": 1456,
+      "translated": 1140,
+      "of": 1462,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3254,8 +3245,6 @@
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
         "settings.native.denied",
-        "settings.native.font.clear",
-        "settings.native.font.none",
         "settings.network.ethernet.details",
         "settings.network.ethernet.status.desc",
         "settings.network.ethernet.switch.desc",
@@ -3446,7 +3435,6 @@
         "shell.prompt.polkit.retry",
         "shell.prompt.polkit.title",
         "shell.prompt.wifi.title",
-        "shell.search.clear",
         "shell.status.connecting",
         "shell.status.do-not-disturb",
         "shell.status.muted",
@@ -3458,8 +3446,8 @@
       "stale": []
     },
     "pt-BR": {
-      "translated": 1131,
-      "of": 1456,
+      "translated": 1140,
+      "of": 1462,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3586,8 +3574,6 @@
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
         "settings.native.denied",
-        "settings.native.font.clear",
-        "settings.native.font.none",
         "settings.network.ethernet.details",
         "settings.network.ethernet.status.desc",
         "settings.network.ethernet.switch.desc",
@@ -3778,7 +3764,6 @@
         "shell.prompt.polkit.retry",
         "shell.prompt.polkit.title",
         "shell.prompt.wifi.title",
-        "shell.search.clear",
         "shell.status.connecting",
         "shell.status.do-not-disturb",
         "shell.status.muted",
@@ -3790,8 +3775,8 @@
       "stale": []
     },
     "pt-PT": {
-      "translated": 1131,
-      "of": 1456,
+      "translated": 1140,
+      "of": 1462,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3918,8 +3903,6 @@
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
         "settings.native.denied",
-        "settings.native.font.clear",
-        "settings.native.font.none",
         "settings.network.ethernet.details",
         "settings.network.ethernet.status.desc",
         "settings.network.ethernet.switch.desc",
@@ -4110,7 +4093,6 @@
         "shell.prompt.polkit.retry",
         "shell.prompt.polkit.title",
         "shell.prompt.wifi.title",
-        "shell.search.clear",
         "shell.status.connecting",
         "shell.status.do-not-disturb",
         "shell.status.muted",
@@ -4122,8 +4104,8 @@
       "stale": []
     },
     "ru": {
-      "translated": 1131,
-      "of": 1456,
+      "translated": 1140,
+      "of": 1462,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4250,8 +4232,6 @@
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
         "settings.native.denied",
-        "settings.native.font.clear",
-        "settings.native.font.none",
         "settings.network.ethernet.details",
         "settings.network.ethernet.status.desc",
         "settings.network.ethernet.switch.desc",
@@ -4442,7 +4422,6 @@
         "shell.prompt.polkit.retry",
         "shell.prompt.polkit.title",
         "shell.prompt.wifi.title",
-        "shell.search.clear",
         "shell.status.connecting",
         "shell.status.do-not-disturb",
         "shell.status.muted",
@@ -4454,8 +4433,8 @@
       "stale": []
     },
     "zh-CN": {
-      "translated": 1131,
-      "of": 1456,
+      "translated": 1140,
+      "of": 1462,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4582,8 +4561,6 @@
         "settings.gaming.silence-notifications",
         "settings.gaming.silence-notifications.desc",
         "settings.native.denied",
-        "settings.native.font.clear",
-        "settings.native.font.none",
         "settings.network.ethernet.details",
         "settings.network.ethernet.status.desc",
         "settings.network.ethernet.switch.desc",
@@ -4774,7 +4751,6 @@
         "shell.prompt.polkit.retry",
         "shell.prompt.polkit.title",
         "shell.prompt.wifi.title",
-        "shell.search.clear",
         "shell.status.connecting",
         "shell.status.do-not-disturb",
         "shell.status.muted",

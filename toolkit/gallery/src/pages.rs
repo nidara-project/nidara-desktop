@@ -5122,14 +5122,6 @@ mod catalogue_tests {
     /// Every page an app is built from has its code, and the code names each of its pieces.
     #[test]
     fn every_page_shows_the_code_of_its_pieces() {
-        // What a window of `nk::run_window` cannot open yet: they take a loop of one's own.
-        let own_loop = [
-            "Dialog",
-            "ColorDialog",
-            "FontDialog",
-            "About",
-            "ShortcutsDialog",
-        ];
         let cat = Catalogue::load().unwrap();
         for (at, (id, _, _)) in PAGES.iter().enumerate() {
             if ["Overview", "Shell", "Apps"].contains(&LAYERS[layer(at)].0)
@@ -5142,7 +5134,6 @@ mod catalogue_tests {
                 let name = ty.rsplit("::").next().unwrap();
                 assert!(
                     ty.starts_with("nk::shell::")
-                        || own_loop.contains(&name)
                         || code.contains(name)
                         || (name == "Column" && code.contains("nk::column!"))
                         || (name == "Row" && code.contains("nk::row!"))

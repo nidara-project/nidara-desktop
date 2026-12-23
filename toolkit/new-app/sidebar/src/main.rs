@@ -1,8 +1,8 @@
-use nk::assemblies::SidebarLayout;
+use nk::assemblies::{About, SidebarLayout};
 use nk::prelude::*;
 use nk::{
-    Activated, ActivationRequest, Node, Padding, Space, Value, Window, WindowModel, WindowOptions,
-    WindowStyle,
+    Activated, ActivationRequest, Node, Padding, Space, Value, Window, WindowDialog, WindowModel,
+    WindowOptions, WindowStyle,
 };
 
 nk::strings!("en", "es");
@@ -12,6 +12,7 @@ nk::actions! {
         Open = "open",
         Add = "add",
         Hints = "hints",
+        About = "about",
     }
 }
 
@@ -49,6 +50,7 @@ struct App {
     page: Page,
     count: u64,
     hints: bool,
+    about: bool,
 }
 
 impl App {
@@ -57,6 +59,7 @@ impl App {
             page: Page::Home,
             count: 0,
             hints: true,
+            about: false,
         }
     }
     fn home(&self) -> Node {
@@ -69,15 +72,19 @@ impl App {
         .into()
     }
     fn options(&self) -> Node {
-        nk::Group::new(
-            "options",
-            nk::ListRow::new("hints", t("hints")).trailing(nk::Switch::new(
-                "hints/switch",
-                t("hints"),
-                Do::Hints,
-                self.hints,
-            )),
-        )
+        nk::column![
+            nk::Group::new(
+                "options",
+                nk::ListRow::new("hints", t("hints")).trailing(nk::Switch::new(
+                    "hints/switch",
+                    t("hints"),
+                    Do::Hints,
+                    self.hints,
+                )),
+            ),
+            nk::Button::new("about", t("about"), Do::About),
+        ]
+        .gap(Space::S3)
         .into()
     }
 }
@@ -124,9 +131,19 @@ impl WindowModel for App {
             }
             Some(Do::Add) => self.count += 1,
             Some(Do::Hints) => self.hints = !self.hints,
+            Some(Do::About) => self.about = true,
             None => return false,
         }
         true
+    }
+
+    // What is open over the window, by the control that asked.
+    fn dialog(&self) -> Option<WindowDialog<Self>> {
+        let about = About::new(t("app"))
+            .icon("@ID@")
+            .version(env!("CARGO_PKG_VERSION"));
+        self.about
+            .then(|| about.over("about", |app: &mut App, _| app.about = false))
     }
 }
 

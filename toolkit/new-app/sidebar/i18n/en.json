@@ -6,5 +6,6 @@
   "count.one": "{n} thing counted",
   "count.other": "{n} things counted",
   "add": "Count one more",
-  "hints": "Show the introduction"
+  "hints": "Show the introduction",
+  "about": "About this app"
 }

@@ -47,15 +47,15 @@ pub use nk_view::{
     FixedState, FlowBox, FontFace, Frame, GlassKind, Glyphs, Grid, Group, HostRequest, Hsv, Image,
     Ink, Justify, Key, Label, LevelBar, Link, ListBox, ListBoxOption, ListRow, ListSource,
     ListView, Margin, MenuButton, MenuItem, MenuSeparator, Motion, Node, Notice, NumberField,
-    Overlay, OverlayChild, Padding, PageDeck, Painter, Paned, PasswordEntry, Picture, PictureGrid,
-    Place, Placeholder, PopoverButton, PopoverMenuBar, ProgressBar, Radii, Radius, Rect,
-    RequestSink, Revealer, Role, Row, RowInfo, Scroll, SearchEntry, Secret, SegmentedControl,
+    Overlay, OverlayChild, OwnDialog, Padding, PageDeck, Painter, Paned, PasswordEntry, Picture,
+    PictureGrid, Place, Placeholder, PopoverButton, PopoverMenuBar, ProgressBar, Radii, Radius,
+    Rect, RequestSink, Revealer, Role, Row, RowInfo, Scroll, SearchEntry, Secret, SegmentedControl,
     Separator, Shape, ShortcutHint, Slider, SliderEnd, SliderRange, SortOrder, Space, Spacer,
     Spacing, Spinner, Switch, Tab, TabView, Table, TableColumn, TableRow, TableSort, TableSource,
     TextView, TimeField, Tokens, Transition, TransitionState, TransitionStyle, Type, TypeScale,
     TypeStyle, Value, Wash, Weight, Widget, Window, WindowAppearance, WindowChromeStyle,
-    WindowContent, WindowModel, WindowOptions, WindowShortcut, WindowStyle, actions, calendar,
-    children, column, constraint, diagnostics, menu, parse_color, row, run_window, text,
+    WindowContent, WindowDialog, WindowModel, WindowOptions, WindowShortcut, WindowStyle, actions,
+    calendar, children, column, constraint, diagnostics, menu, parse_color, row, run_window, text,
 };
 
 /// For a program that puts views on surfaces of its own: the desktop's shell and lock screen.

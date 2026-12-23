@@ -724,6 +724,9 @@ Their app-modal dialogs poll the same reader and update with their parent. A sig
 starts one background read with a two-second deadline. A failed read or token
 selection retries after one second, even without another signal. The first look
 requires valid portal data and tokens.
+An app on `nk::run_window` returns its open dialog from `WindowModel::dialog` (`About::over` and its
+like, or `nk::WindowDialog::new`: VIEW.md, "Dialogs (#1187)"). A new ready-made dialog gets its
+`over` (`nk_view::window_dialog`) and its `Labels::system` (`crate::system_words`) with it.
 A dialog's answers are `DialogButton::cancel`, `accept`, `destructive` or `new` (id, label), plus
 `.enabled(..)`: the kit orders and colours them (`toolkit/VIEW.md` → "Modal dialog and alert").
 

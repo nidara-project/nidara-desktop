@@ -3,11 +3,13 @@
 //! shortcuts in its sections, each a row with what it does and its keys, and a search over
 //! them. A window of its own (the kit's dialog), with nothing to answer: Close, Escape or the
 //! window's close button end it (VIEW.md §29).
+use crate::system_words;
 use nk_view::dialogs::{Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate};
 use nk_view::{
     Activated, Column, Group, Ink, Key, Label, ListRow, Node, Scroll, SearchEntry, ShortcutHint,
     Space, Type, Value, Weight, Window, WindowContent,
 };
+use nk_view::{DialogHost, WindowDialog, WindowModel, window_dialog};
 
 use nk_wayland::Surface;
 
@@ -57,6 +59,19 @@ pub struct ShortcutsDialogLabels {
     pub clear_search: String,
     pub no_matches: String,
 }
+impl ShortcutsDialogLabels {
+    /// The desktop's own words, in the session's language.
+    pub fn system() -> Self {
+        let text = system_words();
+        Self {
+            title: text("dialogs.shortcuts", "Keyboard Shortcuts"),
+            close: text("settings.window.close", "Close"),
+            search: text("dialogs.shortcuts.search", "Search shortcuts"),
+            clear_search: text("shell.search.clear", "Clear search"),
+            no_matches: text("dialogs.shortcuts.none", "No shortcuts found"),
+        }
+    }
+}
 impl Default for ShortcutsDialogLabels {
     fn default() -> Self {
         Self {
@@ -79,7 +94,7 @@ impl ShortcutsDialog {
     pub fn new(sections: Vec<ShortcutsSection>) -> Self {
         Self {
             sections,
-            labels: ShortcutsDialogLabels::default(),
+            labels: ShortcutsDialogLabels::system(),
         }
     }
     pub fn labels(mut self, labels: ShortcutsDialogLabels) -> Self {
@@ -108,6 +123,19 @@ impl ShortcutsDialog {
         };
         host.run_dialog(window, launcher, spec, &mut draft, parent_page)?;
         Ok(())
+    }
+    /// It, over a window of `nk::run_window`: return it from `WindowModel::dialog`. `launcher`
+    /// is the control that asked, or empty for a key. `closed` ends it.
+    pub fn over<M: WindowModel>(
+        self,
+        launcher: impl Into<Key>,
+        closed: impl FnOnce(&mut M) + 'static,
+    ) -> WindowDialog<M> {
+        window_dialog(launcher, move |at: DialogHost<'_, M>| {
+            self.show(at.host, at.window, at.launcher, at.updates, at.page)?;
+            at.model.change(closed);
+            Ok(())
+        })
     }
 }
 
