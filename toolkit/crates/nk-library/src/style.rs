@@ -119,6 +119,9 @@ pub struct ChooserStyle {
     /// `nk::shell::IconChooser`: an icon and the plate round it.
     pub icon: f64,
     pub icon_padding: f64,
+    /// `nk::shell::DesktopChooser`: a desktop's picture's height, and the glyph by its name.
+    pub desktop_height: f64,
+    pub desktop_glyph: f64,
 }
 fn chooser_from(component: &Value, set: &Value) -> Result<ChooserStyle, String> {
     let n = |k: &str| {
@@ -127,11 +130,11 @@ fn chooser_from(component: &Value, set: &Value) -> Result<ChooserStyle, String> 
             .filter(|v| v.is_finite() && *v >= 0.)
             .ok_or_else(|| format!("chooser: no {k}"))
     };
-    let icons = |k: &str| {
-        component["icons"][k]
+    let of = |set: &str, k: &str| {
+        component[set][k]
             .as_f64()
             .filter(|v| v.is_finite() && *v >= 0.)
-            .ok_or_else(|| format!("chooser: no icons.{k}"))
+            .ok_or_else(|| format!("chooser: no {set}.{k}"))
     };
     let color = |value: &Value, what: &str| {
         let name = value
@@ -151,8 +154,10 @@ fn chooser_from(component: &Value, set: &Value) -> Result<ChooserStyle, String> 
         placeholder_radius: n("placeholderRadius")?,
         hover_border: n("hoverBorder")?,
         hover: color(&component["hoverColor"], "hoverColor")?,
-        icon: icons("size")?,
-        icon_padding: icons("padding")?,
+        icon: of("icons", "size")?,
+        icon_padding: of("icons", "padding")?,
+        desktop_height: of("desktops", "height")?,
+        desktop_glyph: of("desktops", "glyph")?,
         plate: color(&component["plateColor"], "plateColor")?,
         plate_hover: color(&component["plateHoverColor"], "plateHoverColor")?,
     };

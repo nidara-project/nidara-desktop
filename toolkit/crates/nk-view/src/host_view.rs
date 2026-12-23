@@ -293,6 +293,8 @@ pub enum Takes {
     Panes,
     /// Anywhere in its bounds: a panel that is one piece.
     Bounds,
+    /// Nowhere: what is under it takes the pointer. A reader still reaches its controls.
+    Nothing,
 }
 
 struct Slot {
@@ -546,6 +548,7 @@ impl Host {
             && match slot.takes {
                 Takes::Panes => slot.view.takes_pointer(p),
                 Takes::Bounds => inside(slot.view.bounds(), p),
+                Takes::Nothing => false,
             }
     }
 
@@ -838,6 +841,7 @@ impl Host {
                 let rects: Vec<Rect> = match s.takes {
                     Takes::Panes => s.view.panes().map(|(_, r)| r).collect(),
                     Takes::Bounds => vec![s.view.bounds()],
+                    Takes::Nothing => vec![],
                 };
                 rects
                     .into_iter()

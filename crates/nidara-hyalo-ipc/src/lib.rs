@@ -59,7 +59,7 @@ pub struct Overview {
     pub output: String,
     /// The output's desktops, in order, and the one it is on.
     #[serde(default)]
-    pub desktops: Vec<i32>,
+    pub desktops: Vec<OverviewDesktop>,
     #[serde(default)]
     pub desktop: i32,
     /// The windows of that desktop, where they come to rest: `[x, y, width, height]`. Not the
@@ -72,9 +72,17 @@ pub struct Overview {
     /// The desktop a carried window would be dropped on.
     #[serde(default)]
     pub over: Option<i32>,
-    /// Nothing moves: the windows are where `windows` says.
+    /// The zoom and the row of desktops are at rest: the windows are, or are about to be, where
+    /// `windows` says.
     #[serde(default)]
     pub settled: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct OverviewDesktop {
+    pub id: i32,
+    /// How it places its windows, one nothing has opened yet included.
+    pub mode: WorkspaceMode,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

@@ -270,6 +270,25 @@ back. A dialog counts as the window it belongs to.
 - `apps/shell/check-switcher-headless.sh` drives the whole gesture in a private Hyalo (`HYALO_BIN`
   must have the switcher) and leaves captures in `NK_HARNESS_LOG`.
 
+## The overview (#1105)
+
+`overview.rs`, on the bar's own surface. Hyalo draws the desktops, windows and miniatures and
+says what it shows (`references/hyalo.md`, "The overview"); the hub adds each window's title and app
+(`BarFrame.overview`, only for that output's bar) and the bar draws three views:
+
+- **The strip** is the middle capsule grown: `Panel::pane` is that capsule's glass on its way to the
+  strip's box, on Hyalo's duration and curve, so the panel and the miniatures move as one. The row
+  drops its middle item meanwhile, and a side group the strip lies over fades (`Panel::group`,
+  `bar_row::Content::shown`): never glass on glass. The desktops are the kit's `DesktopChooser`;
+  its pictures' rects go to Hyalo (`Request::OverviewStrip`) every time the bar is laid out and
+  they changed, open or not.
+- **The titles**, one glass pill per window on its bottom edge, take no pointer (`Takes::Nothing`):
+  the press is for the window under them, and Hyalo's. A reader gets a button per window.
+- **The close button** of the window selected. Titles and button show while Hyalo says `settled`.
+- A desktop chosen in the strip is gone to and the overview closes. A panel of the bar's opened
+  meanwhile closes it. Over a fullscreen window the bar and the dock come back for as long as it is
+  open (`Hub::overview_is_on`).
+
 ## Native dock drag hold expiry (#1024)
 
 In `apps/shell/src/dock.rs`, expiring a local `held`/`gone`/`dropped` hold uses

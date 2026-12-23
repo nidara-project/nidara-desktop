@@ -175,6 +175,11 @@ impl Overview {
             || self.press.as_ref().is_some_and(|p| p.scale.moving(now) || p.edge.is_some())
     }
 
+    /// The zoom and the row are at rest: a window may still glide to its place.
+    fn still(&self, now: Instant) -> bool {
+        now.saturating_duration_since(self.start) >= self.duration && self.pan.is_none_or(|p| !p.moving(now))
+    }
+
     /// The window being carried.
     fn carried(&self) -> Option<&Press> {
         self.press.as_ref().filter(|p| p.carrying)
@@ -505,112 +510,6 @@ pub fn neighbour(targets: &[(WindowId, RectF)], from: Option<WindowId>, dx: i32,
         })
         .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
         .map(|(id, _)| id)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn r(x: f64, y: f64, w: f64, h: f64) -> RectF {
-        RectF::new((x, y).into(), (w, h).into())
-    }
-    fn item(id: WindowId, f: RectF) -> Item {
-        Item { id, frame: f, minimized: false }
-    }
-    const OUT: (f64, f64, f64, f64) = (0.0, 0.0, 1920.0, 1080.0);
-
-    #[test]
-    fn the_card_sits_in_the_free_area_with_the_outputs_proportions() {
-        let l = layout(r(OUT.0, OUT.1, OUT.2, OUT.3), r(0.0, 40.0, 1920.0, 960.0), &[]);
-        assert!((l.card.size.w / l.card.size.h - 1920.0 / 1080.0).abs() < 1e-9);
-        assert!(l.card.loc.y >= 40.0 && l.card.loc.y + l.card.size.h <= 1000.0);
-        assert!((l.card.loc.x + l.card.size.w / 2.0 - 960.0).abs() < 1e-9);
-    }
-
-    #[test]
-    fn windows_that_do_not_overlap_keep_their_places_scaled() {
-        let a = item(1, r(0.0, 0.0, 960.0, 1080.0));
-        let b = item(2, r(960.0, 0.0, 960.0, 1080.0));
-        let l = layout(r(OUT.0, OUT.1, OUT.2, OUT.3), r(OUT.0, OUT.1, OUT.2, OUT.3), &[a, b]);
-        let s = l.card.size.w / 1920.0;
-        assert_eq!(l.targets[0].1, r(l.card.loc.x, l.card.loc.y, 960.0 * s, 1080.0 * s));
-        assert!((l.targets[1].1.loc.x - (l.card.loc.x + 960.0 * s)).abs() < 1e-9);
-    }
-
-    #[test]
-    fn overlapping_windows_are_spread_apart_inside_the_card() {
-        let items = [item(1, r(100.0, 100.0, 800.0, 600.0)), item(2, r(200.0, 150.0, 800.0, 600.0)), item(3, r(300.0, 200.0, 800.0, 600.0))];
-        let l = layout(r(OUT.0, OUT.1, OUT.2, OUT.3), r(OUT.0, OUT.1, OUT.2, OUT.3), &items);
-        for (n, (_, a)) in l.targets.iter().enumerate() {
-            assert!(l.card.contains(a.loc) && a.loc.x + a.size.w <= l.card.loc.x + l.card.size.w + 1e-9);
-            for (_, b) in &l.targets[n + 1..] {
-                assert!(!overlap(*a, *b), "{a:?} overlaps {b:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn a_minimized_window_spreads_the_desktop_even_without_overlap() {
-        let a = item(1, r(0.0, 0.0, 960.0, 1080.0));
-        let b = Item { minimized: true, ..item(2, r(960.0, 0.0, 960.0, 1080.0)) };
-        let l = layout(r(OUT.0, OUT.1, OUT.2, OUT.3), r(OUT.0, OUT.1, OUT.2, OUT.3), &[a, b]);
-        let s = l.card.size.w / 1920.0;
-        // Spread: not where it would be scaled in place.
-        assert_ne!(l.targets[0].1, r(l.card.loc.x, l.card.loc.y, 960.0 * s, 1080.0 * s));
-        assert!(!overlap(l.targets[0].1, l.targets[1].1));
-    }
-
-    #[test]
-    fn windows_in_the_same_place_keep_their_order_whatever_is_in_front() {
-        let a = item(1, r(100.0, 100.0, 800.0, 600.0));
-        let b = item(2, r(100.0, 100.0, 800.0, 600.0));
-        let out = r(OUT.0, OUT.1, OUT.2, OUT.3);
-        let front_b = layout(out, out, &[a, b]);
-        let front_a = layout(out, out, &[b, a]);
-        let x = |l: &Layout, id| l.targets.iter().find(|(i, _)| *i == id).unwrap().1.loc.x;
-        assert!(x(&front_b, 1) < x(&front_b, 2));
-        assert!(x(&front_a, 1) < x(&front_a, 2));
-    }
-
-    #[test]
-    fn a_spread_window_never_grows_past_the_cards_scale() {
-        let small = [item(1, r(0.0, 0.0, 200.0, 100.0)), item(2, r(50.0, 50.0, 200.0, 100.0))];
-        let l = layout(r(OUT.0, OUT.1, OUT.2, OUT.3), r(OUT.0, OUT.1, OUT.2, OUT.3), &small);
-        let s = l.card.size.w / 1920.0;
-        for (_, t) in &l.targets {
-            assert!(t.size.w <= 200.0 * s + 1e-9);
-        }
-    }
-
-    #[test]
-    fn closing_half_way_goes_back_from_where_it_is() {
-        let t0 = Instant::now();
-        let mut o = Overview::opening("A".into(), None, t0, true);
-        let half = t0 + DURATION / 2;
-        let at = o.linear(half);
-        o.retarget(0.0, half, true);
-        assert!((o.linear(half) - at).abs() < 1e-9);
-        assert!(!o.open());
-        assert!(o.gone(half + DURATION));
-        // Without animations it is there at once, and gone at once.
-        let mut still = Overview::opening("A".into(), None, t0, false);
-        assert_eq!(still.progress(t0), 1.0);
-        still.retarget(0.0, t0, false);
-        assert!(still.gone(t0));
-    }
-
-    #[test]
-    fn the_arrows_go_to_the_nearest_window_that_way() {
-        let t = [(1, r(0.0, 0.0, 100.0, 100.0)), (2, r(200.0, 0.0, 100.0, 100.0)), (3, r(0.0, 200.0, 100.0, 100.0))];
-        assert_eq!(neighbour(&t, Some(1), 1, 0), Some(2));
-        assert_eq!(neighbour(&t, Some(1), 0, 1), Some(3));
-        assert_eq!(neighbour(&t, Some(1), -1, 0), None);
-        assert_eq!(neighbour(&t, None, 1, 0), Some(1));
-        // Two windows side by side, as a spread lays them out.
-        let side = [(1, r(132.8, 182.9, 486.8, 322.2)), (2, r(652.4, 182.9, 486.8, 322.2))];
-        assert_eq!(neighbour(&side, Some(1), 1, 0), Some(2));
-        assert_eq!(neighbour(&side, Some(2), -1, 0), Some(1));
-    }
 }
 
 /// What a key does with the overview open.
@@ -952,12 +851,150 @@ impl crate::state::Hyalo {
             .collect();
         Some(nidara_hyalo_ipc::Overview {
             output: ov.output.clone(),
-            desktops: desktops(&self.wm, &ov.output),
+            desktops: desktops(&self.wm, &ov.output)
+                .into_iter()
+                .map(|id| nidara_hyalo_ipc::OverviewDesktop { id, mode: self.workspace_mode(id) })
+                .collect(),
             desktop: self.wm.active.get(&ov.output).copied().unwrap_or_default(),
             windows,
             selected: ov.selected,
             over,
-            settled: !ov.moving(Instant::now()),
+            settled: ov.still(Instant::now()),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn r(x: f64, y: f64, w: f64, h: f64) -> RectF {
+        RectF::new((x, y).into(), (w, h).into())
+    }
+    fn item(id: WindowId, f: RectF) -> Item {
+        Item { id, frame: f, minimized: false }
+    }
+    const OUT: (f64, f64, f64, f64) = (0.0, 0.0, 1920.0, 1080.0);
+
+    #[test]
+    fn the_card_sits_in_the_free_area_with_the_outputs_proportions() {
+        let l = layout(r(OUT.0, OUT.1, OUT.2, OUT.3), r(0.0, 40.0, 1920.0, 960.0), &[]);
+        assert!((l.card.size.w / l.card.size.h - 1920.0 / 1080.0).abs() < 1e-9);
+        assert!(l.card.loc.y >= 40.0 && l.card.loc.y + l.card.size.h <= 1000.0);
+        assert!((l.card.loc.x + l.card.size.w / 2.0 - 960.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn windows_that_do_not_overlap_keep_their_places_scaled() {
+        let a = item(1, r(0.0, 0.0, 960.0, 1080.0));
+        let b = item(2, r(960.0, 0.0, 960.0, 1080.0));
+        let l = layout(r(OUT.0, OUT.1, OUT.2, OUT.3), r(OUT.0, OUT.1, OUT.2, OUT.3), &[a, b]);
+        let s = l.card.size.w / 1920.0;
+        assert_eq!(l.targets[0].1, r(l.card.loc.x, l.card.loc.y, 960.0 * s, 1080.0 * s));
+        assert!((l.targets[1].1.loc.x - (l.card.loc.x + 960.0 * s)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn overlapping_windows_are_spread_apart_inside_the_card() {
+        let items = [item(1, r(100.0, 100.0, 800.0, 600.0)), item(2, r(200.0, 150.0, 800.0, 600.0)), item(3, r(300.0, 200.0, 800.0, 600.0))];
+        let l = layout(r(OUT.0, OUT.1, OUT.2, OUT.3), r(OUT.0, OUT.1, OUT.2, OUT.3), &items);
+        for (n, (_, a)) in l.targets.iter().enumerate() {
+            assert!(l.card.contains(a.loc) && a.loc.x + a.size.w <= l.card.loc.x + l.card.size.w + 1e-9);
+            for (_, b) in &l.targets[n + 1..] {
+                assert!(!overlap(*a, *b), "{a:?} overlaps {b:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_minimized_window_spreads_the_desktop_even_without_overlap() {
+        let a = item(1, r(0.0, 0.0, 960.0, 1080.0));
+        let b = Item { minimized: true, ..item(2, r(960.0, 0.0, 960.0, 1080.0)) };
+        let l = layout(r(OUT.0, OUT.1, OUT.2, OUT.3), r(OUT.0, OUT.1, OUT.2, OUT.3), &[a, b]);
+        let s = l.card.size.w / 1920.0;
+        // Spread: not where it would be scaled in place.
+        assert_ne!(l.targets[0].1, r(l.card.loc.x, l.card.loc.y, 960.0 * s, 1080.0 * s));
+        assert!(!overlap(l.targets[0].1, l.targets[1].1));
+    }
+
+    #[test]
+    fn windows_in_the_same_place_keep_their_order_whatever_is_in_front() {
+        let a = item(1, r(100.0, 100.0, 800.0, 600.0));
+        let b = item(2, r(100.0, 100.0, 800.0, 600.0));
+        let out = r(OUT.0, OUT.1, OUT.2, OUT.3);
+        let front_b = layout(out, out, &[a, b]);
+        let front_a = layout(out, out, &[b, a]);
+        let x = |l: &Layout, id| l.targets.iter().find(|(i, _)| *i == id).unwrap().1.loc.x;
+        assert!(x(&front_b, 1) < x(&front_b, 2));
+        assert!(x(&front_a, 1) < x(&front_a, 2));
+    }
+
+    #[test]
+    fn a_spread_window_never_grows_past_the_cards_scale() {
+        let small = [item(1, r(0.0, 0.0, 200.0, 100.0)), item(2, r(50.0, 50.0, 200.0, 100.0))];
+        let l = layout(r(OUT.0, OUT.1, OUT.2, OUT.3), r(OUT.0, OUT.1, OUT.2, OUT.3), &small);
+        let s = l.card.size.w / 1920.0;
+        for (_, t) in &l.targets {
+            assert!(t.size.w <= 200.0 * s + 1e-9);
+        }
+    }
+
+    #[test]
+    fn closing_half_way_goes_back_from_where_it_is() {
+        let t0 = Instant::now();
+        let mut o = Overview::opening("A".into(), None, t0, true);
+        let half = t0 + DURATION / 2;
+        let at = o.linear(half);
+        o.retarget(0.0, half, true);
+        assert!((o.linear(half) - at).abs() < 1e-9);
+        assert!(!o.open());
+        assert!(o.gone(half + DURATION));
+        // Without animations it is there at once, and gone at once.
+        let mut still = Overview::opening("A".into(), None, t0, false);
+        assert_eq!(still.progress(t0), 1.0);
+        still.retarget(0.0, t0, false);
+        assert!(still.gone(t0));
+    }
+
+    #[test]
+    fn the_arrows_go_to_the_nearest_window_that_way() {
+        let t = [(1, r(0.0, 0.0, 100.0, 100.0)), (2, r(200.0, 0.0, 100.0, 100.0)), (3, r(0.0, 200.0, 100.0, 100.0))];
+        assert_eq!(neighbour(&t, Some(1), 1, 0), Some(2));
+        assert_eq!(neighbour(&t, Some(1), 0, 1), Some(3));
+        assert_eq!(neighbour(&t, Some(1), -1, 0), None);
+        assert_eq!(neighbour(&t, None, 1, 0), Some(1));
+        // Two windows side by side, as a spread lays them out.
+        let side = [(1, r(132.8, 182.9, 486.8, 322.2)), (2, r(652.4, 182.9, 486.8, 322.2))];
+        assert_eq!(neighbour(&side, Some(1), 1, 0), Some(2));
+        assert_eq!(neighbour(&side, Some(2), -1, 0), Some(1));
+    }
+
+    #[test]
+    fn a_number_goes_to_its_desktop_and_a_letter_nowhere() {
+        use smithay::input::keyboard::{Keysym, keysyms as k};
+        let of = |sym| Key::of(Keysym::new(sym));
+        assert_eq!((of(k::KEY_3), of(k::KEY_KP_3)), (Key::Desktop(3), Key::Desktop(3)));
+        assert_eq!((of(k::KEY_0), of(k::KEY_a)), (Key::Nothing, Key::Nothing));
+    }
+
+    #[test]
+    fn the_row_turns_back_from_where_it_is_and_a_glide_does_not_unsettle_it() {
+        let t0 = Instant::now();
+        let mut o = Overview::opening("A".into(), None, t0, false);
+        assert!(o.still(t0));
+        o.go(0, 1, t0, true);
+        let half = t0 + DURATION / 2;
+        let at = o.position(1, half);
+        assert!(at > 0.0 && at < 1.0 && !o.still(half));
+        o.go(1, 0, half, true);
+        assert!((o.position(0, half) - at).abs() < 1e-9);
+        let end = half + DURATION;
+        assert_eq!((o.position(0, end), o.still(end)), (0.0, true));
+        // A window on its way to a new place: the row is at rest, and one more frame is owed.
+        let on = |x: f64| vec![(1, 1, r(x, 0.0, 10.0, 10.0))];
+        o.place(on(0.0), |_| 0.0, end, true);
+        o.place(on(100.0), |_| 0.0, end, true);
+        assert!(o.moving(end) && o.still(end));
+        assert!(!o.moving(end + GLIDE));
     }
 }

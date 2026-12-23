@@ -2,6 +2,7 @@
   "$comment": [
     "The Kit's window chooser (nk::assemblies::WindowChooser, VIEW.md §31; #1186): an app's windows, each its picture over its title, in a popover pointing at what opened it. pictureWidth and pictureHeight the box a window's picture is fitted in (16:10), columns the most across before it grows in rows, padding round a window's picture and title inside its tile, titleGap between the two, iconShare the app's icon, for a window with no picture, as a share of the box's height, placeholderRadius the corner of the quiet box drawn when there is neither. The tile under the pointer or the focus, or the one a switcher is on, stands on plateColor; plateHoverColor is under the pointer in a switcher. A chooser that marks its choice before it is taken (a share dialog's, #1194) fills the marked tile as a menu's row instead (dropdown.json menu), rings a tile under the pointer (hoverBorder its width, hoverColor its colour, as a wallpaper tile's, wallpaper.json) and outlines the focus with the kit's shared outline: the fill is the choice alone. Values from the dock's own chooser (APPLICATIONS1-DOCK.md §8); final values require owner live review.",
     "icons: the icon chooser (nk::assemblies::IconChooser): a row of icons, one chosen. size the icon, padding from it to the edge of the plate it stands on. The plate is the windows' own, plateColor: neutral, since the accent under an icon of the same colour would swallow it. The plate's corner is the lg radius.",
+    "desktops: the desktop chooser (nk::assemblies::DesktopChooser): a row of virtual desktops. height a desktop's picture's, its width the output's shape, both less where the row would not fit; glyph the size of the one beside its name. The rest is the windows' own.",
     "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as chooser in each components.json mode variant."
   ],
   "default": {
@@ -16,7 +17,8 @@
     "hoverColor": "--nidara-surface-strong",
     "plateColor": "--nidara-surface-strong",
     "plateHoverColor": "--nidara-surface-hover",
-    "icons": {"size": 72, "padding": 10}
+    "icons": {"size": 72, "padding": 10},
+    "desktops": {"height": 108, "glyph": 14}
   },
   "variants": []
 }

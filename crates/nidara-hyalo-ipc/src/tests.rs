@@ -351,6 +351,23 @@ fn every_event_round_trips_with_its_stamp() {
         Event::Switcher {
             step: SwitchStep::NextWindow,
         },
+        Event::Overview {
+            overview: Some(Overview {
+                output: "DP-1".into(),
+                desktops: vec![OverviewDesktop {
+                    id: 1,
+                    mode: WorkspaceMode::Tiling,
+                }],
+                desktop: 1,
+                windows: vec![OverviewWindow {
+                    id: 4,
+                    at: [1., 2., 3., 4.],
+                }],
+                selected: Some(4),
+                over: None,
+                settled: true,
+            }),
+        },
         Event::Snapshot {
             windows: vec![window(4)],
             workspaces: vec![workspace(1)],

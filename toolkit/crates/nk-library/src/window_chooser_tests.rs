@@ -271,3 +271,44 @@ fn a_reader_hears_which_icon_is_chosen() {
         .collect();
     assert_eq!(chosen, ["App 2"]);
 }
+
+#[test]
+fn a_row_of_desktops_goes_to_one_and_says_where_its_pictures_go() {
+    let tokens = nk_view::testing::tokens();
+    let c = tokens.chooser();
+    let size = widgets::DesktopChooser::picture_size(&tokens, 5, (1920., 1080.), 1800.);
+    assert_eq!(
+        size,
+        ((c.desktop_height * 16. / 9.).floor(), c.desktop_height)
+    );
+    let (w, h) = widgets::DesktopChooser::picture_size(&tokens, 5, (1920., 1080.), 600.);
+    assert_eq!(w, 120. - 2. * c.padding, "less where the row would not fit");
+    assert_eq!(h, (w * 9. / 16.).round());
+    let desktops = (1..=5)
+        .map(|n| DesktopEntry::new(format!("Desktop {n}")).icon("nd-window-tiling", "Tiling"))
+        .collect();
+    let view: Node = DesktopChooser::new("dc", "Desktops", "desktop", desktops, 1, size)
+        .target(Some(3))
+        .into();
+    let mut s = ViewState::new(100);
+    lay(&mut s, &view);
+    let art: Vec<Rect> = (0..5)
+        .map(|n| {
+            s.rect(&widgets::DesktopChooser::picture_key("dc", n))
+                .unwrap()
+        })
+        .collect();
+    assert!(
+        art.iter()
+            .all(|r| (r[2], r[3], r[1]) == (size.0, size.1, art[0][1])),
+        "{size:?} {art:?}"
+    );
+    assert_eq!(art[1][0] - art[0][0], size.0 + 2. * c.padding);
+    s.pointer_motion(art[2][0] + 5., art[2][1] + 5.);
+    s.button(true, Instant::now());
+    let a = s.button(false, Instant::now()).unwrap();
+    assert_eq!(
+        (a.action.as_str(), a.value),
+        ("desktop", Some(Value::Index(2)))
+    );
+}

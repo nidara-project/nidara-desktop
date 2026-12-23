@@ -34,6 +34,7 @@ pub mod nc_view;
 pub mod notification_card;
 pub mod notification_wire;
 pub mod notifications;
+pub mod overview;
 pub mod paths;
 pub mod popup;
 pub mod portal;

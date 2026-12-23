@@ -271,6 +271,64 @@ impl IconChooser {
     }
 }
 widget!(
+    /// A row of virtual desktops, each its picture over its name, to go to one (VIEW.md §31).
+    /// Its app keeps the one on show; activating desktop `n` reports `action` with
+    /// `Value::Index(n)`.
+    DesktopChooser
+);
+impl DesktopChooser {
+    /// `name` is what a reader calls the list; `current` the place of the desktop on show;
+    /// `picture` the size of each one's picture, a small screen.
+    pub fn new(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        action: impl Into<String>,
+        desktops: Vec<crate::components::DesktopEntry>,
+        current: usize,
+        picture: (f64, f64),
+    ) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::custom(crate::components::DesktopChooser {
+                name: name.into(),
+                action: action.into(),
+                desktops,
+                current,
+                target: None,
+                picture,
+            }),
+        ))
+    }
+    /// The desktop something carried over the row would be dropped on: ringed in the accent.
+    pub fn target(mut self, target: Option<usize>) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Some(c) = d.part.as_custom_mut::<crate::components::DesktopChooser>()
+        {
+            c.target = target;
+        }
+        self
+    }
+    /// The key of desktop `n`'s picture in the chooser keyed `key`: where a compositor that
+    /// draws the pictures itself puts it (`ViewState::rect`).
+    pub fn picture_key(key: &str, n: usize) -> Key {
+        format!("{key}/desktop/{n}/art").into()
+    }
+    /// How large each picture is for `desktops` of them on an output of `output`, in `room`
+    /// across: the tokens' height, or less where they would not fit.
+    pub fn picture_size(
+        tokens: &nk_view::Tokens,
+        desktops: usize,
+        output: (f64, f64),
+        room: f64,
+    ) -> (f64, f64) {
+        let t = tokens.chooser();
+        let shape = output.0.max(1.) / output.1.max(1.);
+        let most = room / desktops.max(1) as f64 - 2. * t.padding;
+        let width = (t.desktop_height * shape).min(most).max(1.).floor();
+        (width, (width / shape).round().max(1.))
+    }
+}
+widget!(
     /// A heading over a group of rows and an optional note under it, both aligned with the
     /// text of plain list rows (`Adw.PreferencesGroup`, SwiftUI's `Section`). Its parts sit
     /// close together; sections stand [`Section::SPACING`] apart in their stack, so each
