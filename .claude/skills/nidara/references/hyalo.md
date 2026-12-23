@@ -381,7 +381,9 @@ the sharp backdrop (two images at once, which is what it was until #764).
   layers destroyed before it are missing. Test with `level = "tinted"` too, not only opaque.
   Window motion keeps its own sizes and curves (wm/motion.rs, `Look::content`). A menu (xdg popup) has the kit's timing, 220 ms in and
   150 ms out, cubic; its clock starts at its first frame with something in it, none with reduce
-  motion (`forming::begin` in `new_popup`); at `popup_destroyed` its last picture and glass are
+  motion (`forming::begin` in `new_popup`); a popup with an EMPTY input region (a tooltip) does
+  not move either: it names something that may itself be moving, so it is there or not
+  (`forming::moves`); at `popup_destroyed` its last picture and glass are
   kept on its ROOT surface and drawn by it where it was (`push_closing` in `push_surface_over_glass`
   and window.rs — both, or a window's menus vanish at once). Frames are kept coming by
   `forming::moving`, read in `step_motions`.

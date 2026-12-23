@@ -68,7 +68,7 @@ impl Surface {
         if !self.overlay.is_empty() {
             return Err("a popup is already open".into());
         }
-        self.open_overlay(placement, PopupSide::Below, None, None, false)
+        self.open_overlay(placement, PopupSide::Below, None, None, Kind::Plain)
     }
     /// A passive popup beside its anchor (a tooltip): no grab and not modal, so it never
     /// takes input and closing it never swallows the next press. The only popup while open.
@@ -80,7 +80,7 @@ impl Surface {
         if !self.overlay.is_empty() {
             return Err("a popup is already open".into());
         }
-        self.open_overlay(placement, side, None, None, false)
+        self.open_overlay(placement, side, None, None, Kind::Passive)
     }
     pub fn open_menu_popup(&mut self, options: MenuPopupPlacement) -> Result<PopupId> {
         let placement = options.constrained()?;
@@ -98,7 +98,7 @@ impl Surface {
             options.side,
             options.parent,
             options.grab_serial,
-            true,
+            Kind::Menu,
         )
     }
     fn open_overlay(
@@ -107,8 +107,9 @@ impl Surface {
         side: PopupSide,
         parent_id: Option<PopupId>,
         grab: Option<u32>,
-        modal: bool,
+        kind: Kind,
     ) -> Result<PopupId> {
+        let modal = kind == Kind::Menu;
         placement.validate()?;
         // An assistive open carries no physical serial for a popup grab. The
         // layer root lends its keyboard so the menu still gets arrows and Escape.
@@ -171,6 +172,14 @@ impl Surface {
             .as_ref()
             .filter(|_| self.capabilities.material)
             .map(|m| m.get_material(&surface, &self.qh, ()));
+        if kind == Kind::Passive {
+            // An empty input region: under the pointer it would take it from what it names. It
+            // also tells Hyalo that nothing here is pressed, so it comes and goes at once:
+            // said before the first commit, which is when Hyalo first looks.
+            let region = compositor.create_region(&self.qh, ());
+            surface.set_input_region(Some(&region));
+            region.destroy();
+        }
         surface.commit();
         self.overlay.push(Overlay {
             id,
@@ -236,9 +245,9 @@ impl Surface {
         for p in self.overlay.drain(at..).rev() {
             p.destroy();
         }
-        self.pointer_popup = self
-            .pointer_popup
-            .filter(|id| self.overlay.iter().any(|p| p.id == *id));
+        let live = |id: &PopupId| self.overlay.iter().any(|p| p.id == *id);
+        (self.pointer_popup, self.pointer_inside) =
+            pointer_after_closing(self.pointer_popup, self.pointer_inside, live);
         self.keyboard.menu_focus = self
             .keyboard
             .menu_focus
@@ -381,6 +390,28 @@ impl Surface {
         Ok(true)
     }
 }
+/// What a popup takes from its window while it is open.
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    /// Nothing: it only shows something.
+    Passive,
+    /// The pointer over it.
+    Plain,
+    /// The keyboard and every press.
+    Menu,
+}
+/// The popup the pointer is on, and whether it is on this window at all, once some closed.
+/// On one that closed it is nowhere until the next enter: a surface that is gone gets no leave,
+/// and motion already on its way is in that popup's coordinates. Taken as the window's own, it
+/// moved the pointer to the window's corner.
+fn pointer_after_closing(
+    on: Option<PopupId>,
+    inside: bool,
+    live: impl Fn(&PopupId) -> bool,
+) -> (Option<PopupId>, bool) {
+    let kept = on.filter(live);
+    (kept, inside && kept.is_some() == on.is_some())
+}
 impl Dispatch<xdg_surface::XdgSurface, PopupId> for Surface {
     fn event(
         w: &mut Self,
@@ -499,5 +530,24 @@ impl Dispatch<wl_callback::WlCallback, PopupId> for Surface {
                 event: PopupEvent::FrameDone,
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_pointer_is_nowhere_once_the_popup_under_it_closed() {
+        let (gone, open) = (PopupId(1), PopupId(2));
+        let live = |id: &PopupId| *id == open;
+        assert_eq!(pointer_after_closing(Some(gone), true, live), (None, false));
+        assert_eq!(
+            pointer_after_closing(Some(open), true, live),
+            (Some(open), true)
+        );
+        // On the window itself: closing a popup elsewhere takes nothing from it.
+        assert_eq!(pointer_after_closing(None, true, live), (None, true));
+        assert_eq!(pointer_after_closing(None, false, live), (None, false));
     }
 }

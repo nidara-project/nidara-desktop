@@ -403,8 +403,14 @@ def popup_presence():
         pipe.write(f'move {mx} {my}\nmove {mx + 1} {my}\n')
         time.sleep(.6)
         assert extent('kitty') > rest + 4, 'the dock shrank away from its open menu'
+        # The hand goes on moving: what is on its way when the menu goes is in its coordinates.
         pipe.write('key 1\n')
+        for n in range(200):
+            pipe.write(f'move {mx + n % 5} {my + n % 3}\n')
+            time.sleep(.002)
         until('Escape closes the menu under the pointer', lambda: not menu_rows())
+        time.sleep(.6)
+        assert extent('Files') == rest, 'a closed menu left its coordinates to the dock'
         until('popup focus is not stale root focus', lambda: extent('kitty') == rest)
         result['popup_presence']['popup_escape'] = extent('kitty')
 

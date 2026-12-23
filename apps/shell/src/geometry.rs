@@ -92,7 +92,7 @@ pub struct Mag {
     pub amp: f64,
     pub sigma: f64,
 }
-/// The TS dock's bell width, in slots, and how much a separator widens at its peak.
+/// The bell's width, in slots, and how much a separator widens for each pixel an icon does.
 pub const SIGMA_SLOTS: f64 = 1.1;
 const SEPARATOR_GROWTH: f64 = 0.4;
 /// How far past each end of the glass the pointer already magnifies, in sigmas: where the
@@ -175,26 +175,67 @@ pub fn layout(
     }
 }
 
+/// The area under the bell from its middle to `x` sigmas out, in sigmas (Abramowitz and Stegun
+/// 7.1.26: the last digits of a pixel do not matter here, that areas add up does).
+fn bell_area(x: f64) -> f64 {
+    let z = x.abs() / std::f64::consts::SQRT_2;
+    let t = 1. / (1. + 0.3275911 * z);
+    let tail = t
+        * (0.254829592
+            + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))))
+        * (-z * z).exp();
+    ((1. - tail) * (std::f64::consts::PI / 2.).sqrt()).copysign(x)
+}
+
+/// What a slot counts for along the bell: a separator grows less than an icon, so it takes that
+/// much less of it.
+fn weight(s: &Slot) -> f64 {
+    match s {
+        Slot::Icon => 1.,
+        Slot::Separator => SEPARATOR_GROWTH,
+    }
+}
+
 /// Each slot's widening factor along the main axis for a pointer at `p` (main axis),
 /// `presence` 0..1 of the way in.
+///
+/// The bell is spread over what grows, not over pixels: the strip is measured with every slot
+/// taken by its `weight`, the pointer crosses a separator that much slower, and a slot grows by
+/// the bell's area over it. The areas add up to the whole bell wherever the pointer is, so the
+/// strip keeps one length while the pointer travels along it. With a bell sampled at each
+/// slot's middle, a separator under its peak took the place of an icon and grew less: the dock
+/// shrank on the way to a separator and grew again past it.
 fn growth(l: &Layout, slots: &[Slot], m: &Mag, p: f64, presence: f64) -> Vec<f64> {
     let h = l.position.horizontal();
-    l.hits
+    let along = |r: &[f64; 4]| if h { (r[0], r[2]) } else { (r[1], r[3]) };
+    let first = l.hits.first().map_or(0., |r| along(r).0);
+    let (mut at, mut from) = ((p - first).min(0.), 0.);
+    let mut spans = Vec::with_capacity(slots.len());
+    let mut end = first;
+    for (hit, s) in l.hits.iter().zip(slots) {
+        let (start, len) = along(hit);
+        at += (p - start).clamp(0., len) * weight(s);
+        spans.push((from, from + len * weight(s)));
+        from += len * weight(s);
+        end = start + len;
+    }
+    at += (p - end).max(0.);
+    spread(l, m, &spans, at, presence)
+}
+
+/// `growth` for a pointer at `at` on the weighed strip whose slots are `spans`.
+fn spread(l: &Layout, m: &Mag, spans: &[(f64, f64)], at: f64, presence: f64) -> Vec<f64> {
+    let h = l.position.horizontal();
+    // The icon the pointer is on the middle of reaches the largest size, not its average
+    // under the bell.
+    let peak = 2. * SIGMA_SLOTS * bell_area(0.5 / SIGMA_SLOTS);
+    let most = presence * m.amp * (m.k - 1.) * m.sigma / peak;
+    spans
         .iter()
-        .zip(slots)
-        .map(|(hit, s)| {
-            let c = if h {
-                hit[0] + hit[2] / 2.
-            } else {
-                hit[1] + hit[3] / 2.
-            };
-            let bell = presence * (-0.5 * ((p - c) / m.sigma).powi(2)).exp();
-            1. + bell
-                * m.amp
-                * match s {
-                    Slot::Icon => m.k - 1.,
-                    Slot::Separator => SEPARATOR_GROWTH,
-                }
+        .zip(&l.hits)
+        .map(|((a, b), hit)| {
+            let area = bell_area((b - at) / m.sigma) - bell_area((a - at) / m.sigma);
+            1. + most * area / if h { hit[2] } else { hit[3] }
         })
         .collect()
 }
@@ -233,12 +274,14 @@ pub fn envelope(
         amp: 1.,
         sigma: slot * SIGMA_SLOTS,
     };
-    // The most the strip lengthens: the pointer at its middle, all the way in.
-    let extra: f64 = growth(&l, slots, &m, main / 2., 1.)
+    // The most the strip lengthens: the pointer at the middle of what grows, all the way in.
+    let grows: f64 = slots
         .iter()
         .zip(&l.hits)
-        .map(|(g, hit)| (g - 1.) * if h { hit[2] } else { hit[3] })
+        .map(|(s, hit)| weight(s) * if h { hit[2] } else { hit[3] })
         .sum();
+    let extra = (spread(&l, &m, &[(0., grows)], grows / 2., 1.)[0] - 1.)
+        * if h { l.hits[0][2] } else { l.hits[0][3] };
     let room_main = if h {
         output.0 as f64 - 2. * SCREEN_GAP
     } else {
@@ -689,6 +732,84 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// The dock's length and its ends hold still while the pointer goes along it, separators
+    /// included; it only shrinks toward the ends, without growing again.
+    #[test]
+    fn a_separator_does_not_change_the_grown_length() {
+        use Slot::{Icon as I, Separator as S};
+        let slots = [I, I, I, I, I, S, I, I, I, I, S, I, I, I, I, I];
+        for pos in [Position::Bottom, Position::Left, Position::Right] {
+            let rest = layout(&slots, 48, pos, (2560, 2560), BAR_RESERVATION);
+            let e = envelope(rest, &slots, 96, (2560, 2560), BAR_RESERVATION);
+            let h = pos.horizontal();
+            let along = |r: [f64; 4]| if h { (r[0], r[2]) } else { (r[1], r[3]) };
+            let glass = |p: f64| {
+                let p = if h {
+                    (p, e.size.1 as f64 - 1.)
+                } else {
+                    (1., p)
+                };
+                along(e.magnify(&slots, p, 1.).glass)
+            };
+            let middle = |n: usize| {
+                let (s, l) = along(e.hits[n]);
+                s + l / 2.
+            };
+            let (whole, steps) = (glass(middle(8)), 600);
+            let (from, to) = (middle(4), middle(12));
+            for k in 0..=steps {
+                let g = glass(from + (to - from) * f64::from(k) / f64::from(steps));
+                assert!(
+                    (g.0 - whole.0).abs() < 1. && (g.1 - whole.1).abs() < 2.,
+                    "{g:?} {whole:?}"
+                );
+            }
+            let (end, len) = along(e.glass);
+            let mut last = f64::MAX;
+            for k in 0..=steps {
+                let g =
+                    glass(middle(8) + (end + len - middle(8)) * f64::from(k) / f64::from(steps));
+                assert!(g.1 <= last + 1e-6, "it grew again");
+                last = g.1;
+            }
+        }
+    }
+
+    /// A separator next to the last item: the dock shrinks once, on the way out.
+    #[test]
+    fn the_last_item_after_a_separator_does_not_make_it_grow_again() {
+        let slots = [
+            Slot::Icon,
+            Slot::Icon,
+            Slot::Icon,
+            Slot::Icon,
+            Slot::Icon,
+            Slot::Separator,
+            Slot::Icon,
+        ];
+        let rest = layout(&slots, 64, Position::Bottom, (1920, 1080), 0.);
+        let e = envelope(rest, &slots, 128, (1920, 1080), 0.);
+        let from = e.hits[3][0] + e.hits[3][2] / 2.;
+        let to = e.glass[0] + e.glass[2];
+        let mut last = f64::MAX;
+        for k in 0..=600 {
+            let p = from + (to - from) * f64::from(k) / 600.;
+            let m = e.magnify(&slots, (p, 100.), 1.);
+            assert!(
+                m.glass[2] <= last + 1e-6,
+                "{p}: {} after {last}",
+                m.glass[2]
+            );
+            last = m.glass[2];
+        }
+        // On the middle of anything, the separator too, the pointer stays on it.
+        for (n, r) in e.hits.iter().enumerate() {
+            let p = r[0] + r[2] / 2.;
+            let m = e.magnify(&slots, (p, 100.), 1.).hits[n];
+            assert!(p >= m[0] && p < m[0] + m[2], "{n}");
         }
     }
 

@@ -21,7 +21,7 @@ use smithay::{
     backend::renderer::gles::GlesRenderer,
     reexports::wayland_server::protocol::wl_surface::WlSurface,
     utils::{Physical, Point, Rectangle, Scale, Size, user_data::UserDataMap},
-    wayland::compositor::with_states,
+    wayland::compositor::{SurfaceAttributes, SurfaceData, with_states},
 };
 
 use super::{GlassElement, HyaloRenderer, OutputElement, snapshot};
@@ -94,6 +94,14 @@ pub fn begin(surface: &WlSurface, animate: bool) {
     });
 }
 
+/// Whether a popup moves: its settings say so, and there is something in it to press. One with
+/// an empty input region only names what is under it (a tooltip), and that may be moving: it is
+/// there or not, beside it, and never seen forming where the thing was.
+fn moves(states: &SurfaceData) -> bool {
+    let names_only = states.cached_state.get::<SurfaceAttributes>().current().input_region.as_ref().is_some_and(|r| r.rects.is_empty());
+    !names_only && states.data_map.get::<Menu>().is_some_and(|m| m.animate)
+}
+
 /// How far a menu has come, 0..1 of its time; None once it has (or it holds nothing yet, or
 /// does not move).
 fn coming(surface: &WlSurface, when: Instant) -> Option<f64> {
@@ -101,7 +109,7 @@ fn coming(surface: &WlSurface, when: Instant) -> Option<f64> {
         return None;
     }
     let first = with_states(surface, |s| {
-        let m = s.data_map.get::<Menu>().filter(|m| m.animate)?;
+        let m = s.data_map.get::<Menu>().filter(|_| moves(s))?;
         Some(*m.first.lock().unwrap().get_or_insert(when))
     })?;
     let x = when.saturating_duration_since(first).as_secs_f64() / MENU_IN.as_secs_f64();
@@ -112,10 +120,14 @@ fn coming(surface: &WlSurface, when: Instant) -> Option<f64> {
     Some(x)
 }
 
-/// A menu drawn: where, from its root surface (for its going).
+/// A menu drawn: where, from its root surface (for its going). Not before it holds something:
+/// until its first configure its place is the root's own corner.
 fn drawn_at(surface: &WlSurface, root: &WlSurface, offset: Point<i32, Physical>, scale: Scale<f64>) {
+    if smithay::desktop::utils::bbox_from_surface_tree(surface, (0, 0)).is_empty() {
+        return;
+    }
     with_states(surface, |s| {
-        if let Some(m) = s.data_map.get::<Menu>().filter(|m| m.animate) {
+        if let Some(m) = s.data_map.get::<Menu>().filter(|_| moves(s)) {
             *m.last.lock().unwrap() = Some(Place { root: root.clone(), offset, scale });
         }
     });
