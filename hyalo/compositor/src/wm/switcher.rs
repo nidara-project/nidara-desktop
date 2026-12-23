@@ -115,7 +115,7 @@ impl Hyalo {
     /// Locking ends it with nothing chosen (`Cancel`).
     pub fn end_switch(&mut self, step: SwitchStep) {
         let Some(s) = self.keys.switching.take() else { return };
-        let resume = s.resume.filter(|s| smithay::utils::IsAlive::alive(s));
+        let resume = s.resume.filter(smithay::utils::IsAlive::alive);
         self.set_keyboard_focus(resume, SERIAL_COUNTER.next_serial());
         broadcast(self, &Event::Switcher { step });
     }
