@@ -401,7 +401,8 @@ def popup_presence():
         layer = docks()[0]
         mx, my = layer['x'] + r.x + r.width // 2, layer['y'] + r.y + r.height // 2
         pipe.write(f'move {mx} {my}\nmove {mx + 1} {my}\n')
-        time.sleep(.3)
+        time.sleep(.6)
+        assert extent('kitty') > rest + 4, 'the dock shrank away from its open menu'
         pipe.write('key 1\n')
         until('Escape closes the menu under the pointer', lambda: not menu_rows())
         until('popup focus is not stale root focus', lambda: extent('kitty') == rest)

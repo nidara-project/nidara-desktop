@@ -245,15 +245,13 @@ fn icons(n: usize, chosen: usize) -> Node {
 }
 
 #[test]
-fn icons_go_on_in_rows_over_the_chosen_ones_name() {
+fn icons_go_on_in_rows() {
     let t = nk_view::testing::tokens().chooser();
     let side = t.icon + 2. * t.icon_padding;
     let mut s = ViewState::new(100);
     lay(&mut s, &icons(4, 1));
     let r = |s: &ViewState, i: usize| s.rect(&format!("ic/icon/{i}").into()).unwrap();
     assert!((0..4).all(|i| r(&s, i)[1] == r(&s, 0)[1] && r(&s, i)[2] == side));
-    let name = s.rect(&"ic/name".into()).unwrap();
-    assert!(name[1] >= r(&s, 0)[1] + side + t.icon_name_gap);
     let across = (1200. / side).floor() as usize;
     lay(&mut s, &icons(across + 1, 0));
     assert_eq!(r(&s, across)[0], r(&s, 0)[0]);

@@ -430,8 +430,10 @@ impl Dock {
         }
         // The tooltip stays centred on its icon as magnification moves it: the strip
         // grows centred, so the icon under a still pointer shifts as it grows.
+        // So does a popup opened before its icon was done growing.
         if moved {
             self.follow_tooltip(w);
+            self.follow_popup(w);
         }
         w.redraw();
     }
@@ -800,12 +802,26 @@ impl Dock {
         }
     }
 
+    /// Gone from the dock. Gone to the popup it opened, the strip stays grown as it was, so the
+    /// popup points at the icon it came from; `popup_pointer` settles it when that closes.
+    fn pointer_left(&mut self, now: Instant) {
+        if self.popup.is_none() {
+            self.leave_pointer();
+        } else {
+            self.forget_presses(now);
+        }
+    }
+
     /// Shared with an ordinary root leave, including a leave hidden by a menu grab.
     fn leave_pointer(&mut self) {
         let now = Instant::now();
         self.hide.leave(self.hide_delay(), now);
         self.presence_target = 0.;
         self.presence_at = now;
+        self.forget_presses(now);
+    }
+
+    fn forget_presses(&mut self, now: Instant) {
         self.hover.over(None, now);
         self.pressed = None;
         self.middle = None;
@@ -1175,6 +1191,11 @@ impl Dock {
         self.reshape(w);
         self.publish_targets();
         w.redraw();
+        // The strip is laid out with it: loaded only by the first paint, a reader was told of
+        // an empty dock until something moved.
+        if !self.frame.hidden {
+            self.ensure_look("the dock's strip");
+        }
         self.publish_semantics(w);
         Ok(())
     }
@@ -2924,7 +2945,7 @@ impl Application for Dock {
             }
             Event::Drop { data, serial, .. } => self.drop_in(w, &data, serial)?,
             Event::PointerLeave => {
-                self.leave_pointer();
+                self.pointer_left(Instant::now());
                 self.close_tooltip(w);
             }
             Event::Scroll(nk_wayland::ScrollAmount { pixels: delta, .. })

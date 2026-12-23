@@ -116,11 +116,9 @@ pub struct ChooserStyle {
     /// pointer where the choice moves with the keys.
     pub plate: Color,
     pub plate_hover: Color,
-    /// `nk::shell::IconChooser`: an icon, the plate round it, and from the icons to the chosen
-    /// one's name.
+    /// `nk::shell::IconChooser`: an icon and the plate round it.
     pub icon: f64,
     pub icon_padding: f64,
-    pub icon_name_gap: f64,
 }
 fn chooser_from(component: &Value, set: &Value) -> Result<ChooserStyle, String> {
     let n = |k: &str| {
@@ -155,7 +153,6 @@ fn chooser_from(component: &Value, set: &Value) -> Result<ChooserStyle, String> 
         hover: color(&component["hoverColor"], "hoverColor")?,
         icon: icons("size")?,
         icon_padding: icons("padding")?,
-        icon_name_gap: icons("nameGap")?,
         plate: color(&component["plateColor"], "plateColor")?,
         plate_hover: color(&component["plateHoverColor"], "plateHoverColor")?,
     };

@@ -264,8 +264,7 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
                     note(
                         "chooser/icons-note",
                         "A switcher between applications: a row of large icons, the chosen one \
-                         on a neutral plate and its name under them all. Its app keeps the \
-                         choice.",
+                         on a neutral plate. Its app keeps the choice.",
                     ),
                 ],
             )

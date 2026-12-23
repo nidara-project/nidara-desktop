@@ -245,7 +245,7 @@ impl WindowChooser {
     }
 }
 widget!(
-    /// A row of large icons, one of them chosen, its name under them all (VIEW.md §31): a
+    /// A row of large icons, one of them chosen (VIEW.md §31): a
     /// switcher between applications. Its app keeps the choice; activating icon `n` reports
     /// `action` with `Value::Index(n)`. More icons than fit across go on in further rows.
     IconChooser

@@ -257,6 +257,10 @@ and its first step was measured from the last settled frame, so it landed at onc
 100 ms while moving and exact once settled. Targets published to Hyalo stay the rest
 rects.
 
+While a menu or the chooser is open the strip stays grown as it was, though the pointer has
+gone to the popup (`pointer_left`): shrunk under it, the icon left its popup hanging where the
+grown one had reached. One opened before its icon was done growing follows it (`reshape`).
+
 Closing a menu or chooser reconciles presence with
 `Window::root_pointer_position()` **before** retiring the popup. Modal input
 filtering can hide the parent's motion/leave events while the transport still
