@@ -1084,13 +1084,13 @@ impl Layouter<'_> {
                     }
                     // A field keeps its width while the words beside it can go on to another
                     // line, so the fields of a form stay in one column: the words give way
-                    // first, down to a third of it.
+                    // first, down to a third of it. So does a button, whose label is one line.
                     let look = self.look;
                     let field = s.children.iter().any(|c| {
                         c.width.is_none()
                             && !c.grow
                             && crate::components::part(c)
-                                .is_some_and(|p| p.component().preferred_width(look) > 0.)
+                                .is_some_and(|p| p.component().keeps_width(look))
                     });
                     if field {
                         let mut over = (nat.iter().sum::<f64>() - available).max(0.);

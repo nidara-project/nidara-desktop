@@ -53,18 +53,29 @@ pub struct NumberSpec {
     pub max: f64,
     pub step: f64,
     pub digits: u8,
+    /// Between the units and the decimals, as it is shown: the person's (`,` or `.`).
+    pub mark: char,
 }
 impl NumberSpec {
     pub fn clamp(&self, v: f64) -> f64 {
         v.clamp(self.min.min(self.max), self.max.max(self.min))
     }
     pub fn format(&self, v: f64) -> String {
-        format!("{:.*}", self.digits as usize, v)
+        format!("{:.*}", self.digits as usize, v).replace('.', &self.mark.to_string())
     }
-    /// The text as a number, read as typed: a sign, digits, one point. None for anything
-    /// else, an empty field or a lone sign included.
+    /// The longest texts it may show, for the room it takes: its two ends, and one figure more
+    /// for the caret. An end too far to be a real one (`f64::MAX`) asks no more than others.
+    fn room(&self) -> Vec<String> {
+        let far = 10f64.powi(9);
+        [self.min, self.max]
+            .map(|v| self.format(v.clamp(-far, far)) + "0")
+            .to_vec()
+    }
+    /// The text as a number, read as typed: a sign, digits, one point or comma (a keypad's key
+    /// is not always the person's mark). None for anything else, an empty field or a lone sign
+    /// included.
     pub fn parse(&self, text: &str) -> Option<f64> {
-        let t = text.trim();
+        let t = &text.trim().replace(',', ".");
         let body = t.strip_prefix(['-', '+']).unwrap_or(t);
         if body.is_empty()
             || !body.chars().all(|c| c.is_ascii_digit() || c == '.')
@@ -75,10 +86,15 @@ impl NumberSpec {
         }
         t.parse::<f64>().ok().filter(|v| v.is_finite())
     }
-    /// What may be typed into the field: a sign, digits and a point.
-    fn admits(text: &str) -> bool {
-        text.chars()
-            .all(|c| c.is_ascii_digit() || matches!(c, '-' | '+' | '.'))
+    /// Whether `typed`, in place of the selection, leaves a number or the start of one: a sign
+    /// only at its head, digits, and one point or comma.
+    fn admits(e: &Editor, typed: &str) -> bool {
+        let (text, over) = (e.text(), e.selection());
+        let text = format!("{}{typed}{}", &text[..over.start], &text[over.end..]);
+        let body = text.strip_prefix(['-', '+']).unwrap_or(&text);
+        body.chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, '.' | ','))
+            && body.matches(['.', ',']).count() <= 1
     }
 }
 impl EditableField {
@@ -433,7 +449,18 @@ impl Component for EditableField {
             .and_then(|s| s.downcast_ref::<State>())
             .and_then(|s| s.editor.as_ref())
             .map_or(0., |e| e.layout().measured_size().height as f64);
-        let viewport = Node::row(cx.key("viewport"), vec![])
+        // A number's field is as wide as its numbers, unless it is given a width.
+        let room = self.number.map(|spec| {
+            let style = self.style.as_deref().cloned().unwrap_or_else(|| {
+                cx.look
+                    .types
+                    .style(crate::Type::Body, crate::Weight::Regular)
+            });
+            Node::text(cx.key("room"), "", style)
+                .room(spec.room())
+                .lines(1)
+        });
+        let viewport = Node::row(cx.key("viewport"), room.into_iter().collect())
             .height(h)
             .down(crate::Align::Center);
         if self.chrome {
@@ -664,6 +691,12 @@ impl Component for EditableField {
     fn edit_behavior(&self) -> Option<Edit> {
         Some(Edit::Text)
     }
+    fn arrive(&self, cx: &mut Input<'_>) {
+        let state = cx.state.as_deref().and_then(|s| s.downcast_ref::<State>());
+        if state.is_some_and(|s| s.editor.is_some()) {
+            self.edit_command(cx, EditCommand::SelectAll);
+        }
+    }
     fn edit_command(&self, cx: &mut Input<'_>, command: EditCommand<'_>) {
         use EditCommand::*;
 
@@ -713,7 +746,7 @@ impl Component for EditableField {
                 }
                 return;
             }
-            Insert(text) if self.number.is_some() && !NumberSpec::admits(text) => {
+            Insert(text) if self.number.is_some() && !NumberSpec::admits(e, text) => {
                 cx.effects.handled = true;
                 return;
             }
@@ -777,10 +810,13 @@ impl Component for EditableField {
     fn request(&self, cx: &mut Input<'_>, request: Request) {
         match request {
             Request::CutAccepted => self.edit(cx, |s| s.editor.as_mut().unwrap().cut().map(|_| ())),
-            Request::Paste(text) if self.number.is_some() && !NumberSpec::admits(text.trim()) => {}
-            Request::Paste(text) if self.number.is_some() => {
-                self.edit(cx, |s| s.editor.as_mut().unwrap().paste(text.trim()))
-            }
+            Request::Paste(text) if self.number.is_some() => self.edit(cx, |s| {
+                let e = s.editor.as_mut().unwrap();
+                if NumberSpec::admits(e, text.trim()) {
+                    e.paste(text.trim())?;
+                }
+                Ok(())
+            }),
             Request::Set(Value::Number(v)) => self.set_number(cx, v),
             Request::Step(by) => self.step(cx, by as f64),
             Request::Activate if self.options.is_some() => self.open(cx),
@@ -838,12 +874,14 @@ impl Component for EditableField {
     }
     fn edit_ime(&self, cx: &mut Input<'_>, batch: &nk_wayland::ImeBatch) {
         // A number takes only what may be typed into it, and no composition.
+        let state = cx.state.as_deref().and_then(|s| s.downcast_ref::<State>());
+        let editor = state.and_then(|s| s.editor.as_ref());
         if self.number.is_some()
             && (batch.preedit.as_ref().is_some_and(|p| !p.0.is_empty())
                 || batch
                     .commit
                     .as_deref()
-                    .is_some_and(|t| !NumberSpec::admits(t)))
+                    .is_some_and(|t| editor.is_none_or(|e| !NumberSpec::admits(e, t))))
         {
             cx.effects.handled = true;
             return;

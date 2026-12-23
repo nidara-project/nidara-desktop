@@ -45,6 +45,27 @@ pub struct Recent {
     pub modified: Option<String>,
 }
 
+/// Where the app called `app_id` keeps its own data (`$XDG_DATA_HOME/<app_id>`), made if it is
+/// not there yet, for the person alone.
+pub fn data_dir(app_id: &str) -> io::Result<PathBuf> {
+    app_dir(&Sources::user()?.data, app_id)
+}
+fn app_dir(data: &Path, app_id: &str) -> io::Result<PathBuf> {
+    use std::os::unix::fs::DirBuilderExt;
+    if app_id.is_empty() || app_id.starts_with('.') || app_id.contains('/') {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "not an app's id",
+        ));
+    }
+    let dir = data.join(app_id);
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&dir)?;
+    Ok(dir)
+}
+
 /// Paths for the freedesktop data sources. No files are written by the model.
 #[derive(Clone, Debug)]
 pub struct Sources {
@@ -290,4 +311,20 @@ pub fn file_uri(path: &Path) -> Option<String> {
         uri.push('/');
     }
     Some(uri)
+}
+
+#[cfg(test)]
+#[test]
+fn an_apps_data_has_a_folder_of_its_own() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = tempfile::tempdir().unwrap();
+    let data = home.path().join("share");
+    let dir = app_dir(&data, "notes").unwrap();
+    assert_eq!(dir, data.join("notes"));
+    assert_eq!(dir.metadata().unwrap().permissions().mode() & 0o777, 0o700);
+    std::fs::write(dir.join("a"), "a").unwrap();
+    assert!(app_dir(&data, "notes").unwrap().join("a").exists());
+    for bad in ["", "..", "a/b"] {
+        assert!(app_dir(&data, bad).is_err(), "{bad}");
+    }
 }

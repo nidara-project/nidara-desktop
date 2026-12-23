@@ -43,6 +43,7 @@ fn page(display: &Display, host: &Window, e: &Exports, title: &str) -> WindowCon
         title: title.to_owned(),
         can_back: false,
         can_forward: false,
+        foot: None,
     }
 }
 

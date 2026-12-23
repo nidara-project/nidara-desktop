@@ -127,6 +127,13 @@ pub trait WindowModel {
         None
     }
 
+    /// What stays at the foot of the window, over the page that scrolls under it: its messages
+    /// (`nk::ToastOverlay::foot`). Return it always, with or without a message, so one that
+    /// goes is seen to go.
+    fn foot(&self) -> Option<Node> {
+        None
+    }
+
     /// Supply navigation and band state around the page returned by content.
     fn decorate(&self, _look: &WindowStyle, _page: &mut WindowContent) {}
 
@@ -345,6 +352,7 @@ fn page(title: &str, model: &impl WindowModel, look: &WindowStyle) -> WindowCont
         title: model.title().unwrap_or_else(|| title.into()),
         can_back: false,
         can_forward: false,
+        foot: model.foot(),
     };
     model.decorate(look, &mut page);
     page

@@ -1479,6 +1479,7 @@ dependencies = [
  "async-channel",
  "async-io",
  "futures-lite",
+ "libc",
  "nk-render",
  "nk-text",
  "nk-wayland",

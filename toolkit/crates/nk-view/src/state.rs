@@ -644,6 +644,20 @@ impl ViewState {
         self.request_with_visibility(key, false, self.focus_visible);
     }
 
+    /// `focus_automatically` for a control the person comes to for the first time.
+    pub(crate) fn focus_arriving(&mut self, key: &Key) {
+        self.focus_automatically(key);
+        if let Some(i) = self.index(key)
+            && self.focus.as_ref() == Some(key)
+        {
+            self.arrive(i);
+        }
+    }
+    /// Tells the control the focus came to it.
+    fn arrive(&mut self, i: usize) {
+        self.component_input(i, |c, cx| c.arrive(cx));
+    }
+
     pub(crate) fn first_focusable_under(&self, root: &Key) -> Option<Key> {
         let root = self.index(root)?;
         self.controls()
@@ -655,7 +669,7 @@ impl ViewState {
     pub(crate) fn focus_first_under(&mut self, root: &Key) -> bool {
         let key = self.first_focusable_under(root);
         if let Some(key) = key {
-            self.focus_automatically(&key);
+            self.focus_arriving(&key);
             true
         } else {
             false
@@ -2417,6 +2431,7 @@ impl ViewState {
                 self.focus = Some(self.placed[i].key.clone());
                 self.focus_visible = true;
                 self.scroll_to_focus(i);
+                self.arrive(i);
                 None
             }
             KeyInput::Activate => {

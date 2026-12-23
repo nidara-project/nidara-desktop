@@ -27,7 +27,8 @@ before making changes. It answers two questions:
 > (`ui/shell/…`, `core/…`, `config-entries.ts`), read it as history (`AGENTS.md` → "Current and
 > historical paths"). Before you rely on a command, check it against what is installed:
 > `nidara-ipc listActions` marks each action this session does not serve `"available": false`.
-> Building an app of your own on the kit is not this guide: see `references/porting.md`.
+> Building an app of your own on the kit is not this guide: load the
+> `nidara-app` skill (`references/porting.md` when it starts from a GTK or SwiftUI one).
 
 ---
 

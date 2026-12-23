@@ -861,6 +861,7 @@ impl Model {
             title,
             can_back: self.at > 0,
             can_forward: self.at + 1 < self.history.len(),
+            foot: None,
         }
     }
 

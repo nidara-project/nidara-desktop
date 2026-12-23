@@ -87,15 +87,20 @@ fn a_choice_becomes_its_text_and_is_reported_like_typing() {
     assert!(s.choose(&input(), 9).is_none(), "no such offer");
     // Anything may still be typed.
     s.key(KeyInput::Tab);
-    let (_, a) = s.key_event(&nk_wayland::Key {
-        serial: None,
-        sym: 0x21,
-        text: "!".into(),
-        ctrl: false,
-        shift: false,
-        alt: false,
-    });
-    assert_eq!(text(a), "Cantarell!");
+    let press = |s: &mut ViewState, sym, text: &str| {
+        let key = nk_wayland::Key {
+            serial: None,
+            sym,
+            text: text.into(),
+            ctrl: false,
+            shift: false,
+            alt: false,
+        };
+        s.key_event(&key).1
+    };
+    // Tab selected it; End goes after it.
+    press(&mut s, 0xff57, "");
+    assert_eq!(text(press(&mut s, 0x21, "!")), "Cantarell!");
 }
 
 #[test]

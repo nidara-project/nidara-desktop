@@ -1663,6 +1663,7 @@ impl NumberField {
             max: 100.,
             step: 1.,
             digits: 0,
+            mark: nk_platform::strings::decimal_mark(),
         });
         Self {
             key: key.into(),
@@ -1691,7 +1692,7 @@ impl NumberField {
         self.spec().step = step;
         self
     }
-    /// How many decimals it shows (and keeps).
+    /// How many decimals it shows (and keeps), after the person's own mark (`,` or `.`).
     pub fn digits(mut self, digits: u8) -> Self {
         self.spec().digits = digits;
         self
@@ -1703,6 +1704,7 @@ impl NumberField {
         self.field.increase = increase.into();
         self
     }
+    /// A width of its own. Without one it is as wide as the numbers of its range need.
     pub fn width(mut self, px: f64) -> Self {
         self.width = Some(px);
         self

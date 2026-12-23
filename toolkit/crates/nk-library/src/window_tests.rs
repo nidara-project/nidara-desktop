@@ -11,6 +11,7 @@ fn show(w: &mut Window, groups: Vec<Node>) {
         title: "Test".into(),
         can_back: false,
         can_forward: false,
+        foot: None,
     });
     assert!(
         w.page_state().component_errors().is_empty(),
@@ -203,4 +204,33 @@ fn sidebar_toggle_can_stand_alone_without_history() {
         assert!(band.rect(&"band/back".into()).is_none());
         assert!(band.rect(&"band/forward".into()).is_none());
     }
+}
+
+#[test]
+fn a_windows_messages_stay_at_its_foot_over_a_short_or_a_long_page() {
+    let page = |height: f64| WindowContent {
+        sidebar: Node::spacer("unused"),
+        content: Column::new("content", vec![]).height(height).into(),
+        title: "Test".into(),
+        can_back: false,
+        can_forward: false,
+        foot: Some(
+            ToastOverlay::foot("said", Some(Toast::new("a", "Saved", "gone", "Close"))).into(),
+        ),
+    };
+    let foot = |w: &Window| {
+        let r = w.page_state().rect(&"said/pane".into()).unwrap();
+        (r[0] + r[2] / 2., r[1] + r[3])
+    };
+    let mut w = window();
+    w.show(page(10.));
+    let short = foot(&w);
+    let size = w.size();
+    assert!(
+        (short.0 - size.0 / 2.).abs() < 1.,
+        "centred: {short:?} in {size:?}"
+    );
+    assert!(size.1 - short.1 < 40., "at the foot: {short:?} in {size:?}");
+    w.show(page(5000.));
+    assert_eq!(foot(&w), short);
 }

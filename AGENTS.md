@@ -14,6 +14,9 @@ list — loaded on demand from `references/`.
 | `.claude/skills/nidara/` | the skill itself — **edit it here and only here** |
 | `.agents/skills/nidara/` | a symlink to the above, for agents that discover skills in `.agents/skills/` |
 
+The repository has a second skill, `nidara-app`, for making an app on the kit rather than working on
+the desktop. It lives beside the first in the same two folders.
+
 If your agent has no skill loader, read `SKILL.md` yourself and then only the reference the task
 needs. Either way it is one copy: CI fails if the symlink stops pointing at it
 (`scripts/ci/skill-docs-check.mjs`).

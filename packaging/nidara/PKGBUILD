@@ -592,6 +592,7 @@ package_nidara-kit() {
   install -Dm755 toolkit/new-app/nidara-new-app "$pkgdir/usr/bin/nidara-new-app"
   install -dm755 "$pkgdir/usr/share/nidara-kit/new-app"
   cp -r --no-preserve=mode toolkit/new-app/{common,window,sidebar,document} "$pkgdir/usr/share/nidara-kit/new-app/"
+  cp -r --no-preserve=mode .claude/skills/nidara-app "$pkgdir/usr/share/nidara-kit/new-app/skill"
   echo "$pkgver" > "$pkgdir/usr/share/nidara-kit/new-app/release"
   install -Dm644 -t "$pkgdir/usr/share/doc/nidara-kit" toolkit/{VIEW,STABILITY}.md toolkit/API.txt \
     toolkit/gallery/src/examples.rs

@@ -30,8 +30,8 @@
  * `.agents/skills/`, and until 2026-10-12 that directory held a hand-made copy for
  * one of them — weeks behind, with no Hyalo reference at all, and an AGENTS.md
  * pointing at a directory that did not exist. That agent was working from a skill
- * that described another desktop. So `.agents/skills/nidara` is a SYMLINK to
- * `.claude/skills/nidara`, and this fails if it is anything else; AGENTS.md is
+ * that described another desktop. So each skill in `.agents/skills/` is a SYMLINK to
+ * the one in `.claude/skills/`, and this fails if it is anything else; AGENTS.md is
  * the one entry text, and CLAUDE.md must import it rather than say anything itself.
  *
  * ⚠️ A repeated heading is not always a duplicated section (two pages could
@@ -78,12 +78,14 @@ for (const file of markdownFiles(ROOT).sort()) {
 }
 
 // One copy of the skill, one entry text.
-const LINK = ".agents/skills/nidara"
 const skillProblems = []
-if (!existsSync(LINK) || !lstatSync(LINK).isSymbolicLink())
-    skillProblems.push(`${LINK} must be a symlink to ${ROOT}/nidara, not a directory of its own (a copy drifts)`)
-else if (realpathSync(LINK) !== realpathSync(join(ROOT, "nidara")))
-    skillProblems.push(`${LINK} points at ${realpathSync(LINK)}, not at ${ROOT}/nidara`)
+for (const name of readdirSync(ROOT)) {
+    const link = `.agents/skills/${name}`
+    if (!existsSync(link) || !lstatSync(link).isSymbolicLink())
+        skillProblems.push(`${link} must be a symlink to ${ROOT}/${name}, not a directory of its own (a copy drifts)`)
+    else if (realpathSync(link) !== realpathSync(join(ROOT, name)))
+        skillProblems.push(`${link} points at ${realpathSync(link)}, not at ${ROOT}/${name}`)
+}
 if (!existsSync("AGENTS.md")) skillProblems.push("AGENTS.md is missing: it is what every agent reads first")
 if (!/^@AGENTS\.md\s*$/m.test(readFileSync("CLAUDE.md", "utf8")))
     skillProblems.push("CLAUDE.md must import AGENTS.md (`@AGENTS.md` on a line of its own), so Claude Code reads the same text")

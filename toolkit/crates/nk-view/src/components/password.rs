@@ -367,6 +367,9 @@ impl Component for PasswordEntry {
     fn edit_behavior(&self) -> Option<Edit> {
         Some(Edit::Password)
     }
+    fn arrive(&self, cx: &mut Input<'_>) {
+        self.edit_command(cx, EditCommand::SelectAll);
+    }
 
     fn edit_command(&self, cx: &mut Input<'_>, command: EditCommand<'_>) {
         use EditCommand::*;

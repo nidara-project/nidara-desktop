@@ -2577,9 +2577,7 @@ fn slider_rows(m: &Model) -> Node {
 /// The number field (`nk::NumberField`).
 fn numbers(m: &Model, t: &TypeScale) -> Vec<Node> {
     let number = |key: &str, name: &str, value: f64| {
-        nk::NumberField::new(key, name, "noop", value)
-            .range(1., 99.)
-            .width(140.)
+        nk::NumberField::new(key, name, "noop", value).range(1., 99.)
     };
     vec![section(
         "e-numbers",
@@ -2593,7 +2591,6 @@ fn numbers(m: &Model, t: &TypeScale) -> Vec<Node> {
                     vec![
                         nk::NumberField::new("e/copies", "Copies", "copies-set", m.copies)
                             .range(1., 99.)
-                            .width(140.)
                             .step_names("Fewer copies", "More copies")
                             .into(),
                         nk::Label::new("e/copies/value", format!("Value: {}", m.copies)).into(),
@@ -2609,7 +2606,6 @@ fn numbers(m: &Model, t: &TypeScale) -> Vec<Node> {
                             .range(0.5, 3.)
                             .step(0.25)
                             .digits(2)
-                            .width(140.)
                             .into(),
                         number("e/number-disabled", "Disabled", 12.)
                             .enabled(false)

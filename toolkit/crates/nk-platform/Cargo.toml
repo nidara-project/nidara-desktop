@@ -12,6 +12,7 @@ publish.workspace = true
 async-channel = "2.5"
 async-io = "2.6"
 futures-lite = "2.6"
+libc = "0.2"
 nk-render = { path = "../nk-render" }
 nk-text = { path = "../nk-text", features = ["system-fonts"] }
 nk-wayland = { path = "../nk-wayland" }

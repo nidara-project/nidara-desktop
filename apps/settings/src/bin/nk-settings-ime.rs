@@ -105,6 +105,7 @@ impl SearchProbe {
             title: TITLE.into(),
             can_back: false,
             can_forward: false,
+            foot: None,
         }
     }
 
