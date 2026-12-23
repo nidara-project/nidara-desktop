@@ -366,6 +366,10 @@ pub struct TileStyle {
     /// glyph and the room each takes wide and square, the square's text side.
     pub picture_wide: f64,
     pub picture_square: f64,
+    /// The picture's own corner wide and square, and the glyph in its place without one.
+    pub picture_corner_wide: f64,
+    pub picture_corner_square: f64,
+    pub picture_icon: f64,
     pub picture_lead: f64,
     pub picture_gap: f64,
     pub action_glyph: f64,
@@ -384,8 +388,6 @@ pub struct TileStyle {
     pub slider_icon: f64,
     pub slider_gap: f64,
     pub slider_value: f64,
-    /// A ring's track opacity.
-    pub track: f64,
 }
 fn tile_from(v: &Value) -> Result<TileStyle, String> {
     let n = |path: &[&str]| -> Result<f64, String> {
@@ -411,6 +413,9 @@ fn tile_from(v: &Value) -> Result<TileStyle, String> {
         small: n(&["text", "small"])? as f32,
         picture_wide: n(&["picture", "wide"])?,
         picture_square: n(&["picture", "square"])?,
+        picture_corner_wide: n(&["picture", "cornerWide"])?,
+        picture_corner_square: n(&["picture", "cornerSquare"])?,
+        picture_icon: n(&["picture", "icon"])?,
         picture_lead: n(&["picture", "lead"])?,
         picture_gap: n(&["picture", "gap"])?,
         action_glyph: n(&["picture", "glyph"])?,
@@ -425,11 +430,6 @@ fn tile_from(v: &Value) -> Result<TileStyle, String> {
         slider_icon: n(&["slider", "icon"])?,
         slider_gap: n(&["slider", "gap"])?,
         slider_value: n(&["slider", "value"])?,
-        track: n(&["track"]).and_then(|t| {
-            (t <= 1.)
-                .then_some(t)
-                .ok_or_else(|| "tile: track above 1".to_string())
-        })?,
     })
 }
 

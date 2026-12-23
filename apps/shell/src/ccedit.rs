@@ -737,9 +737,15 @@ impl Editor {
         // The menu on the panel's surface is over it; lifted onto its layer, it takes its
         // pointer there.
         if self.host.at(p) == Some(self.menu_view) {
-            return hit(self.mview(), p).and_then(|k| target_of(&k, true, self.menu));
+            return self
+                .mview()
+                .control_at(p)
+                .and_then(|k| target_of(k, true, self.menu));
         }
-        let t = hit(self.view(), p).and_then(|k| target_of(&k, false, self.menu))?;
+        let t = self
+            .view()
+            .control_at(p)
+            .and_then(|k| target_of(k, false, self.menu))?;
         match t {
             Target::Toggle => Some(t),
             Target::Tile(_) if !self.active => None,
@@ -1204,18 +1210,6 @@ fn index(id: &str) -> u64 {
 }
 fn intersects(a: [f64; 4], b: [f64; 4]) -> bool {
     a[0] < b[0] + b[2] && a[0] + a[2] > b[0] && a[1] < b[1] + b[3] && a[1] + a[3] > b[1]
-}
-/// The innermost enabled control a view has under `p`, as it hit-tests.
-fn hit(s: &nk::shell::ViewState, p: (f64, f64)) -> Option<Key> {
-    s.placed()
-        .iter()
-        .rfind(|n| match &n.what {
-            nk::shell::What::Control(c) => {
-                c.enabled && c.pointer && n.visible().is_some_and(|r| inside(r, p))
-            }
-            _ => false,
-        })
-        .map(|n| n.key.clone())
 }
 fn base_rect(c: &mut Canvas, p: &nk::shell::DeclaredPane, base: Color) {
     if let Some(clip) = p.clip {

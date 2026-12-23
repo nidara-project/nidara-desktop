@@ -90,8 +90,11 @@ pointer toggles and Tab and readers still reach the detail.
   its player buttons, then its Details entry.
 - **Back** from a detail focuses the tile that opened it; its ring shows only when a key
   went back (Escape, or the Back row pressed with the keyboard), never after the pointer.
-- What is neither text nor glyph is painted in slots: covers, the battery, the resource
-  rings with their numbers, and a slider's value as it moves (dark over a 1×2's fill).
+- **The surface paints nothing of a tile.** The battery is `nk::BatteryIcon`, the processor and
+  memory rings `nk::LevelRing`, the cover the tile's own picture (`COVER`, supplied with
+  `Glyphs::set_pictures` by `Cc::supply_cover`), a slider's value `nk::shell::SliderTile`'s. The
+  bar lays the grid again as a held slider moves, so the value beside it follows.
+- **Edit mode's pointer** asks the view what is under it (`ViewState::control_at`).
 - The reader tree is still built by hand with the same ids and names; its bounds and
   focus come from the view.
 

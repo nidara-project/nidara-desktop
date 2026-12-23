@@ -37,7 +37,7 @@ pub struct Volume {
     pub muted: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Battery {
     /// 0..1.
     pub fraction: f64,

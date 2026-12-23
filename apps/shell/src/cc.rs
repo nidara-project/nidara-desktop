@@ -35,20 +35,13 @@ pub const PAD: f64 = 16.;
 pub const VIEW_IDS: u64 = 1 << 52;
 /// Reader ids each view shown gets to itself: a page never reuses the one before's.
 pub const VIEW_ID_SPAN: u64 = 1 << 16;
+/// The playing track's cover, among the surface's pictures.
+pub(crate) const COVER: &str = "media/cover";
 /// Below the bar's glass (`PANEL_HANG`).
 pub const HANG: f64 = 8.;
 /// The Control Center's corner: a 2×2's, 38 — the kit tile's
 /// `cornerSquare` (`toolkit/tokens/tile.json`; a test keeps them one).
 pub const SQUARE_RADIUS: f64 = 38.;
-/// The sizes of a slider's value (the kit tile's title and small sizes; a test keeps them one).
-const TEXT: f32 = 14.;
-const SMALL: f32 = 12.;
-const BOLD: f32 = 700.;
-/// The dim ink tier of the dark skin.
-const DIM: f32 = 0.55;
-/// `--nidara-surface`: a badge at rest.
-const SURFACE: f64 = 0.08;
-
 /// What a click can land on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Target {
@@ -114,8 +107,6 @@ pub struct Cc {
     /// The tile to focus once the grid is laid out again (back from a detail), and whether
     /// it shows the ring: only when the keyboard went back.
     refocus: Option<(Target, bool)>,
-    icons: Option<nk_icons::Icons>,
-    glyphs: HashMap<(String, u32), Option<Arc<nk_icons::Icon>>>,
     /// The cover being shown and its picture.
     art: Option<(String, Option<Arc<Raster>>)>,
     /// Each edit layer's own view: a tile drawn alone, on its own surface.
@@ -147,10 +138,6 @@ impl Cc {
             panel: [0.; 4],
             appearance: None,
             refocus: None,
-            icons: nk_icons::Icons::new("", &[], &crate::paths::icon_reference())
-                .map_err(|e| eprintln!("nidara-shell: no icons for the Control Center: {e}"))
-                .ok(),
-            glyphs: HashMap::new(),
             art: None,
             layers: HashMap::new(),
             wanted: HashMap::new(),
@@ -175,14 +162,7 @@ impl Cc {
             .editor
             .sync(stored, status, right, top, self.detail_height);
         self.panel = self.editor.panel;
-        let cover = self
-            .detail
-            .as_ref()
-            .is_some_and(|d| d.page == "media")
-            .then(|| self.cover(status))
-            .flatten();
         if let Some(detail) = &mut self.detail {
-            detail.cover = cover;
             detail.max_height = self.detail_height;
             detail.scale = self.detail_scale;
             detail.refresh(view, status, self.panel, look);
@@ -262,9 +242,6 @@ impl Cc {
         // The panel's view shows the page now, from nothing: its own regions, no hover, no
         // focus and no scroll carried over from the grid.
         *view = detail::view();
-        if page == "media" {
-            detail.cover = self.cover(status);
-        }
         detail.refresh(view, status, self.panel, look);
         self.panel = detail.panel;
         self.detail = Some(detail);
@@ -795,6 +772,12 @@ impl Cc {
         self.art.as_ref()?.1.clone()
     }
 
+    /// The track's cover, for the tiles and the page that name it (`COVER`).
+    fn supply_cover(&mut self, status: &Status, glyphs: &mut nk::Glyphs) {
+        let cover = self.cover(status);
+        glyphs.set_pictures(cover.map(|c| (COVER.to_owned(), c)).into_iter().collect());
+    }
+
     /// Everything inside the panel. Without the compositor's glass, `fallback` is the
     /// tiles' own opaque base and the washes, painted here (D5).
     pub fn paint(
@@ -805,6 +788,7 @@ impl Cc {
         status: &Status,
         fallback: Option<Color>,
     ) {
+        self.supply_cover(status, &mut look.glyphs);
         if let Some(d) = &mut self.detail {
             d.paint(view, c, &mut look.glyphs, fallback);
             return;
@@ -817,13 +801,9 @@ impl Cc {
                     c.rounded_rect(rect(p.rect), radius_of(p), base);
                 }
             }
-            let cover = self.cover(status);
-            let (icons, glyphs) = (&mut self.icons, &mut self.glyphs);
-            let mut glyph = |name: &str, size: f64| glyph(icons, glyphs, name, size);
-            if let Err(e) = view.paint(c, &mut glyph, fallback.is_none()) {
+            if let Err(e) = view.paint_with_glyphs(c, &mut look.glyphs, fallback.is_none()) {
                 eprintln!("nidara-shell: the CC grid cannot be drawn: {e}");
             }
-            paint_slots(c, look, view.state(), status, cover.as_deref(), &mut glyph);
         }
         c.pop_clip();
         self.editor.paint(c, look, fallback);
@@ -868,18 +848,14 @@ impl Cc {
             &mut look.text,
             std::time::Instant::now(),
         );
-        let cover = {
-            let path = status.media.as_ref().and_then(|m| m.art.clone());
-            self.art
-                .as_ref()
-                .filter(|(p, _)| Some(p) == path.as_ref())
-                .and_then(|(_, a)| a.clone())
-        };
-        let state = &self.layers[id];
-        let (icons, glyphs) = (&mut self.icons, &mut self.glyphs);
-        let mut glyph = |name: &str, size: f64| glyph(icons, glyphs, name, size);
-        state.paint(c, tokens.with_types(&types), &mut glyph, None)?;
-        paint_slots(c, look, state, status, cover.as_deref(), &mut glyph);
+        self.supply_cover(status, &mut look.glyphs);
+        self.layers[id].paint_with_glyphs(
+            c,
+            tokens.with_types(&types),
+            &mut look.glyphs,
+            None,
+            false,
+        )?;
         if !layout::meta_of(id).unwrap().fixed {
             crate::notification_card::text(
                 c,
@@ -933,29 +909,6 @@ impl Cc {
     ) -> Option<Act> {
         self.released(view, a, status)
     }
-}
-
-/// A glyph by name, looked up once per size; the empty name of a slot is nothing.
-fn glyph(
-    icons: &mut Option<nk_icons::Icons>,
-    glyphs: &mut HashMap<(String, u32), Option<Arc<nk_icons::Icon>>>,
-    name: &str,
-    size: f64,
-) -> Option<Arc<nk_icons::Icon>> {
-    if name.is_empty() {
-        return None;
-    }
-    let px = size.round() as u32;
-    glyphs
-        .entry((name.to_string(), px))
-        .or_insert_with(|| {
-            icons.as_mut().and_then(|i| {
-                i.get(name, px)
-                    .map_err(|e| eprintln!("nidara-shell: no {name}: {e}"))
-                    .ok()
-            })
-        })
-        .clone()
 }
 
 /// A tile's controls by key: `t:` the whole tile, `d:` its detail, `b:` its badge, `s:` its
@@ -1110,6 +1063,8 @@ fn tile_view(
             } else {
                 &["shell.cc.cpu", "shell.cc.ram"]
             };
+            let (cpu, ram) = status.aux.resources.unwrap_or((0., 0.));
+            let values = [cpu, ram];
             let mut row: Vec<Node> = vec![];
             for (n, name) in names.iter().enumerate() {
                 if n > 0 {
@@ -1119,7 +1074,13 @@ fn tile_view(
                     nk::Column::new(
                         k(&format!("gauge{n}")),
                         vec![
-                            nk::DrawingArea::new(k(&format!("ring{n}")), ring).into(),
+                            nk::LevelRing::new(k(&format!("ring{n}")), values[n], ring)
+                                .label(match status.aux.resources {
+                                    Some(_) => format!("{:.0}", values[n] * 100.),
+                                    None => "—".into(),
+                                })
+                                .presentational()
+                                .into(),
                             strut(k(&format!("under{n}")), 3.).into(),
                             text(
                                 &format!("name{n}"),
@@ -1135,7 +1096,7 @@ fn tile_view(
                     .into(),
                 );
             }
-            // The rings are painted: the tile is heard as one group, its values said.
+            // The tile is heard as one group, its values said.
             tile(TileContent::Custom(Box::new(centred_in(
                 k("centre"),
                 nk::Row::new(k("gauges"), row).align(Align::Start).into(),
@@ -1147,6 +1108,12 @@ fn tile_view(
             let percent = status
                 .battery
                 .map_or(String::new(), |b| format!("{:.0}%", b.fraction * 100.));
+            let battery = |size: f64| -> Node {
+                let b = status.battery.unwrap_or_default();
+                nk::BatteryIcon::new(k("glyph"), b.fraction, size)
+                    .charging(b.charging)
+                    .into()
+            };
             let state = battery_text(status, look);
             let body = match sz {
                 Size::Single => centred_in(
@@ -1154,7 +1121,7 @@ fn tile_view(
                     nk::Column::new(
                         k("stack"),
                         vec![
-                            nk::DrawingArea::new(k("glyph"), style.icon).into(),
+                            battery(style.icon),
                             strut(k("under"), 3.).into(),
                             text("percent", percent, style.title, 400.).into(),
                         ],
@@ -1168,7 +1135,7 @@ fn tile_view(
                     nk::Column::new(
                         k("stack"),
                         vec![
-                            nk::DrawingArea::new(k("glyph"), 56.).into(),
+                            battery(56.),
                             strut(k("under"), 3.).into(),
                             text("percent", percent, style.title, 400.).into(),
                             nk::Row::new(
@@ -1195,7 +1162,7 @@ fn tile_view(
                     k("row"),
                     vec![
                         strut(k("lead"), 18.).into(),
-                        nk::DrawingArea::new(k("glyph"), style.icon).into(),
+                        battery(style.icon),
                         strut(k("gap"), 16.).into(),
                         nk::Column::new(
                             k("texts"),
@@ -1240,6 +1207,8 @@ fn tile_view(
                 "nd-media-playback-start"
             };
             tile(TileContent::Picture {
+                picture: media.art.is_some().then(|| COVER.to_owned()),
+                icon: "nd-audio-x-generic".into(),
                 title: title.clone(),
                 subtitle: media.artist.clone(),
                 actions: vec![
@@ -1266,9 +1235,10 @@ fn tile_view(
                 id,
                 size,
                 key_of(Target::Slider(id)).unwrap(),
-                nk::SliderRange::new(0., 100., 5., (value_of(id, status) * 100.).round()),
+                nk::SliderRange::new(0., 100., 5., (value_of(id, status) * 100.).round()).unit("%"),
                 icons,
                 style,
+                base,
             )
             .named(said(name_key(id)), "")
             .detail(key_of(Target::OpenDetail(id)).unwrap(), open)
@@ -1316,130 +1286,6 @@ fn tile_view(
                 t
             }
             .into()
-        }
-    }
-}
-
-/// What the surface paints itself in the view's slots: covers, the battery's glyph, the
-/// resource rings and their numbers, a slider's value as it moves.
-fn paint_slots(
-    c: &mut Canvas,
-    look: &mut Look,
-    state: &nk::shell::ViewState,
-    status: &Status,
-    cover: Option<&Raster>,
-    glyph: &mut dyn FnMut(&str, f64) -> Option<Arc<nk_icons::Icon>>,
-) {
-    let inks = look.window.tokens.look;
-    let ink = |alpha: f32| inks.primary.multiply_alpha(alpha);
-    for n in state.placed() {
-        let (Some((id, part)), Some(visible)) = (n.key.0.split_once('/'), n.visible()) else {
-            continue;
-        };
-        if n.alpha <= 0. || !matches!(n.what, nk::shell::What::Icon(ref i) if i.name.is_empty()) {
-            continue;
-        }
-        let r = n.rect;
-        c.push_opacity(n.alpha);
-        c.clip(rect(visible));
-        let painted = (|| -> nk_text::Result<()> {
-            match (id, part) {
-                ("media", "cover") => {
-                    let radius = if r[2] >= layout::UNIT {
-                        r[2] / 2.
-                    } else if r[2] > 50. {
-                        15.
-                    } else {
-                        10.
-                    };
-                    match cover {
-                        Some(art) => {
-                            c.clip_rounded_rect(rect(r), radius);
-                            c.image(art, rect(r), ImageFit::Cover);
-                            c.pop_clip();
-                        }
-                        None if r[2] >= layout::UNIT => {
-                            if let Some(i) = glyph("nd-media-playback-start", 22.) {
-                                c.icon(&i, centred(r, 22.), ink(1.));
-                            }
-                        }
-                        None => c.rounded_rect(rect(r), radius, ink(SURFACE as f32)),
-                    }
-                }
-                ("battery", "glyph") => {
-                    if let Some(b) = status.battery {
-                        crate::bar::paint_battery(c, rect(r), b, &inks);
-                    }
-                }
-                ("cpu_memory", ring) if ring.starts_with("ring") => {
-                    let (cpu, ram) = status.aux.resources.unwrap_or((0., 0.));
-                    let value = if ring == "ring0" { cpu } else { ram };
-                    let large = r[2] > 40.;
-                    let (cx, cy) = (r[0] + r[2] / 2., r[1] + r[3] / 2.);
-                    let width = if large { 5. } else { 4. };
-                    c.progress_arc((cx, cy), r[2] / 2. - 3., width, 1., ink(0.18));
-                    c.progress_arc((cx, cy), r[2] / 2. - 3., width, value, ink(1.));
-                    let number = if status.aux.resources.is_some() {
-                        format!("{:.0}", value * 100.)
-                    } else {
-                        "—".into()
-                    };
-                    let style = TextStyle {
-                        size: if large { 18. } else { 12. },
-                        ..look.base.clone()
-                    };
-                    let l = lay_out(look, &number, &style, f32::MAX)?;
-                    let m = l.measured_size();
-                    c.layout(
-                        &l,
-                        (
-                            (cx - f64::from(m.width) / 2.) as f32,
-                            (cy - f64::from(m.height) / 2.) as f32,
-                        ),
-                        ink(1.),
-                    )?;
-                }
-                ("volume" | "brightness", "value") => {
-                    let key = key_of(Target::Slider(if id == "volume" {
-                        "volume"
-                    } else {
-                        "brightness"
-                    }))
-                    .unwrap();
-                    let value = state.value(&key).unwrap_or(0.);
-                    let label = format!("{value}%");
-                    let tall = state.rect(&key).is_some_and(|s| s[3] > s[2]);
-                    let style = if tall {
-                        style(look, TEXT, BOLD)
-                    } else {
-                        style(look, SMALL, 400.)
-                    };
-                    let l = lay_out(look, &label, &style, f32::MAX)?;
-                    let m = l.measured_size();
-                    let (w, h) = (f64::from(m.width), f64::from(m.height));
-                    let y = r[1] + (r[3] - h) / 2.;
-                    if tall {
-                        // Over the fill it turns dark, as nk-view's own content does.
-                        let s = state.rect(&key).unwrap_or(r);
-                        let top = s[1] + s[3] * (1. - value / 100.);
-                        let colour = if y + h / 2. >= top {
-                            Color::new([0., 0., 0., 0.85])
-                        } else {
-                            ink(1.)
-                        };
-                        c.layout(&l, ((r[0] + (r[2] - w) / 2.) as f32, y as f32), colour)?;
-                    } else {
-                        c.layout(&l, ((r[0] + r[2] - w) as f32, y as f32), ink(DIM))?;
-                    }
-                }
-                _ => {}
-            }
-            Ok(())
-        })();
-        c.pop_clip();
-        c.pop_opacity();
-        if let Err(error) = painted {
-            nk::diagnostics::warning(format!("paint Control Center {}: {error}", n.key.0));
         }
     }
 }
@@ -1858,9 +1704,6 @@ fn texts(id: &str, s: &Status, look: &Look) -> (String, String) {
     }
 }
 
-fn style(look: &Look, size: f32, weight: f32) -> TextStyle {
-    sized(&look.base, size, weight)
-}
 fn sized(base: &TextStyle, size: f32, weight: f32) -> TextStyle {
     let mut s = base.clone();
     s.size = size;
@@ -1940,15 +1783,6 @@ fn decode(path: &str) -> Result<(u16, u16, Vec<u8>), String> {
 
 fn inside(r: [f64; 4], (x, y): (f64, f64)) -> bool {
     x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]
-}
-
-fn centred(r: [f64; 4], size: f64) -> Rect {
-    rect([
-        r[0] + (r[2] - size) / 2.,
-        r[1] + (r[3] - size) / 2.,
-        size,
-        size,
-    ])
 }
 
 fn rect(r: [f64; 4]) -> Rect {
@@ -2640,7 +2474,6 @@ mod tests {
         let t = &tokens.tile();
         assert_eq!((layout::UNIT, layout::GAP), (t.cell, t.gap));
         assert_eq!(SQUARE_RADIUS, t.corner_square);
-        assert_eq!((TEXT, SMALL, BOLD), (t.title, t.small, t.title_weight));
     }
 
     #[test]
@@ -2859,7 +2692,7 @@ mod tests {
         ];
         let rest = at(&w, badge);
         assert_eq!(rest.len(), 1);
-        assert!((rest[0][3] - SURFACE).abs() < 0.005);
+        assert!((rest[0][3] - 0.08).abs() < 0.005);
         // Hovered: the one hover wash over the tile, nothing else lit.
         cc.motion((dark.rect[0] + 100., dark.rect[1] + 30.), &s);
         let w = washes(&mut cc);

@@ -873,6 +873,17 @@ pub(crate) fn popover_from(component: &Value) -> Result<PopoverStyle, String> {
     }
     Ok(style)
 }
+/// `nk::LevelRing`'s measures, shares of its side unless said.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LevelRingStyle {
+    pub stroke_ratio: f64,
+    /// Never thinner than this, in px.
+    pub min_stroke: f64,
+    /// The track: the fill, at this opacity.
+    pub track_opacity: f64,
+    /// The text in the middle.
+    pub text_ratio: f64,
+}
 /// The status pieces' measures and colours (`components.json` `status`, from
 /// `toolkit/tokens/status.json`): `nk::Spinner` (VIEW.md §22) and `nk::LevelBar`.
 #[derive(Clone, Debug, PartialEq)]
@@ -894,6 +905,8 @@ pub struct StatusStyle {
     pub level_track: Color,
     pub level_warning: Color,
     pub level_critical: Color,
+    /// `nk::LevelRing`.
+    pub level_ring: LevelRingStyle,
 }
 pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String> {
     let n = |part: &str, k: &str| {
@@ -928,6 +941,20 @@ pub fn status_from(component: &Value, set: &Value) -> Result<StatusStyle, String
         level_track: colour_in("level", "track")?,
         level_warning: colour_in("level", "warning")?,
         level_critical: colour_in("level", "critical")?,
+        level_ring: {
+            let ring = |k: &str| {
+                component["level"]["ring"][k]
+                    .as_f64()
+                    .filter(|x| x.is_finite() && *x > 0.)
+                    .ok_or_else(|| format!("status.level.ring.{k}"))
+            };
+            LevelRingStyle {
+                stroke_ratio: ring("strokeRatio")?,
+                min_stroke: ring("minStroke")?,
+                track_opacity: ring("trackOpacity")?,
+                text_ratio: ring("textRatio")?,
+            }
+        },
     })
 }
 /// The structural pieces (`components.json` `structure`, from `toolkit/tokens/structure.json`):

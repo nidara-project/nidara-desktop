@@ -776,8 +776,30 @@ impl Picture {
                 picture: picture.into(),
                 description: description.into(),
                 size,
+                corner: None,
+                icon: None,
             }),
         ))
+    }
+    /// Cut to `corner` and with no border, as a cover beside its title. With an empty
+    /// description a reader skips it: the title says it.
+    pub fn corner(mut self, corner: Corner) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Part::Picture(p) = d.part.as_mut()
+        {
+            p.corner = Some(corner);
+        }
+        self
+    }
+    /// The glyph `size` px across shown in its middle while there is no raster under its
+    /// identifier: a track without a cover.
+    pub fn icon(mut self, name: impl Into<String>, size: f64) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Part::Picture(p) = d.part.as_mut()
+        {
+            p.icon = Some((name.into(), size));
+        }
+        self
     }
 }
 widget!(
@@ -1314,8 +1336,10 @@ impl Slider {
     }
     /// What a tile slider holds (its glyph and title), drawn dark where the fill has reached it.
     pub fn child(mut self, content: impl Into<Node>) -> Self {
-        if let Kind::Control(c) = &mut self.0.kind {
-            *c.child = content.into();
+        if let Kind::Control(c) = &mut self.0.kind
+            && let Some(Part::Slider(s)) = c.part.as_deref_mut()
+        {
+            s.content = Some(Box::new(content.into()));
         }
         self
     }
@@ -2517,6 +2541,103 @@ impl LevelBar {
     pub fn value_text(self, text: impl Into<String>) -> Self {
         let text = text.into();
         self.edit(|l| l.text = Some(text))
+    }
+}
+widget!(
+    /// [LevelBar] round, with a short text in the middle (SwiftUI's circular `Gauge`): a
+    /// processor's load on a tile, where a bar does not fit. Its marks, name and value are the
+    /// level bar's; the text is only drawn (VIEW.md §35).
+    LevelRing
+);
+impl LevelRing {
+    /// `value` within 0..=1, `size` the ring's side.
+    pub fn new(key: impl Into<Key>, value: f64, size: f64) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::LevelRing(crate::components::LevelRing {
+                level: crate::components::LevelBar {
+                    value,
+                    min: 0.,
+                    max: 1.,
+                    marks: None,
+                    name: None,
+                    text: None,
+                },
+                size,
+                label: None,
+            }),
+        ))
+    }
+    fn edit(mut self, f: impl FnOnce(&mut crate::components::LevelRing)) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Part::LevelRing(r) = d.part.as_mut()
+        {
+            f(r);
+        }
+        self
+    }
+    /// What is drawn in the middle: the value, short.
+    pub fn label(self, text: impl Into<String>) -> Self {
+        let text = text.into();
+        self.edit(|r| r.label = Some(text))
+    }
+    /// High is bad (a disk): at or above `warning` the fill is the warning colour, at or
+    /// above `critical` the critical one.
+    pub fn high(self, warning: f64, critical: f64) -> Self {
+        self.edit(|r| {
+            r.level.marks = Some(crate::components::LevelMarks {
+                warning,
+                critical,
+                high: true,
+            })
+        })
+    }
+    /// Low is bad (a battery): at or below `warning` the fill is the warning colour, at or
+    /// below `critical` the critical one.
+    pub fn low(self, warning: f64, critical: f64) -> Self {
+        self.edit(|r| {
+            r.level.marks = Some(crate::components::LevelMarks {
+                warning,
+                critical,
+                high: false,
+            })
+        })
+    }
+    /// What a reader calls it, when nothing beside it says what it measures.
+    pub fn name(self, name: impl Into<String>) -> Self {
+        let name = name.into();
+        self.edit(|r| r.level.name = Some(name))
+    }
+    /// What a reader hears as its value; by default its share, in percent.
+    pub fn value_text(self, text: impl Into<String>) -> Self {
+        let text = text.into();
+        self.edit(|r| r.level.text = Some(text))
+    }
+}
+widget!(
+    /// A battery's glyph, filled in proportion to its charge: green while it charges, red when
+    /// it is low. Only drawn: what holds it says the charge (VIEW.md §35).
+    BatteryIcon
+);
+impl BatteryIcon {
+    /// `charge` is 0..=1, `size` its side, as an [Image]'s.
+    pub fn new(key: impl Into<Key>, charge: f64, size: f64) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::BatteryIcon(crate::components::BatteryIcon {
+                charge,
+                charging: false,
+                size,
+            }),
+        ))
+    }
+    pub fn charging(mut self, on: bool) -> Self {
+        if let Kind::Drawing(d) = &mut self.0.kind
+            && let Part::BatteryIcon(b) = d.part.as_mut()
+        {
+            b.charging = on;
+        }
+        self
     }
 }
 widget!(

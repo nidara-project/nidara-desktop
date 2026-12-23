@@ -419,6 +419,10 @@ mod waiting {
             nk::ProgressBar::new("copy", done).name("Copying"),
             nk::Spinner::new("looking", 16.),
             nk::LevelBar::new("strength", strength).name("Password strength"),
+            nk::LevelRing::new("memory", 0.62, 56.)
+                .label("62")
+                .name("Memory"),
+            nk::BatteryIcon::new("battery", 0.72, 24.).charging(true),
         ]
         .gap(nk::Space::S3)
         .into()

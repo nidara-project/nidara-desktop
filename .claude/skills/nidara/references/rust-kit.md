@@ -206,8 +206,8 @@ A tile on the tile grid is `nk::shell::Tile` (#1156 step 4; the CC's, any surfac
 the whole of it one control, sized `nk::shell::TileSize` (1×1, 2×1, 2×2, 1×2, 4×1), its content an
 icon, a badge with its titles, a picture with up to three actions (a player, a download), or the
 surface's own; `nk::shell::SliderTile` is a 4×1 or 1×2 slider tile. Every measure is in
-`toolkit/tokens/tile.json` (`Tokens::tile`); pictures and values are slots its surface paints
-(`{id}/cover`, `{id}/value`). Never compose a tile by hand from buttons, rows and struts.
+`toolkit/tokens/tile.json` (`Tokens::tile`); a picture is named by its raster's identifier and its value said by the tile:
+the surface paints neither. Never compose a tile by hand from buttons, rows and struts.
 A tile says itself to a reader: its control by `control(key, name)` and `.description(text)`,
 a toggle's state through `marked` (its `on` is only how it looks), a badge that toggles by the
 tile's title, `detail(key, name)` for the keys-and-readers action that opens its details, every

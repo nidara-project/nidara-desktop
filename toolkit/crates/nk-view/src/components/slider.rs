@@ -6,6 +6,9 @@ const FILL_INK: crate::Ink = crate::Ink::Primary;
 pub struct SliderControl {
     pub range: crate::view::Slider,
     pub surface: Surface,
+    /// What a tile slider holds, over its fill.
+    #[serde(default)]
+    pub content: Option<Box<Node>>,
 }
 #[derive(Default)]
 struct State {
@@ -79,7 +82,10 @@ impl Component for SliderControl {
         ))
     }
     fn body(&self, cx: &Build<'_>) -> Node {
-        Node::spacer(cx.key("track"))
+        match &self.content {
+            Some(content) => (**content).clone(),
+            None => Node::spacer(cx.key("track")),
+        }
     }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec {

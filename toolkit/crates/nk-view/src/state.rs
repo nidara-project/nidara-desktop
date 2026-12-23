@@ -1767,6 +1767,12 @@ impl ViewState {
         pointer || focus
     }
 
+    /// The control a press at `pt` would reach, as the view's own pointer finds it: for a
+    /// surface that handles a drag itself.
+    pub fn control_at(&self, pt: (f64, f64)) -> Option<&Key> {
+        self.hit(pt).map(|i| &self.placed[i].key)
+    }
+
     /// The innermost shown, enabled control under a point; a shown scroll bar's lane takes
     /// the point from what lies under it.
     fn hit(&self, pt: (f64, f64)) -> Option<usize> {
@@ -1846,6 +1852,17 @@ impl ViewState {
             }
             _ => None,
         })
+    }
+    /// The raster `nk::Picture` shows when the node at `i` is the glyph in its place.
+    fn ancestor_picture(&self, i: usize) -> Option<&str> {
+        let row = self.placed[i].parent?;
+        let owner = self.placed[row].parent.unwrap_or(row);
+        [row, owner]
+            .into_iter()
+            .find_map(|at| match self.placed[at].part() {
+                Some(crate::Part::Picture(p)) if p.icon.is_some() => Some(p.picture.as_str()),
+                _ => None,
+            })
     }
     /// What `audit` clicks: every control the pointer reaches at its middle, and where. A
     /// sample held in one state (`shown`) is a picture of a control.
@@ -3754,6 +3771,14 @@ impl ViewState {
                     }
                 }
                 What::Icon(icon) => {
+                    // A picture's glyph stands in for the raster it has not got.
+                    if self.ancestor_picture(i).is_some_and(|id| {
+                        app_icons
+                            .as_deref()
+                            .is_some_and(|g| g.picture(id).is_some())
+                    }) {
+                        continue;
+                    }
                     let art = app_icons.as_deref_mut().and_then(|glyphs| {
                         if icon.picture {
                             glyphs.picture(&icon.name)

@@ -214,18 +214,10 @@ fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
             .picture()
             .into(),
         Item::Widget(Widget::Battery) => {
-            let battery = c.status.battery;
-            nk::DrawingArea::painted(
-                format!("{key}/glyph"),
-                "",
-                (m::ICON, m::ICON),
-                move |canvas, f| {
-                    if let Some(battery) = battery {
-                        crate::bar::paint_battery(canvas, rect(f.origin, m::ICON), battery, &f.ink);
-                    }
-                },
-            )
-            .into()
+            let b = c.status.battery.unwrap_or_default();
+            nk::BatteryIcon::new(format!("{key}/glyph"), b.fraction, m::ICON)
+                .charging(b.charging)
+                .into()
         }
         Item::Widget(w) => match crate::bar::widget_icon(w, c.status) {
             Some(icon) => nk::Image::new(format!("{key}/glyph"), icon, m::ICON).into(),
@@ -274,15 +266,6 @@ fn paint_dots(c: &mut Canvas, origin: (f64, f64), dots: &[Dot], inks: &nk::shell
             inks.primary.multiply_alpha(alpha),
         );
         x += wd + m::DOT_GAP;
-    }
-}
-
-fn rect(origin: (f64, f64), side: f64) -> Rect {
-    Rect {
-        x: origin.0 as f32,
-        y: origin.1 as f32,
-        width: side as f32,
-        height: side as f32,
     }
 }
 

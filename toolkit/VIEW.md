@@ -44,7 +44,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | A header that shows what follows; a long list | `nk::Expander`, `nk::ListView` |
 | Pages of which one shows at a time (§20); pages pushed over one another (§21) | `nk::PageDeck` of `nk::DeckPage`s; `nk::NavigationStack` of `nk::NavigationPage`s |
 | Work of unknown length; a view with nothing to show yet (§22) | `nk::Spinner`, `nk::EmptyState` |
-| A line between two things; a level the app measures; text that goes to an address (§35) | `nk::Separator`, `nk::LevelBar`, `nk::ProgressBar`, `nk::Link` |
+| A line between two things; a level the app measures; text that goes to an address (§35) | `nk::Separator`, `nk::LevelBar`, `nk::LevelRing`, `nk::BatteryIcon`, `nk::ProgressBar`, `nk::Link` |
 | A number typed or stepped; a message under a field; an app's About (§36) | `nk::NumberField`, `nk::InlineFeedback`, `nk::assemblies::About` |
 | Two panes and the divider between them; a row of commands along an edge; children that go on to a new line; a text field that offers texts to choose from (§37) | `nk::Paned`, `nk::ActionBar`, `nk::FlowBox`, `nk::ComboBox` |
 | A short message that goes by itself (§23) | `nk::ToastOverlay` with an `nk::Toast` |
@@ -254,7 +254,7 @@ What this table records:
 |---|---|---|
 | 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files`, `nk-world` (the countries `nk::Map` draws, added by the apps that show one) | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
 | 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Constraints`, `Overlay` (with its `OverlayChild` items), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Frame` (glass or painted), `Drawing` and `DrawingArea` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Transition`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `transition.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
-| 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `ProgressBar`, `CapacityBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `ComboBox`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`, `Calendar`, `NumberField`; `Entry`, `TextView`, `PasswordEntry`, `SearchEntry`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `FlowBox`, `Paned`, `ActionBar`, `ImageCropper`, `Map`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. ✅ A widget reads its measures and its type from its host, never passed in ("Every piece brings its type") |
+| 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `LevelRing`, `BatteryIcon`, `ProgressBar`, `CapacityBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `ComboBox`, `MenuButton`, `PopoverButton`, `FontButton`, `TimeField`, `Calendar`, `NumberField`; `Entry`, `TextView`, `PasswordEntry`, `SearchEntry`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `FlowBox`, `Paned`, `ActionBar`, `ImageCropper`, `Map`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. ✅ A widget reads its measures and its type from its host, never passed in ("Every piece brings its type") |
 | 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ColorDialog`, `ShortcutsDialog`, `About`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `IconGridLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). ✅ All of them are in `nk::assemblies` (#1296 point 5), off the root beside `Button`, under today's names: #1294 decides the names (`IconGridLayout` is proposed as `IconGridLayout`) |
 | Host | The window (`AppWindow` with `run_single_page`; `nk::Window` and `run_window` from #1295); popups opened by a window | → Only a toplevel has one. Every other surface is hosted by hand: the shell's control centre (`cc.rs`, `ccedit.rs`, `ccdetail.rs`), launcher, notification centre and banners, and the lock screen. Each keeps its own `ViewState`, paint, reader tree, pointer and keys, and the catalogue's "Desktop layer" row says "hand". → One host for every surface kind |
 
@@ -1209,8 +1209,8 @@ an app edits by itself and the kit only shows.
 ### 12.3 Painted slot
 
 `nk::DrawingArea::new(key, size)`: room the surface draws in itself, for what is neither text nor glyph:
-an app's or a notice's picture (the NC does this today by key, `nc_view.rs` `artwork`), the
-battery ring, the resource gauges, a media cover, a clipboard thumbnail. `nk-view` places it,
+an app's or a notice's picture (the NC does this today by key, `nc_view.rs` `artwork`). A cover
+is `nk::Picture::corner`, a gauge `nk::LevelRing`, a battery `nk::BatteryIcon`. `nk-view` places it,
 clips it and gives its opacity (§6, §7); the surface paints it after the view, at that opacity
 (`nk-render` `push_opacity`). A slot is not a control and has no hover; a control can hold one.
 
@@ -1969,7 +1969,9 @@ a live Accent colour choice. These checks do not replace owner review in the ins
 `picture.radius` corner inside the `picture.border`, on `picture.background` until the raster
 is there. It is the one drawing a reader hears on its own: an image named by `description`
 (`Component::image`), when it lies in no control. Where it sits is its stack's to say: in a
-row that stretches its children it is stretched too.
+row that stretches its children it is stretched too. `.corner(corner)` cuts it to a corner of its
+own with no border: a cover beside its title, whose description is empty because the title says it.
+`.icon(name, size)` is the glyph shown in its place while the raster is not there.
 
 `nk::PictureGrid::new(key, name, action, pictures, chosen, columns)` is pictures to choose one
 of (a `Gtk.FlowBox` of picture buttons, GNOME Settings' backgrounds): tiles in rows of
@@ -3063,6 +3065,16 @@ signal, a disk, a password's strength (`Gtk.LevelBar`, `NSLevelIndicator`, Swift
   `minWidth` wide, rounded; the fill in the text colour over a track in the border colour, as
   the spinner (content, never the accent); `--nidara-warning` and `--nidara-danger` past the
   marks. A sliver of fill keeps its rounded ends.
+
+`nk::LevelRing::new(key, value, size)` is the same level round, for where a bar does not fit (a
+tile, a dashboard; SwiftUI's circular `Gauge`). `value` is 0 to 1. `.label(text)` is drawn in the
+middle and never read; the marks, `.name` and `.value_text` are the level bar's, and so is what a
+reader hears. Its stroke, track and text are shares of its side (`status.json` `level.ring`).
+
+`nk::BatteryIcon::new(key, charge, size)` is the battery's glyph, filled in proportion to its
+charge: `.charging(true)` fills it in the success colour, at 15 % and below it is in the danger
+one. It is a picture, silent to a reader: the control or the label it sits in says the charge.
+Never draw a battery by hand: the bar, the tile and the detail page show this one.
 
 `nk::ProgressBar::new(key, share)` (`Gtk.ProgressBar`) is how far a task has come: in a page,
 the same bar with the accent as its fill, heard as a progress bar with its percent (or

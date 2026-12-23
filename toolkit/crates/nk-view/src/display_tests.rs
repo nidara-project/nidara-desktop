@@ -90,6 +90,30 @@ fn a_level_bar_fills_its_share_and_a_reader_hears_its_value() {
 }
 
 #[test]
+fn a_level_ring_is_its_size_and_a_reader_hears_the_level_not_the_text_drawn_in_it() {
+    let mut s = lay(&Node::column(
+        "page",
+        vec![
+            crate::LevelRing::new("cpu", 0.62, 56.)
+                .label("62")
+                .name("CPU")
+                .into(),
+            crate::BatteryIcon::new("battery", 2., 24.)
+                .charging(true)
+                .into(),
+        ],
+    ));
+    let r = s.rect(&"cpu".into()).unwrap();
+    assert_eq!((r[2].min(r[3]), r[3]), (56., 56.));
+    let tree = tree(&mut s);
+    let rings = said(&tree, nk_a11y::Role::LevelBar);
+    assert_eq!(rings.len(), 1);
+    assert_eq!(rings[0].name, "CPU");
+    assert_eq!(rings[0].value.as_ref().unwrap().text, "62%");
+    assert!(!tree.nodes.values().any(|n| n.name == "62"));
+}
+
+#[test]
 fn a_reader_hears_progress_with_its_share() {
     let mut s = lay(&Node::column(
         "page",
