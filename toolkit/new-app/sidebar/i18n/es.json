@@ -1,0 +1,10 @@
+{
+  "app": "@NAME@",
+  "home": "Inicio",
+  "options": "Opciones",
+  "intro": "Esta es tu aplicación nueva. Sus páginas están en src/main.rs.",
+  "count.one": "{n} cosa contada",
+  "count.other": "{n} cosas contadas",
+  "add": "Contar una más",
+  "hints": "Mostrar la introducción"
+}

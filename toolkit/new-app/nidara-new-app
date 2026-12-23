@@ -1,0 +1,88 @@
+#!/bin/bash
+# SPDX-License-Identifier: LGPL-3.0-or-later
+# Creates an app on the Nidara kit that already runs: its window, its words in English and
+# Spanish, its launcher, its icon and its Arch package (#1187).
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: nidara-new-app "My App" [options]
+
+  --shape window|sidebar   one page (default), or a list of pages at its side
+  --id my-app              its command, package and file name (default: from the name)
+  --dir DIRECTORY          where to create it (default: ./<id>)
+  --kit DIRECTORY          use the kit of a Nidara checkout instead of the installed release's
+EOF
+}
+fail() { echo "nidara-new-app: $1" >&2; exit 1; }
+
+name='' shape=window id='' dir='' kit=''
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --shape|--id|--dir|--kit)
+      [ $# -ge 2 ] || fail "$1 needs a value"
+      declare "${1#--}=$2"; shift 2 ;;
+    -*) fail "unknown option $1 (see --help)" ;;
+    *) [ -z "$name" ] || fail "one name only: quote it if it has spaces"; name="$1"; shift ;;
+  esac
+done
+[ -n "$name" ] || { usage >&2; exit 2; }
+
+case "$name" in *['"\{}@']*|*[[:cntrl:]]*) fail 'a name cannot hold " \ { } @ or line breaks' ;; esac
+case "$shape" in window|sidebar) ;; *) fail "no shape '$shape': window or sidebar" ;; esac
+if [ -z "$id" ]; then
+  id="$(printf %s "$name" | LC_ALL=C tr 'A-Z' 'a-z' | LC_ALL=C sed 's/[^a-z0-9]\{1,\}/-/g; s/^-*//; s/-*$//')"
+fi
+[[ "$id" =~ ^[a-z][a-z0-9]*(-[a-z0-9]+)*$ ]] ||
+  fail "'$id' cannot be an id: give one with --id, lower-case letters, digits and single hyphens, a letter first"
+
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+templates="$here"
+[ -d "$templates/common" ] || templates=/usr/share/nidara-kit/new-app
+[ -d "$templates/common" ] || fail "its templates are missing: $templates"
+
+# The kit it is built with: the checkout named, the one this script sits in, or the release
+# installed here, whose tokens and icons the app will read.
+if [ -z "$kit" ] && [ -f "$here/../crates/nidara-kit/Cargo.toml" ]; then
+  kit="$(cd "$here/../.." && pwd)"
+fi
+if [ -n "$kit" ]; then
+  crate="$(cd "$kit" 2>/dev/null && pwd)/toolkit/crates/nidara-kit"
+  [ -f "$crate/Cargo.toml" ] || fail "no kit in $kit"
+  source="path = \"$crate\""
+else
+  release="$(cat "$templates/release")"
+  source="git = \"https://github.com/nidara-project/nidara-desktop\", tag = \"v$release\""
+fi
+
+dir="${dir:-$id}"
+[ ! -e "$dir" ] || [ -z "$(ls -A "$dir" 2>/dev/null || echo not-a-directory)" ] ||
+  fail "$dir already exists and is not empty"
+mkdir -p "$dir"
+
+fill() { # template file → the app's
+  local text to="$dir/${2//@ID@/$id}"
+  text="$(cat "$1"; echo .)"
+  text="${text//@ID@/"$id"}"
+  text="${text//@NAME@/"$name"}"
+  text="${text//@KIT@/"$source"}"
+  mkdir -p "$(dirname "$to")"
+  printf %s "${text%.}" > "$to"
+}
+for part in common "$shape"; do
+  while IFS= read -r file; do
+    fill "$templates/$part/$file" "${file/#dot-/.}"
+  done < <(cd "$templates/$part" && find . -type f -printf '%P\n')
+done
+ln -s AGENTS.md "$dir/CLAUDE.md"
+if command -v git >/dev/null && ! git -C "$dir" rev-parse --git-dir >/dev/null 2>&1; then
+  git -C "$dir" init -q
+fi
+
+cat <<EOF
+Created $name in $dir
+
+  cd $dir
+  cargo run
+EOF

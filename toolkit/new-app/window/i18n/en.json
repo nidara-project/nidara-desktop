@@ -1,0 +1,7 @@
+{
+  "app": "@NAME@",
+  "intro": "This is your new app. Everything on this page is in src/main.rs.",
+  "name": "Your name",
+  "greet": "Say hello",
+  "greeting": "Hello, {name}."
+}

@@ -645,6 +645,10 @@ An app uses `nk::` and never `nk::shell` (the desktop's own surfaces). A change 
 is written in `toolkit/API.txt` with `node scripts/kit-api.mjs`, following `toolkit/STABILITY.md`.
 Write pages in the short form (`nk::column![]`, `nk::text`, `nk::actions!`: `toolkit/VIEW.md` →
 "The short form"); `toolkit/gallery/src/one_page.rs` and `plain_notes.rs` are written in it.
+A new app starts from `nidara-new-app` (`toolkit/new-app/`, #1187): its templates are the files in
+`common/`, `window/` and `sidebar/`, with `@ID@`, `@NAME@` and `@KIT@` filled in and a leading
+`dot-` turned into `.`. No build reaches them: after changing one, or renaming anything they use, run
+`scripts/ci/new-app-check.sh`. An app's own words are `nk::strings!` (VIEW.md → "An app's words").
 For a single-page window or a wizard, use `nk::run_window` (#1265) with
 `WindowOptions` and a `WindowModel`. The Kit supplies the window loop,
 standard glyphs and fonts, appearance refresh and recovery, sizing and focus

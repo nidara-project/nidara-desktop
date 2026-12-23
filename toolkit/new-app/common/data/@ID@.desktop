@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=@NAME@
+Comment=A new Nidara app
+Comment[es]=Una aplicación nueva de Nidara
+Exec=@ID@
+Icon=@ID@
+Categories=Utility;

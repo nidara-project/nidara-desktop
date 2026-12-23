@@ -1,0 +1,215 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+//! An app's own words, in every language it ships (`gettext`'s role). The system's words are
+//! `exports`'.
+use crate::exports::plural;
+use std::collections::BTreeMap;
+
+struct Language {
+    code: &'static str,
+    words: BTreeMap<String, String>,
+}
+
+/// The texts of an app by key, one flat JSON object per language: `{"greeting": "Hello"}`. The
+/// first language is the one the app is written in, and the one a missing text falls back to.
+/// An app declares it with `nk::strings!`.
+pub struct Strings {
+    languages: Vec<Language>,
+    chosen: usize,
+}
+
+impl Strings {
+    /// The languages as `(code, JSON)`, spoken as `LANG` says, as the rest of the desktop.
+    /// Panics when a file is not a JSON object of texts: `nk::strings!` tries it in a test.
+    pub fn new(languages: &[(&'static str, &str)]) -> Self {
+        Self::speaking(languages, std::env::var("LANG").ok().as_deref())
+    }
+    /// The same, in the language `lang` names (`es_ES.UTF-8`).
+    pub fn speaking(languages: &[(&'static str, &str)], lang: Option<&str>) -> Self {
+        let languages: Vec<Language> = languages
+            .iter()
+            .map(|(code, json)| Language {
+                code,
+                words: serde_json::from_str(json).unwrap_or_else(|e| panic!("i18n/{code}: {e}")),
+            })
+            .collect();
+        let codes: Vec<&str> = languages.iter().map(|l| l.code).collect();
+        let chosen = choose(&codes, lang.unwrap_or(""));
+        Self { languages, chosen }
+    }
+    /// The code of the language spoken.
+    pub fn language(&self) -> &'static str {
+        self.languages[self.chosen].code
+    }
+    fn find(&self, key: &str) -> Option<&str> {
+        [self.chosen, 0]
+            .iter()
+            .find_map(|&l| self.languages[l].words.get(key))
+            .map(String::as_str)
+    }
+    /// The text of `key`. A key in no language is a slip in the app: a debug build stops there,
+    /// a release shows the key.
+    pub fn text<'a>(&'a self, key: &'a str) -> &'a str {
+        let found = self.find(key);
+        debug_assert!(found.is_some(), "no text for {key:?}");
+        found.unwrap_or(key)
+    }
+    /// The text of `key` with each `{name}` in it replaced.
+    pub fn fill(&self, key: &str, values: &[(&str, &str)]) -> String {
+        let mut out = String::new();
+        let mut rest = self.text(key);
+        while let Some((before, after)) = rest.split_once('{') {
+            out.push_str(before);
+            let Some((name, tail)) = after.split_once('}') else {
+                out.push('{');
+                rest = after;
+                break;
+            };
+            match values.iter().find(|(n, _)| *n == name) {
+                Some((_, value)) => out.push_str(value),
+                None => out.push_str(&format!("{{{name}}}")),
+            }
+            rest = tail;
+        }
+        out + rest
+    }
+    /// A count in words: `{key}.one`, `{key}.few`, `{key}.many` or `{key}.other`, as the
+    /// language counts, with `{n}` replaced. A language needs only `other` and what it has.
+    pub fn count(&self, key: &str, n: u64) -> String {
+        let of = |l: &Language| {
+            let exact = format!("{key}.{}", plural(l.code, n));
+            [exact, format!("{key}.other")]
+                .into_iter()
+                .find(|k| l.words.contains_key(k))
+        };
+        let found = of(&self.languages[self.chosen]).or_else(|| of(&self.languages[0]));
+        let number = n.to_string();
+        self.fill(found.as_deref().unwrap_or(key), &[("n", &number)])
+    }
+    /// What the languages do not agree on: a text one has and another lacks, or one whose
+    /// `{names}` differ. Empty when every language says everything. A count's forms are only
+    /// asked for as `other`, since languages count differently.
+    pub fn gaps(&self) -> Vec<String> {
+        let form = |key: &str| {
+            [".one", ".few", ".many"]
+                .iter()
+                .any(|end| key.ends_with(end))
+        };
+        let first = &self.languages[0];
+        let mut gaps = vec![];
+        for other in &self.languages[1..] {
+            for (a, b) in [(first, other), (other, first)] {
+                for key in a.words.keys().filter(|k| !form(k)) {
+                    if !b.words.contains_key(key) {
+                        gaps.push(format!("{}: no {key}", b.code));
+                    }
+                }
+            }
+            for (key, text) in &other.words {
+                if let Some(source) = first.words.get(key)
+                    && !form(key)
+                    && names(source) != names(text)
+                {
+                    gaps.push(format!("{}: {key} fills other names", other.code));
+                }
+            }
+        }
+        gaps
+    }
+}
+
+/// The `{names}` a text fills.
+fn names(text: &str) -> Vec<&str> {
+    let mut names: Vec<&str> = text
+        .split('{')
+        .skip(1)
+        .filter_map(|t| Some(t.split_once('}')?.0))
+        .collect();
+    names.sort_unstable();
+    names
+}
+
+/// The language `lang` asks for among `codes`: that one, else another of the same language
+/// (`es` for `es_MX`), else the first.
+fn choose(codes: &[&str], lang: &str) -> usize {
+    let wanted = lang
+        .split(['.', '@'])
+        .next()
+        .unwrap_or("")
+        .replace('_', "-");
+    let base = |code: &str| code.split('-').next().unwrap_or("").to_lowercase();
+    codes
+        .iter()
+        .position(|c| c.eq_ignore_ascii_case(&wanted))
+        .or_else(|| codes.iter().position(|c| base(c) == base(&wanted)))
+        .unwrap_or(0)
+}
+
+/// An app's words, from `i18n/<code>.json` beside its `Cargo.toml`; the first language is the
+/// one it is written in. Gives the module `t(key)`, `tf(key, &[("name", value)])` for a text
+/// with `{name}` in it and `tn(key, n)` for a count, and a test that every language says
+/// everything.
+///
+/// ```ignore
+/// nk::strings!("en", "es");
+///
+/// nk::text(t("greeting"))
+/// ```
+#[macro_export]
+macro_rules! strings {
+    ($($code:literal),+ $(,)?) => {
+        static STRINGS: ::std::sync::LazyLock<$crate::strings::Strings> =
+            ::std::sync::LazyLock::new(|| $crate::strings::Strings::new(&[$((
+                $code,
+                include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/i18n/", $code, ".json")),
+            )),+]));
+        #[allow(dead_code)]
+        pub fn t(key: &'static str) -> &'static str {
+            STRINGS.text(key)
+        }
+        #[allow(dead_code)]
+        pub fn tf(key: &str, values: &[(&str, &str)]) -> String {
+            STRINGS.fill(key, values)
+        }
+        #[allow(dead_code)]
+        pub fn tn(key: &str, n: u64) -> String {
+            STRINGS.count(key, n)
+        }
+        #[test]
+        fn every_language_says_everything() {
+            assert_eq!(STRINGS.gaps(), Vec::<String>::new());
+        }
+    };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const EN: &str = r#"{"hi": "Hello, {who}", "only": "Only here",
+        "notes.one": "{n} note", "notes.other": "{n} notes"}"#;
+    const PL: &str = r#"{"hi": "Cześć, {who}",
+        "notes.one": "{n} notatka", "notes.few": "{n} notatki", "notes.other": "{n} notatek"}"#;
+
+    #[test]
+    fn a_text_is_in_the_language_asked_for_or_the_first() {
+        let speak = |lang| Strings::speaking(&[("en", EN), ("pl", PL)], Some(lang));
+        let pl = speak("pl_PL.UTF-8");
+        assert_eq!(pl.fill("hi", &[("who", "{who}")]), "Cześć, {who}");
+        assert_eq!(pl.text("only"), "Only here");
+        assert_eq!(pl.count("notes", 3), "3 notatki");
+        assert_eq!(pl.count("notes", 5), "5 notatek");
+        assert_eq!(speak("ja_JP").language(), "en");
+        assert_eq!(speak("C").count("notes", 1), "1 note");
+        assert_eq!(choose(&["en", "pt-PT", "pt-BR"], "pt_BR.UTF-8"), 2);
+        assert_eq!(choose(&["en", "es"], "es_MX"), 1);
+        assert_eq!(choose(&["en", "es"], ""), 0);
+    }
+
+    #[test]
+    fn a_text_missing_in_a_language_or_filled_otherwise_is_a_gap() {
+        let gaps = |json| Strings::speaking(&[("en", EN), ("pl", json)], None).gaps();
+        assert_eq!(gaps(PL), ["pl: no only"]);
+        let other = PL.replace("{who}", "{name}");
+        assert_eq!(gaps(&other).len(), 2);
+    }
+}

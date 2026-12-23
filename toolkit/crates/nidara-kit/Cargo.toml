@@ -18,5 +18,6 @@ ime-gates = ["nk-library/ime-gates"]
 [dependencies]
 nk-files = { path = "../nk-files" }
 nk-library = { path = "../nk-library" }
+nk-platform = { path = "../nk-platform" }
 nk-view = { path = "../nk-view" }
 nk-text = { path = "../nk-text" }

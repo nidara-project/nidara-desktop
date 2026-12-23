@@ -587,6 +587,14 @@ package_nidara-kit() {
   cp -r --no-preserve=mode assets/icons/nidara "$pkgdir/usr/share/nidara/assets/icons/nidara"
   ln -s /usr/share/nidara/assets/icons/nidara "$pkgdir/usr/share/icons/nidara"
 
+  # `nidara-new-app`, the apps it starts from and what their authors read. The release says which
+  # kit a new app is built with: the one whose tokens and icons are installed here.
+  install -Dm755 toolkit/new-app/nidara-new-app "$pkgdir/usr/bin/nidara-new-app"
+  install -dm755 "$pkgdir/usr/share/nidara-kit/new-app"
+  cp -r --no-preserve=mode toolkit/new-app/{common,window,sidebar} "$pkgdir/usr/share/nidara-kit/new-app/"
+  echo "$pkgver" > "$pkgdir/usr/share/nidara-kit/new-app/release"
+  install -Dm644 -t "$pkgdir/usr/share/doc/nidara-kit" toolkit/{VIEW,STABILITY}.md toolkit/API.txt
+
   local d="$pkgdir/usr/share/nidara-kit"
   install -Dm644 ui/lib/nidara-kit/kit.css "$d/kit.css"
   # What kit.css draws by path (the dropdown/menu chevrons), next to it — the sheet

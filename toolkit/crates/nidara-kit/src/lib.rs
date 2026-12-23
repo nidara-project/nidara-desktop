@@ -33,6 +33,7 @@ pub use nk_library::{
     MapShapes, MapView, NavigationPage, NavigationStack, Section, SidebarEntry, SidebarLabels,
     SidebarList, SidebarWindow, TabButton, Toast, ToastOverlay,
 };
+pub use nk_platform::strings;
 pub use nk_text::TextStyle;
 pub use nk_view::{
     ActionBar, Activated, ActivationRequest, Adaptive, Align, AppAction, AppearanceRefresh,
