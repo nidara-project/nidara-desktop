@@ -225,8 +225,12 @@ once the strip has not moved for 50 ms it slides onto the nearer whole pixel ove
 frames, and back as soon as the strip moves again (`settle`).
 
 **Magnification (D2).** With `magnification` on, resting the pointer on the strip grows
-the icons under it on the TS dock's bell: a gaussian of sigma 1.1 slots, icons toward
-`max-icon-size` (absolute logical px), separators growing 0.4 of that. The surface is an
+the icons under it on a bell: a gaussian of sigma 1.1 slots, icons toward
+`max-icon-size` (absolute logical px), separators growing 0.4 of that. Each slot grows by the
+bell's AREA over it, on a strip where a separator counts 0.4 of its length (`geometry::growth`):
+the areas add up to the same wherever the pointer is, so the dock keeps one length while the
+pointer travels along it and only shrinks toward its ends. Sampled at each slot's middle, the
+bell lost what the separator under it did not grow, and the dock shrank and grew again there. The surface is an
 **envelope** laid out once per configure (`geometry::envelope`): headroom across the
 dock (at most a third of the output) and slack at both ends of the main axis, so a grown
 icon never needs a new surface size; the exclusive zone stays the rest capsule's. Input is
@@ -256,6 +260,10 @@ and its first step was measured from the last settled frame, so it landed at onc
 (owner, 2026-11-01); the reader's bounds follow what is drawn, throttled to
 100 ms while moving and exact once settled. Targets published to Hyalo stay the rest
 rects.
+
+While a menu or the chooser is open the strip stays grown as it was, though the pointer has
+gone to the popup (`pointer_left`): shrunk under it, the icon left its popup hanging where the
+grown one had reached. One opened before its icon was done growing follows it (`reshape`).
 
 Closing a menu or chooser reconciles presence with
 `Window::root_pointer_position()` **before** retiring the popup. Modal input
@@ -414,7 +422,9 @@ no pointer (D5).
 **Tooltip (D2).** Hovering an item names it with the Kit's tooltip (`nk::Tooltip`,
 VIEW.md §27; `tooltip.rs` only remembers which item it names), **pointing** (owner,
 2026-12-06: the pointer says which of the row's alike icons it names), on a **passive** popup: no
-grab, opened only while no menu is up, closed by any press. Its look and its timing are the
+grab, an empty input region (the pointer passes through it), no motion of its own (Hyalo shows and
+hides such a popup at once: forming over 220 ms, it was seen settling from where its icon had
+been), opened only while no menu is up, closed by any press. Its look and its timing are the
 Kit's tokens (`toolkit/tokens/tooltip.json`: 500 ms at rest). Moving to a neighbour while
 one is shown, or just after it closed (the tokens' grace), switches at once (warm), and the
 tooltip keeps a fixed gap over the grown icon (popups anchor from the screen edge to

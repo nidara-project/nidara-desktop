@@ -202,6 +202,16 @@ pub fn resolved_app(apps: &[App], w: &Window) -> Option<usize> {
         .position(|a| !w.desktop_id.is_empty() && a.id == w.desktop_id)
 }
 
+/// What a window is grouped by, in the dock and in the switcher: its app (by its place in
+/// `apps`), its app id when nobody claims it, or itself.
+pub fn group_key(apps: &[App], w: &Window, epoch: u64) -> (String, Option<usize>) {
+    match resolved_app(apps, w) {
+        Some(n) => (format!("app:{}", apps[n].id), Some(n)),
+        None if !w.app_id.is_empty() => (format!("appid:{}", w.app_id), None),
+        None => (format!("window:{epoch}:{}", w.id), None),
+    }
+}
+
 /// The dock's memory between views: running groups keep the order in which their first
 /// live window appeared, until their last window is gone.
 #[derive(Debug, Default)]
@@ -247,15 +257,10 @@ impl Model {
         let mut groups: BTreeMap<String, Vec<&Window>> = BTreeMap::new();
         let mut group_app: HashMap<String, usize> = HashMap::new();
         for w in i.windows {
-            let key = match resolved_app(i.apps, w) {
-                Some(n) => {
-                    let key = format!("app:{}", i.apps[n].id);
-                    group_app.insert(key.clone(), n);
-                    key
-                }
-                None if !w.app_id.is_empty() => format!("appid:{}", w.app_id),
-                None => format!("window:{}:{}", i.hyalo_epoch, w.id),
-            };
+            let (key, app) = group_key(i.apps, w, i.hyalo_epoch);
+            if let Some(n) = app {
+                group_app.insert(key.clone(), n);
+            }
             groups.entry(key).or_default().push(w);
         }
         self.first_seen.retain(|k, _| groups.contains_key(k));

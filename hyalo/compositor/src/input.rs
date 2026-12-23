@@ -44,6 +44,7 @@ enum KeyAction {
     Swallow,
     /// A key for the open overview (wm/overview.rs).
     Overview(crate::wm::overview::Key),
+    Switch(nidara_hyalo_ipc::SwitchStep),
 }
 
 /// Keys between their press and their release, as far as bindings care.
@@ -58,6 +59,8 @@ pub struct KeyTracking {
     band_buttons: Vec<u32>,
     /// A key with a release binding, held alone so far.
     release_candidate: Option<u32>,
+    /// A switch between applications under way (wm/switcher.rs).
+    pub switching: Option<crate::wm::switcher::Switching>,
     /// The binding repeating while its key is held.
     repeating: Option<(u32, smithay::reexports::calloop::RegistrationToken)>,
 }
@@ -230,6 +233,7 @@ impl Hyalo {
             }
             if outcome.consume {
                 keyboard.input::<(), _>(self, code, state, serial, time, |_, _, _| FilterResult::Intercept(()));
+                self.switch_released();
                 return;
             }
         }
@@ -260,6 +264,22 @@ impl Hyalo {
                 data.keys.swallowed.push(raw);
                 return FilterResult::Intercept(a);
             }
+            // Alt+Tab held (wm/switcher.rs): its bindings and its keys; nothing else runs.
+            if data.switching() {
+                if let Some(b) = binds::find_key(&data.binds, Mods::from(mods), sym, raw).filter(|b| matches!(b.action, Action::Switch(_))) {
+                    data.keys.swallowed.push(raw);
+                    return FilterResult::Intercept(KeyAction::Run { action: b.action.clone(), repeat: b.repeat });
+                }
+                let modifier = (keysyms::KEY_Shift_L..=keysyms::KEY_Hyper_R).contains(&handle.modified_sym().raw());
+                if !modifier {
+                    data.keys.swallowed.push(raw);
+                    return FilterResult::Intercept(match crate::wm::switcher::key_step(sym) {
+                        Some(step) => KeyAction::Switch(step),
+                        None => KeyAction::Swallow,
+                    });
+                }
+                return FilterResult::Forward;
+            }
             // The overview open (wm/overview.rs): its keys, then the bindings (Super+W closes
             // it); nothing else reaches the apps. Modifiers go on, for the bindings' sake.
             if data.overview_open() {
@@ -269,7 +289,7 @@ impl Hyalo {
                     data.keys.swallowed.push(raw);
                     return FilterResult::Intercept(KeyAction::Overview(key));
                 }
-                if let Some(b) = binds::find_key(&data.binds, Mods::from(mods), sym).filter(|b| !locked || b.locked) {
+                if let Some(b) = binds::find_key(&data.binds, Mods::from(mods), sym, raw).filter(|b| !locked || b.locked) {
                     data.keys.swallowed.push(raw);
                     return FilterResult::Intercept(KeyAction::Run { action: b.action.clone(), repeat: b.repeat });
                 }
@@ -280,7 +300,7 @@ impl Hyalo {
                 }
             }
             // The focused app holds the shortcuts (shortcuts.rs): only `dont_inhibit` bindings run.
-            if let Some(b) = binds::find_key(&data.binds, Mods::from(mods), sym).filter(|b| (!inhibited || b.dont_inhibit) && (!locked || b.locked)) {
+            if let Some(b) = binds::find_key(&data.binds, Mods::from(mods), sym, raw).filter(|b| (!inhibited || b.dont_inhibit) && (!locked || b.locked)) {
                 data.keys.swallowed.push(raw);
                 return FilterResult::Intercept(KeyAction::Run { action: b.action.clone(), repeat: b.repeat });
             }
@@ -302,13 +322,19 @@ impl Hyalo {
                 self.run_bound(action);
             }
             Some(KeyAction::Overview(key)) => self.overview_key(key),
+            Some(KeyAction::Switch(step)) => self.switch_key(step),
             Some(KeyAction::Swallow) | None => {}
         }
+        self.switch_released();
     }
 
     fn run_bound(&mut self, action: Action) {
         let shown = format!("{action:?}");
-        if let Err(err) = self.run_action(action) {
+        let done = match action {
+            Action::Switch(s) => self.switch(s, true),
+            action => self.run_action(action),
+        };
+        if let Err(err) = done {
             tracing::debug!(action = %shown, %err, "binding did nothing");
         }
     }

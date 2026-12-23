@@ -381,7 +381,9 @@ the sharp backdrop (two images at once, which is what it was until #764).
   layers destroyed before it are missing. Test with `level = "tinted"` too, not only opaque.
   Window motion keeps its own sizes and curves (wm/motion.rs, `Look::content`). A menu (xdg popup) has the kit's timing, 220 ms in and
   150 ms out, cubic; its clock starts at its first frame with something in it, none with reduce
-  motion (`forming::begin` in `new_popup`); at `popup_destroyed` its last picture and glass are
+  motion (`forming::begin` in `new_popup`); a popup with an EMPTY input region (a tooltip) does
+  not move either: it names something that may itself be moving, so it is there or not
+  (`forming::moves`); at `popup_destroyed` its last picture and glass are
   kept on its ROOT surface and drawn by it where it was (`push_closing` in `push_surface_over_glass`
   and window.rs — both, or a window's menus vanish at once). Frames are kept coming by
   `forming::moving`, read in `step_motions`.
@@ -1446,7 +1448,7 @@ that picture and grows back out of it. `wm/minimize.rs`.
   its last frame is what it looks like) with the app's icon at its corner (`DockIcon.
   setThumbnail`, `BADGE`), a click or "Open" restores it, "Close window" closes it, no pin or
   drag. An app's icon cycles its SHOWN windows; with none shown it restores the highest
-  `minimizedOrder`. Alt+Tab and the overview are #669.
+  `minimizedOrder`. Alt+Tab: "Switching applications and windows (#669)".
 - CI: `scripts/ci/hyalo-minimize-check.sh` in the smoke (the window-controls probe, now with
   `HYALO_PROBE_DIALOG=1` and SIGURG = `set_minimized`), ten steps with the REAL dock giving the
   place — the drawing checked by pixels of ONE capture of a 12 s animation, the one that catches
@@ -1616,6 +1618,26 @@ shell (`surface:overview` in Shell1 → `msg do overview toggle`). Over IPC, `ov
   wallpaper too slowly to answer anything), kitty windows, `msg do overview open`, `key`/`click`
   on `$HYALO_CONTROL`. `msg screenshot` is refused by default (allow-screenshot off since F7):
   take pictures with the cage's `grim` (`HYALO_ACTIONS`).
+
+## Switching applications and windows (#669)
+
+Alt+Tab goes through the applications, the last used first; Alt and the key above Tab through the
+windows of the chosen one; Shift turns either round. Letting go of Alt gives the choice the
+focus, Escape leaves everything as it was. **Hyalo owns the keys, the shell the list**: Hyalo
+says each step (`Event::Switcher`, `wm/switcher.rs`), the shell keeps the order, draws it and
+asks for the focus (`apps/shell/src/switcher.rs`, `references/rust-shell.md`).
+
+- **The binding** is an action like any other: `switch-apps` and `switch-windows [next|prev]`.
+  While its modifiers are held every key is the switch's: its own bindings, the arrows, Enter and
+  Escape; anything else does nothing, in Hyalo or in the application.
+- **No client has the keyboard meanwhile.** The focus is None from the first step and goes back
+  to the surface that had it, so an application never sees half of Alt+Tab. What asks for the
+  focus in between is written into `resume`. Locking cancels it.
+- **`AboveTab` is a key, not a letter** (`binds.rs`, xkb code 49): it is ` in one layout and º in
+  another. It may be bound with any modifiers.
+- Asked with no modifier held (`nidara-ipc switchApps`, `switchWindows`), a step is the whole switch: it
+  moves the focus, so it needs the same permission as focusing a window.
+- With no shell listening, Hyalo cycles the windows itself, with nothing on screen.
 
 ## Layers an app hands Hyalo to animate (nidara-layers-v1, #818)
 

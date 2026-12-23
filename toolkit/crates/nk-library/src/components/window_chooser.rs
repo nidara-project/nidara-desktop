@@ -4,8 +4,8 @@
 //! or more windows; any surface can hold it. At most the tokens' columns across, then it grows
 //! in rows. A window with no picture shows its app's icon, and with neither a quiet box.
 //!
-//! It is a menu of windows: the tile under the pointer or the focus is filled as a menu's
-//! row, its title in the row's ink, and that fill is the focus's mark. The arrows walk the
+//! The tile under the pointer or the focus stands on the neutral plate an icon chooser's
+//! choice has, and that plate is the focus's mark. The arrows walk the
 //! rows and columns, Enter or Space chooses, and choosing window `n` reports `action` with
 //! `Value::Index(n)`. A reader hears a list, named by the app, of buttons named by the windows'
 //! titles; a window without one is named, and captioned, by the app.
@@ -14,7 +14,8 @@
 //! (#1194): activating a tile reports it the same way, the app marks it (`chosen`) and takes
 //! it with a button of its own. Then the fill is the mark alone: the tile under the pointer is
 //! ringed, the focus outlined as every control's, and a reader hears a list box of options,
-//! the marked one selected.
+//! the marked one selected. A switcher's choice, which moves with the keys and is taken when
+//! they are let go, is marked too, on the plate (`points`).
 use super::*;
 
 /// One window of a chooser: its title and the identifier of its picture
@@ -46,6 +47,9 @@ pub struct WindowChooser {
     pub marks: bool,
     #[serde(default)]
     pub chosen: Option<usize>,
+    /// The mark is where a switcher is, not a choice that stays: the plate, never the accent.
+    #[serde(default)]
+    pub points: bool,
     /// At most this many across, for a place narrower than the view.
     #[serde(default)]
     pub across: Option<usize>,
@@ -72,6 +76,14 @@ impl WindowChooser {
 impl Component for WindowChooser {
     fn contains_controls(&self) -> bool {
         true
+    }
+    /// Its first row and the room its focus outline takes. In a popover, `widest` says it.
+    fn preferred_width(&self, look: ComponentContext<'_>) -> f64 {
+        if !self.marks {
+            return 0.;
+        }
+        let (t, f) = (look.tokens.chooser(), &look.tokens.focus);
+        self.columns(look) as f64 * (t.picture.0 + 2. * t.padding) + 2. * (f.gap + f.width)
     }
     fn body(&self, cx: &Build<'_>) -> Node {
         let mut columns = self.columns(cx.look);
@@ -116,6 +128,7 @@ impl Component for WindowChooser {
                                 group: cx.key.clone(),
                                 columns,
                                 marks: self.marks,
+                                points: self.points,
                                 selected: self.marks && self.chosen == Some(index),
                             })));
                         }
@@ -151,20 +164,32 @@ pub struct WindowTile {
     /// Its chooser marks its choice: the fill is the mark, not the pointer's or the focus's.
     #[serde(default)]
     pub marks: bool,
+    #[serde(default)]
+    pub points: bool,
     /// The marked choice of a chooser that marks it.
     #[serde(default)]
     pub selected: bool,
 }
 
 impl WindowTile {
-    /// Filled as a menu's row: under the pointer or the focus in a menu of windows, marked in
-    /// a chooser that marks.
-    fn lit(&self, i: Interaction) -> bool {
-        if self.marks {
-            i.marked
-        } else {
-            i.enabled && (i.hover || i.focus_ring || i.pressed)
+    /// The accent, as a menu's row: a marked choice that stays until it is taken.
+    fn accent(&self, i: Interaction) -> bool {
+        self.marks && !self.points && i.marked
+    }
+    /// What it is filled with: the accent, or the plate under the one pointed at.
+    fn fill(&self, look: ComponentContext<'_>, i: Interaction) -> Option<Color> {
+        let t = look.tokens.chooser();
+        if self.accent(i) {
+            return Some(nk_view::making::lit_fill(&look.tokens.dropdown.menu, i));
         }
+        let pointed = i.enabled && (i.hover || i.pressed);
+        if self.points {
+            return match i.marked || (i.enabled && i.pressed) {
+                true => Some(t.plate),
+                false => pointed.then_some(t.plate_hover),
+            };
+        }
+        (!self.marks && (pointed || (i.enabled && i.focus_ring))).then_some(t.plate)
     }
 }
 
@@ -200,7 +225,7 @@ impl Component for WindowTile {
         self.picture.as_deref().or(self.icon.as_deref())
     }
     fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
-        // In a menu of windows the fill is the focus's mark, as a menu row's; where the fill
+        // In a menu of windows the plate is the focus's mark; where the fill
         // is the choice, the focus has the outline every control has.
         self.marks
             .then(|| FocusOutline::rounded(cx.rect, cx.look.tokens.dropdown.menu.row_radius))
@@ -234,18 +259,17 @@ impl Component for WindowTile {
         let m = &look.tokens.dropdown.menu;
         Some(if !i.enabled {
             look.tokens.look.disabled
-        } else if self.lit(i) {
+        } else if self.accent(i) {
             m.accent_text
         } else {
             m.text
         })
     }
     fn glass(&self, cx: &Read<'_>) -> Glass {
-        if !cx.over_glass() || !self.lit(cx.interaction) {
-            return Glass::default();
+        match self.fill(cx.look, cx.interaction) {
+            Some(fill) if cx.over_glass() => nk_view::making::row_fill(0, fill),
+            _ => Glass::default(),
         }
-        let m = &cx.look.tokens.dropdown.menu;
-        nk_view::making::row_fill(0, nk_view::making::lit_fill(m, cx.interaction))
     }
     fn corner(&self) -> nk_view::Corner {
         nk_view::making::ROW_CORNER
@@ -256,15 +280,16 @@ impl Component for WindowTile {
         cx.canvas.clip(rect(&cx.visible));
         match phase {
             PaintPhase::Under => {
-                if self.lit(cx.interaction) && !cx.read.over_glass() {
-                    let bg = nk_view::making::lit_fill(&m, cx.interaction);
+                if let Some(fill) = self.fill(cx.look, cx.interaction)
+                    && !cx.read.over_glass()
+                {
                     cx.canvas
-                        .rounded_rect(rect(&cx.rect), m.row_radius, cx.ink(bg));
+                        .rounded_rect(rect(&cx.rect), m.row_radius, cx.ink(fill));
                 }
                 // Under the pointer, in a chooser that marks: a ring on the tile's edge,
                 // inward, as a wallpaper tile's, never the fill that marks the choice.
                 let i = cx.interaction;
-                if self.marks && !i.marked && i.enabled && (i.hover || i.pressed) {
+                if self.marks && !self.points && !i.marked && i.enabled && (i.hover || i.pressed) {
                     cx.canvas.rounded_ring(
                         rect(&cx.rect),
                         m.row_radius,
@@ -304,5 +329,45 @@ impl Component for WindowTile {
             }
         }
         cx.canvas.pop_clip();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_switcher_is_on_one_option_and_pointing_is_not_the_accent() {
+        let tokens = nk_view::testing::tokens();
+        let types = nk_view::testing::types();
+        let look = tokens.with_types(&types);
+        let tile = |marks, points| WindowTile {
+            index: 0,
+            title: "W".into(),
+            picture: None,
+            icon: None,
+            group: "wc".into(),
+            columns: 1,
+            marks,
+            points,
+            selected: true,
+        };
+        let (plain, m) = (tokens.dropdown.menu.text, tokens.dropdown.menu.accent_text);
+        let ink = |t: WindowTile, marked, hover| {
+            let i = Interaction {
+                enabled: true,
+                marked,
+                hover,
+                ..Default::default()
+            };
+            t.ink(look, i, false).unwrap()
+        };
+        assert_eq!(
+            ink(tile(true, false), true, false),
+            m,
+            "a choice that stays"
+        );
+        assert_eq!(ink(tile(true, true), true, false), plain, "a switcher's");
+        assert_eq!(ink(tile(false, false), false, true), plain, "the dock's");
     }
 }

@@ -52,6 +52,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Rows of cells under columns, sorted from the headers; a tree of them (§25) | `nk::Table` (`nk::TableColumn`, `nk::TableRow`, `nk::TableSource`, `nk::TableSort`) |
 | Pages chosen from a strip of tabs that the app opens and closes (§26) | `nk::TabView` of `nk::Tab`s |
 | Every tab as a card with its page's picture, and the button that opens it (§30) | `nk::assemblies::TabOverview::over(tab_view)`, `nk::TabButton` |
+| A row of large icons, one of them chosen (§31) | `nk::shell::IconChooser` of `nk::shell::IconEntry`s |
 | An app's windows, each its picture over its title, to choose one (§31) | `nk::shell::WindowChooser` of `nk::shell::WindowEntry`s |
 | What a node says of itself when the pointer rests on it (§27) | `.tooltip(text)` on any node, `.pointing_tooltip(text)` with a pointer; `nk::shell::Tooltip` and `nk::shell::TooltipTiming` on a surface of its own |
 | A popup of controls the user acts on, opened by a button and pointing at it (§28) | `nk::PopoverButton`; `nk::shell::Popover` on a surface of its own |
@@ -2810,7 +2811,7 @@ something and takes nothing (§27); a menu is a popover whose content is a list 
   `nk::shell::Popover::open(window, name, content, placement, keys, first_id, look, text)`, then
   `event`, `set_content`, `follow`, `sync`, `semantics`, `reader` and `close`, as
   `nk::shell::PopupMenu`. `PopoverPlacement::widest` raises `maxWidth` for content that is wide by
-  nature (the dock's window chooser, §31: as wide as its row of windows); `None` keeps it.
+  nature (the dock's window chooser, §31: as wide as its row of windows, the padding outside it); `None` keeps it.
   `sync` takes the surface's `Glyphs`, so pictures set on them (`Glyphs::set_pictures`) paint
   inside the popover.
 
@@ -2921,9 +2922,9 @@ gallery's does).
   the title under it on one line in the menu's font, `padding` round both. Measures are
   `toolkit/tokens/chooser.json`'s. `widgets::WindowChooser::width(tokens, n)` is the width of
   its first row, what the dock asks its popover for (`PopoverPlacement::widest`).
-- **It is a menu of windows.** The tile under the pointer or the focus is filled with the
-  menu's accent, darker while pressed, its title in the row's ink; that fill is the focus's
-  mark, as a menu row's, so there is no ring. Choosing window `n` (a click, Enter or Space, or a
+- **It is a menu of windows.** The tile under the pointer or the focus stands on the neutral
+  plate the icon chooser's choice has (`plateColor`); that plate is the focus's mark, so there
+  is no ring. Choosing window `n` (a click, Enter or Space, or a
   reader) reports `action` with `Value::Index(n)`.
 - **Keys.** Each tile is a focus stop of one grid: the arrows walk across the rows and down the
   columns. In the dock, opened from the keyboard its first window has the focus; Escape closes
@@ -2942,12 +2943,29 @@ gallery's does).
   most `n` across where the chooser sits in only part of the view.
   The page or dialog scrolls the whole group to reveal keyboard focus, so
   neighbouring lists share one viewport. The gallery's page shows one with a Share button.
+- **On its way** (#669). `.pointing(n)` marks window `n` with the plate instead of the accent:
+  a switcher's, whose choice moves with the keys and is taken when they are let go. The accent
+  is only for a choice that stays.
 - **In the dock.** `apps/shell/src/chooser.rs` holds the windows, their pictures (taken once,
   when it opens: owner, 2026-11-19) and the app's icon, and hands the chooser to an
   `nk::shell::Popover`; a window chosen focuses it. It draws nothing of its own.
 - **In the share dialog.** `apps/shell/src/portal/share.rs`: two marking choosers, the
   screens and the windows xdg-desktop-portal-wlr offers, one choice across both, taken by
   Share.
+
+### The icon chooser (#669)
+
+`nk::shell::IconChooser::new(key, name, action, icons, chosen)` is a row of large icons, one of
+them chosen: a switcher between applications. No name is written; a reader hears each icon's.
+`nk::shell::IconEntry::new(name, picture)` names each and its picture's identifier.
+
+- **The app keeps the choice** and builds it again with another `chosen`. Activating icon `n`
+  reports `action` with `Value::Index(n)`.
+- A choice that moves without the focus, as a switcher's does with the keys the compositor
+  hands it, is said by the surface: the reader's root node takes it as its `announcement`.
+- The chosen icon stands on a neutral plate, never the accent: an icon of that colour would
+  disappear in it. Measures are `chooser.json`'s `icons`, the plate the window chooser's own.
+- More icons than fit across go on in further rows, the arrows walking them.
 
 Not carried yet: closing a window from its tile, a live picture (Hyalo drawing the real
 windows, not captures), and the chooser growing out of the app's icon.

@@ -6,7 +6,7 @@
 //! Requests (focus, minimize, targets) use the same socket protocol with a deadline.
 use crate::model::Window;
 use nidara_hyalo_ipc::{
-    Event, Fullscreen, Request, Response, Stamped, WindowInfo, WorkspaceInfo, client,
+    Event, Fullscreen, Request, Response, Stamped, SwitchStep, WindowInfo, WorkspaceInfo, client,
 };
 use std::io::{BufRead, BufReader};
 use std::time::Duration;
@@ -57,6 +57,8 @@ pub enum HyaloUpdate {
         workspaces: Vec<Workspace>,
     },
     Lock(bool),
+    /// Alt+Tab and the key above Tab, a step at a time (switcher.rs).
+    Switcher(SwitchStep),
     Unavailable(String),
 }
 
@@ -203,6 +205,7 @@ fn stream(epoch: u64, emit: &impl Fn(HyaloUpdate)) -> Result<(), String> {
                     locked = Some(now);
                     emit(HyaloUpdate::Lock(now));
                 }
+                Event::Switcher { step } => emit(HyaloUpdate::Switcher(step)),
                 Event::WindowsChanged { .. }
                 | Event::FocusChanged { .. }
                 | Event::OutputsChanged { .. }

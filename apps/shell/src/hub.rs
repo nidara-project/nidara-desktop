@@ -9,6 +9,7 @@ use crate::menu::{Command, Launch};
 use crate::model::{App, Inputs, Model, View, Window};
 use crate::prefs::Prefs;
 use crate::shell1::{self, Status};
+use nidara_hyalo_ipc::SwitchStep;
 use nk_render::Raster;
 use nk_wayland::{OutputId, Waker};
 use serde_json::Value;
@@ -116,6 +117,11 @@ pub enum Request {
         content: u64,
         key: Option<String>,
         token: Option<String>,
+    },
+    /// The window chosen in the switcher with the pointer or by a reader.
+    Switch {
+        id: u64,
+        epoch: u64,
     },
     /// A Hyalo window command, valid only under the connection epoch it was made in.
     Window {
@@ -302,6 +308,8 @@ pub struct Hub {
     /// The latest Control Center toggle request: its number, the bar it went to and
     /// whether it came from the keyboard.
     cc_toggle: (u64, String, bool),
+    /// Alt+Tab while its keys are held (switcher.rs).
+    switcher: Option<Arc<crate::switcher::Switcher>>,
     /// What Shell1 answers from, and its connection for StateChanged.
     status: Arc<Status>,
     shell1: Option<zbus::blocking::Connection>,
@@ -445,6 +453,7 @@ impl Hub {
             tokens,
             keyboard: (0, String::new()),
             cc_toggle: (0, String::new(), false),
+            switcher: None,
             status,
             shell1,
             can_settings: false,
@@ -859,6 +868,13 @@ impl Hub {
                 self.windows = windows;
                 self.apply_window_matches();
                 self.workspaces = Arc::new(workspaces);
+                if let Some(s) = &mut self.switcher {
+                    let windows = &self.windows;
+                    let live = |id| windows.iter().any(|w| w.window.id == id);
+                    if s.epoch != epoch || !Arc::make_mut(s).retain(live) {
+                        self.switcher = None;
+                    }
+                }
                 // A window of an app that is not pinned brings that app into the dock: its
                 // art is fetched now, not at the next unrelated catalogue or settings change.
                 self.request_icons();
@@ -868,13 +884,16 @@ impl Hub {
                     self.status.locked.store(locked, Ordering::Release);
                     self.locked = locked;
                     if locked {
+                        self.switcher = None;
                         // Nothing of the shell stays over the lock screen.
                         self.close_apps();
                     }
                     self.state_changed();
                 }
             }
+            HubEvent::Hyalo(HyaloUpdate::Switcher(step)) => return self.switch(step),
             HubEvent::Hyalo(HyaloUpdate::Unavailable(why)) => {
+                self.switcher = None;
                 eprintln!("nidara-shell: Hyalo unavailable: {why}");
                 self.windows.clear();
             }
@@ -969,6 +988,14 @@ impl Hub {
                     return false;
                 };
                 self.cc_toggle = (self.cc_toggle.0 + 1, output.to_string(), keyboard);
+            }
+            HubEvent::Request(Request::Switch { id, epoch }) => {
+                self.switcher = None;
+                self.act(Request::Window {
+                    verb: "focus-window",
+                    id,
+                    epoch,
+                });
             }
             HubEvent::Request(Request::FocusDock) => {
                 let names: Vec<String> = self.docks.values().map(|d| d.name.clone()).collect();
@@ -1331,6 +1358,51 @@ impl Hub {
         any
     }
 
+    /// One step of Alt+Tab, as Hyalo says it. True when the bars have something to show.
+    fn switch(&mut self, step: SwitchStep) -> bool {
+        match step {
+            SwitchStep::Cancel => return self.switcher.take().is_some(),
+            SwitchStep::Accept => {
+                let Some(s) = self.switcher.take() else {
+                    return false;
+                };
+                self.act(Request::Window {
+                    verb: "focus-window",
+                    id: s.target(),
+                    epoch: s.epoch,
+                });
+                return true;
+            }
+            _ => {}
+        }
+        if self.locked {
+            return false;
+        }
+        if self.switcher.is_none() && !matches!(step, SwitchStep::Next | SwitchStep::Previous) {
+            let names: Vec<String> = self.bars.values().map(|b| b.name.clone()).collect();
+            let output = self
+                .workspaces
+                .iter()
+                .find(|w| w.focused && names.contains(&w.output))
+                .map(|w| w.output.as_str())
+                .or_else(|| focus_output(&self.windows, &names))
+                .unwrap_or_default();
+            let apps = self.apps.as_ref().map_or(&[][..], |a| &a.apps);
+            self.switcher = crate::switcher::Switcher::new(
+                apps,
+                &self.dock_windows(),
+                self.hyalo_epoch,
+                output.to_owned(),
+            )
+            .map(Arc::new);
+        }
+        let Some(s) = &mut self.switcher else {
+            return false;
+        };
+        Arc::make_mut(s).step(step);
+        true
+    }
+
     /// Only the apps the dock shows get their art fetched.
     fn shown(&self, id: &str) -> bool {
         let pinned = self.apps.as_ref().is_some_and(|a| {
@@ -1500,6 +1572,11 @@ impl Hub {
                     0
                 },
                 cc_keyboard: self.cc_toggle.2,
+                switcher: self
+                    .switcher
+                    .as_ref()
+                    .filter(|s| s.output == bar.name)
+                    .cloned(),
                 nc_active: self.nc_output.is_some(),
                 nc_generation: self.nc_generation,
                 nc_error: self.nc_error.clone(),
@@ -1568,6 +1645,7 @@ impl Hub {
             | Request::NotificationBulk { .. }
             | Request::ToggleNc { .. }
             | Request::ToggleCc { .. }
+            | Request::Switch { .. }
             | Request::CloseNc => {}
             Request::Window { verb, id, epoch } => {
                 // A window from an older connection, or gone since: never act on its number.
@@ -2086,6 +2164,36 @@ mod tests {
         hub.handle(HubEvent::Apps(AppsUpdate::Unavailable("gone".into())));
         hub.handle(HubEvent::Hyalo(windows(&[6, 7, 8, 9])));
         assert_eq!(hub.dock_windows().len(), 4);
+    }
+    #[test]
+    fn a_switch_lasts_from_its_first_step_to_the_keys_let_go() {
+        let status = Arc::new(Status::default());
+        let mut hub = Hub::new(Prefs::default(), None, None, status, None);
+        let step = |s| HubEvent::Hyalo(HyaloUpdate::Switcher(s));
+        assert!(!hub.handle(step(SwitchStep::NextApp)), "nothing to choose");
+        let windows = |ids: &[u64]| {
+            HubEvent::Hyalo(HyaloUpdate::Windows {
+                epoch: 1,
+                run: 77,
+                windows: ids.iter().map(|id| hw(*id, "DP-1", false)).collect(),
+                workspaces: vec![],
+            })
+        };
+        hub.handle(windows(&[6, 7]));
+        assert!(
+            !hub.handle(step(SwitchStep::Next)),
+            "an arrow begins nothing"
+        );
+        assert!(hub.handle(step(SwitchStep::NextApp)) && hub.switcher.is_some());
+        assert!(hub.handle(step(SwitchStep::Cancel)) && hub.switcher.is_none());
+        assert!(!hub.handle(step(SwitchStep::Accept)), "it was left already");
+        hub.handle(step(SwitchStep::NextApp));
+        hub.handle(windows(&[]));
+        assert!(hub.switcher.is_none(), "its windows went");
+        hub.handle(windows(&[6, 7]));
+        hub.handle(step(SwitchStep::NextWindow));
+        hub.handle(HubEvent::Hyalo(HyaloUpdate::Lock(true)));
+        assert!(hub.switcher.is_none() && !hub.handle(step(SwitchStep::NextApp)));
     }
     #[test]
     fn a_new_window_of_an_unpinned_app_fetches_its_icon() {

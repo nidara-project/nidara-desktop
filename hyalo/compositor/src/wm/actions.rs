@@ -36,6 +36,8 @@ pub enum Action {
     /// The output the user is on, and the pointer, to another output.
     FocusOutput(String),
     Cycle { forward: bool },
+    /// Alt+Tab and the key above Tab (wm/switcher.rs).
+    Switch(super::switcher::Switch),
     Workspace(WorkspaceTarget),
     MoveToWorkspace { target: WorkspaceTarget, window: Option<WindowId>, follow: bool },
     ToggleSpecial(String),
@@ -177,6 +179,17 @@ impl std::str::FromStr for Action {
                     window: window_arg(a(1))?,
                     follow: verb == "move-to-workspace",
                 }
+            }
+            "switch-apps" | "switch-windows" => {
+                none_after(1)?;
+                Action::Switch(super::switcher::Switch {
+                    windows: verb == "switch-windows",
+                    forward: match a(0).copied() {
+                        None | Some("next") => true,
+                        Some("prev") => false,
+                        Some(x) => return Err(format!("{verb}: next or prev, not {x:?}")),
+                    },
+                })
             }
             "overview" => {
                 none_after(1)?;
@@ -357,6 +370,7 @@ impl Hyalo {
             }
             Action::Overview(open) => self.set_overview(open)?,
             Action::Cycle { forward } => self.cycle(forward),
+            Action::Switch(s) => self.switch(s, false)?,
             Action::Workspace(t) => match self.resolve_workspace(&t) {
                 Some(ws) => self.show_workspace(ws, false),
                 None => missing_workspace(&t)?,
@@ -551,8 +565,8 @@ impl Hyalo {
         }
     }
 
-    /// Alt+Tab: the next window of the focused workspace, in the order they were opened.
-    fn cycle(&mut self, forward: bool) {
+    /// The next window of the focused workspace, in the order they were opened.
+    pub(super) fn cycle(&mut self, forward: bool) {
         let ws = match self.wm.focused.and_then(|f| self.wm.get(f)) {
             Some(m) => m.workspace,
             None => self.workspace_of_focus(),
@@ -590,6 +604,10 @@ mod tests {
             p("move-to-workspace-silent 2 17"),
             Ok(Action::MoveToWorkspace { target: WorkspaceTarget::Number(2), window: Some(17), follow: false })
         );
+        let switch = |windows, forward| Ok(Action::Switch(super::super::switcher::Switch { windows, forward }));
+        assert_eq!(p("switch-apps next"), switch(false, true));
+        assert_eq!(p("switch-windows prev"), switch(true, false));
+        assert!(p("switch-apps sideways").is_err());
         assert_eq!(p("display-selector"), Ok(Action::DisplaySelector));
         assert!(p("display-selector extra").is_err());
         assert_eq!(p("spawn uwsm app -t service -- kitty"), Ok(Action::Spawn("uwsm app -t service -- kitty".into())));

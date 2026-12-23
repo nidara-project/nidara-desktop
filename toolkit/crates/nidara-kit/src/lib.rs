@@ -68,8 +68,9 @@ pub mod shell {
         pub use nk_library::LibraryTokens;
     }
     pub use nk_library::assemblies::{
-        IconGridLayout, IconItem, NotificationAction, NotificationCard, SliderTile, Tile,
-        TileAction, TileContent, TileSize, WindowChooser, WindowEntry, icon_grid_layout,
+        IconChooser, IconEntry, IconGridLayout, IconItem, NotificationAction, NotificationCard,
+        SliderTile, Tile, TileAction, TileContent, TileSize, WindowChooser, WindowEntry,
+        icon_grid_layout,
     };
     pub use nk_library::{
         BadgeStyle, ChooserStyle, CountBadge, CropperStyle, HeaderBar, IconGridStyle, MapStyle,

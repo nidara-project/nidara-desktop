@@ -195,7 +195,7 @@ computer-use section), `setIsland <closed|agent|overview|player|battery>` (EXACT
 over the ambiguous `toggle*` when you cannot see the current one), `yieldInput <begin|end>` (the helpers make the shell let go of the keyboard
 so their action can land — see "The shell has to step out of the way"), `listActions`, `dumpState`, plus the **window/workspace management**
 cluster (see below): `listWindows`, `listWorkspaces`, `focusWorkspace <id|±1|name>`,
-`focusDirection <l|r|u|d>`, `focusWindow <window>`,
+`focusDirection <l|r|u|d>`, `switchApps [next|prev]`, `switchWindows [next|prev]`, `focusWindow <window>`,
 `closeWindow <window>`, `moveWindowToWorkspace <window> <wsId>`, `toggleFloat`/`toggleFullscreen`/
 `centerWindow`/`togglePin`/`togglePseudo` `<window>`, `toggleGroup [window]`,
 `moveWindowOutOfGroup <window>`, `sendWindowToSpecial [name] [window]`, `setLayout <dwindle|master>`.

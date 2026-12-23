@@ -12,7 +12,8 @@
 //! Modifiers are `Super`, `Shift`, `Ctrl`, `Alt`; the key is an xkb keysym name (`Q`, `1`,
 //! `Return`, `XF86AudioMute`…), or `MouseLeft`/`MouseRight`/`MouseMiddle`, `WheelUp`/
 //! `WheelDown`. Keys match by their unshifted symbol in the first Latin layout, so `Super+1`
-//! is the same key with Shift held and on a non-Latin layout. The command is any of
+//! is the same key with Shift held and on a non-Latin layout. `AboveTab` is the key over Tab,
+//! whatever the layout writes on it. The command is any of
 //! `wm/actions.rs`.
 //!
 //! - `repeat`: runs again while held, at the keyboard's repeat delay and rate;
@@ -69,6 +70,8 @@ impl From<&ModifiersState> for Mods {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Trigger {
     Key(Keysym),
+    /// The key above Tab, whatever the layout writes on it (`` ` ``, `º`, `^`…).
+    AboveTab,
     Button(u32),
     WheelUp,
     WheelDown,
@@ -85,6 +88,8 @@ pub struct Binding {
     pub dont_inhibit: bool,
 }
 
+/// The xkb code of the key above Tab (evdev's KEY_GRAVE, 41, and X11's offset of 8).
+const ABOVE_TAB: u32 = 49;
 pub const BTN_LEFT: u32 = 0x110;
 pub const BTN_RIGHT: u32 = 0x111;
 pub const BTN_MIDDLE: u32 = 0x112;
@@ -108,6 +113,7 @@ pub fn parse_keys(keys: &str) -> Result<(Mods, Trigger), String> {
         "mouseleft" => Trigger::Button(BTN_LEFT),
         "mouseright" => Trigger::Button(BTN_RIGHT),
         "mousemiddle" => Trigger::Button(BTN_MIDDLE),
+        "abovetab" => Trigger::AboveTab,
         "wheelup" => Trigger::WheelUp,
         "wheeldown" => Trigger::WheelDown,
         _ => {
@@ -137,7 +143,7 @@ pub fn parse_binds(table: &BTreeMap<String, BindConfig>) -> Result<Vec<Binding>,
         if release && !matches!(trigger, Trigger::Key(_)) {
             return Err(format!("binds.{keys:?}: only a key can run on release"));
         }
-        if dont_inhibit && !matches!(trigger, Trigger::Key(_)) {
+        if dont_inhibit && !matches!(trigger, Trigger::Key(_) | Trigger::AboveTab) {
             return Err(format!("binds.{keys:?}: dont_inhibit is for keys (an app holds the keyboard's shortcuts only)"));
         }
         out.push(Binding { mods, trigger, action, repeat, release, locked, dont_inhibit });
@@ -157,10 +163,16 @@ fn lower(sym: Keysym) -> u32 {
 }
 
 /// The binding a key press runs. Release bindings are found with `release_binding`.
-pub fn find_key(binds: &[Binding], mods: Mods, sym: Keysym) -> Option<&Binding> {
-    binds
-        .iter()
-        .find(|b| !b.release && b.mods == mods && matches!(b.trigger, Trigger::Key(k) if lower(k) == lower(sym)))
+pub fn find_key(binds: &[Binding], mods: Mods, sym: Keysym, code: u32) -> Option<&Binding> {
+    binds.iter().find(|b| {
+        !b.release
+            && b.mods == mods
+            && match b.trigger {
+                Trigger::Key(k) => lower(k) == lower(sym),
+                Trigger::AboveTab => code == ABOVE_TAB,
+                _ => false,
+            }
+    })
 }
 
 /// A binding that runs when `sym` is let go — matched by the key alone, since the key is
@@ -202,8 +214,12 @@ mod tests {
     fn a_binding_matches_its_key_whatever_the_case() {
         let b = bind("Super+Q", cmd("close-window")).unwrap();
         let mods = Mods { logo: true, ..Default::default() };
-        assert!(find_key(&b, mods, Keysym::from(xkb::keysyms::KEY_q)).is_some());
-        assert!(find_key(&b, Mods::default(), Keysym::from(xkb::keysyms::KEY_q)).is_none());
+        assert!(find_key(&b, mods, Keysym::from(xkb::keysyms::KEY_q), 24).is_some());
+        assert!(find_key(&b, Mods::default(), Keysym::from(xkb::keysyms::KEY_q), 24).is_none());
+        let b = bind("Alt+AboveTab", cmd("switch-windows")).unwrap();
+        let alt = Mods { alt: true, ..Default::default() };
+        assert!(find_key(&b, alt, Keysym::from(xkb::keysyms::KEY_masculine), 49).is_some(), "a Spanish layout's");
+        assert!(find_key(&b, alt, Keysym::from(xkb::keysyms::KEY_masculine), 50).is_none());
     }
 
     #[test]

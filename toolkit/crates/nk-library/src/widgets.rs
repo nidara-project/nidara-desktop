@@ -200,6 +200,7 @@ impl WindowChooser {
                 icon,
                 marks: false,
                 chosen: None,
+                points: false,
                 across: None,
             }),
         ))
@@ -226,10 +227,47 @@ impl WindowChooser {
         }
         self
     }
+    /// It is a switcher's, now on window `chosen`: marked with the plate an icon chooser's
+    /// choice has, since the choice moves with the keys and stays nowhere.
+    pub fn pointing(self, chosen: usize) -> Self {
+        let mut next = self.marking(Some(chosen));
+        if let Kind::Drawing(d) = &mut next.0.kind
+            && let Some(c) = d.part.as_custom_mut::<crate::components::WindowChooser>()
+        {
+            c.points = true;
+        }
+        next
+    }
     /// How wide it asks to be with `windows` windows: for a popover's `widest`.
     pub fn width(tokens: &nk_view::Tokens, windows: usize) -> f64 {
         let t = tokens.chooser();
         windows.clamp(1, t.columns) as f64 * (t.picture.0 + 2. * t.padding)
+    }
+}
+widget!(
+    /// A row of large icons, one of them chosen (VIEW.md §31): a
+    /// switcher between applications. Its app keeps the choice; activating icon `n` reports
+    /// `action` with `Value::Index(n)`. More icons than fit across go on in further rows.
+    IconChooser
+);
+impl IconChooser {
+    /// `name` is what a reader calls the list; `chosen` the chosen icon's place.
+    pub fn new(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        action: impl Into<String>,
+        icons: Vec<crate::components::IconEntry>,
+        chosen: usize,
+    ) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::custom(crate::components::IconChooser {
+                name: name.into(),
+                action: action.into(),
+                icons,
+                chosen,
+            }),
+        ))
     }
 }
 widget!(

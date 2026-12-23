@@ -45,6 +45,7 @@ mod session_alert;
 pub mod shell1;
 pub mod spring;
 pub mod status;
+pub mod switcher;
 pub mod thumbs;
 pub mod tooltip;
 pub mod trash;

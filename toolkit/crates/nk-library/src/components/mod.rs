@@ -15,6 +15,7 @@ mod count_badge;
 mod cropper;
 mod empty_state;
 mod feedback;
+mod icon_chooser;
 pub(crate) mod map;
 mod swatch;
 mod swatches;
@@ -31,6 +32,7 @@ pub use count_badge::CountBadge;
 pub use cropper::{Crop, CropArea, Cropper};
 pub use empty_state::{EmptyArt, EmptyState};
 pub use feedback::{FeedbackKind, InlineFeedback};
+pub use icon_chooser::{IconChooser, IconEntry};
 pub use map::{
     MapArea, MapBack, MapFrame, MapLabels, MapMarker, MapPlace, MapShape, MapShapes, MapView,
 };

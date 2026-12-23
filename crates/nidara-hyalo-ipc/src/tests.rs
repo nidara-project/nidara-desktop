@@ -341,6 +341,9 @@ fn every_event_round_trips_with_its_stamp() {
             message: "bad".into(),
         },
         Event::LockChanged { locked: true },
+        Event::Switcher {
+            step: SwitchStep::NextWindow,
+        },
         Event::Snapshot {
             windows: vec![window(4)],
             workspaces: vec![workspace(1)],

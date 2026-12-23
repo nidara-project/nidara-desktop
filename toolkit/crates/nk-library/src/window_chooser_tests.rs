@@ -236,3 +236,38 @@ fn a_dialog_wraps_the_marking_grid_and_scrolls_to_the_last_row() {
     assert!(handled);
     assert_eq!(action.unwrap().value, Some(Value::Index(9)));
 }
+
+fn icons(n: usize, chosen: usize) -> Node {
+    let icons = (0..n)
+        .map(|i| IconEntry::new(format!("App {i}"), format!("a{i}")))
+        .collect();
+    IconChooser::new("ic", "Applications", "app", icons, chosen).into()
+}
+
+#[test]
+fn icons_go_on_in_rows() {
+    let t = nk_view::testing::tokens().chooser();
+    let side = t.icon + 2. * t.icon_padding;
+    let mut s = ViewState::new(100);
+    lay(&mut s, &icons(4, 1));
+    let r = |s: &ViewState, i: usize| s.rect(&format!("ic/icon/{i}").into()).unwrap();
+    assert!((0..4).all(|i| r(&s, i)[1] == r(&s, 0)[1] && r(&s, i)[2] == side));
+    let across = (1200. / side).floor() as usize;
+    lay(&mut s, &icons(across + 1, 0));
+    assert_eq!(r(&s, across)[0], r(&s, 0)[0]);
+    assert_eq!(r(&s, across)[1], r(&s, 0)[1] + side);
+}
+
+#[test]
+fn a_reader_hears_which_icon_is_chosen() {
+    let mut s = ViewState::new(100);
+    lay(&mut s, &icons(3, 2));
+    let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "Test"), 10);
+    let chosen: Vec<_> = tree
+        .nodes
+        .values()
+        .filter(|n| n.states.selected)
+        .map(|n| n.name.clone())
+        .collect();
+    assert_eq!(chosen, ["App 2"]);
+}

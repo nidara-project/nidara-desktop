@@ -22,6 +22,7 @@ pub mod layout;
 pub mod minimize;
 pub mod motion;
 pub mod overview;
+pub mod switcher;
 pub mod rules;
 
 use std::collections::{BTreeMap, HashMap};

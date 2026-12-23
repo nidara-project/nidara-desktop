@@ -200,8 +200,11 @@ inactive = { range = 12, offset = 2, color = "#00000033" }
 "Super+Right" = "focus right"
 "Super+Up" = "focus up"
 "Super+Down" = "focus down"
-"Alt+Tab" = "cycle next"
-"Alt+Shift+Tab" = "cycle prev"
+# Between applications, and between the windows of the one in use, while Alt is held.
+"Alt+Tab" = { action = "switch-apps next", repeat = true }
+"Alt+Shift+Tab" = { action = "switch-apps prev", repeat = true }
+"Alt+AboveTab" = { action = "switch-windows next", repeat = true }
+"Alt+Shift+AboveTab" = { action = "switch-windows prev", repeat = true }
 "Super+MouseLeft" = "move-with-pointer"
 "Super+MouseRight" = "resize-with-pointer"
 "Super+Shift+Right" = { action = "resize 30 0", repeat = true }

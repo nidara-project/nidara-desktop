@@ -401,6 +401,20 @@ pub fn run(client: &Client, argv: &[String]) -> Result<String, Fault> {
             };
             action(format!("focus {d}"))?
         }
+        "switchApps" | "switchWindows" => {
+            count(a, 0, 1)?;
+            let way = match a.first().map(String::as_str) {
+                None | Some("next") => "next",
+                Some("prev") => "prev",
+                _ => return Err(Fault::invalid("expected next or prev")),
+            };
+            let what = if cmd == "switchApps" {
+                "apps"
+            } else {
+                "windows"
+            };
+            action(format!("switch-{what} {way}"))?
+        }
         "focusWorkspace" => {
             count(a, 1, 1)?;
             let target = match a[0].as_str() {
@@ -560,7 +574,7 @@ fn catalogue() -> Value {
         ),
         (
             "Hyalo",
-            "listWindows listWorkspaces reloadCompositor reloadHyprland focusDirection focusWorkspace moveWindowToWorkspace sendWindowToSpecial getWorkspaceMode setWorkspaceMode toggleWorkspaceMode screenshot",
+            "listWindows listWorkspaces reloadCompositor reloadHyprland focusDirection switchApps switchWindows focusWorkspace moveWindowToWorkspace sendWindowToSpecial getWorkspaceMode setWorkspaceMode toggleWorkspaceMode screenshot",
         ),
         (
             "Shell1",
@@ -628,6 +642,14 @@ fn catalogue() -> Value {
         (
             "focusDirection",
             "focusDirection <left|right|up|down|l|r|u|d>",
+        ),
+        (
+            "switchApps",
+            "switchApps [next|prev]: go to the application used before, or from the last one, as Alt+Tab",
+        ),
+        (
+            "switchWindows",
+            "switchWindows [next|prev]: go to another window of the application in use",
         ),
         (
             "focusWorkspace",
