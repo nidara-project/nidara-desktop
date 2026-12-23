@@ -2,12 +2,14 @@
 //! A colour chosen in the standard modal dialog (`Gtk.ColorDialog`): the kit's colour editor,
 //! the colour beside its `#rrggbb`, and Choose or Cancel. The caller hears every change as it
 //! happens, so what the colour is for can show it while it is chosen.
+use crate::system_words;
 use nk_view::dialogs::{Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate};
 use nk_view::making::Make;
 use nk_view::{
     Activated, Align, ColorEditor, ColorEditorLabels, Column, Entry, Hsv, Key, Node, Part, Radius,
     Row, Space, Value, Window, WindowContent,
 };
+use nk_view::{DialogHost, WindowDialog, WindowModel, window_dialog};
 
 use nk_wayland::Surface;
 
@@ -21,6 +23,25 @@ pub struct ColorDialogLabels {
     pub editor: ColorEditorLabels,
     /// What a reader calls the `#rrggbb` field.
     pub hex: String,
+}
+impl ColorDialogLabels {
+    /// The desktop's own words, in the session's language.
+    pub fn system() -> Self {
+        let text = system_words();
+        Self {
+            title: text("dialogs.color", "Choose a Color"),
+            close: text("settings.window.close", "Close"),
+            cancel: text("settings.native.cancel", "Cancel"),
+            choose: text("settings.native.select", "Select"),
+            editor: ColorEditorLabels {
+                area: text("settings.native.color.area", "Saturation and brightness"),
+                saturation: text("settings.native.color.saturation", "Saturation"),
+                brightness: text("settings.native.color.brightness", "Brightness"),
+                hue: text("settings.native.color.hue", "Hue"),
+            },
+            hex: text("settings.native.color.hex", "Hex color"),
+        }
+    }
 }
 impl Default for ColorDialogLabels {
     fn default() -> Self {
@@ -45,7 +66,7 @@ impl ColorDialog {
     pub fn new(initial: Hsv) -> Self {
         Self {
             initial,
-            labels: ColorDialogLabels::default(),
+            labels: ColorDialogLabels::system(),
         }
     }
     pub fn labels(mut self, labels: ColorDialogLabels) -> Self {
@@ -68,6 +89,31 @@ impl ColorDialog {
         let spec = draft.dialog();
         let response = host.run_dialog(window, launcher, spec, &mut draft, parent_page)?;
         Ok(draft.answer(&response))
+    }
+    /// It, over a window of `nk::run_window`: return it from `WindowModel::dialog`. `launcher`
+    /// is the control that asked. `answered` ends it, with the colour or, on Cancel, None.
+    pub fn over<M: WindowModel>(
+        self,
+        launcher: impl Into<Key>,
+        answered: impl FnOnce(&mut M, Option<Hsv>) + 'static,
+    ) -> WindowDialog<M> {
+        self.over_live(launcher, |_, _| {}, answered)
+    }
+    /// `over`, and `changed` hears each colour on the way, for the app to show it at once. On
+    /// None the app puts back the one it had.
+    pub fn over_live<M: WindowModel>(
+        self,
+        launcher: impl Into<Key>,
+        mut changed: impl FnMut(&mut M, Hsv) + 'static,
+        answered: impl FnOnce(&mut M, Option<Hsv>) + 'static,
+    ) -> WindowDialog<M> {
+        window_dialog(launcher, move |at: DialogHost<'_, M>| {
+            let hear = |color| at.model.change(|m| changed(m, color));
+            let (updates, page) = (at.updates, at.page);
+            let color = self.choose(at.host, at.window, at.launcher, updates, page, hear)?;
+            at.model.change(|m| answered(m, color));
+            Ok(())
+        })
     }
 }
 

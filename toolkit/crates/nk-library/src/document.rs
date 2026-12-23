@@ -2,10 +2,7 @@
 //! A window's document: the file it is, whether it has changes, and every question that opening,
 //! saving and closing it takes (`NSDocument`'s role; GTK leaves it to each app).
 use nk_files::Version;
-use nk_platform::{
-    exports::Exports,
-    file_chooser::{FileAnswer, FileQuestion},
-};
+use nk_platform::file_chooser::{FileAnswer, FileQuestion};
 use nk_view::{
     CloseRequest, Key,
     dialogs::{Alert, DialogAnswer, DialogButton},
@@ -63,11 +60,7 @@ pub struct DocumentLabels {
 impl DocumentLabels {
     /// The desktop's own words, in the session's language.
     pub fn system() -> Self {
-        let exports = Exports::load(&Exports::root()).ok();
-        let text = |key: &str, english: &str| {
-            let text = exports.as_ref().and_then(|e| e.text(key).ok());
-            text.unwrap_or(english).to_owned()
-        };
+        let text = crate::system_words();
         Self {
             untitled: text("document.untitled", "Untitled"),
             open: text("fileChooser.open", "Open"),

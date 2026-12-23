@@ -175,6 +175,22 @@ pub trait WindowModel {
     /// The answer to `alert`. The page is rebuilt after it.
     fn answered(&mut self, _answer: crate::dialogs::DialogAnswer) {}
 
+    /// The dialog that is open over the window, if any: a ready-made one, or one of the app's
+    /// own (`nk::WindowDialog`). It names the control that asked, as `alert` does, and takes
+    /// its answer itself. Return it from the state that keeps it open, and None once
+    /// answered: it opens again while it is returned. `poll` goes on being called meanwhile.
+    ///
+    /// ```ignore
+    /// let about = nk::assemblies::About::new("Notes");
+    /// self.about.then(|| about.over("about", |app: &mut App, _| app.about = false))
+    /// ```
+    fn dialog(&self) -> Option<crate::WindowDialog<Self>>
+    where
+        Self: Sized,
+    {
+        None
+    }
+
     /// The files the person is being asked for (`nk::FileQuestion`), if any: which to open, or
     /// where to save one. The desktop shows it over this window, which goes on working, then the
     /// loop calls `file_answered`. Return it from the state that waits for the answer; None
@@ -496,6 +512,41 @@ impl<Model: WindowModel> WindowLoop<'_, Model> {
         self.dirty = true;
         self.commit(window)
     }
+
+    /// The dialog the model has open, over the committed page.
+    fn open_dialog(&mut self, window: &mut Surface) -> Result<()> {
+        if !self.configured || window.is_closed() {
+            return Ok(());
+        }
+        let Some(dialog) = self.model.dialog() else {
+            return Ok(());
+        };
+        let title = self.band_title;
+        let (appearance, exports) = (&mut self.appearance, &self.exports);
+        let reduced_motion = &mut self.reduced_motion;
+        let model = crate::DialogModel::new(&mut self.model);
+        (dialog.run)(crate::DialogHost {
+            host: &mut self.host,
+            window,
+            launcher: &dialog.launcher,
+            updates: &mut || {
+                let appearance = appearance.poll(exports);
+                if let Some((_, reduced)) = &appearance {
+                    *reduced_motion = *reduced;
+                }
+                Ok(crate::dialogs::DialogUpdate {
+                    appearance,
+                    parent_changed: model.poll(),
+                    ..Default::default()
+                })
+            },
+            page: &mut |host| model.read(|m| page(title, m, host.look())),
+            model: &model,
+            close: exports.text("settings.window.close").unwrap_or("Close"),
+        })?;
+        self.dirty = true;
+        self.commit(window)
+    }
 }
 
 impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
@@ -556,7 +607,8 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
         self.actions(actions, None, window);
         self.commit(window)?;
         self.ask_files(window)?;
-        self.ask(window)
+        self.ask(window)?;
+        self.open_dialog(window)
     }
 
     fn event(&mut self, event: Event, window: &mut Surface) -> Result<()> {
@@ -604,7 +656,8 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
         self.actions(actions, serial, window);
         self.commit(window)?;
         self.ask_files(window)?;
-        self.ask(window)
+        self.ask(window)?;
+        self.open_dialog(window)
     }
 
     fn paint(&mut self, frame: Frame) -> Result<nk_wayland::Painted> {

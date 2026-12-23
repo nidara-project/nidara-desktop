@@ -5,11 +5,13 @@
 //! and its copyright and licence. A level 3 assembly of kit pieces only (VIEW.md §36): the
 //! content of a window of its own (`content`, in `nk::run_window`), or a dialog over the
 //! app's window (`show`).
+use crate::system_words;
 use nk_view::dialogs::{Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate};
 use nk_view::{
     Activated, Align, Button, Column, Image, Ink, Key, Label, Link, Node, Padding, Row, Separator,
     Space, Type, Weight, Window, WindowContent, WindowStyle,
 };
+use nk_view::{DialogHost, WindowDialog, WindowModel, window_dialog};
 
 use nk_wayland::Surface;
 
@@ -20,6 +22,17 @@ pub struct AboutLabels {
     pub close: String,
     /// What a fact with no value shows.
     pub unknown: String,
+}
+impl AboutLabels {
+    /// The desktop's own words, in the session's language, for the app called `name`.
+    pub fn system(name: &str) -> Self {
+        let text = system_words();
+        Self {
+            title: text("dialogs.about", "About {name}").replace("{name}", name),
+            close: text("settings.window.close", "Close"),
+            unknown: text("settings.about.unavailable", "Not available"),
+        }
+    }
 }
 impl Default for AboutLabels {
     fn default() -> Self {
@@ -50,8 +63,10 @@ const ICON: f64 = 72.;
 
 impl About {
     pub fn new(name: impl Into<String>) -> Self {
+        let name = name.into();
         Self {
-            name: name.into(),
+            labels: AboutLabels::system(&name),
+            name,
             icon: None,
             version: None,
             description: None,
@@ -60,11 +75,10 @@ impl About {
             copyright: None,
             license: None,
             action: None,
-            labels: AboutLabels::default(),
         }
     }
     /// Its icon: a name in the application or interface icon theme, or a glyph the app
-    /// registered with its window.
+    /// registered with its window. A dialog leaves no room for one that is not found.
     pub fn icon(mut self, name: impl Into<String>) -> Self {
         self.icon = Some(name.into());
         self
@@ -119,13 +133,14 @@ impl About {
     /// Shows it over `host`'s window, opened from `launcher`, until it is closed or its
     /// action is pressed.
     pub fn show(
-        self,
+        mut self,
         host: &mut Window,
         window: &mut Surface,
         launcher: &Key,
         updates: impl FnMut() -> Result<DialogUpdate, String>,
         parent_page: impl FnMut(&Window) -> WindowContent,
     ) -> Result<DialogAnswer, String> {
+        self.icon = self.icon.filter(|name| host.has_icon(name, ICON));
         let spec = Dialog {
             title: self.labels.title.clone(),
             close_label: self.labels.close.clone(),
@@ -138,10 +153,27 @@ impl About {
         host.run_dialog(window, launcher, spec, &mut draft, parent_page)
     }
 
+    /// It, over a window of `nk::run_window`: return it from `WindowModel::dialog`. `launcher`
+    /// is the control that asked. `closed` ends it, with the button of its `action` if that
+    /// was what closed it.
+    pub fn over<M: WindowModel>(
+        self,
+        launcher: impl Into<Key>,
+        closed: impl FnOnce(&mut M, DialogAnswer) + 'static,
+    ) -> WindowDialog<M> {
+        window_dialog(launcher, move |at: DialogHost<'_, M>| {
+            let answer = self.show(at.host, at.window, at.launcher, at.updates, at.page)?;
+            at.model.change(|m| closed(m, answer));
+            Ok(())
+        })
+    }
+
     fn body(&self, own_window: bool) -> Node {
         let mut brand = vec![];
         if let Some(icon) = &self.icon {
-            brand.push(Image::new("about/mark", icon, ICON).into());
+            // The app's own art in its colours; else the glyph of that name.
+            let mark = Image::new("about/mark", icon, ICON).app_theme(icon);
+            brand.push(mark.into());
         }
         brand.push(
             Label::new("about/name", &self.name)
@@ -349,7 +381,8 @@ mod tests {
         );
         let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "W"), 2);
         let said = |name: &str| tree.nodes.values().find(|n| n.name == name).map(|n| n.role);
-        assert_eq!(said("Unknown"), Some(nk_a11y::Role::Label), "an empty fact");
+        let unknown = AboutLabels::system("Files").unknown;
+        assert_eq!(said(&unknown), Some(nk_a11y::Role::Label), "an empty fact");
         assert_eq!(said("Website"), Some(nk_a11y::Role::Link));
         assert_eq!(
             said("Credits"),

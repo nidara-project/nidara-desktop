@@ -34,6 +34,17 @@ pub use widgets::{
     Toast, ToastOverlay,
 };
 
+/// The desktop's own words in the session's language, each by its key, with the English to use
+/// where the desktop's data cannot be read.
+pub(crate) fn system_words() -> impl Fn(&str, &str) -> String {
+    use nk_platform::exports::Exports;
+    let exports = Exports::load(&Exports::root()).ok();
+    move |key, english| {
+        let text = exports.as_ref().and_then(|e| e.text(key).ok());
+        text.unwrap_or(english).to_owned()
+    }
+}
+
 /// Ready-made assemblies, for the kind of app or surface that wants one, never the shape every
 /// window must take: the sidebar and its navigation, the standard dialogs, the file views, and
 /// the shell's cards, tiles, icon grid and choosers.

@@ -1396,6 +1396,19 @@ activation requests from pointer, keyboard and assistive actions. See
 `apps/settings/src/bin/about.rs` for content fitting, a background result
 and a launch action using `ActivationRequest`.
 
+**Dialogs (#1187).** The dialog that is open over the window is an `nk::WindowDialog` returned from
+`WindowModel::dialog`, from the state that keeps it open. The ready-made ones become one with
+`.over(control, answer)`: `About`, `ShortcutsDialog`, `FontDialog` and `ColorDialog`, in
+`nk::assemblies`. `answer` is given the model and what was chosen (None on Cancel), and must clear
+that state: a dialog still returned opens again. `ColorDialog::over_live` also hears each colour on
+the way. Their words are the desktop's, in the session's language (`…Labels::system`), unless
+`.labels(…)` gives others. An app's own is `nk::WindowDialog::new(control, title)` with `.content`,
+`.changed`, `.buttons` and `.answered`: the model keeps what is being edited, so its content, its
+answers and the page under it are all described from the model, and it closes when `dialog` stops
+returning it. `poll` goes on being called while one is open. The gallery's "Dialog and alert" and
+shortcuts pages have the code of each. The `.show`/`.choose` forms are for a program with a window loop of its own
+(Settings).
+
 **Files (#1187).** Which file to open, or where to save one, is an `nk::FileQuestion` returned from
 `WindowModel::file_question`, as an alert is, and its `nk::FileAnswer` comes in `file_answered`:
 
@@ -2776,8 +2789,9 @@ a control (no pointer, no Tab stop, no hover).
   `Component::image`: a drawing in no control that says something is a label or an image, and
   its own texts are presentational.
 
-**The dialog.** `nk::assemblies::ShortcutsDialog::new(sections).show(host, window, launcher, updates,
-page)` shows an app's shortcuts over its window (`Adw.ShortcutsDialog`): a search, then each
+**The dialog.** `nk::assemblies::ShortcutsDialog::new(sections).over(control, closed)`, returned from
+`WindowModel::dialog` (in a program with a loop of its own, `.show(host, window, launcher, updates,
+page)`), shows an app's shortcuts over its window (`Adw.ShortcutsDialog`): a search, then each
 `nk::assemblies::ShortcutsSection` (a title, then a group of rows), each `nk::assemblies::Shortcut` a row with what it
 does, an optional subtitle and its hint. It is the kit's dialog (§13), a window of its own.
 
@@ -3080,7 +3094,8 @@ panel).
   `.copyright`, `.license`, and one `.action(label, action)` more ("More Information…").
 - **Two ways to show it.** `.content(look)` is a window of its own's content, for
   `nk::run_window`, with the action as a button in it: Nidara's own About (`nidara-about`) is
-  built this way. `.show(host, window, launcher, …)` is a dialog over the app's window, with the
+  built this way. `.over(control, closed)` is a dialog over the app's window, returned from
+  `WindowModel::dialog` (`.show` in a program with a loop of its own), with the
   action as a response beside Close, ending it with `DialogAnswer::Button(action)`.
 - **Its words** are `AboutLabels` (title, close, unknown).
 

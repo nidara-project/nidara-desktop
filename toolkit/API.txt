@@ -698,6 +698,11 @@ nk::OverlayChild.child: Node
 nk::OverlayChild.down: Align
 nk::OverlayChild.frame: Option<Rect>
 nk::OverlayChild.inset: Padding
+nk::OwnDialog (struct)<M>
+nk::OwnDialog::fn answered(self, answered: impl FnOnce(&mut M, DialogAnswer) + 'static) -> WindowDialog<M>
+nk::OwnDialog::fn buttons(self, buttons: impl Fn(&M) -> Vec<DialogButton> + 'static) -> Self
+nk::OwnDialog::fn changed(self, changed: impl FnMut(&mut M, Activated) + 'static) -> Self
+nk::OwnDialog::fn content(self, content: impl Fn(&M, &WindowStyle) -> Node + 'static) -> Self
 nk::Padding (struct)
 nk::Padding.bottom: Option<Space>
 nk::Padding.left: Option<Space>
@@ -1206,6 +1211,7 @@ nk::Window::fn fit_height(&mut self, width: u32, scale: f64, content: &Node) -> 
 nk::Window::fn fit_size(&mut self, content: &Node, width: u32, padding: Space, bounds: (u32, u32), scale: f64) -> (u32, u32)
 nk::Window::fn focus_first_under(&mut self, key: impl Into<Key>) -> bool
 nk::Window::fn font_catalogue(&self) -> Option<Box<dyn FontCatalogue>>
+nk::Window::fn has_icon(&self, name: &str, size: f64) -> bool
 nk::Window::fn idle(&mut self) -> Result<Vec<Activated>>
 nk::Window::fn layout_animating(&self, now: Instant) -> bool
 nk::Window::fn look(&self) -> &WindowStyle
@@ -1278,6 +1284,8 @@ nk::WindowContent.can_forward: bool
 nk::WindowContent.content: Node
 nk::WindowContent.sidebar: Node
 nk::WindowContent.title: String
+nk::WindowDialog (struct)<M>
+nk::WindowDialog::fn new(launcher: impl Into<Key>, title: impl Into<String>) -> OwnDialog<M>
 nk::WindowModel (trait)
 nk::WindowModel::fn activate(&mut self, action: Activated, activation: &mut ActivationRequest<'_>) -> bool (required)
 nk::WindowModel::fn alert(&self) -> Option<(Key, Alert)>
@@ -1286,6 +1294,7 @@ nk::WindowModel::fn close_requested(&mut self, request: CloseRequest)
 nk::WindowModel::fn configure_window(&self, window: Window) -> Window
 nk::WindowModel::fn content(&self, look: &WindowStyle) -> Node (required)
 nk::WindowModel::fn decorate(&self, look: &WindowStyle, page: &mut WindowContent)
+nk::WindowModel::fn dialog(&self) -> Option<WindowDialog<Self>>
 nk::WindowModel::fn file_answered(&mut self, answer: FileAnswer)
 nk::WindowModel::fn file_question(&self) -> Option<FileQuestion>
 nk::WindowModel::fn menu_bar(&self) -> Option<Model>
@@ -1325,6 +1334,7 @@ nk::assemblies::About::fn icon(self, name: impl Into<String>) -> Self
 nk::assemblies::About::fn labels(self, labels: AboutLabels) -> Self
 nk::assemblies::About::fn license(self, text: impl Into<String>) -> Self
 nk::assemblies::About::fn new(name: impl Into<String>) -> Self
+nk::assemblies::About::fn over<M: WindowModel>(self, launcher: impl Into<Key>, closed: impl FnOnce(&mut M, DialogAnswer) + 'static) -> WindowDialog<M>
 nk::assemblies::About::fn show(self, host: &mut Window, window: &mut Surface, launcher: &Key, updates: impl FnMut() -> Result<DialogUpdate, String>, parent_page: impl FnMut(&Window) -> WindowContent) -> Result<DialogAnswer, String>
 nk::assemblies::About::fn version(self, version: impl Into<String>) -> Self
 nk::assemblies::About::fn website(self, label: impl Into<String>, uri: impl Into<String>) -> Self
@@ -1333,6 +1343,7 @@ nk::assemblies::AboutLabels.close: String
 nk::assemblies::AboutLabels.title: String
 nk::assemblies::AboutLabels.unknown: String
 nk::assemblies::AboutLabels: Default
+nk::assemblies::AboutLabels::fn system(name: &str) -> Self
 nk::assemblies::Alert (struct)
 nk::assemblies::Alert.buttons: Vec<DialogButton>
 nk::assemblies::Alert.countdown: Option<AlertCountdown>
@@ -1348,6 +1359,8 @@ nk::assemblies::ColorDialog (struct)
 nk::assemblies::ColorDialog::fn choose(self, host: &mut Window, window: &mut Surface, launcher: &Key, updates: impl FnMut() -> Result<DialogUpdate, String>, parent_page: impl FnMut(&Window) -> WindowContent, changed: impl FnMut(Hsv)) -> Result<Option<Hsv>, String>
 nk::assemblies::ColorDialog::fn labels(self, labels: ColorDialogLabels) -> Self
 nk::assemblies::ColorDialog::fn new(initial: Hsv) -> Self
+nk::assemblies::ColorDialog::fn over<M: WindowModel>(self, launcher: impl Into<Key>, answered: impl FnOnce(&mut M, Option<Hsv>) + 'static) -> WindowDialog<M>
+nk::assemblies::ColorDialog::fn over_live<M: WindowModel>(self, launcher: impl Into<Key>, changed: impl FnMut(&mut M, Hsv) + 'static, answered: impl FnOnce(&mut M, Option<Hsv>) + 'static) -> WindowDialog<M>
 nk::assemblies::ColorDialogLabels (struct)
 nk::assemblies::ColorDialogLabels.cancel: String
 nk::assemblies::ColorDialogLabels.choose: String
@@ -1356,6 +1369,7 @@ nk::assemblies::ColorDialogLabels.editor: ColorEditorLabels
 nk::assemblies::ColorDialogLabels.hex: String
 nk::assemblies::ColorDialogLabels.title: String
 nk::assemblies::ColorDialogLabels: Default
+nk::assemblies::ColorDialogLabels::fn system() -> Self
 nk::assemblies::Dialog (struct)
 nk::assemblies::Dialog.buttons: Vec<DialogButton>
 nk::assemblies::Dialog.close_label: String
@@ -1466,6 +1480,7 @@ nk::assemblies::FontDialog::fn choose(self, host: &mut Window, window: &mut Surf
 nk::assemblies::FontDialog::fn labels(self, labels: FontDialogLabels) -> Self
 nk::assemblies::FontDialog::fn monospace_only(self, on: bool) -> Self
 nk::assemblies::FontDialog::fn new(initial: FontChoice) -> Self
+nk::assemblies::FontDialog::fn over<M: WindowModel>(self, launcher: impl Into<Key>, answered: impl FnOnce(&mut M, Option<FontChoice>) + 'static) -> WindowDialog<M>
 nk::assemblies::FontDialogLabels (struct)
 nk::assemblies::FontDialogLabels.cancel: String
 nk::assemblies::FontDialogLabels.choose: String
@@ -1479,6 +1494,7 @@ nk::assemblies::FontDialogLabels.size: String
 nk::assemblies::FontDialogLabels.style: String
 nk::assemblies::FontDialogLabels.title: String
 nk::assemblies::FontDialogLabels: Default
+nk::assemblies::FontDialogLabels::fn system() -> Self
 nk::assemblies::FontSize (enum)
 nk::assemblies::FontSize::Pixels(f32)
 nk::assemblies::FontSize::Points(f32)
@@ -1501,6 +1517,7 @@ nk::assemblies::Shortcut::fn subtitle(self, text: impl Into<String>) -> Self
 nk::assemblies::ShortcutsDialog (struct)
 nk::assemblies::ShortcutsDialog::fn labels(self, labels: ShortcutsDialogLabels) -> Self
 nk::assemblies::ShortcutsDialog::fn new(sections: Vec<ShortcutsSection>) -> Self
+nk::assemblies::ShortcutsDialog::fn over<M: WindowModel>(self, launcher: impl Into<Key>, closed: impl FnOnce(&mut M) + 'static) -> WindowDialog<M>
 nk::assemblies::ShortcutsDialog::fn show(self, host: &mut Window, window: &mut Surface, launcher: &Key, updates: impl FnMut() -> Result<DialogUpdate, String>, parent_page: impl FnMut(&Window) -> WindowContent) -> Result<(), String>
 nk::assemblies::ShortcutsDialogLabels (struct)
 nk::assemblies::ShortcutsDialogLabels.clear_search: String
@@ -1509,6 +1526,7 @@ nk::assemblies::ShortcutsDialogLabels.no_matches: String
 nk::assemblies::ShortcutsDialogLabels.search: String
 nk::assemblies::ShortcutsDialogLabels.title: String
 nk::assemblies::ShortcutsDialogLabels: Default
+nk::assemblies::ShortcutsDialogLabels::fn system() -> Self
 nk::assemblies::ShortcutsSection (struct)
 nk::assemblies::ShortcutsSection.shortcuts: Vec<Shortcut>
 nk::assemblies::ShortcutsSection.title: String
