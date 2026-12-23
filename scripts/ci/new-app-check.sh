@@ -34,6 +34,9 @@ for shape in window sidebar document; do
     desktop-file-validate "$app/data/check-$shape.desktop"
   fi
   (cd "$app" && cargo fmt --check &&
-    cargo clippy --quiet --all-targets -- -D warnings && cargo test --quiet)
+    cargo clippy --quiet --all-targets -- -D warnings && NK_PICTURES="$app/pictures" cargo test --quiet)
+  if ! ls "$app"/pictures/*.dark.png >/dev/null 2>&1; then
+    echo "new-app-check: $shape has no pictures"; exit 1
+  fi
 done
 echo "new-app-check: ok — every shape is created, builds and passes its tests"

@@ -4,6 +4,7 @@ An app for the Nidara desktop, on its kit.
 
     cargo run                       # open it
     cargo test                      # its own tests, and the kit's: its words, its code, its windows
+    NK_PICTURES=target/pictures cargo test   # and pictures of its windows there
     cd packaging && makepkg -si     # build its Arch package and install it
 
 | Path | What |

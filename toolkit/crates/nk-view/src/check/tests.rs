@@ -160,3 +160,37 @@ fn a_window_is_tried_in_every_language() {
         );
     }
 }
+
+#[test]
+fn a_window_has_its_picture_in_each_look() {
+    let words = Strings::new(&[
+        ("en", r#"{"save": "Save", "long": "Short"}"#),
+        ("es", r#"{"save": "Guardar", "long": "Corto"}"#),
+    ]);
+    let options = WindowOptions::new("check", "Check", (500, 400));
+    let page = Page {
+        words: &words,
+        slip: "",
+    };
+    let dir = std::env::temp_dir().join(format!("nk-pictures-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    super::pictures(&dir, "With notes", &options, &page, &words.codes()).unwrap();
+    let read = |kind: &str| {
+        let file = std::fs::File::open(dir.join(format!("with-notes{kind}.png"))).unwrap();
+        let mut png = png::Decoder::new(std::io::BufReader::new(file))
+            .read_info()
+            .unwrap();
+        let mut pixels = vec![0; png.output_buffer_size().unwrap()];
+        let info = png.next_frame(&mut pixels).unwrap();
+        ((info.width, info.height), pixels)
+    };
+    let (size, light) = read("");
+    assert_eq!(size, (500, 400));
+    assert!(
+        light[0] > 200 && read(".dark").1[0] < 60,
+        "each mode its own"
+    );
+    assert_eq!(read(".narrow").0, (360, 400));
+    assert!(read(".es").1 != light, "the words of the other language");
+    std::fs::remove_dir_all(dir).unwrap();
+}

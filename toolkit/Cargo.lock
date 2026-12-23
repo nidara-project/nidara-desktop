@@ -1523,6 +1523,7 @@ dependencies = [
  "nk-render",
  "nk-text",
  "nk-wayland",
+ "png 0.18.1",
  "serde",
  "serde_json",
  "unicode-segmentation",
