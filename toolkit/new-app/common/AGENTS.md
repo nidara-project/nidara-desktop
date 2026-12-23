@@ -13,5 +13,6 @@ A Nidara app. It depends on one crate, `nidara-kit`, and writes `nk::`.
 - **Keys:** a control, a field or a list has a key of its own that stays the same between pages.
 - **Words** go in every file of `i18n/`, and in the code through `t`, `tf` and `tn`. Never write
   one in the code. `cargo test` fails when a language lacks one.
-- **Questions** are the model's `alert`, never a page that imitates a dialog.
+- **Questions** are the model's `alert`, and files are its `file_question`: never a page that
+  imitates a dialog. What edits files keeps an `nk::assemblies::Document`.
 - Before finishing: `cargo fmt`, `cargo clippy`, `cargo test`, and open the app.

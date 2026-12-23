@@ -10,6 +10,7 @@
 //! | `strings` | an app's own words, in every language it ships |
 //! | `styles` | the exported tokens' readers: a colour, a number, a font |
 //! | `material` | the exported glass of a panel |
+//! | `file_chooser` | asking the person for a file, through the desktop's portal |
 //! | `font_description` | a Pango font description, as the portal gives it |
 //! | `audio` | the shared Audio1 graph and commands |
 //! | `applications` | the shared Applications1 snapshot, its hydration rules, Search and GetIcon |
@@ -25,6 +26,7 @@ pub mod clock;
 pub mod colors;
 pub mod document;
 pub mod exports;
+pub mod file_chooser;
 pub mod font_description;
 pub mod material;
 pub mod network;

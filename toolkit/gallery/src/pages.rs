@@ -4522,6 +4522,29 @@ fn dialogs(m: &Model, t: &TypeScale) -> Vec<Node> {
             .into(),
         ),
         section(
+            "dialogs-files",
+            "A file to open or save, asked by the desktop; a document with changes to keep",
+            t,
+            nk::Column::new(
+                "dialogs/files",
+                vec![
+                    nk::Row::new(
+                        "dialogs/files/open",
+                        vec![open("document", "Open a document window", "document-open")],
+                    )
+                    .into(),
+                    nk::text(
+                        "Type in it and close it, or open a file over it: it asks before losing \
+                         anything. The files it shows are yours.",
+                    )
+                    .wrap()
+                    .into(),
+                ],
+            )
+            .gap(Space::S3)
+            .into(),
+        ),
+        section(
             "dialogs-ready",
             "Ready-made: a font, a colour, an application's About",
             t,
@@ -4964,6 +4987,15 @@ mod catalogue_tests {
             "how a Shape::Line moves from one pixel to the next",
         ),
         ("assemblies::FontChoice", "what a FontDialog chose"),
+        (
+            "FileQuestion",
+            "the desktop draws it: a Document's window asks one",
+        ),
+        (
+            "assemblies::DocumentContent",
+            "what a Document reads and writes",
+        ),
+        ("assemblies::DocumentLabels", "a Document's words"),
         ("assemblies::ColorDialogLabels", "a ColorDialog's words"),
         ("ColorEditorLabels", "a ColorEditor's words"),
         ("assemblies::FontDialogLabels", "a FontDialog's words"),
@@ -5145,6 +5177,7 @@ mod catalogue_tests {
         public.extend(exported(lib, "tooltip"));
         public.extend(exported(lib, "popover"));
         public.insert("Window".into());
+        public.insert("FileQuestion".into());
         public.insert("PopoverMenuBar".into());
         public.insert("AuxiliaryWindow".into());
         public.extend(exported(lib, "shell_surface"));

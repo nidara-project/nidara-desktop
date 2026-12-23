@@ -490,8 +490,8 @@ keys, and no other page writes them.
   when there is more than one output or the switch is on. With it on, every choice goes into
   the chosen screen's entry of `wallpaper.monitors`, keyed by Display1's `identity`; with it
   off, choices go to the common keys.
-- **The automatic change:** a folder through the chooser with `file_chooser::Open { directory:
-  true }` (the portal's `directory` option), and the interval as presets, plus the value set
+- **The automatic change:** a folder through the chooser with `FileQuestion::folder`
+  (the portal's `directory` option), and the interval as presets, plus the value set
   if it is not one of them.
 - **Pictures** decode on `image_load`'s workers, one `Load` per picture and size, with a
   budget. A file that fails is not asked for again. Colour-only is a 1×1 raster of the colour.
@@ -575,7 +575,7 @@ legacy override is not the app's own. The image picker resolves the desktop ID
 again in the current snapshot when the service owner agrees, even if the
 frame's epoch changed. Catalogue writes still use the current owner and epoch.
 Settings sends the image as a `file://` URI
-(`file_chooser::file_uri`); `IconFor` says what the chooser is open for (an icon, a photo,
+(`nk_platform::file_chooser::file_uri`); `IconFor` says what the chooser is open for (an icon, a photo,
 the wallpaper or its folder). Art is
 keyed by size and asked again on an `IconRevision` change, the old kept meanwhile.
 Sandboxed / Not sandboxed is `nk::Badge`: drawn, no focus, its text a label.
@@ -646,9 +646,13 @@ is written in `toolkit/API.txt` with `node scripts/kit-api.mjs`, following `tool
 Write pages in the short form (`nk::column![]`, `nk::text`, `nk::actions!`: `toolkit/VIEW.md` →
 "The short form"); `toolkit/gallery/src/one_page.rs` and `plain_notes.rs` are written in it.
 A new app starts from `nidara-new-app` (`toolkit/new-app/`, #1187): its templates are the files in
-`common/`, `window/` and `sidebar/`, with `@ID@`, `@NAME@` and `@KIT@` filled in and a leading
+`common/`, `window/`, `sidebar/` and `document/`, with `@ID@`, `@NAME@` and `@KIT@` filled in and a leading
 `dot-` turned into `.`. No build reaches them: after changing one, or renaming anything they use, run
 `scripts/ci/new-app-check.sh`. An app's own words are `nk::strings!` (VIEW.md → "An app's words").
+Which file to open or save is the model's `file_question`, and an app that edits files keeps an
+`nk::assemblies::Document` (VIEW.md → "Files" and "A document"): it owns the questions about
+changes, conflicts and failed saves. Write a file with `nk::files::save`, never `fs::write` over
+what the person already had.
 For a single-page window or a wizard, use `nk::run_window` (#1265) with
 `WindowOptions` and a `WindowModel`. The Kit supplies the window loop,
 standard glyphs and fonts, appearance refresh and recovery, sizing and focus

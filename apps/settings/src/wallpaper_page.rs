@@ -28,6 +28,14 @@ use std::{
 };
 
 pub const PAGE: &str = "wallpaper";
+/// The types a wallpaper is chosen from.
+pub const WALLPAPER_IMAGES: &[&str] = &[
+    "image/jpeg",
+    "image/png",
+    "image/gif",
+    "image/webp",
+    "image/avif",
+];
 /// The keys the page writes.
 pub const KEYS: [&str; 9] = [
     CURRENT,

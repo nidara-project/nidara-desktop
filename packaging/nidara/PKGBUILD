@@ -591,7 +591,7 @@ package_nidara-kit() {
   # kit a new app is built with: the one whose tokens and icons are installed here.
   install -Dm755 toolkit/new-app/nidara-new-app "$pkgdir/usr/bin/nidara-new-app"
   install -dm755 "$pkgdir/usr/share/nidara-kit/new-app"
-  cp -r --no-preserve=mode toolkit/new-app/{common,window,sidebar} "$pkgdir/usr/share/nidara-kit/new-app/"
+  cp -r --no-preserve=mode toolkit/new-app/{common,window,sidebar,document} "$pkgdir/usr/share/nidara-kit/new-app/"
   echo "$pkgver" > "$pkgdir/usr/share/nidara-kit/new-app/release"
   install -Dm644 -t "$pkgdir/usr/share/doc/nidara-kit" toolkit/{VIEW,STABILITY}.md toolkit/API.txt
 

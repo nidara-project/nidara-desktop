@@ -3546,7 +3546,7 @@ are not a native parenting/portal acceptance run; actual file chooser integratio
 and native verification remain separate. No compositor/backend change is required
 for D5's no-exporter fallback.
 
-The file_chooser transport borrows Editor's existing connection and runs one
+The kit's `nk_platform::file_chooser` transport borrows Editor's existing connection and runs one
 cancelable portal worker per process. It pins the unique portal owner, subscribes
 to bounded Response traffic before OpenFile, filters by the actual returned path
 (including older paths), and checks owner continuity before accepting it. Initial

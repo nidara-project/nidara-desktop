@@ -13,7 +13,7 @@ for bad in '¡!' 'a"b' '{name}'; do
     echo "new-app-check: accepted the name $bad"; exit 1
   fi
 done
-for shape in window sidebar; do
+for shape in window sidebar document; do
   app="$work/$shape"
   # A name with what sed, a shell and a launcher could each trip on.
   "$new" "Tom & Ana's día / 1" --shape "$shape" --id "check-$shape" --dir "$app" >/dev/null
@@ -32,4 +32,4 @@ for shape in window sidebar; do
   (cd "$app" && cargo fmt --check &&
     cargo clippy --quiet --all-targets -- -D warnings && cargo test --quiet)
 done
-echo "new-app-check: ok — both shapes are created, build and pass their tests"
+echo "new-app-check: ok — every shape is created, builds and passes its tests"

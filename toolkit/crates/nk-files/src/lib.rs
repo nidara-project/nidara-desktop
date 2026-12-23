@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Shared file browsing and freedesktop thumbnail caching.
+mod contents;
 mod listing;
 mod mime;
 mod places;
 mod thumbnails;
 
+pub use contents::{Version, read, save};
 pub use listing::{Entry, Listing, Options, Sort};
 pub use mime::{Filter, MimeDb};
 pub use places::{Location, Place, PlaceKind, Recent, Sources, file_uri};

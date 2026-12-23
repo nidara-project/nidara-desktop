@@ -1,6 +1,6 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: LGPL-3.0-or-later
 //! Actual private D-Bus OpenFile/Response/Close; synthetic portal and parent string, no native UI.
-use nidara_settings::file_chooser::{Chooser, Open, Operation, StartError};
+use nk_platform::file_chooser::{Chooser, FileQuestion, Operation, StartError};
 use std::{
     collections::HashMap,
     io::{BufRead, BufReader},
@@ -27,6 +27,8 @@ struct State {
     /// Requests that asked for a folder.
     folders: Arc<AtomicU32>,
 }
+/// Each test has a bus of its own.
+static NEXT: AtomicU32 = AtomicU32::new(0);
 struct Bus {
     daemon: Child,
     directory: PathBuf,
@@ -34,11 +36,11 @@ struct Bus {
 }
 impl Bus {
     fn new() -> Self {
-        let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap()
-            .join("target")
-            .join(format!("fc-{}", std::process::id()));
+        let directory = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!(
+            "fc-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::SeqCst)
+        ));
         std::fs::create_dir_all(&directory).unwrap();
         let config = directory.join("bus.conf");
         std::fs::write(&config,format!(r#"<busconfig><type>session</type><listen>unix:path={}</listen><auth>EXTERNAL</auth><policy context="default"><allow send_destination="*"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>"#,directory.join("bus").display())).unwrap();
@@ -163,6 +165,61 @@ impl Portal {
         Ok(path.try_into().unwrap())
     }
 }
+/// A file is saved through its own method, with a name to propose, and answered as one is opened.
+#[test]
+fn a_file_to_save_is_asked_for_with_its_name() {
+    struct Saver;
+    #[zbus::interface(name = "org.freedesktop.portal.FileChooser")]
+    impl Saver {
+        async fn save_file(
+            &self,
+            parent: &str,
+            _title: &str,
+            options: HashMap<String, OwnedValue>,
+            #[zbus(connection)] connection: &zbus::Connection,
+        ) -> OwnedObjectPath {
+            assert_eq!(parent, "", "no window to hang from");
+            assert_eq!(
+                <&str>::try_from(&options["current_name"]).unwrap(),
+                "Notes.txt"
+            );
+            assert!(
+                !options.contains_key("multiple"),
+                "not an option of SaveFile"
+            );
+            let token = <&str>::try_from(&options["handle_token"]).unwrap();
+            let path = format!("{PATH}/request/one/{token}");
+            let uris = Value::from(vec!["file:///home/test/Notes.txt"]);
+            let values = HashMap::from([("uris", uris)]);
+            connection
+                .emit_signal(
+                    None::<&str>,
+                    path.as_str(),
+                    REQUEST,
+                    "Response",
+                    &(0u32, values),
+                )
+                .await
+                .unwrap();
+            path.try_into().unwrap()
+        }
+    }
+    let bus = Bus::new();
+    let (service, client) = (bus.connection(), bus.connection());
+    service.object_server().at(PATH, Saver).unwrap();
+    service.request_name(NAME).unwrap();
+    let mut chooser = Chooser::default();
+    let question = FileQuestion::save("Save", "Notes.txt");
+    spin(
+        || match chooser.start(&client, operation(1), "", &question) {
+            Ok(()) => true,
+            Err(StartError::Busy) => false,
+            Err(e) => panic!("{e:?}"),
+        },
+    );
+    let paths = result(&mut chooser, 1).unwrap();
+    assert_eq!(paths, Some(vec![PathBuf::from("/home/test/Notes.txt")]));
+}
 fn spin(mut predicate: impl FnMut() -> bool) {
     let limit = Instant::now() + Duration::from_secs(5);
     while !predicate() {
@@ -184,14 +241,13 @@ fn start_for(chooser: &mut Chooser, connection: &Connection, request: u64, direc
         match chooser.start(
             connection,
             operation(request),
-            Open {
-                parent: "wayland:synthetic-parent".into(),
-                title: "Choose wallpaper".into(),
-                images_label: "Images".into(),
-                mimes: nidara_settings::file_chooser::WALLPAPER_IMAGES,
-                current_folder: Some("/home/test".into()),
-                directory,
-            },
+            "wayland:synthetic-parent",
+            &match directory {
+                true => FileQuestion::folder("Choose wallpaper"),
+                false => FileQuestion::open("Choose wallpaper"),
+            }
+            .types("Images", ["image/png"])
+            .start_in("/home/test"),
         ) {
             Ok(()) => true,
             Err(StartError::Busy) => false,
@@ -199,7 +255,7 @@ fn start_for(chooser: &mut Chooser, connection: &Connection, request: u64, direc
         }
     });
 }
-fn result(chooser: &mut Chooser, request: u64) -> Result<Option<PathBuf>, String> {
+fn result(chooser: &mut Chooser, request: u64) -> Result<Option<Vec<PathBuf>>, String> {
     let mut result = None;
     spin(|| {
         result = chooser.poll(operation(request));
@@ -224,7 +280,7 @@ fn private_bus_early_response_actual_path_cancel_and_owner_loss() {
     assert!(state.opened.load(Ordering::SeqCst) >= 1);
     assert_eq!(
         selected,
-        Some(PathBuf::from("/home/test/Wallpaper #.png")),
+        Some(vec![PathBuf::from("/home/test/Wallpaper #.png")]),
         "response must match the returned request path, not unrelated early signal"
     );
     // A file is asked for without `directory`; a folder with it.

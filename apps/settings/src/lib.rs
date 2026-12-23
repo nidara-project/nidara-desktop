@@ -42,8 +42,6 @@ pub mod wallpaper_page;
 pub use nk_platform::{font_description, material, portal};
 pub use value::Value;
 
-pub mod file_chooser;
-
 pub mod search;
 mod section;
 

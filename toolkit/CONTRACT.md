@@ -1435,13 +1435,15 @@ Unit state/capability checks are not native export/portal/parenting acceptance.
 
 ### FileChooser transport (#915/D5)
 
-file_chooser::Chooser uses the caller's existing Config1 bus connection on a
-cancelable worker, never Apply. At most one request worker is active per process;
+nk_platform::file_chooser::Chooser uses the caller's existing bus connection on a
+cancelable worker. An app returns a FileQuestion from its window's model instead
+(VIEW.md, "Files"): the window loop holds the Chooser. At most one request worker is active per process;
 Busy is retryable. Nonzero mount/request tokens reject completed stale results.
-OpenFile requests one file, modal, with the translated image filter covering
-JPEG/PNG/GIF/WebP/AVIF. Only a successful response with exactly one local file URI
-returns an absolute path; cancel returns None, other/malformed responses error.
-Filters are hints, not validation: Config1 still validates any accepted path.
+A FileQuestion is one file, several, a folder or a file to save; modal, with the
+types the caller names. Only a successful response with local file URIs, one unless
+several were asked for, returns absolute paths; cancel returns None, other/malformed
+responses error. Types are hints, not validation: whoever reads the file checks it
+(Config1, for a wallpaper).
 
 Subscribe before OpenFile to bounded Response traffic from the captured portal
 unique owner; match the returned request path (including older nonpredicted
