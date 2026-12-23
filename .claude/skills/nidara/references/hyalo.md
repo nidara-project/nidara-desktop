@@ -1518,6 +1518,10 @@ expected 1.01 was wrong, not the curve).
   1, "'64 64 64': it opened at once"), one that never closes animated (step 2, "no picture of
   it"), one without the `destroyed` hook (step 3, killed: "no picture of it"), one that never
   slides (step 5, "workspace 1 did not slide out to the left").
+- ⚠️ With a session daemon running, `animations.enabled` in the settings layer is the daemon's
+  (`session/daemon/src/config/followers.rs`, from GSettings `enable-animations`): a check that
+  writes it over `msg settings` has it taken back within milliseconds. Use the motion check's
+  `reduce_motion`. This kept the nightly run red from 2026-11-18 to 2026-12-22.
 - 🔴 **An opening window's presentation feedback is taken with the picture** (`backend/mod.rs`
   `take_presentation_feedback`): it is drawn as a snapshot of its surfaces, so they are not among
   the frame's elements and their primary output was never set — every new window was told its

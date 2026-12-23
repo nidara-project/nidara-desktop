@@ -31,7 +31,8 @@ mkdir -p "$log"
 out="$log/probe.log"
 pid=""
 fail() { echo "FAIL: $*"; cat "$out" 2>/dev/null; exit 1; }
-trap '[ -n "$pid" ] && kill "$pid" 2>/dev/null; $MSG settings "{\"animations\":null,\"rules\":{\"motion-check\":null}}" >/dev/null 2>&1 || true; $MSG do workspace 1 >/dev/null 2>&1 || true' EXIT
+reduced=""
+trap '[ -n "$pid" ] && kill "$pid" 2>/dev/null; [ -n "$reduced" ] && gsettings set org.gnome.desktop.interface enable-animations true; $MSG settings "{\"animations\":null,\"rules\":{\"motion-check\":null}}" >/dev/null 2>&1 || true; $MSG do workspace 1 >/dev/null 2>&1 || true' EXIT
 # Captures are raw PPMs: a PNG took 4 s to write on CI, longer than these
 # animations (#891).
 probe_pixel() { gjs -m "$here/hyalo-window-look-probe.js" pixel "$@"; }
@@ -42,6 +43,27 @@ near() { tol=$3; set -- $1 $2; [ $(($1 - $4)) -le $tol ] && [ $(($4 - $1)) -le $
 GREY="64 64 64"
 # A point of the window's box: `fx` of its width from its left, its middle's height, physical.
 point() { echo "$1" | jq -r --argjson f "$2" --argjson s "$scale" '"\((.x + .width * $f) * $s | floor) \((.y + .height / 2) * $s | floor)"'; }
+animates() { $MSG config | jq -r '.ok.config.animations.enabled'; }
+# Reduce motion, `on` or `off`. With a session daemon running, `animations.enabled` is its to
+# write: it follows the desktop's own switch (GSettings `enable-animations`,
+# session/daemon/src/config/followers.rs) and takes back a value written here. So the value is
+# asked of Hyalo, and only where the daemon took it back is the desktop's switch turned: in a
+# nested Hyalo no daemon follows, and the switch is the developer's own.
+reduce_motion() {
+    [ "$1" = on ] && want=false || want=true
+    [ "$want" = false ] && patch=false || patch=null
+    if [ -z "$reduced" ]; then
+        $MSG settings "{\"animations\":{\"enabled\":$patch}}" >/dev/null
+        sleep 0.5
+    fi
+    if [ "$(animates)" != "$want" ]; then
+        reduced=1
+        gsettings set org.gnome.desktop.interface enable-animations "$want"
+        for _ in $(seq 1 60); do [ "$(animates)" = "$want" ] && break; sleep 0.05; done
+        [ "$want" = true ] && reduced=""
+    fi
+    [ "$(animates)" = "$want" ] || fail "reduce motion $1: Hyalo's animations.enabled is $(animates)"
+}
 # Opens the probe (env first) and waits until it is listed: its window in `w`, its process in
 # `pid` (not in a subshell, which would keep both).
 open_probe() {
@@ -107,13 +129,13 @@ near "$now" "$was_mid" 6 || fail "after its animation, its middle is '$now', not
 echo "ok    it closes: shrunk and fading where it was, then gone"
 
 # 3. Killed — and reduce motion: it opens at once.
-$MSG settings '{"animations":{"enabled":false}}' >/dev/null
+reduce_motion on
 open_probe
 sleep 0.3
 $MSG screenshot "$log/at-once.ppm" >/dev/null || fail "no screenshot"
 now=$(probe_pixel "$log/at-once.ppm" $mid)
 near "$now" "$GREY" 3 || fail "with reduce motion, its middle is '$now' when it shows, not its grey: it did not open at once"
-$MSG settings '{"animations":{"enabled":null}}' >/dev/null
+reduce_motion off
 kill -9 "$pid"; wait "$pid" 2>/dev/null || true; pid=""
 gone
 sleep 0.8
@@ -160,7 +182,8 @@ near "$now" "$GREY" 3 || fail "going to workspace $other, just left of where the
 now=$(probe_pixel "$log/sliding.ppm" $right $row)
 near "$now" "$GREY" 3 && fail "going to workspace $other, just inside its right edge ($right $row) it is still its grey: it did not move"
 echo "ok    another workspace: the one left slides out sideways"
-$MSG settings '{"animations":{"workspace":null,"enabled":false}}' >/dev/null
+$MSG settings '{"animations":{"workspace":null}}' >/dev/null
+reduce_motion on
 $MSG do workspace "$ws" >/dev/null
 sleep 0.3
 $MSG screenshot "$log/back.ppm" >/dev/null || fail "no screenshot"
@@ -168,7 +191,7 @@ now=$(probe_pixel "$log/back.ppm" $mid)
 near "$now" "$GREY" 3 || fail "with reduce motion, back on workspace $ws its middle is '$now', not its grey: it did not come back at once"
 now=$(probe_pixel "$log/back.ppm" $left $row)
 near "$now" "$GREY" 3 && fail "with reduce motion, left of the window ($left $row) is still its grey"
-$MSG settings '{"animations":{"enabled":null}}' >/dev/null
+reduce_motion off
 $MSG do close-window "$(echo "$w" | jq -r .id)" >/dev/null
 gone
 wait "$pid" 2>/dev/null || true; pid=""
