@@ -1224,7 +1224,9 @@ impl Bar {
             .show(self.switcher_id, self.switcher.shown.is_some());
         let overview = self.overview.is_open() && !self.frame.hidden;
         self.host.show(self.strip_id, overview);
-        self.host.show(self.titles_id, overview);
+        // Between desktops they are gone: shown with no motion is drawn whole.
+        self.host
+            .show(self.titles_id, overview && self.overview.titles.open());
         self.host
             .show(self.close_id, overview && self.overview.closes());
         // Open, the host's grab is held for them; the lock closes what was open.

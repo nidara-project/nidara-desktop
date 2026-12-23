@@ -85,6 +85,12 @@ pub fn desktops(workspaces: &[Workspace], output: &str) -> Vec<i32> {
     row
 }
 
+const TITLES_FADE: nk::TransitionStyle = nk::TransitionStyle {
+    scale_from: 1.,
+    duration_in: Duration::from_millis(140),
+    duration_out: Duration::from_millis(80),
+};
+
 /// The bar's middle: the capsule, the strip, or on its way between them.
 pub struct Panel {
     shown: Option<Arc<Open>>,
@@ -109,11 +115,6 @@ pub struct Panel {
 
 impl Default for Panel {
     fn default() -> Self {
-        let style = nk::TransitionStyle {
-            scale_from: 1.,
-            duration_in: Duration::from_millis(140),
-            duration_out: Duration::from_millis(80),
-        };
         Self {
             shown: None,
             open: false,
@@ -127,7 +128,7 @@ impl Default for Panel {
             glyphs: None,
             pictures: HashMap::new(),
             waiting: false,
-            titles: nk::Transition::new(style, false),
+            titles: nk::Transition::new(TITLES_FADE, false),
             told: None,
         }
     }
@@ -145,9 +146,14 @@ impl Panel {
             self.from = self.progress(turned);
             self.open = now.is_some();
             self.start = (!reduced).then_some(turned);
-            self.moved = true;
         }
+        self.moved = true;
         if let Some(open) = now {
+            let desktop = |o: &Arc<Open>| o.told.desktop;
+            if self.shown.as_ref().map(desktop) != Some(desktop(open)) {
+                // The titles of the desktop left would lie over the windows of the one coming.
+                self.titles = nk::Transition::new(TITLES_FADE, false);
+            }
             self.shown = Some(open.clone());
         }
         self.titles.set(settled, at, reduced);
@@ -597,6 +603,32 @@ mod tests {
         assert_eq!(p.group(strip, [1500., 4., 300., 32.], start + DURATION), 1.);
         assert!(p.follow(None, Instant::now(), true));
         assert!(!p.visible(Instant::now()), "at once with reduced motion");
+    }
+
+    #[test]
+    fn a_desktops_titles_go_with_it_and_the_last_frame_is_drawn() {
+        let on = |desktop, settled| {
+            Arc::new(Open {
+                told: nidara_hyalo_ipc::Overview {
+                    desktop,
+                    settled,
+                    ..Default::default()
+                },
+                ..Default::default()
+            })
+        };
+        let mut p = Panel::default();
+        let now = Instant::now();
+        p.follow(Some(&on(1, true)), now, true);
+        assert!(p.titles.visible(now) && p.landed(now));
+        p.follow(Some(&on(2, false)), now, false);
+        assert!(!p.titles.visible(Instant::now()), "not over the next one");
+        p.follow(Some(&on(2, true)), now, false);
+        let shown = Instant::now();
+        p.titles.frame(shown);
+        assert!(!p.landed(shown), "still coming");
+        let end = shown + DURATION * 2;
+        assert!(p.landed(end) && !p.landed(end), "once, at its end");
     }
 
     #[test]

@@ -1637,7 +1637,8 @@ anyone may open it, as the display selector.
 - Check headless: `apps/shell/check-switcher-headless.sh`'s way (a private Hyalo, sessiond and
   shell, `$HYALO_CONTROL`: `press X Y 272`, `move X Y`, `release 272`), with a RELEASE Hyalo. ⚠️
   On software GL the first zoomed frame compiles shaders for about 2 s, so a picture taken
-  before that looks like a motion stopped half way: wait 3 s after opening.
+  before that looks like a motion stopped half way: wait 3 s after opening. Its cache of
+  them is small: about one desktop change in ten stalls a second again (LLVM in `perf`, not Hyalo).
 
 ## Switching applications and windows (#669)
 
