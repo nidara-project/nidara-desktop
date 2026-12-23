@@ -110,6 +110,8 @@ pub use nk_view::audit;
 #[cfg(feature = "ime-gates")]
 #[doc(hidden)]
 pub use nk_view::ime_gate;
+/// Whether an app keeps the kit's rules: `nk::check_app!`.
+pub use nk_view::{check, check_app};
 /// The door for the crates that make pieces is closed to apps:
 /// ```compile_fail
 /// use nk::making::Make;

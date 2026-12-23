@@ -106,6 +106,18 @@ written in. It gives the module `t("key")`, `tf("key", &[("name", value)])` for 
 `key.other` with `{n}`. The language is `LANG`'s; a text it lacks is the first language's. The
 macro adds a test that fails when a language lacks a text or fills other names.
 
+**Checking an app.** `nk::check_app!(window(), { "empty" => App::default(), … })`, after
+`nk::strings!`, adds two tests; `nidara-new-app` leaves it in place. `the_code_follows_the_kit`
+reads `src/`, `i18n/` and `Cargo.toml`: a text a person reads written in the code, a key no
+language has or nobody uses, an emoji, a colour of the app's own, `fs::write` and `File::create`,
+waiting on the window's thread, `nk::shell`, another toolkit. `// check: allow, <why>` on a line or
+over it lets it be. `every_window_works` lays out each model named, with no desktop: in every
+language, no text of the app's is cut; as asked and 360 px wide, nothing falls out, no key is
+twice, every control has a name and every `nd-` icon exists; then `nk::audit` (§13.4) uses each
+control. A `dialog` of the app's own that is open is tried too; the kit's own (About, a colour) are
+the kit's to try. Name a model for each page and state. It does not say whether the app is right
+or clear: that is for the app's own tests and for whoever opens it.
+
 **A new app.** `nidara-new-app "My App"` creates one that runs: window, words in two languages,
 launcher, icon, Arch package, an `AGENTS.md` and the `nidara-app` skill, which says how to make the
 rest (`.claude/skills/nidara-app/SKILL.md`). `--shape sidebar` starts from a list of pages,

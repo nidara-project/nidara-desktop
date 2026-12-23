@@ -62,7 +62,7 @@ impl Component for MenuRow {
         let m = &cx.look.tokens.dropdown.menu;
         let (x, y, _) = m.row_inset();
         Node::row(
-            cx.key("row"),
+            cx.key("inside"),
             vec![
                 Node::text(
                     cx.key("label"),

@@ -262,6 +262,27 @@ impl ActivationRequest<'_> {
     }
 }
 
+impl WindowOptions<'_> {
+    pub(crate) fn heading(&self) -> &str {
+        self.band_title
+    }
+    /// The size asked for; a height of 0 follows the content.
+    pub(crate) fn asked_size(&self) -> (u32, u32) {
+        match self.size {
+            PageSize::Resizable(size) => size,
+            PageSize::FitContent { width, .. } => (width, 0),
+        }
+    }
+    /// The interface glyphs, and the app's own.
+    pub(crate) fn icons(&self) -> std::result::Result<Glyphs, String> {
+        let mut glyphs = Glyphs::new(nk_icons::Icons::nidara()?);
+        for &(name, svg) in &self.glyphs {
+            glyphs.add(name, svg)?;
+        }
+        Ok(glyphs)
+    }
+}
+
 /// Run a window with the Kit's appearance and window lifecycle.
 /// Unhandled Escape asks the model to close, accepted by default.
 pub fn run_window<Model: WindowModel>(
@@ -283,10 +304,7 @@ pub(crate) fn run_page<Model: WindowModel>(
         None => Connection::session().map_err(|error| error.to_string())?,
     };
     let (appearance, look, reduced_motion) = WindowAppearance::start(&bus, &exports)?;
-    let mut glyphs = Glyphs::new(nk_icons::Icons::nidara()?);
-    for &(name, svg) in &options.glyphs {
-        glyphs.add(name, svg)?;
-    }
+    let glyphs = options.icons()?;
     let host = Window::new(
         look,
         options.title,
@@ -343,7 +361,7 @@ pub(crate) fn run_page<Model: WindowModel>(
     }
 }
 
-fn page(title: &str, model: &impl WindowModel, look: &WindowStyle) -> WindowContent {
+pub(crate) fn page(title: &str, model: &impl WindowModel, look: &WindowStyle) -> WindowContent {
     let mut page = WindowContent {
         sidebar: model
             .sidebar(look)

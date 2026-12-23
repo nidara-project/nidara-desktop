@@ -25,6 +25,8 @@ type Run<M> = Box<dyn FnOnce(DialogHost<'_, M>) -> Result<()>>;
 pub struct WindowDialog<M> {
     pub(crate) launcher: Key,
     pub(crate) run: Run<M>,
+    /// What one of the app's own shows, for `check`.
+    pub(crate) shows: Option<ContentOf<M>>,
 }
 
 /// For a crate that makes dialogs: one opened from `launcher` by `run`.
@@ -35,6 +37,7 @@ pub fn window_dialog<M>(
     WindowDialog {
         launcher: launcher.into(),
         run: Box::new(run),
+        shows: None,
     }
 }
 
@@ -80,7 +83,7 @@ pub struct DialogHost<'a, M> {
     pub close: &'a str,
 }
 
-type ContentOf<M> = Box<dyn Fn(&M, &WindowStyle) -> Node>;
+type ContentOf<M> = std::rc::Rc<dyn Fn(&M, &WindowStyle) -> Node>;
 type Buttons<M> = Box<dyn Fn(&M) -> Vec<DialogButton>>;
 type Changed<M> = Box<dyn FnMut(&mut M, Activated)>;
 type Answered<M> = Box<dyn FnOnce(&mut M, DialogAnswer)>;
@@ -112,7 +115,7 @@ impl<M: WindowModel + 'static> WindowDialog<M> {
 impl<M: WindowModel + 'static> OwnDialog<M> {
     /// What it shows, built again after each change.
     pub fn content(mut self, content: impl Fn(&M, &WindowStyle) -> Node + 'static) -> Self {
-        self.content = Some(Box::new(content));
+        self.content = Some(std::rc::Rc::new(content));
         self
     }
     /// Its answers, asked for again after each change: which can be pressed follows the model.
@@ -140,7 +143,8 @@ impl<M: WindowModel + 'static> OwnDialog<M> {
             buttons,
             changed,
         } = self;
-        window_dialog(launcher, move |at: DialogHost<'_, M>| {
+        let shows = content.clone();
+        let mut dialog = window_dialog(launcher, move |at: DialogHost<'_, M>| {
             let mut own = Own {
                 model: at.model,
                 content,
@@ -161,7 +165,9 @@ impl<M: WindowModel + 'static> OwnDialog<M> {
                 at.model.change(|m| answered(m, answer));
             }
             Ok(())
-        })
+        });
+        dialog.shows = shows;
+        dialog
     }
 }
 

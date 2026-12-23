@@ -7,7 +7,7 @@ An app depends on one crate, `nidara-kit`, and writes `nk::`. This page says wha
 
 Every name of `nk::` **outside `nk::shell`**, written out in `API.txt` beside this file: the
 pieces, `nk::assemblies`, `nk::prelude`, `nk::menu`, `nk::files`, `nk::calendar`,
-`nk::constraint` and `nk::diagnostics`.
+`nk::constraint`, `nk::diagnostics` and `nk::check` (what it finds wrong may grow in any version).
 
 - **It is one list, chosen by name.** `crates/nidara-kit/src/lib.rs` names each item; nothing is
   public because a crate underneath happens to export it. Adding a name is a decision.

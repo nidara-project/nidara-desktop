@@ -1013,7 +1013,7 @@ impl Button {
         let key = key.into();
         let glyph = Node::icon(format!("{}/glyph", key.0), glyph, 16.);
         let content =
-            Node::row(format!("{}/row", key.0), vec![glyph]).padding(Padding::all(Space::S2));
+            Node::row(format!("{}/inside", key.0), vec![glyph]).padding(Padding::all(Space::S2));
         Self::with_child(key, name, action, content)
     }
     /// `name` is what a reader calls it; `action` is reported when it is pressed.

@@ -51,10 +51,22 @@ impl WindowModel for App {
     }
 }
 
+fn window() -> WindowOptions<'static> {
+    WindowOptions::new("@ID@", t("app"), (440, 320))
+}
+
 fn main() {
-    let window = WindowOptions::new("@ID@", t("app"), (440, 320));
-    if let Err(e) = nk::run_window(window, |_| Ok(App::default())) {
+    if let Err(e) = nk::run_window(window(), |_| Ok(App::default())) {
         eprintln!("@ID@: {e}");
         std::process::exit(1);
     }
 }
+
+// `cargo test` reads this code and uses the window, once as each of these.
+nk::check_app!(window(), {
+    "empty" => App::default(),
+    "greeted" => App {
+        name: "Ana".into(),
+        greeted: Some("Ana".into()),
+    },
+});

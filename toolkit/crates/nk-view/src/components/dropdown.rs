@@ -175,7 +175,7 @@ pub(super) fn trigger(cx: &Build<'_>, label: String, room: Vec<String>) -> Node 
     let t = &cx.look.tokens.dropdown.trigger;
     let (horizontal, vertical, _) = t.inset();
     Node::row(
-        cx.key("row"),
+        cx.key("inside"),
         vec![
             Node::spacer(cx.key("margin")).width(t.label_margin),
             Node::text(
