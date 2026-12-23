@@ -190,7 +190,7 @@ impl<R: smithay::backend::renderer::Renderer, E: RenderElement<R>> RenderElement
 /// The compiled shader, once per GL context (its user data).
 struct RoundedProgram(Option<GlesTexProgram>);
 
-fn rounded_program<R: HyaloRenderer>(renderer: &mut R) -> Option<GlesTexProgram> {
+pub(super) fn rounded_program<R: HyaloRenderer>(renderer: &mut R) -> Option<GlesTexProgram> {
     let gles = renderer.gles();
     if let Some(p) = gles.egl_context().user_data().get::<RoundedProgram>() {
         return p.0.clone();
@@ -325,7 +325,7 @@ impl Inked {
 }
 
 /// The rounded shader's uniforms for a box `geo` with its corners, drawing only inside `clip`.
-fn rounded_uniforms(
+pub(super) fn rounded_uniforms(
     projection: &[f32; 9],
     fb: (i32, i32),
     geo: Rectangle<f64, Physical>,

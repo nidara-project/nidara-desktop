@@ -5060,6 +5060,7 @@ mod catalogue_tests {
         ),
         ("WindowEntry", "a window a WindowChooser offers"),
         ("IconEntry", "an icon an IconChooser offers"),
+        ("DesktopEntry", "a desktop a DesktopChooser offers"),
         (
             "TabCover",
             "what an assembly lays over a TabView's pages (the TabOverview)",

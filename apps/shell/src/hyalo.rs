@@ -6,7 +6,8 @@
 //! Requests (focus, minimize, targets) use the same socket protocol with a deadline.
 use crate::model::Window;
 use nidara_hyalo_ipc::{
-    Event, Fullscreen, Request, Response, Stamped, SwitchStep, WindowInfo, WorkspaceInfo, client,
+    Event, Fullscreen, Overview, Request, Response, Stamped, SwitchStep, WindowInfo, WorkspaceInfo,
+    WorkspaceMode, client,
 };
 use std::io::{BufRead, BufReader};
 use std::time::Duration;
@@ -33,7 +34,7 @@ pub struct HyaloWindow {
 
 /// A workspace as Hyalo reports it (`workspaces`): what the bar's dots and its desktop
 /// name need.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Workspace {
     pub id: i32,
     pub name: String,
@@ -44,6 +45,22 @@ pub struct Workspace {
     pub active: bool,
     /// On the output the user is on.
     pub focused: bool,
+    /// How it places its windows.
+    pub mode: WorkspaceMode,
+}
+impl Default for Workspace {
+    fn default() -> Self {
+        Self {
+            id: 0,
+            name: String::new(),
+            output: String::new(),
+            special: false,
+            windows: 0,
+            active: false,
+            focused: false,
+            mode: WorkspaceMode::Floating,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -59,7 +76,25 @@ pub enum HyaloUpdate {
     Lock(bool),
     /// Alt+Tab and the key above Tab, a step at a time (switcher.rs).
     Switcher(SwitchStep),
+    /// The desktops' overview as it is now, None once it closes, and when Hyalo said so
+    /// (overview.rs).
+    Overview(Option<Overview>, std::time::Instant),
     Unavailable(String),
+}
+
+/// An event's `time_us` (CLOCK_MONOTONIC, as `Instant` is) as this process counts time: a
+/// motion both draw starts at the same moment on both sides.
+fn happened(time_us: u64) -> std::time::Instant {
+    let mut now = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: a plain syscall writing into the struct above.
+    unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut now) };
+    let now_us = now.tv_sec as u64 * 1_000_000 + now.tv_nsec as u64 / 1000;
+    let ago = std::time::Duration::from_micros(now_us.saturating_sub(time_us));
+    let here = std::time::Instant::now();
+    here.checked_sub(ago).unwrap_or(here)
 }
 
 /// One request, one reply, within the deadline (nidara-hyalo-ipc).
@@ -104,6 +139,7 @@ pub fn parse_workspaces(workspaces: &[WorkspaceInfo]) -> Vec<Workspace> {
             windows: w.windows,
             active: w.active,
             focused: w.focused,
+            mode: w.mode,
         })
         .collect()
 }
@@ -206,6 +242,9 @@ fn stream(epoch: u64, emit: &impl Fn(HyaloUpdate)) -> Result<(), String> {
                     emit(HyaloUpdate::Lock(now));
                 }
                 Event::Switcher { step } => emit(HyaloUpdate::Switcher(step)),
+                Event::Overview { overview } => {
+                    emit(HyaloUpdate::Overview(overview, happened(event.time_us)))
+                }
                 Event::WindowsChanged { .. }
                 | Event::FocusChanged { .. }
                 | Event::OutputsChanged { .. }
@@ -250,6 +289,49 @@ pub fn toggle_overview() {
                 eprintln!("nidara-shell: overview: {e}");
             }
         });
+}
+
+/// Goes to a desktop from the overview's strip, which closes on it.
+pub fn go_to_desktop(desktop: i32) -> Result<(), String> {
+    for command in [format!("workspace {desktop}"), "overview close".into()] {
+        request(&Request::Do { command })?;
+    }
+    Ok(())
+}
+
+pub fn close_overview() -> Result<(), String> {
+    let command = "overview close".into();
+    request(&Request::Do { command }).map(|_| ())
+}
+
+/// Places of the shell's Hyalo draws to (the minimized windows', the miniatures'), sent in
+/// order: a dock's change with every frame magnification moves its strip, so an older list
+/// must never land after a newer one (a thread each could). One thread sends them, only the
+/// newest under each `key` when several are waiting.
+pub fn send_newest(key: String, asked: Request) {
+    use std::sync::{Mutex, OnceLock, mpsc};
+    type Sent = (String, Request);
+    static QUEUE: OnceLock<Mutex<mpsc::Sender<Sent>>> = OnceLock::new();
+    let queue = QUEUE.get_or_init(|| {
+        let (tx, rx) = mpsc::channel::<Sent>();
+        let _ = std::thread::Builder::new()
+            .name("hyalo-places".into())
+            .spawn(move || {
+                while let Ok(first) = rx.recv() {
+                    let mut newest = std::collections::BTreeMap::from([first]);
+                    newest.extend(rx.try_iter());
+                    for asked in newest.values() {
+                        if let Err(e) = request(asked) {
+                            eprintln!("nidara-shell: request failed: {e}");
+                        }
+                    }
+                }
+            });
+        Mutex::new(tx)
+    });
+    if let Ok(tx) = queue.lock() {
+        let _ = tx.send((key, asked));
+    }
 }
 
 /// Window commands the dock sends, by stable ID; Hyalo answers each.

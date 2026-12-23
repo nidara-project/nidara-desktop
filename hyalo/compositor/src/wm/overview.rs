@@ -1,40 +1,97 @@
-//! The overview (#1105), first version: the desktop zoomed out, drawn by Hyalo.
+//! The overview (#1105): the desktops zoomed out, drawn by Hyalo.
 //!
 //! - **What it shows.** The output's current desktop shrinks to a card in the middle of what
-//!   the bar and the dock leave free: its wallpaper and its windows, live. Behind the card, a
-//!   dark backdrop. The bar and the dock stay where they are, over it.
+//!   the bar, its strip and the dock leave free: its wallpaper and its windows, live. The edges
+//!   of the desktops beside it show at both sides. Behind them, the wallpaper out of focus and
+//!   darkened. The bar and the dock stay where they are, over it.
 //! - **Where each window goes.** Where it really is, scaled with the card, when no two windows
 //!   overlap; spread in a grid of the card when some do, or when one is minimized (a minimized
-//!   window is shown like the others). Its dialogs go with it.
+//!   window is shown like the others, and comes from its place in the dock). Its dialogs go
+//!   with it. A window whose place changes while the overview is open glides to the new one.
+//! - **The strip.** Every desktop as a miniature, its windows where they really are, in the
+//!   places the shell gives (`overview_strip` over IPC: Hyalo cannot know a layout of the
+//!   shell's). The shell draws what is around them, and each window's title and icon: it is
+//!   told where the windows are (`Event::Overview`).
 //! - **What it takes.** A click on a window focuses it (restoring it if it was minimized) and
-//!   closes the overview; a click anywhere else that is not the bar or the dock closes it. The
-//!   pointer selects the window under it; the arrows move the selection, Enter chooses,
-//!   Escape closes. Every other key is kept from the apps while it is open.
+//!   closes the overview; on a desktop beside, goes to it; anywhere else that is not the bar
+//!   or the dock, closes. A window is dragged to a miniature, to the desktop beside, or held at
+//!   the screen's edge to go to the next desktop with it. The pointer selects the window under
+//!   it; the arrows move the selection, and past the last window go to the next desktop; a
+//!   number goes to that desktop; Enter chooses, Escape closes. Every other key is kept from
+//!   the apps while it is open.
 //! - **How it moves.** One progress from 0 to 1, retargeted where it is when it is opened or
 //!   closed again half-way, so a gesture can drive it later. Reduce motion: no movement.
-//!
-//! Not yet (#1105): the neighbouring desktops at the sides, the strip of desktops in the
-//! bar's capsule, titles and icons, moving windows between desktops, the close button.
 
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use smithay::desktop::{Space, Window, layer_map_for_output};
 use smithay::output::Output;
-use smithay::utils::{Logical, Rectangle};
+use smithay::utils::{Logical, Point, Rectangle};
 
-use super::minimize::Placement;
+use super::minimize::{Placement, ease, fitted};
 use super::{Wm, WindowId};
 
 type RectF = Rectangle<f64, Logical>;
 
-/// How long it takes to open or to close.
+/// How long it takes to open, to close, or to go to another desktop.
 pub const DURATION: Duration = Duration::from_millis(350);
+/// How long a window takes to a new place in it.
+const GLIDE: Duration = Duration::from_millis(200);
 /// How much of the free area the card takes at most, each way.
 const CARD_SHARE: f64 = 0.86;
-/// Behind the card: near black, the wallpaper's own colour left to the card.
-pub const BACKDROP: smithay::backend::renderer::Color32F = smithay::backend::renderer::Color32F::new(0.035, 0.035, 0.045, 1.0);
+/// Between two desktops, of the output's width.
+const DESKTOP_GAP: f64 = 0.025;
 /// A window chosen with the pointer or the keys is drawn this much larger.
-pub const SELECTED_GROWTH: f64 = 1.05;
+pub const SELECTED_GROWTH: f64 = 1.03;
+/// The desktops there always are, the bar's dots (`barmodel::WORKSPACES`).
+const DESKTOPS: i32 = 5;
+/// A press that moves this far carries the window, logical px.
+const DRAG_START: f64 = 8.0;
+/// A window carried is drawn this much smaller, and over the strip as wide as a miniature.
+const CARRIED: f64 = 0.7;
+/// Held this close to the screen's side for this long, a carried window goes to the next desktop.
+const EDGE: f64 = 24.0;
+const EDGE_HOLD: Duration = Duration::from_millis(600);
+
+/// A value on its way to another.
+#[derive(Debug, Clone, Copy)]
+struct Glide<T> {
+    from: T,
+    to: T,
+    start: Instant,
+    duration: Duration,
+}
+
+impl<T: Copy> Glide<T> {
+    fn at_rest(to: T, now: Instant) -> Self {
+        Self { from: to, to, start: now, duration: Duration::ZERO }
+    }
+    fn share(&self, now: Instant) -> f64 {
+        if self.duration.is_zero() {
+            return 1.0;
+        }
+        ease((now.saturating_duration_since(self.start).as_secs_f64() / self.duration.as_secs_f64()).min(1.0))
+    }
+    fn moving(&self, now: Instant) -> bool {
+        now.saturating_duration_since(self.start) < self.duration
+    }
+}
+
+/// The left button held on the overview: a click, or a window carried once it has moved.
+#[derive(Debug, Clone)]
+struct Press {
+    window: Option<WindowId>,
+    from: Point<f64, Logical>,
+    at: Point<f64, Logical>,
+    carrying: bool,
+    /// Where in the window it was taken, as shares of its box.
+    hold: (f64, f64),
+    /// How large it is drawn, of its own size.
+    scale: Glide<f64>,
+    /// Which side of the screen it is held at (-1 left, 1 right), and since when.
+    edge: Option<(i32, Instant)>,
+}
 
 /// An overview open on one output, or closing.
 #[derive(Debug, Clone)]
@@ -48,12 +105,31 @@ pub struct Overview {
     pub selected: Option<WindowId>,
     /// Where the pointer last chose: Hyalo re-sends the pointer where it is after a change,
     /// and only a real move may take the selection from the keys.
-    pub pointer: Option<smithay::utils::Point<f64, Logical>>,
+    pub pointer: Option<Point<f64, Logical>>,
+    /// Going from one desktop to another: the place in the row it is seen from.
+    pan: Option<Glide<f64>>,
+    /// Where each window is in its card, by window: the card where it rests.
+    places: HashMap<WindowId, (i32, Glide<RectF>)>,
+    press: Option<Press>,
+    /// The last step moved something: the frame after it is still owed.
+    owed: bool,
 }
 
 impl Overview {
     pub fn opening(output: String, selected: Option<WindowId>, now: Instant, animate: bool) -> Self {
-        Self { output, from: 0.0, to: 1.0, start: now, duration: if animate { DURATION } else { Duration::ZERO }, selected, pointer: None }
+        Self {
+            output,
+            from: 0.0,
+            to: 1.0,
+            start: now,
+            duration: if animate { DURATION } else { Duration::ZERO },
+            selected,
+            pointer: None,
+            pan: None,
+            places: HashMap::new(),
+            press: None,
+            owed: true,
+        }
     }
 
     /// The raw progress at `now`, 0 = the desktop as it is, 1 = zoomed out.
@@ -69,7 +145,7 @@ impl Overview {
     /// The progress at `now`, eased.
     pub fn progress(&self, now: Instant) -> f64 {
         let x = self.linear(now);
-        super::minimize::ease(x.clamp(0.0, 1.0))
+        ease(x.clamp(0.0, 1.0))
     }
 
     /// Opened (or opening): it takes the clicks and the keys.
@@ -93,8 +169,71 @@ impl Overview {
 
     /// Still moving at `now`.
     pub fn moving(&self, now: Instant) -> bool {
-        !self.duration.is_zero() && now.saturating_duration_since(self.start) < self.duration
+        now.saturating_duration_since(self.start) < self.duration
+            || self.pan.is_some_and(|p| p.moving(now))
+            || self.places.values().any(|(_, p)| p.moving(now))
+            || self.press.as_ref().is_some_and(|p| p.scale.moving(now) || p.edge.is_some())
     }
+
+    /// The zoom and the row are at rest: a window may still glide to its place.
+    fn still(&self, now: Instant) -> bool {
+        now.saturating_duration_since(self.start) >= self.duration && self.pan.is_none_or(|p| !p.moving(now))
+    }
+
+    /// The window being carried.
+    fn carried(&self) -> Option<&Press> {
+        self.press.as_ref().filter(|p| p.carrying)
+    }
+
+    /// The place in the row of desktops it is seen from, `rest` the current desktop's.
+    fn position(&self, rest: usize, now: Instant) -> f64 {
+        self.pan.map_or(rest as f64, |p| p.from + (p.to - p.from) * p.share(now))
+    }
+
+    /// From the desktop at `from` in the row to the one at `to`.
+    pub fn go(&mut self, from: usize, to: usize, now: Instant, animate: bool) {
+        let from = self.position(from, now);
+        self.pan = animate.then_some(Glide { from, to: to as f64, start: now, duration: DURATION });
+    }
+
+    /// The windows' places are these now: a window whose place changed glides to it.
+    fn place(&mut self, rest: Vec<(WindowId, i32, RectF)>, shift: impl Fn(i32) -> f64, now: Instant, animate: bool) -> bool {
+        let mut changed = places_left(&self.places, &rest);
+        let mut places = HashMap::new();
+        for (id, desktop, to) in rest {
+            let glide = match self.places.get(&id) {
+                Some((d, g)) if *d == desktop && g.to == to => *g,
+                Some((d, g)) if animate => {
+                    // The same place on the screen, from the card it is in now.
+                    let mut from = lerp(g.from, g.to, g.share(now));
+                    from.loc.x += shift(*d) - shift(desktop);
+                    Glide { from, to, start: now, duration: GLIDE }
+                }
+                _ => Glide::at_rest(to, now),
+            };
+            changed |= glide.start == now;
+            places.insert(id, (desktop, glide));
+        }
+        self.places = places;
+        changed
+    }
+}
+
+/// Some window that had a place has none any more.
+fn places_left(places: &HashMap<WindowId, (i32, Glide<RectF>)>, rest: &[(WindowId, i32, RectF)]) -> bool {
+    places.keys().any(|id| !rest.iter().any(|(r, _, _)| r == id))
+}
+
+/// Where the shell shows each desktop's miniature, in its own layer surface, logical px.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Strip {
+    /// The layer surface the rectangles are in (`nidara-bar`).
+    pub namespace: String,
+    /// The strip open: the desktops are laid out under it.
+    pub panel: RectF,
+    pub corner: f64,
+    /// By desktop, where its miniature comes from — its dot — and where it goes.
+    pub slots: Vec<(i32, RectF, RectF)>,
 }
 
 /// A window the overview lays out: its whole box, and whether it is minimized.
@@ -177,59 +316,178 @@ pub fn grown(r: RectF, k: f64) -> RectF {
     RectF::new((r.loc.x - (w - r.size.w) / 2.0, r.loc.y - (h - r.size.h) / 2.0).into(), (w, h).into())
 }
 
+/// A desktop drawn.
+#[derive(Debug, Clone)]
+pub struct Card {
+    pub desktop: i32,
+    /// Where it is now (the whole output at 0).
+    pub rect: RectF,
+    /// Each window drawn and where, stacking order bottom first, dialogs after their window.
+    pub windows: Vec<(WindowId, Placement)>,
+}
+
 /// What one frame of the overview on an output shows.
 #[derive(Debug, Clone)]
 pub struct Frame {
-    /// The card where it is now (the whole output at 0).
-    pub card: RectF,
-    /// Each window drawn and where, stacking order bottom first, dialogs after their window.
-    pub windows: Vec<(WindowId, Placement)>,
-    /// Where each laid-out window lands, for the pointer: stacking order bottom first.
+    /// How far it is open, eased.
+    pub progress: f64,
+    /// The desktops on the screen, the current one first.
+    pub cards: Vec<Card>,
+    /// The window being carried, and its dialogs, over everything.
+    pub carried: Vec<(WindowId, Placement)>,
+    /// Each desktop's miniature where it is now, and its corner.
+    pub strip: Vec<(i32, RectF)>,
+    pub corner: f64,
+    /// Where each window of the current desktop lands, for the pointer: stacking order bottom
+    /// first.
     pub targets: Vec<(WindowId, RectF)>,
+    /// Where every desktop lands, and the miniatures: for the pointer.
+    pub desktops: Vec<(i32, RectF)>,
+    pub slots: Vec<(i32, RectF)>,
 }
 
-/// The windows the overview of `output` shows: its desktop's, in stacking order, minimized
-/// ones included, dialogs left to their window.
-fn items(wm: &Wm, output: &Output) -> (i32, Vec<Item>) {
-    let Some(&ws) = wm.active.get(&output.name()) else { return (0, Vec::new()) };
-    let items = wm
-        .windows
+/// The desktops of `output` in a row: the numbered ones the bar shows and any higher one there
+/// is, none that another output holds. A named one shown here is its last.
+pub fn desktops(wm: &Wm, output: &str) -> Vec<i32> {
+    let mut row: Vec<i32> = (1..=DESKTOPS).chain(wm.workspaces.keys().copied().filter(|w| *w > DESKTOPS)).collect();
+    row.retain(|w| wm.workspaces.get(w).is_none_or(|w| w.output == output));
+    if let Some(ws) = wm.active.get(output).filter(|w| !row.contains(w)) {
+        row.push(*ws);
+    }
+    row
+}
+
+/// The windows the overview shows of `desktop`, in stacking order, minimized ones included,
+/// dialogs left to their window.
+fn items(wm: &Wm, desktop: i32) -> Vec<Item> {
+    wm.windows
         .iter()
-        .filter(|m| m.workspace == ws && m.mapped && wm.parent_of(&m.window).is_none())
+        .filter(|m| m.workspace == desktop && m.mapped && wm.parent_of(&m.window).is_none())
         .map(|m| Item { id: m.id, frame: m.frame().to_f64(), minimized: m.minimized.is_some() })
-        .collect();
-    (ws, items)
+        .collect()
+}
+
+/// `output`, what its desktops are laid out in, and where a layer surface of the shell's is.
+struct Ground {
+    output: RectF,
+    zone: RectF,
+    strip: Option<Point<f64, Logical>>,
+    dock: Option<Point<f64, Logical>>,
+}
+
+/// It locks `output`'s layer map: never call it while holding that map.
+fn ground(wm: &Wm, space: &Space<Window>, output: &Output) -> Option<Ground> {
+    let og = space.output_geometry(output)?.to_f64();
+    let map = layer_map_for_output(output);
+    let at = |namespace: &str| {
+        let layer = map.layers().find(|l| l.namespace() == namespace)?;
+        Some(og.loc + crate::shell::layer::layer_geometry(&map, layer)?.loc.to_f64())
+    };
+    let zone = map.non_exclusive_zone().to_f64();
+    let mut zone = RectF::new(og.loc + zone.loc, zone.size);
+    let strip = wm.overview_strips.get(&output.name()).and_then(|s| Some((s, at(&s.namespace)?)));
+    if let Some((s, at)) = strip {
+        let bottom = zone.loc.y + zone.size.h;
+        zone.loc.y = zone.loc.y.max(at.y + s.panel.loc.y + s.panel.size.h).min(bottom - 1.0);
+        zone.size.h = bottom - zone.loc.y;
+    }
+    let dock = wm.minimize_targets.get(&output.name()).and_then(|t| at(&t.namespace));
+    Some(Ground { output: og, zone, strip: strip.map(|(_, at)| at), dock })
 }
 
 /// The overview of `output` as it shows at `now`, or `None` when it is not open there.
 /// It locks `output`'s layer map: never call it while holding that map.
 pub fn frame(wm: &Wm, space: &Space<Window>, output: &Output, now: Instant) -> Option<Frame> {
     let ov = wm.overview.as_ref().filter(|o| o.output == output.name())?;
-    let og = space.output_geometry(output)?.to_f64();
-    let zone = layer_map_for_output(output).non_exclusive_zone();
-    let zone = RectF::new((og.loc.x + zone.loc.x as f64, og.loc.y + zone.loc.y as f64).into(), zone.size.to_f64());
-    let (ws, items) = items(wm, output);
-    let plan = layout(og, zone, &items);
+    let g = ground(wm, space, output)?;
+    let row = desktops(wm, &ov.output);
+    let current = row.iter().position(|w| wm.active.get(&ov.output) == Some(w))?;
+    let seen = ov.position(current, now);
     let e = ov.progress(now);
-    let mut windows = Vec::new();
-    for ((id, to), item) in plan.targets.iter().zip(&items) {
-        let to = if ov.selected == Some(*id) && ov.open() { grown(*to, 1.0 + (SELECTED_GROWTH - 1.0) * e) } else { *to };
-        // A minimized window grows out of its middle; the others come from where they are.
-        let from = if item.minimized { RectF::new((to.loc.x + to.size.w / 2.0, to.loc.y + to.size.h / 2.0).into(), (0.0, 0.0).into()) } else { item.frame };
-        let now_at = lerp(from, to, e);
-        let k = now_at.size.w / item.frame.size.w.max(1.0);
-        windows.push((*id, Placement { origin: now_at.loc, scale: k }));
-        // Its dialogs, with it, where they are on it.
-        for d in wm.windows.iter().filter(|d| d.id != *id && d.workspace == ws && d.mapped && wm.within(d, *id)) {
-            let off = d.frame().loc.to_f64() - item.frame.loc;
-            windows.push((d.id, Placement { origin: now_at.loc + off.upscale(k), scale: k }));
+    let og = g.output;
+    let gap = og.size.w * DESKTOP_GAP;
+    let moved = |r: RectF, dx: f64| RectF::new((r.loc.x + dx, r.loc.y).into(), r.size);
+    let mut f = Frame {
+        progress: e,
+        cards: Vec::new(),
+        carried: Vec::new(),
+        strip: Vec::new(),
+        corner: 0.0,
+        targets: Vec::new(),
+        desktops: Vec::new(),
+        slots: Vec::new(),
+    };
+    let strip = wm.overview_strips.get(&ov.output).zip(g.strip);
+    if let Some((s, at)) = strip {
+        let on = |r: RectF| RectF::new(r.loc + at, r.size);
+        f.corner = s.corner;
+        f.slots = s.slots.iter().filter(|(d, _, _)| row.contains(d)).map(|(d, _, to)| (*d, on(*to))).collect();
+        f.strip = s.slots.iter().filter(|(d, _, _)| row.contains(d)).map(|(d, from, to)| (*d, lerp(on(*from), on(*to), e))).collect();
+    }
+    let carried = ov.carried();
+    for (n, desktop) in row.iter().enumerate() {
+        let items = items(wm, *desktop);
+        let plan = layout(og, g.zone, &items);
+        let step = plan.card.size.w + gap;
+        f.desktops.push((*desktop, moved(plan.card, (n as f64 - current as f64) * step)));
+        if n == current {
+            f.targets = plan.targets.clone();
+        }
+        // From the whole screen, its neighbours past its sides, to its card in the row.
+        let (far, near) = ((n as f64 - seen) * (og.size.w + gap), (n as f64 - seen) * step);
+        let rect = lerp(moved(og, far), moved(plan.card, near), e);
+        let on_screen = rect.overlaps(og);
+        let mut windows = Vec::new();
+        for ((id, to), item) in plan.targets.iter().zip(&items) {
+            let held = carried.filter(|p| p.window == Some(*id));
+            if held.is_none() && !on_screen {
+                continue;
+            }
+            let k = match held {
+                Some(p) => p.scale.from + (p.scale.to - p.scale.from) * p.scale.share(now),
+                None => 0.0,
+            };
+            let at = match held {
+                Some(p) => {
+                    let size = item.frame.size.upscale(k);
+                    RectF::new((p.at.x - size.w * p.hold.0, p.at.y - size.h * p.hold.1).into(), size)
+                }
+                None => {
+                    let to = ov.places.get(id).filter(|(d, _)| d == desktop).map_or(*to, |(_, g)| lerp(g.from, g.to, g.share(now)));
+                    // A minimized window comes out of its place in the dock, or grows out of
+                    // its middle; the others come from where they are.
+                    let from = match item.minimized {
+                        true => wm
+                            .minimize_targets
+                            .get(&ov.output)
+                            .and_then(|t| t.rects.get(id))
+                            .zip(g.dock)
+                            .map(|(r, at)| fitted(item.frame, RectF::new(r.loc + at, r.size)))
+                            .unwrap_or_else(|| RectF::new((to.loc.x + to.size.w / 2.0, to.loc.y + to.size.h / 2.0).into(), (0.0, 0.0).into())),
+                        false => item.frame,
+                    };
+                    lerp(moved(from, far), moved(to, near), e)
+                }
+            };
+            let out = if held.is_some() { &mut f.carried } else { &mut windows };
+            let k = at.size.w / item.frame.size.w.max(1.0);
+            out.push((*id, Placement { origin: at.loc, scale: k }));
+            // Its dialogs, with it, where they are on it.
+            for d in wm.windows.iter().filter(|d| d.id != *id && d.workspace == *desktop && d.mapped && wm.within(d, *id)) {
+                let off = d.frame().loc.to_f64() - item.frame.loc;
+                out.push((d.id, Placement { origin: at.loc + off.upscale(k), scale: k }));
+            }
+        }
+        if on_screen {
+            f.cards.push(Card { desktop: *desktop, rect, windows });
         }
     }
-    Some(Frame { card: lerp(og, plan.card, e), windows, targets: plan.targets })
+    f.cards.sort_by_key(|c| c.desktop != row[current]);
+    Some(f)
 }
 
 /// The window whose card is under `pos` on the overview `frame`, the one in front first.
-pub fn window_at(frame: &Frame, pos: smithay::utils::Point<f64, Logical>) -> Option<WindowId> {
+pub fn window_at(frame: &Frame, pos: Point<f64, Logical>) -> Option<WindowId> {
     frame.targets.iter().rev().find(|(_, r)| r.contains(pos)).map(|(id, _)| *id)
 }
 
@@ -252,6 +510,358 @@ pub fn neighbour(targets: &[(WindowId, RectF)], from: Option<WindowId>, dx: i32,
         })
         .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
         .map(|(id, _)| id)
+}
+
+/// What a key does with the overview open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Key {
+    Close,
+    Choose,
+    Move(i32, i32),
+    /// To a desktop by its number, closing.
+    Desktop(i32),
+    /// Kept from the apps, doing nothing.
+    Nothing,
+}
+
+impl Key {
+    pub fn of(sym: smithay::input::keyboard::Keysym) -> Self {
+        use smithay::input::keyboard::keysyms as k;
+        match sym.raw() {
+            k::KEY_Escape => Key::Close,
+            k::KEY_Return | k::KEY_KP_Enter | k::KEY_space => Key::Choose,
+            k::KEY_Left => Key::Move(-1, 0),
+            k::KEY_Right => Key::Move(1, 0),
+            k::KEY_Up => Key::Move(0, -1),
+            k::KEY_Down => Key::Move(0, 1),
+            n @ k::KEY_1..=k::KEY_9 => Key::Desktop((n - k::KEY_0) as i32),
+            n @ k::KEY_KP_1..=k::KEY_KP_9 => Key::Desktop((n - k::KEY_KP_0) as i32),
+            _ => Key::Nothing,
+        }
+    }
+}
+
+impl crate::state::Hyalo {
+    /// Opens (`Some(true)`), closes (`Some(false)`) or toggles (`None`) the overview of the
+    /// output the user is on.
+    pub fn set_overview(&mut self, open: Option<bool>) -> Result<(), String> {
+        let now = Instant::now();
+        let animate = self.config.animations.enabled;
+        let is_open = self.overview_open();
+        let open = open.unwrap_or(!is_open);
+        if open == is_open {
+            return Ok(());
+        }
+        if open {
+            if self.lock.is_locked() {
+                return Err("the session is locked".into());
+            }
+            let output = self.focused_output().ok_or("no output")?.name();
+            let selected = self.overview_focus(&output);
+            match self.wm.overview.as_mut() {
+                Some(o) if o.output == output => {
+                    o.retarget(1.0, now, animate);
+                    o.selected = selected;
+                }
+                _ => self.wm.overview = Some(Overview::opening(output, selected, now, animate)),
+            }
+            let at = self.seat.get_pointer().map(|p| p.current_location());
+            if let Some(o) = self.wm.overview.as_mut() {
+                o.pointer = at;
+            }
+        } else if let Some(o) = self.wm.overview.as_mut() {
+            o.press = None;
+            o.retarget(0.0, now, animate);
+        }
+        self.queue_redraw(None);
+        Ok(())
+    }
+
+    /// The focused window, when the overview of `output` shows it on the current desktop.
+    fn overview_focus(&self, output: &str) -> Option<WindowId> {
+        let ws = self.wm.active.get(output).copied()?;
+        self.wm.focused.filter(|f| self.wm.get(*f).is_some_and(|m| m.workspace == ws && self.wm.parent_of(&m.window).is_none()))
+    }
+
+    /// The places the shell gives the desktops' miniatures (`overview_strip` over IPC).
+    pub fn set_overview_strip(&mut self, output: String, strip: Strip) {
+        if self.wm.overview_strips.get(&output) == Some(&strip) {
+            return;
+        }
+        self.wm.overview_strips.insert(output, strip);
+        if self.wm.overview.is_some() {
+            self.queue_redraw(None);
+        }
+    }
+
+    /// The overview's desktop changes from `from` to `to` (`start_slide`): it goes along the
+    /// row. False when no overview shows there.
+    pub fn overview_goes(&mut self, output: &str, from: i32, to: i32) -> bool {
+        let row = desktops(&self.wm, output);
+        let animate = self.config.animations.enabled;
+        let Some(o) = self.wm.overview.as_mut().filter(|o| o.output == output) else { return false };
+        let at = |ws: i32| row.iter().position(|w| *w == ws);
+        if let (Some(from), Some(to)) = (at(from), at(to)) {
+            o.go(from, to, Instant::now(), animate);
+        }
+        true
+    }
+
+    /// `output` shows another desktop: the window that has the focus there is the chosen one.
+    pub fn overview_arrived(&mut self, output: &str) {
+        let selected = self.overview_focus(output);
+        if let Some(o) = self.wm.overview.as_mut().filter(|o| o.output == output) {
+            o.selected = selected;
+        }
+    }
+
+    /// The overview's own frame at its end, for the pointer and the keys.
+    fn overview_settled(&self) -> Option<Frame> {
+        let ov = self.wm.overview.as_ref().filter(|o| o.open())?;
+        let output = self.output_named(&ov.output)?;
+        frame(&self.wm, &self.space, &output, Instant::now())
+    }
+
+    /// Whether the overview takes the pointer and the keys now.
+    pub fn overview_open(&self) -> bool {
+        self.wm.overview.as_ref().is_some_and(|o| o.open())
+    }
+
+    /// Whether the overview is drawn on the output under `pos`, open or closing.
+    pub fn overview_under(&self, pos: Point<f64, Logical>) -> bool {
+        let Some(ov) = self.wm.overview.as_ref() else { return false };
+        self.space.output_under(pos).next().is_some_and(|o| o.name() == ov.output)
+    }
+
+    /// The window `id` chosen: it comes to the front with the focus (back from the dock if it
+    /// was minimized), and the overview closes.
+    pub fn overview_choose(&mut self, id: Option<WindowId>) {
+        if let Some(id) = id
+            && self.wm.get(id).is_some()
+        {
+            self.focus_window(Some(id));
+            // It comes from its place in the overview, not from the dock.
+            self.wm.animations.retain(|a| a.id != id);
+        }
+        let _ = self.set_overview(Some(false));
+    }
+
+    /// A press at `pos` with the overview open, not on the bar or the dock.
+    pub fn overview_press(&mut self, pos: Point<f64, Logical>) {
+        let Some(f) = self.overview_settled() else { return };
+        let window = window_at(&f, pos);
+        let hold = f.targets.iter().find(|(id, _)| Some(*id) == window).map_or((0.0, 0.0), |(_, r)| {
+            ((pos.x - r.loc.x) / r.size.w.max(1.0), (pos.y - r.loc.y) / r.size.h.max(1.0))
+        });
+        let scale = f.cards.first().and_then(|c| c.windows.iter().find(|(id, _)| Some(*id) == window)).map_or(1.0, |(_, p)| p.scale);
+        if let Some(o) = self.wm.overview.as_mut() {
+            let scale = Glide::at_rest(scale, Instant::now());
+            o.press = Some(Press { window, from: pos, at: pos, carrying: false, hold, scale, edge: None });
+        }
+    }
+
+    /// The button let go: what was pressed is chosen, or what was carried is dropped.
+    pub fn overview_release(&mut self) {
+        let Some(f) = self.overview_settled() else { return };
+        let Some(p) = self.wm.overview.as_mut().and_then(|o| o.press.take()) else { return };
+        let under = |all: &[(i32, RectF)]| all.iter().find(|(_, r)| r.contains(p.at)).map(|(d, _)| *d);
+        let here = self.wm.overview.as_ref().and_then(|o| self.wm.active.get(&o.output).copied());
+        self.queue_redraw(None);
+        match p.window.filter(|id| self.wm.get(*id).is_some()) {
+            Some(id) if p.carrying => {
+                if let Some(o) = self.wm.overview.as_mut()
+                    && let Some((_, at)) = f.carried.first()
+                    && let Some(size) = self.wm.windows.iter().find(|m| m.id == id).map(|m| m.frame().size.to_f64())
+                    && let Some(desktop) = here
+                {
+                    // It glides to its place from where it was let go.
+                    let from = Glide::at_rest(RectF::new(at.origin, size.upscale(at.scale)), Instant::now());
+                    o.places.insert(id, (desktop, from));
+                }
+                if let Some(to) = under(&f.slots).or_else(|| under(&f.desktops)).or(here) {
+                    self.move_to_workspace(id, to, false);
+                }
+            }
+            Some(id) => self.overview_choose(Some(id)),
+            None => match under(&f.desktops).filter(|d| Some(*d) != here) {
+                Some(d) => self.show_workspace(d, false),
+                None => self.overview_choose(None),
+            },
+        }
+    }
+
+    /// The pointer at `pos` carries the window pressed, or selects the one under it.
+    pub fn overview_hover(&mut self, pos: Point<f64, Logical>) {
+        if self.wm.overview.as_ref().is_none_or(|o| o.pointer == Some(pos)) {
+            return;
+        }
+        let Some(f) = self.overview_settled() else { return };
+        let output = self.wm.overview.as_ref().and_then(|o| self.output_named(&o.output)).and_then(|o| self.space.output_geometry(&o));
+        let now = Instant::now();
+        let animate = self.config.animations.enabled;
+        let natural = |id| self.wm.get(id).map_or(1.0, |m| m.frame().size.w as f64);
+        let width = self.wm.overview.as_ref().and_then(|o| o.press.as_ref()?.window).map_or(1.0, natural);
+        let Some(o) = self.wm.overview.as_mut() else { return };
+        o.pointer = Some(pos);
+        if let Some(p) = o.press.as_mut() {
+            p.at = pos;
+            let far = (pos.x - p.from.x).hypot(pos.y - p.from.y) >= DRAG_START;
+            if p.window.is_none() || !(p.carrying || far) {
+                return;
+            }
+            p.carrying = true;
+            // As large as its card shows it, a little less; over the strip, a miniature.
+            let k = match f.slots.first().zip(output) {
+                Some(((_, slot), og)) if f.slots.iter().any(|(_, s)| pos.y < s.loc.y + s.size.h) => slot.size.w / og.size.w as f64,
+                _ => f.desktops[0].1.size.w / output.map_or(width, |o| o.size.w as f64) * CARRIED,
+            };
+            if p.scale.to != k {
+                let from = p.scale.from + (p.scale.to - p.scale.from) * p.scale.share(now);
+                p.scale = Glide { from, to: k, start: now, duration: if animate { GLIDE } else { Duration::ZERO } };
+            }
+            let side = output.map(|o| o.to_f64()).and_then(|o| match pos.x - o.loc.x {
+                x if x < EDGE => Some(-1),
+                x if x > o.size.w - EDGE => Some(1),
+                _ => None,
+            });
+            if p.edge.map(|(s, _)| s) != side {
+                p.edge = side.map(|s| (s, now));
+            }
+            self.queue_redraw(None);
+            return;
+        }
+        let Some(id) = window_at(&f, pos) else { return };
+        if o.selected != Some(id) {
+            o.selected = Some(id);
+            self.queue_redraw(None);
+        }
+    }
+
+    /// To the desktop `step` places along the row, if there is one.
+    fn overview_step(&mut self, step: i32) {
+        let Some(output) = self.wm.overview.as_ref().map(|o| o.output.clone()) else { return };
+        let row = desktops(&self.wm, &output);
+        let Some(at) = row.iter().position(|w| self.wm.active.get(&output) == Some(w)) else { return };
+        if let Some(to) = at.checked_add_signed(step as isize).and_then(|n| row.get(n)) {
+            self.show_workspace(*to, false);
+        }
+    }
+
+    /// A key pressed with the overview open.
+    pub fn overview_key(&mut self, key: Key) {
+        match key {
+            Key::Close => {
+                let _ = self.set_overview(Some(false));
+            }
+            Key::Choose => {
+                let id = self.wm.overview.as_ref().and_then(|o| o.selected);
+                self.overview_choose(id);
+            }
+            Key::Desktop(n) => {
+                let row = self.wm.overview.as_ref().map(|o| desktops(&self.wm, &o.output)).unwrap_or_default();
+                if row.contains(&n) {
+                    self.show_workspace(n, false);
+                    let _ = self.set_overview(Some(false));
+                }
+            }
+            Key::Move(dx, dy) => {
+                let Some(f) = self.overview_settled() else { return };
+                let from = self.wm.overview.as_ref().and_then(|o| o.selected);
+                match neighbour(&f.targets, from, dx, dy) {
+                    Some(next) => {
+                        if let Some(o) = self.wm.overview.as_mut() {
+                            o.selected = Some(next);
+                        }
+                        self.queue_redraw(None);
+                    }
+                    None => self.overview_step(dx),
+                }
+            }
+            Key::Nothing => {}
+        }
+    }
+
+    /// Brings the overview up to now: the windows' places, a window held at the screen's side,
+    /// one that has finished closing. `true` while another frame is wanted: as long as it
+    /// moves, and one more, since the frame of the last step is short of the end.
+    pub fn step_overview(&mut self) -> bool {
+        let now = Instant::now();
+        let Some(ov) = self.wm.overview.as_ref() else { return false };
+        let ground = self.output_named(&ov.output).and_then(|o| ground(&self.wm, &self.space, &o));
+        if ground.is_none() || ov.gone(now) {
+            self.wm.overview = None;
+            return true;
+        }
+        // A window held at the side long enough: the next desktop comes, and it is held again.
+        if let Some((side, since)) = ov.carried().and_then(|p| p.edge)
+            && now.saturating_duration_since(since) >= EDGE_HOLD
+        {
+            if let Some(p) = self.wm.overview.as_mut().and_then(|o| o.press.as_mut()) {
+                p.edge = Some((side, now));
+            }
+            self.overview_step(side);
+        }
+        self.arrange_overview();
+        let Some(ov) = self.wm.overview.as_mut() else { return false };
+        if ov.pan.is_some_and(|p| !p.moving(now)) {
+            ov.pan = None;
+        }
+        let moving = ov.moving(now);
+        std::mem::replace(&mut ov.owed, moving) || moving
+    }
+
+    /// The windows' places in the overview, as the desktops are now: each round of the event
+    /// loop, so what changed glides from the next frame on.
+    pub fn arrange_overview(&mut self) {
+        let now = Instant::now();
+        let animate = self.config.animations.enabled;
+        let Some(ov) = self.wm.overview.as_ref() else { return };
+        let Some(g) = self.output_named(&ov.output).and_then(|o| ground(&self.wm, &self.space, &o)) else { return };
+        let row = desktops(&self.wm, &ov.output);
+        let mut rest = Vec::new();
+        let mut step = 0.0;
+        for desktop in &row {
+            let plan = layout(g.output, g.zone, &items(&self.wm, *desktop));
+            step = plan.card.size.w + g.output.size.w * DESKTOP_GAP;
+            for (id, to) in plan.targets {
+                let to = if ov.selected == Some(id) && ov.open() { grown(to, SELECTED_GROWTH) } else { to };
+                rest.push((id, *desktop, to));
+            }
+        }
+        let shift = |d: i32| row.iter().position(|w| *w == d).map_or(0.0, |n| n as f64 * step);
+        let ov = self.wm.overview.as_mut().unwrap();
+        if ov.place(rest, shift, now, animate) {
+            self.queue_redraw(None);
+        }
+    }
+
+    /// The overview as the shell is told of it (`Event::Overview`).
+    pub fn overview_told(&self) -> Option<nidara_hyalo_ipc::Overview> {
+        let ov = self.wm.overview.as_ref().filter(|o| o.open())?;
+        let output = self.output_named(&ov.output)?;
+        let origin = self.space.output_geometry(&output)?.loc.to_f64();
+        let f = frame(&self.wm, &self.space, &output, Instant::now())?;
+        let carried = ov.carried();
+        let over = carried.and_then(|p| f.slots.iter().chain(&f.desktops).find(|(_, r)| r.contains(p.at)).map(|(d, _)| *d));
+        let windows = f
+            .targets
+            .iter()
+            .filter(|(id, _)| carried.is_none_or(|p| p.window != Some(*id)))
+            .map(|(id, r)| nidara_hyalo_ipc::OverviewWindow { id: *id, at: [r.loc.x - origin.x, r.loc.y - origin.y, r.size.w, r.size.h] })
+            .collect();
+        Some(nidara_hyalo_ipc::Overview {
+            output: ov.output.clone(),
+            desktops: desktops(&self.wm, &ov.output)
+                .into_iter()
+                .map(|id| nidara_hyalo_ipc::OverviewDesktop { id, mode: self.workspace_mode(id) })
+                .collect(),
+            desktop: self.wm.active.get(&ov.output).copied().unwrap_or_default(),
+            windows,
+            selected: ov.selected,
+            over,
+            settled: ov.still(Instant::now()),
+        })
+    }
 }
 
 #[cfg(test)]
@@ -358,154 +968,33 @@ mod tests {
         assert_eq!(neighbour(&side, Some(1), 1, 0), Some(2));
         assert_eq!(neighbour(&side, Some(2), -1, 0), Some(1));
     }
-}
 
-/// What a key does with the overview open.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Key {
-    Close,
-    Choose,
-    Move(i32, i32),
-    /// Kept from the apps, doing nothing.
-    Nothing,
-}
-
-impl Key {
-    pub fn of(sym: smithay::input::keyboard::Keysym) -> Self {
-        use smithay::input::keyboard::keysyms as k;
-        match sym.raw() {
-            k::KEY_Escape => Key::Close,
-            k::KEY_Return | k::KEY_KP_Enter | k::KEY_space => Key::Choose,
-            k::KEY_Left => Key::Move(-1, 0),
-            k::KEY_Right => Key::Move(1, 0),
-            k::KEY_Up => Key::Move(0, -1),
-            k::KEY_Down => Key::Move(0, 1),
-            _ => Key::Nothing,
-        }
-    }
-}
-
-impl crate::state::Hyalo {
-    /// Opens (`Some(true)`), closes (`Some(false)`) or toggles (`None`) the overview of the
-    /// output the user is on.
-    pub fn set_overview(&mut self, open: Option<bool>) -> Result<(), String> {
-        let now = Instant::now();
-        let animate = self.config.animations.enabled;
-        let is_open = self.wm.overview.as_ref().is_some_and(|o| o.open());
-        let open = open.unwrap_or(!is_open);
-        if open == is_open {
-            return Ok(());
-        }
-        if open {
-            if self.lock.is_locked() {
-                return Err("the session is locked".into());
-            }
-            let output = self.focused_output().ok_or("no output")?.name();
-            let selected = self.wm.focused.filter(|f| {
-                let ws = self.wm.active.get(&output).copied();
-                self.wm.get(*f).is_some_and(|m| Some(m.workspace) == ws && self.wm.parent_of(&m.window).is_none())
-            });
-            match self.wm.overview.as_mut() {
-                Some(o) if o.output == output => {
-                    o.retarget(1.0, now, animate);
-                    o.selected = selected;
-                }
-                _ => self.wm.overview = Some(Overview::opening(output, selected, now, animate)),
-            }
-            let at = self.seat.get_pointer().map(|p| p.current_location());
-            if let Some(o) = self.wm.overview.as_mut() {
-                o.pointer = at;
-            }
-        } else if let Some(o) = self.wm.overview.as_mut() {
-            o.retarget(0.0, now, animate);
-        }
-        self.queue_redraw(None);
-        Ok(())
+    #[test]
+    fn a_number_goes_to_its_desktop_and_a_letter_nowhere() {
+        use smithay::input::keyboard::{Keysym, keysyms as k};
+        let of = |sym| Key::of(Keysym::new(sym));
+        assert_eq!((of(k::KEY_3), of(k::KEY_KP_3)), (Key::Desktop(3), Key::Desktop(3)));
+        assert_eq!((of(k::KEY_0), of(k::KEY_a)), (Key::Nothing, Key::Nothing));
     }
 
-    /// The overview open on `output` at its end, for the pointer and the keys.
-    fn overview_settled(&self) -> Option<Frame> {
-        let ov = self.wm.overview.as_ref().filter(|o| o.open())?;
-        let output = self.output_named(&ov.output)?;
-        frame(&self.wm, &self.space, &output, Instant::now())
-    }
-
-    /// Whether the overview takes the pointer and the keys now.
-    pub fn overview_open(&self) -> bool {
-        self.wm.overview.as_ref().is_some_and(|o| o.open())
-    }
-
-    /// Whether the overview is drawn on the output under `pos`, open or closing.
-    pub fn overview_under(&self, pos: smithay::utils::Point<f64, Logical>) -> bool {
-        let Some(ov) = self.wm.overview.as_ref() else { return false };
-        self.space.output_under(pos).next().is_some_and(|o| o.name() == ov.output)
-    }
-
-    /// The window `id` chosen: it comes to the front with the focus (back from the dock if it
-    /// was minimized), and the overview closes.
-    pub fn overview_choose(&mut self, id: Option<WindowId>) {
-        if let Some(id) = id
-            && self.wm.get(id).is_some()
-        {
-            self.focus_window(Some(id));
-        }
-        let _ = self.set_overview(Some(false));
-    }
-
-    /// A press at `pos` with the overview open, not on the bar or the dock.
-    pub fn overview_press(&mut self, pos: smithay::utils::Point<f64, Logical>) {
-        let id = self.overview_settled().and_then(|f| window_at(&f, pos));
-        self.overview_choose(id);
-    }
-
-    /// The pointer at `pos` selects the window under it.
-    pub fn overview_hover(&mut self, pos: smithay::utils::Point<f64, Logical>) {
-        if self.wm.overview.as_ref().is_none_or(|o| o.pointer == Some(pos)) {
-            return;
-        }
-        if let Some(o) = self.wm.overview.as_mut() {
-            o.pointer = Some(pos);
-        }
-        let Some(id) = self.overview_settled().and_then(|f| window_at(&f, pos)) else { return };
-        if let Some(o) = self.wm.overview.as_mut()
-            && o.selected != Some(id)
-        {
-            o.selected = Some(id);
-            self.queue_redraw(None);
-        }
-    }
-
-    /// A key pressed with the overview open.
-    pub fn overview_key(&mut self, key: Key) {
-        match key {
-            Key::Close => {
-                let _ = self.set_overview(Some(false));
-            }
-            Key::Choose => {
-                let id = self.wm.overview.as_ref().and_then(|o| o.selected);
-                self.overview_choose(id);
-            }
-            Key::Move(dx, dy) => {
-                let Some(f) = self.overview_settled() else { return };
-                let from = self.wm.overview.as_ref().and_then(|o| o.selected);
-                if let Some(next) = neighbour(&f.targets, from, dx, dy)
-                    && let Some(o) = self.wm.overview.as_mut()
-                {
-                    o.selected = Some(next);
-                    self.queue_redraw(None);
-                }
-            }
-            Key::Nothing => {}
-        }
-    }
-
-    /// Ends an overview that has finished closing; `true` while it still moves.
-    pub fn step_overview(&mut self) -> bool {
-        let now = Instant::now();
-        if self.wm.overview.as_ref().is_some_and(|o| o.gone(now)) {
-            self.wm.overview = None;
-            return true;
-        }
-        self.wm.overview.as_ref().is_some_and(|o| o.moving(now))
+    #[test]
+    fn the_row_turns_back_from_where_it_is_and_a_glide_does_not_unsettle_it() {
+        let t0 = Instant::now();
+        let mut o = Overview::opening("A".into(), None, t0, false);
+        assert!(o.still(t0));
+        o.go(0, 1, t0, true);
+        let half = t0 + DURATION / 2;
+        let at = o.position(1, half);
+        assert!(at > 0.0 && at < 1.0 && !o.still(half));
+        o.go(1, 0, half, true);
+        assert!((o.position(0, half) - at).abs() < 1e-9);
+        let end = half + DURATION;
+        assert_eq!((o.position(0, end), o.still(end)), (0.0, true));
+        // A window on its way to a new place: the row is at rest, and one more frame is owed.
+        let on = |x: f64| vec![(1, 1, r(x, 0.0, 10.0, 10.0))];
+        o.place(on(0.0), |_| 0.0, end, true);
+        o.place(on(100.0), |_| 0.0, end, true);
+        assert!(o.moving(end) && o.still(end));
+        assert!(!o.moving(end + GLIDE));
     }
 }

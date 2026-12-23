@@ -101,7 +101,7 @@ pub fn pictures() -> Vec<(String, std::sync::Arc<nk_render::Raster>)> {
 }
 
 /// The app's side: the window last chosen, the one marked and the one shared in the
-/// chooser that marks, and the icon chosen.
+/// chooser that marks, the icon chosen and the desktop on show.
 #[derive(Default)]
 pub struct Chooser {
     chosen: Option<usize>,
@@ -109,6 +109,8 @@ pub struct Chooser {
     shared: Option<usize>,
     /// The icon chosen.
     icon: usize,
+    /// The desktop on show.
+    desktop: usize,
 }
 impl Chooser {
     /// What an action of the page does; false when it is not the page's.
@@ -120,6 +122,10 @@ impl Chooser {
             }
             ("chooser-icon", Some(Value::Index(n))) => {
                 self.icon = n;
+                true
+            }
+            ("chooser-desktop", Some(Value::Index(n))) => {
+                self.desktop = n;
                 true
             }
             ("chooser-mark", Some(Value::Index(n))) => {
@@ -265,6 +271,44 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
                         "chooser/icons-note",
                         "A switcher between applications: a row of large icons, the chosen one \
                          on a neutral plate. Its app keeps the choice.",
+                    ),
+                ],
+            )
+            .gap(Space::S3)
+            .into(),
+        ),
+        crate::pages::section(
+            "chooser-desktops",
+            "Desktops, one of them on show",
+            t,
+            nk::Column::new(
+                "chooser/desktops-col",
+                vec![
+                    nk::Group::new(
+                        "chooser/desktops-group",
+                        nk::shell::DesktopChooser::new(
+                            "chooser/desktops",
+                            "Desktops",
+                            "chooser-desktop",
+                            (0..4)
+                                .map(|n| {
+                                    let mode = ["Floating", "Tiling"][n % 2];
+                                    let name = format!("Desktop {}", n + 1);
+                                    nk::shell::DesktopEntry::new(name).detail(mode)
+                                })
+                                .collect(),
+                            m.desktop,
+                            (128., 80.),
+                        )
+                        .target(Some((m.desktop + 2) % 4)),
+                    )
+                    .into(),
+                    note(
+                        "chooser/desktops-note",
+                        "The strip of the desktops' overview. The one on show stands on the \
+                         neutral plate; the ring is where a window carried over the row would \
+                         be dropped. The compositor draws each desktop in its box, which is \
+                         empty here.",
                     ),
                 ],
             )

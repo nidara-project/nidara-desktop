@@ -266,6 +266,7 @@ impl Hyalo {
     /// After each round of the event loop: tidy up and send what clients are owed.
     fn after_dispatch(&mut self) {
         self.restore_keyboard_focus();
+        self.arrange_overview();
         self.broadcast_wm_changes();
         self.space.refresh();
         self.popups.cleanup();

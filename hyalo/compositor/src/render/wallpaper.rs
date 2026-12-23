@@ -256,6 +256,45 @@ impl Target {
 struct Decoded {
     target: Target,
     bgra: Option<Vec<u8>>,
+    small: Option<Small>,
+}
+
+/// The picture again at the sizes the overview draws it (wm/overview.rs): small, for a
+/// desktop's miniature, and out of focus and darkened, for what lies behind the desktops.
+/// Drawn from the whole picture a miniature would shimmer, and a blur of the whole would be
+/// done again each frame.
+struct Small {
+    miniature: (Vec<u8>, (i32, i32)),
+    behind: (Vec<u8>, (i32, i32)),
+}
+
+/// A miniature's picture: more pixels than a desktop's place in the strip has.
+const MINIATURE_WIDTH: u32 = 640;
+/// Behind the desktops: this wide, out of focus by this many of its own pixels, and this much
+/// of its light, so the desktops stand in front of it whatever the picture.
+const BEHIND_WIDTH: u32 = 240;
+const BEHIND_BLUR: f32 = 6.0;
+const BEHIND_LIGHT: f32 = 0.45;
+
+fn small(bgra: &[u8], (w, h): (i32, i32)) -> Option<Small> {
+    use image::imageops::{FilterType, blur, resize};
+    // The bytes keep their order: every step treats the channels alike, but for the opaque one.
+    let whole = image::ImageBuffer::<image::Rgba<u8>, &[u8]>::from_raw(w as u32, h as u32, bgra)?;
+    let at = |width: u32| {
+        let width = width.min(w as u32);
+        (width, ((h as f64 * width as f64 / w as f64).round() as u32).max(1))
+    };
+    let (mw, mh) = at(MINIATURE_WIDTH);
+    let miniature = resize(&whole, mw, mh, FilterType::Triangle);
+    let (bw, bh) = at(BEHIND_WIDTH);
+    let mut behind = blur(&resize(&miniature, bw, bh, FilterType::Triangle), BEHIND_BLUR);
+    for px in behind.pixels_mut() {
+        for c in &mut px.0[..3] {
+            *c = (*c as f32 * BEHIND_LIGHT).round() as u8;
+        }
+        px.0[3] = 255;
+    }
+    Some(Small { miniature: (miniature.into_raw(), (mw as i32, mh as i32)), behind: (behind.into_raw(), (bw as i32, bh as i32)) })
 }
 
 #[derive(Default)]
@@ -275,6 +314,9 @@ static SHARED: LazyLock<Mutex<Shared>> = LazyLock::new(Default::default);
 
 struct Layer {
     buffer: MemoryRenderBuffer,
+    id: Id,
+    miniature: Option<MemoryRenderBuffer>,
+    behind: Option<MemoryRenderBuffer>,
     target: Target,
     /// The output's scale it was made at: a change runs only between pictures of one size and scale.
     at_scale: f64,
@@ -430,10 +472,19 @@ fn decode(choice: &Choice, default: &Path, (w, h): (i32, i32), scale: f64) -> Op
     Some(bytes)
 }
 
-fn layer(bgra: &[u8], target: Target, at_scale: f64) -> Layer {
-    let size = target.size;
-    let opaque = vec![Rectangle::from_size(Size::from(size))];
-    Layer { buffer: MemoryRenderBuffer::from_slice(bgra, Fourcc::Argb8888, size, 1, Transform::Normal, Some(opaque)), target, at_scale }
+fn layer(bgra: &[u8], small: Option<Small>, target: Target, at_scale: f64) -> Layer {
+    let buffer = |bytes: &[u8], size: (i32, i32)| {
+        let opaque = vec![Rectangle::from_size(Size::from(size))];
+        MemoryRenderBuffer::from_slice(bytes, Fourcc::Argb8888, size, 1, Transform::Normal, Some(opaque))
+    };
+    Layer {
+        buffer: buffer(bgra, target.size),
+        id: Id::new(),
+        miniature: small.as_ref().map(|s| buffer(&s.miniature.0, s.miniature.1)),
+        behind: small.as_ref().map(|s| buffer(&s.behind.0, s.behind.1)),
+        target,
+        at_scale,
+    }
 }
 
 /// The wallpaper on `output`, front to back: the picture, and under it the one it is
@@ -451,19 +502,57 @@ pub fn elements<R: HyaloRenderer>(
     when: Instant,
     reduce_motion: bool,
 ) -> Vec<WallpaperElement<R>> {
-    elements_sized(renderer, output, logical, physical, at, logical, when, reduce_motion)
+    drawn_as(renderer, output, logical, physical, Drawn::Whole(at), when, reduce_motion)
 }
 
-/// `elements`, the picture drawn `drawn` large rather than the output's size: the overview's
-/// card (wm/overview.rs). The picture itself is the output's, decoded once for it.
-#[allow(clippy::too_many_arguments)]
-pub fn elements_sized<R: HyaloRenderer>(
+/// A desktop of the overview (wm/overview.rs), output pixels: its box and its corners.
+#[derive(Debug, Clone, Copy)]
+pub struct Card {
+    pub rect: Rectangle<f64, Physical>,
+    pub radius: f64,
+    pub exponent: f64,
+    /// A miniature: drawn from the small picture.
+    pub miniature: bool,
+}
+
+/// The wallpaper as a desktop of the overview. The picture is the output's own, decoded once
+/// for it; one that is changing fades here.
+pub fn card<R: HyaloRenderer>(
     renderer: &mut R,
     output: &Output,
     logical: Size<i32, Logical>,
     physical: Size<i32, Physical>,
-    at: smithay::utils::Point<f64, Physical>,
-    drawn: Size<i32, Logical>,
+    card: Card,
+    when: Instant,
+    reduce_motion: bool,
+) -> Vec<WallpaperElement<R>> {
+    drawn_as(renderer, output, logical, physical, Drawn::Card(card), when, reduce_motion)
+}
+
+/// What lies behind the overview's desktops: the wallpaper over the whole output, out of focus
+/// and darkened. Nothing before the wallpaper itself has been drawn.
+pub fn behind<R: HyaloRenderer>(renderer: &mut R, output: &Output, logical: Size<i32, Logical>) -> Option<WallpaperElement<R>> {
+    let shown = output.user_data().get::<ShownData>()?.0.lock().unwrap();
+    let buffer = shown.now.as_ref()?.behind.as_ref()?;
+    MemoryRenderBufferRenderElement::from_buffer(renderer, (0.0, 0.0), buffer, None, None, Some(logical), Kind::Unspecified)
+        .map(|inner| WallpaperElement { inner, shape: None, cut: None })
+        .map_err(|err| tracing::warn!(?err, "wallpaper not drawn"))
+        .ok()
+}
+
+#[derive(Clone, Copy)]
+enum Drawn {
+    /// At the output's size, its top left corner here.
+    Whole(smithay::utils::Point<f64, Physical>),
+    Card(Card),
+}
+
+fn drawn_as<R: HyaloRenderer>(
+    renderer: &mut R,
+    output: &Output,
+    logical: Size<i32, Logical>,
+    physical: Size<i32, Physical>,
+    how: Drawn,
     when: Instant,
     reduce_motion: bool,
 ) -> Vec<WallpaperElement<R>> {
@@ -502,9 +591,10 @@ pub fn elements_sized<R: HyaloRenderer>(
                 let output = name.clone();
                 std::thread::spawn(move || {
                     let bgra = decode(&target.key.choice, Path::new(DEFAULT), target.size, scale);
+                    let small = bgra.as_ref().and_then(|b| small(b, target.size));
                     let mut shared = SHARED.lock().unwrap();
                     shared.pending.remove(&output);
-                    shared.ready.insert(output, Decoded { target, bgra });
+                    shared.ready.insert(output, Decoded { target, bgra, small });
                     if let Some(wake) = wake {
                         wake.ping();
                     }
@@ -515,12 +605,13 @@ pub fn elements_sized<R: HyaloRenderer>(
     // An output's first picture, decoded here: the frame being built is the one that shows it.
     if let Some(target) = first {
         let bgra = decode(&target.key.choice, Path::new(DEFAULT), target.size, scale);
-        arrived = Some((Decoded { target, bgra }, None));
+        let small = bgra.as_ref().and_then(|b| small(b, target.size));
+        arrived = Some((Decoded { target, bgra, small }, None));
     }
     if let Some((decoded, change)) = arrived {
         match decoded.bgra {
             Some(bgra) => {
-                let old = shown.now.replace(layer(&bgra, decoded.target, scale));
+                let old = shown.now.replace(layer(&bgra, decoded.small, decoded.target, scale));
                 shown.failed = None;
                 // A change is between two pictures of one size: after a change of mode or scale
                 // the new one is simply shown.
@@ -561,13 +652,31 @@ pub fn elements_sized<R: HyaloRenderer>(
         shown.running = None;
     }
     // The shapes, compiled once per GL context; without them every change fades.
-    let program = shown.running.as_ref().filter(|r| r.effect != Effect::Fade).and_then(|_| change_program(renderer));
+    let program = shown
+        .running
+        .as_ref()
+        .filter(|r| r.effect != Effect::Fade && matches!(how, Drawn::Whole(_)))
+        .and_then(|_| change_program(renderer));
+    let cut = match how {
+        Drawn::Whole(_) => None,
+        Drawn::Card(card) => super::window::rounded_program(renderer).map(|program| Cut { program, card }),
+    };
+    let (at, drawn) = match how {
+        Drawn::Whole(at) => (at, logical),
+        Drawn::Card(c) => (c.rect.loc, c.rect.size.to_logical(scale).to_i32_ceil()),
+    };
     let mut out = Vec::new();
     // Drawn at the output's size whatever the buffer's: a picture of the size before a mode
     // change is stretched for the frames its replacement takes to decode.
-    let mut push = |l: &Layer, alpha: Option<f32>, shape: Option<Shape>| match MemoryRenderBufferRenderElement::from_buffer(renderer, at, &l.buffer, alpha, None, Some(drawn), Kind::Unspecified) {
-        Ok(inner) => out.push(WallpaperElement { inner, shape }),
-        Err(err) => tracing::warn!(?err, "wallpaper not drawn"),
+    let mut push = |l: &Layer, alpha: Option<f32>, shape: Option<Shape>| {
+        let buffer = match how {
+            Drawn::Card(Card { miniature: true, .. }) => l.miniature.as_ref().unwrap_or(&l.buffer),
+            _ => &l.buffer,
+        };
+        match MemoryRenderBufferRenderElement::from_buffer(renderer, at, buffer, alpha, None, Some(drawn), Kind::Unspecified) {
+            Ok(inner) => out.push(WallpaperElement { inner, shape, cut: cut.clone() }),
+            Err(err) => tracing::warn!(?err, "wallpaper not drawn"),
+        }
     };
     if let Some(l) = &shown.now {
         match (&shown.running, program) {
@@ -590,6 +699,12 @@ pub fn elements_sized<R: HyaloRenderer>(
         push(l, None, None);
     }
     out
+}
+
+/// Which picture `output` shows, for what keeps a copy of it.
+pub fn shown_as(output: &Output) -> Option<Id> {
+    let shown = output.user_data().get::<ShownData>()?.0.lock().unwrap();
+    shown.now.as_ref().map(|l| l.id.clone())
 }
 
 /// Is `output`'s wallpaper changing from one picture to another (a frame until it settles)?
@@ -711,6 +826,14 @@ struct Shape {
 pub struct WallpaperElement<R: smithay::backend::renderer::Renderer> {
     inner: MemoryRenderBufferRenderElement<R>,
     shape: Option<Shape>,
+    cut: Option<Cut>,
+}
+
+/// The corners of a desktop in the overview.
+#[derive(Debug, Clone)]
+struct Cut {
+    program: GlesTexProgram,
+    card: Card,
 }
 
 impl<R: smithay::backend::renderer::Renderer> std::fmt::Debug for WallpaperElement<R> {
@@ -746,7 +869,16 @@ impl<R: HyaloRenderer> Element for WallpaperElement<R> {
         }
     }
     fn opaque_regions(&self, scale: Scale<f64>) -> OpaqueRegions<i32, Physical> {
-        if self.shape.is_some() { OpaqueRegions::default() } else { self.inner.opaque_regions(scale) }
+        if self.shape.is_some() {
+            return OpaqueRegions::default();
+        }
+        let whole = self.inner.opaque_regions(scale);
+        let Some(Cut { card, .. }) = &self.cut else { return whole };
+        // Not the corners the curve cuts, nor the last pixel each way: the card ends inside it.
+        let (g, size) = (self.geometry(scale), card.rect.size);
+        let r = nidara_corner::reach(size.w, size.h, card.radius).ceil() as i32 + 1;
+        let band = |dx: i32, dy: i32| Rectangle::new((dx, dy).into(), ((g.size.w - 2 * dx).max(0), (g.size.h - 2 * dy).max(0)).into());
+        whole.iter().flat_map(|o| [band(r, 1), band(1, r)].into_iter().filter_map(|b| o.intersection(b))).collect()
     }
     fn alpha(&self) -> f32 {
         self.inner.alpha()
@@ -766,6 +898,18 @@ impl<R: HyaloRenderer> RenderElement<R> for WallpaperElement<R> {
         opaque_regions: &[Rectangle<i32, Physical>],
         cache: Option<&UserDataMap>,
     ) -> Result<(), R::Error> {
+        if let Some(Cut { program, card }) = &self.cut {
+            let gles = R::gles_frame(frame);
+            let projection = *gles.projection();
+            // Safety: only reads the viewport Smithay set for this frame.
+            let fb = gles.with_context(|gl| unsafe { super::glass_gl::fb_size(gl) }).map_err(R::from_gles_error)?;
+            let mut uniforms = super::window::rounded_uniforms(&projection, fb, card.rect, card.radius, card.exponent, Some(card.rect));
+            uniforms.push(Uniform::new("ink_count", 0.0f32));
+            gles.override_default_tex_program(program.clone(), uniforms);
+            let drawn = self.inner.draw(frame, src, dst, damage, opaque_regions, cache);
+            R::gles_frame(frame).clear_tex_program_override();
+            return drawn;
+        }
         let Some(s) = &self.shape else {
             return self.inner.draw(frame, src, dst, damage, opaque_regions, cache);
         };
@@ -788,7 +932,7 @@ impl<R: HyaloRenderer> RenderElement<R> for WallpaperElement<R> {
     }
 
     fn underlying_storage(&self, renderer: &mut R) -> Option<UnderlyingStorage<'_>> {
-        if self.shape.is_some() { None } else { self.inner.underlying_storage(renderer) }
+        if self.shape.is_some() || self.cut.is_some() { None } else { self.inner.underlying_storage(renderer) }
     }
 }
 

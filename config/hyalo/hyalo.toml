@@ -188,7 +188,7 @@ inactive = { range = 12, offset = 2, color = "#00000033" }
 "Super+N" = "spawn nidara-ipc toggleNC keyboard"
 "Super+Ctrl+B" = "spawn nidara-ipc focusBar"
 "Super+Ctrl+D" = "spawn nidara-ipc focusDock"
-# The desktop zoomed out: Hyalo's own (wm/overview.rs), no shell in between.
+# The desktops zoomed out: Hyalo's own (wm/overview.rs), no shell in between.
 "Super+W" = "overview toggle"
 # Apps, launched as the shell launches them (uwsm app -t service: the session's
 # environment, and a unit name the portal can identify the app by).

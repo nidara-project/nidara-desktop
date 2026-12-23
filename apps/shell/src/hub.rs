@@ -310,6 +310,10 @@ pub struct Hub {
     cc_toggle: (u64, String, bool),
     /// Alt+Tab while its keys are held (switcher.rs).
     switcher: Option<Arc<crate::switcher::Switcher>>,
+    /// The desktops' overview as Hyalo last said (overview.rs).
+    overview: Option<nidara_hyalo_ipc::Overview>,
+    /// When it last opened or closed, by Hyalo's word.
+    overview_turned: Option<std::time::Instant>,
     /// What Shell1 answers from, and its connection for StateChanged.
     status: Arc<Status>,
     shell1: Option<zbus::blocking::Connection>,
@@ -454,6 +458,8 @@ impl Hub {
             keyboard: (0, String::new()),
             cc_toggle: (0, String::new(), false),
             switcher: None,
+            overview: None,
+            overview_turned: None,
             status,
             shell1,
             can_settings: false,
@@ -892,8 +898,19 @@ impl Hub {
                 }
             }
             HubEvent::Hyalo(HyaloUpdate::Switcher(step)) => return self.switch(step),
+            HubEvent::Hyalo(HyaloUpdate::Overview(told, at)) => {
+                if self.overview == told {
+                    return false;
+                }
+                if self.overview.is_some() != told.is_some() {
+                    self.overview_turned = Some(at);
+                }
+                self.overview = told;
+            }
             HubEvent::Hyalo(HyaloUpdate::Unavailable(why)) => {
                 self.switcher = None;
+                self.overview = None;
+                self.overview_turned = None;
                 eprintln!("nidara-shell: Hyalo unavailable: {why}");
                 self.windows.clear();
             }
@@ -1358,6 +1375,42 @@ impl Hub {
         any
     }
 
+    fn overview_is_on(&self, output: &str) -> bool {
+        !self.locked && self.overview.as_ref().is_some_and(|o| o.output == output)
+    }
+
+    /// The overview, when it is on `output`, its windows named.
+    fn overview_on(&self, output: &str) -> Option<Arc<crate::overview::Open>> {
+        let told = self.overview.as_ref()?;
+        if !self.overview_is_on(output) {
+            return None;
+        }
+        let apps = self.apps.as_ref().map_or(&[][..], |a| &a.apps);
+        let named = told.windows.iter().filter_map(|w| {
+            let known = &self.windows.iter().find(|k| k.window.id == w.id)?.window;
+            let app = crate::model::resolved_app(apps, known).map(|n| &apps[n]);
+            let title = [
+                Some(&known.title),
+                app.map(|a| &a.name),
+                Some(&known.app_id),
+            ]
+            .into_iter()
+            .flatten()
+            .find(|t| !t.trim().is_empty())
+            .cloned()
+            .unwrap_or_default();
+            Some(crate::overview::Titled {
+                id: w.id,
+                title,
+                app: app.map(|a| a.id.clone()),
+            })
+        });
+        Some(Arc::new(crate::overview::Open {
+            windows: named.collect(),
+            told: told.clone(),
+        }))
+    }
+
     /// One step of Alt+Tab, as Hyalo says it. True when the bars have something to show.
     fn switch(&mut self, step: SwitchStep) -> bool {
         match step {
@@ -1484,7 +1537,7 @@ impl Hub {
                 can_open_directory: self.can("open-directory"),
                 can_open_file: self.can("open-file"),
                 can_settings: self.can_settings,
-                hidden: self.locked || fullscreen,
+                hidden: self.locked || fullscreen && !self.overview_is_on(&dock.name),
                 targets: owners
                     .iter()
                     .filter(|(_, o)| **o == dock.name)
@@ -1577,6 +1630,8 @@ impl Hub {
                     .as_ref()
                     .filter(|s| s.output == bar.name)
                     .cloned(),
+                overview: self.overview_on(&bar.name),
+                overview_turned: self.overview_turned,
                 nc_active: self.nc_output.is_some(),
                 nc_generation: self.nc_generation,
                 nc_error: self.nc_error.clone(),
@@ -1597,7 +1652,8 @@ impl Hub {
                 workspaces: self.workspaces.clone(),
                 tokens: self.tokens.clone(),
                 reduce_transparency: self.prefs.reduce_transparency,
-                hidden: self.locked || fullscreen,
+                // Zoomed out, a fullscreen window is one more: the bar shows its desktops.
+                hidden: self.locked || fullscreen && !self.overview_is_on(&bar.name),
                 can_settings: self.can_settings,
                 region: self.region.clone(),
                 prefs: self.bar_prefs.clone(),
@@ -1663,7 +1719,12 @@ impl Hub {
                     .into_iter()
                     .map(|(id, r)| (id.to_string(), r))
                     .collect();
-                send_targets(output, targets);
+                let asked = nidara_hyalo_ipc::Request::MinimizeTargets {
+                    output: output.clone(),
+                    namespace: crate::dock::NAMESPACE.into(),
+                    targets,
+                };
+                crate::hyalo::send_newest(format!("dock {output}"), asked);
             }
             Request::Launch {
                 id,
@@ -2007,42 +2068,6 @@ fn launch(
     .map_err(|e| e.to_string())
 }
 
-/// The places of the minimized windows, to Hyalo, in order: they change with every frame
-/// magnification moves the strip, and a window on its way follows them, so an older list
-/// must never land after a newer one (a `worker` each could). One thread sends them, only
-/// the newest of each output when several are waiting.
-fn send_targets(output: String, targets: BTreeMap<String, [f64; 4]>) {
-    use std::sync::{Mutex, OnceLock, mpsc};
-    type Targets = (String, BTreeMap<String, [f64; 4]>);
-    static QUEUE: OnceLock<Mutex<mpsc::Sender<Targets>>> = OnceLock::new();
-    let queue = QUEUE.get_or_init(|| {
-        let (tx, rx) = mpsc::channel::<Targets>();
-        let _ = std::thread::Builder::new()
-            .name("dock-targets".into())
-            .spawn(move || {
-                while let Ok(first) = rx.recv() {
-                    let mut newest = BTreeMap::from([first]);
-                    newest.extend(rx.try_iter());
-                    for (output, targets) in newest {
-                        let sent =
-                            crate::hyalo::request(&nidara_hyalo_ipc::Request::MinimizeTargets {
-                                output,
-                                namespace: crate::dock::NAMESPACE.into(),
-                                targets,
-                            });
-                        if let Err(e) = sent {
-                            eprintln!("nidara-shell: request failed: {e}");
-                        }
-                    }
-                }
-            });
-        Mutex::new(tx)
-    });
-    if let Ok(tx) = queue.lock() {
-        let _ = tx.send((output, targets));
-    }
-}
-
 fn run_session_command(action: crate::menu::System) -> Result<(), String> {
     let argv = action.command().ok_or("unknown session command")?;
     eprintln!("nidara-shell: system menu: {action:?}");
@@ -2164,6 +2189,38 @@ mod tests {
         hub.handle(HubEvent::Apps(AppsUpdate::Unavailable("gone".into())));
         hub.handle(HubEvent::Hyalo(windows(&[6, 7, 8, 9])));
         assert_eq!(hub.dock_windows().len(), 4);
+    }
+    #[test]
+    fn the_overview_goes_to_its_outputs_bar_with_the_windows_named() {
+        let status = Arc::new(Status::default());
+        let mut hub = Hub::new(Prefs::default(), None, None, status, None);
+        hub.handle(HubEvent::Hyalo(HyaloUpdate::Windows {
+            epoch: 1,
+            run: 77,
+            windows: vec![hw(6, "DP-1", false)],
+            workspaces: vec![],
+        }));
+        let at = [0.; 4];
+        let told = nidara_hyalo_ipc::Overview {
+            output: "DP-1".into(),
+            windows: [6, 9]
+                .map(|id| nidara_hyalo_ipc::OverviewWindow { id, at })
+                .to_vec(),
+            ..Default::default()
+        };
+        let update = |o| HubEvent::Hyalo(HyaloUpdate::Overview(o, std::time::Instant::now()));
+        assert!(hub.handle(update(Some(told.clone()))));
+        assert!(!hub.handle(update(Some(told))), "nothing new");
+        let open = hub.overview_on("DP-1").unwrap();
+        assert_eq!(
+            open.windows.len(),
+            1,
+            "one Hyalo knows and the shell not yet"
+        );
+        assert!(hub.overview_on("DP-2").is_none());
+        hub.handle(HubEvent::Hyalo(HyaloUpdate::Lock(true)));
+        assert!(hub.overview_on("DP-1").is_none(), "nothing over the lock");
+        assert!(hub.handle(update(None)));
     }
     #[test]
     fn a_switch_lasts_from_its_first_step_to_the_keys_let_go() {

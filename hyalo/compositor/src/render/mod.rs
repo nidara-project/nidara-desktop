@@ -501,6 +501,9 @@ fn scene_elements<R: HyaloRenderer>(
     }
     // Just unlocked (#1195 D9): what the lock screen showed dissolves over the session.
     unlocking::push(&mut out, output, output_geo.size, scale, state.when);
+    if let Some(ov) = &overview {
+        push_overview_front(&mut out, state, renderer, output, ov, output_geo, scale, output_size);
+    }
     let (above, below) = windows_front_to_back(state.space, state.wm, output);
     // Hyalo's own animations, as they are when this frame shows (render/timing.rs).
     let now = state.when;
@@ -588,6 +591,10 @@ fn scene_elements<R: HyaloRenderer>(
     // Windows closing: pictures of them, fading where they were — over the windows still there,
     // and a fullscreen one over the shell's chrome, as it was.
     let push_closing = |out: &mut Vec<OutputElement<R>>, renderer: &mut R, fullscreen: bool| {
+        // Zoomed out, a window is not where its picture was taken.
+        if overview.is_some() {
+            return;
+        }
         for c in state.wm.closing.iter().rev().filter(|c| c.fullscreen == fullscreen) {
             let Some(look) = c.motion.look(now) else { continue };
             let frame = Rectangle::new(c.frame.loc - output_geo.loc.to_f64(), c.frame.size).to_physical(scale);
@@ -625,6 +632,7 @@ fn scene_elements<R: HyaloRenderer>(
         .wm
         .animations
         .iter()
+        .filter(|_| overview.is_none())
         .filter_map(|a| state.wm.get(a.id))
         .filter(|m| placement(m).is_some())
         .flat_map(|m| {
@@ -639,9 +647,11 @@ fn scene_elements<R: HyaloRenderer>(
         windows.into_iter().filter(|w| !moving.contains(w)).collect()
     };
     let (above, below) = (still(above), still(below));
+    // Zoomed out, the desktop's windows are the overview's.
     let (above, below) = match &overview {
-        Some(ov) => {
-            let ours = |w: &Window| state.wm.by_window(w).is_some_and(|m| ov.windows.iter().any(|(id, _)| *id == m.id));
+        Some(_) => {
+            let shown = state.wm.active.get(&output.name());
+            let ours = |w: &Window| state.wm.by_window(w).is_some_and(|m| Some(&m.workspace) == shown);
             (above.into_iter().filter(|w| !ours(w)).collect::<Vec<_>>(), below.into_iter().filter(|w| !ours(w)).collect::<Vec<_>>())
         }
         None => (above, below),
@@ -693,26 +703,27 @@ fn scene_elements<R: HyaloRenderer>(
     push_closing(&mut out, renderer, false);
     push_windows(&mut out, renderer, &below);
     if let Some(ov) = &overview {
-        // Front to back: the last in stacking order first.
-        for (id, place) in ov.windows.iter().rev() {
-            if let Some(m) = state.wm.get(*id) {
-                push_window(&mut out, renderer, state, &m.window, Some(*place), output_geo.loc, scale, output_size);
-            }
-        }
-        // The wallpaper in the card, and a dark backdrop around it. Not the layers under the
-        // windows: they belong to the desktop as it is.
-        let card = ov.card;
-        let at = (card.loc - output_geo.loc.to_f64()).to_physical(scale);
-        let drawn = card.size.to_i32_round();
         let pixels = output_geo.size.to_f64().to_physical_precise_round(scale);
-        out.extend(
-            wallpaper::elements_sized(renderer, output, output_geo.size, pixels, at, drawn, state.when, state.reduce_motion)
-                .into_iter()
-                .map(OutputElement::Wallpaper),
-        );
+        for card in &ov.cards {
+            // Front to back: the last in stacking order first.
+            for (id, place) in card.windows.iter().rev() {
+                if let Some(m) = state.wm.get(*id) {
+                    push_window(&mut out, renderer, state, &m.window, Some(*place), output_geo.loc, scale, output_size);
+                }
+            }
+            // The wallpaper in the card. Not the layers under the windows: they belong to the
+            // desktop as it is. Its corners come with the zoom.
+            let rect = Rectangle::new(card.rect.loc - output_geo.loc.to_f64(), card.rect.size).to_physical(scale);
+            let radius = state.windows.rounding * scale.x * ov.progress;
+            let look = wallpaper::Card { rect, radius, exponent: state.windows.rounding_power, miniature: false };
+            let drawn = wallpaper::card(renderer, output, output_geo.size, pixels, look, state.when, state.reduce_motion);
+            out.extend(drawn.into_iter().map(OutputElement::Wallpaper));
+        }
+        // Behind the desktops, the wallpaper out of focus; with no wallpaper, black.
+        out.extend(wallpaper::behind(renderer, output, output_geo.size).map(OutputElement::Wallpaper));
         use smithay::backend::renderer::element::{Kind, solid::{SolidColorBuffer, SolidColorRenderElement}};
         struct Backdrop(std::sync::Mutex<SolidColorBuffer>);
-        output.user_data().insert_if_missing(|| Backdrop(std::sync::Mutex::new(SolidColorBuffer::new(output_geo.size, crate::wm::overview::BACKDROP))));
+        output.user_data().insert_if_missing(|| Backdrop(std::sync::Mutex::new(SolidColorBuffer::new(output_geo.size, Color32F::BLACK))));
         let mut buffer = output.user_data().get::<Backdrop>().unwrap().0.lock().unwrap();
         buffer.resize(output_geo.size);
         out.push(OutputElement::Debug(SolidColorRenderElement::from_buffer(&buffer, (0, 0), scale, 1.0, Kind::Unspecified)));
@@ -731,6 +742,43 @@ fn scene_elements<R: HyaloRenderer>(
     }
     push_wallpaper(&mut out, renderer);
     with_overlay(out, output)
+}
+
+/// What the overview draws in front of the shell: the window being carried, and the desktops'
+/// miniatures in the bar's strip (wm/overview.rs).
+#[allow(clippy::too_many_arguments)]
+fn push_overview_front<R: HyaloRenderer>(
+    out: &mut Vec<OutputElement<R>>,
+    state: &Scene<'_>,
+    renderer: &mut R,
+    output: &Output,
+    ov: &crate::wm::overview::Frame,
+    output_geo: Rectangle<i32, Logical>,
+    scale: Scale<f64>,
+    output_size: smithay::utils::Size<i32, Physical>,
+) {
+    for (id, place) in ov.carried.iter().rev() {
+        if let Some(m) = state.wm.get(*id) {
+            push_window(out, renderer, state, &m.window, Some(*place), output_geo.loc, scale, output_size);
+        }
+    }
+    let program = window::rounded_program(renderer);
+    for ((desktop, now), (_, whole)) in ov.strip.iter().zip(&ov.slots) {
+        let size = whole.size.to_physical(scale).to_i32_round();
+        let picture = match snapshot::desktop(renderer.gles(), state, output, *desktop, size) {
+            Ok(p) => p,
+            Err(err) => {
+                tracing::debug!(%err, desktop, "no miniature of a desktop");
+                continue;
+            }
+        };
+        let frame = Rectangle::new(now.loc - output_geo.loc.to_f64(), now.size).to_physical(scale);
+        // Round as its dot when it leaves it, with its own corner when it gets there.
+        let radius = ov.corner.max((1.0 - ov.progress) * now.size.h / 2.0) * scale.x;
+        out.push(OutputElement::Snapshot(
+            snapshot::SnapshotElement::still(&picture, frame, 1.0, 1.0).with_corners(program.clone(), frame, radius, state.windows.rounding_power),
+        ));
+    }
 }
 
 /// Everything on `output` as `output_elements` has it, for a picture drawn again offscreen

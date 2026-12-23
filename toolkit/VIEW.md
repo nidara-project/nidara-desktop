@@ -53,6 +53,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Pages chosen from a strip of tabs that the app opens and closes (§26) | `nk::TabView` of `nk::Tab`s |
 | Every tab as a card with its page's picture, and the button that opens it (§30) | `nk::assemblies::TabOverview::over(tab_view)`, `nk::TabButton` |
 | A row of large icons, one of them chosen (§31) | `nk::shell::IconChooser` of `nk::shell::IconEntry`s |
+| A row of virtual desktops, each its picture over its name (§31) | `nk::shell::DesktopChooser` of `nk::shell::DesktopEntry`s |
 | An app's windows, each its picture over its title, to choose one (§31) | `nk::shell::WindowChooser` of `nk::shell::WindowEntry`s |
 | What a node says of itself when the pointer rests on it (§27) | `.tooltip(text)` on any node, `.pointing_tooltip(text)` with a pointer; `nk::shell::Tooltip` and `nk::shell::TooltipTiming` on a surface of its own |
 | A popup of controls the user acts on, opened by a button and pointing at it (§28) | `nk::PopoverButton`; `nk::shell::Popover` on a surface of its own |
@@ -347,6 +348,7 @@ A surface's views together (`nk::shell::Host`, step 2b, built in part):
 let mut host = nk::shell::Host::new();
 let centre = host.add(nk::shell::HostView::new(60_000), nk::shell::Takes::Bounds); // takes its whole rect
 let cards = host.add(nk::shell::HostView::new(90_000), nk::shell::Takes::Panes);   // only its panes; over the centre
+let titles = host.add(nk::shell::HostView::new(120_000), nk::shell::Takes::Nothing); // seen and read, never pressed
 host.show(centre, open);                         // hidden: lets go of pointer, press and focus
 host.clip(grid, Some(viewport));                 // seen only there: takes no pointer outside
 host.view_mut(cards).show(&tree, rect, scale, text);
@@ -2966,6 +2968,22 @@ them chosen: a switcher between applications. No name is written; a reader hears
 - The chosen icon stands on a neutral plate, never the accent: an icon of that colour would
   disappear in it. Measures are `chooser.json`'s `icons`, the plate the window chooser's own.
 - More icons than fit across go on in further rows, the arrows walking them.
+
+### The desktop chooser (#1105)
+
+`nk::shell::DesktopChooser::new(key, name, action, desktops, current, picture)` is a row of virtual
+desktops, each its picture, `picture` large, over its name: the strip of the desktops' overview.
+`nk::shell::DesktopEntry::new(name)` names each; `.detail(text)` is what a reader hears
+after the name (how the desktop places its windows), `.picture(id)` gives its picture.
+
+- **The app keeps the desktop on show** (`current`), on the choosers' neutral plate. Activating
+  desktop `n` reports `action` with `Value::Index(n)`. A reader hears a list box, that one selected.
+- **`.target(Some(n))`** rings desktop `n` in the accent: something carried over the row, a
+  window, would be dropped there.
+- **The pictures can be the compositor's.** With none given the row draws a quiet box, and
+  `DesktopChooser::picture_key(key, n)` is the key whose `ViewState::rect` says where it is.
+  `DesktopChooser::picture_size(tokens, desktops, output, room)` is each one's size: `chooser.json`'s
+  `desktops.height` in the output's shape, less where the row would not fit.
 
 Not carried yet: closing a window from its tile, a live picture (Hyalo drawing the real
 windows, not captures), and the chooser growing out of the app's icon.

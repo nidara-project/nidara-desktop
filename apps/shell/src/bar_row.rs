@@ -91,6 +91,9 @@ pub struct Content<'a> {
     pub launcher: bool,
     pub style: TextStyle,
     pub width: f64,
+    /// How shown each capsule is, in `glass`'s order: the overview's strip takes the middle
+    /// one's place and lies over the others (overview.rs).
+    pub shown: [f64; 3],
 }
 
 /// What a reader calls each item, and its state.
@@ -134,6 +137,10 @@ pub fn tree(c: &Content<'_>) -> nk::Node {
     let base = nk::Spacer::new("bar/strip").width(c.width).height(m::BAR_H);
     let mut overlay = nk::Overlay::new("bar/row", base);
     for (n, g) in c.glass.iter().enumerate() {
+        let shown = c.shown.get(n).copied().unwrap_or(1.);
+        if shown <= 0. {
+            continue;
+        }
         let items: Vec<nk::Node> = c
             .items
             .iter()
@@ -157,7 +164,9 @@ pub fn tree(c: &Content<'_>) -> nk::Node {
         overlay = overlay.layer_at(
             g[0],
             g[1],
-            nk::Frame::new(pane_key, nk::Corner::Pill, content).glass(),
+            nk::Frame::new(pane_key, nk::Corner::Pill, content)
+                .glass()
+                .opacity(shown),
         );
     }
     overlay.into()
@@ -247,25 +256,23 @@ fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
 
 /// The dots, centred in the island's capsule from `origin`.
 fn paint_dots(c: &mut Canvas, origin: (f64, f64), dots: &[Dot], inks: &nk::shell::InkStyle) {
-    let mut x = origin.0 + m::PILL_PAD;
-    let y = origin.1 + (m::CAPSULE_H - m::DOT) / 2.;
-    for d in dots {
-        let (wd, alpha) = match d {
-            Dot::Active => (m::DOT_ACTIVE, 1.),
-            Dot::Occupied => (m::DOT, DOT_OCCUPIED),
-            Dot::Empty => (m::DOT, DOT_EMPTY),
+    let capsule = [origin.0, origin.1, 0., m::CAPSULE_H];
+    for (d, r) in dots.iter().zip(m::dot_rects(capsule, dots)) {
+        let alpha = match d {
+            Dot::Active => 1.,
+            Dot::Occupied => DOT_OCCUPIED,
+            Dot::Empty => DOT_EMPTY,
         };
         c.rounded_rect(
             Rect {
-                x: x as f32,
-                y: y as f32,
-                width: wd as f32,
-                height: m::DOT as f32,
+                x: r[0] as f32,
+                y: r[1] as f32,
+                width: r[2] as f32,
+                height: r[3] as f32,
             },
             m::DOT / 2.,
             inks.primary.multiply_alpha(alpha),
         );
-        x += wd + m::DOT_GAP;
     }
 }
 
@@ -411,6 +418,7 @@ mod tests {
                 ..TextStyle::default()
             },
             width,
+            shown: [1.; 3],
         })
     }
 

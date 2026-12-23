@@ -53,6 +53,10 @@ pub struct BarFrame {
     pub cc_keyboard: bool,
     /// Alt+Tab, when this is the output in use.
     pub switcher: Option<Arc<crate::switcher::Switcher>>,
+    /// The desktops' overview, when Hyalo has it open on this output.
+    pub overview: Option<Arc<crate::overview::Open>>,
+    /// When it last opened or closed: Hyalo's zoom and the strip move from there.
+    pub overview_turned: Option<Instant>,
     pub nc_active: bool,
     pub nc_generation: u64,
     pub nc_error: String,
@@ -212,6 +216,11 @@ pub struct Bar {
     /// Alt+Tab's panel (switcher.rs), on a layer of its own; it paints next.
     switcher: crate::switcher::Panel,
     switcher_due: bool,
+    /// The overview's strip, its windows' titles and the button that closes one (overview.rs).
+    overview: crate::overview::Panel,
+    strip_id: nk::shell::ViewId,
+    titles_id: nk::shell::ViewId,
+    close_id: nk::shell::ViewId,
     widget_panel: Option<crate::bar_panel::Panel>,
     /// It appearing and going, as the Control Center (`nk::Transition`).
     panel_appear: nk::Transition,
@@ -347,6 +356,18 @@ impl Bar {
         host.wake_on_reader(waker.clone());
         // First, so every panel and banner is over it.
         let row_id = host.add(crate::bar_row::view(), nk::shell::Takes::Panes);
+        // Under every panel, over the row.
+        use crate::overview as o;
+        let [strip_id, titles_id, close_id] = [
+            (o::STRIP_REGIONS, nk::shell::Takes::Bounds),
+            (o::TITLES_REGIONS, nk::shell::Takes::Nothing),
+            (o::CLOSE_REGIONS, nk::shell::Takes::Bounds),
+        ]
+        .map(|(regions, takes)| {
+            let id = host.add(nk::shell::HostView::new(regions), takes);
+            host.show(id, false);
+            id
+        });
         let cc_id = host.add(crate::cc::grid_view(), nk::shell::Takes::Bounds);
         host.show(cc_id, false);
         // A capsule's own panel, then the Notification Center: the host paints them, and
@@ -387,6 +408,10 @@ impl Bar {
             switcher_id,
             switcher: Default::default(),
             switcher_due: false,
+            overview: Default::default(),
+            strip_id,
+            titles_id,
+            close_id,
             widget_panel: None,
             panel_appear: nk::Transition::new(nk::TransitionStyle::POP, false),
             panel_moved: false,
@@ -572,6 +597,7 @@ impl Bar {
             clock,
             dots,
         };
+        self.lay_overview();
         self.relayout_row();
         if self.cc_open() {
             self.cc.detail_height = self.output_height as f64;
@@ -607,9 +633,11 @@ impl Bar {
         };
         let scale = self.cc.detail_scale.max(1.);
         self.row_launcher = self.frame.launcher_asset(scale).is_some();
-        let Some(look) = self.look.as_mut() else {
+        if self.look.is_none() {
             return;
-        };
+        }
+        let shown = self.shown_groups();
+        let look = self.look.as_mut().unwrap();
         let view = self.host.view_mut(self.row_id);
         if self.row_look.as_ref() != Some(&look.appearance) || view.tokens().is_none() {
             self.row_look = Some(look.appearance.clone());
@@ -630,9 +658,92 @@ impl Bar {
             launcher: self.row_launcher,
             style,
             width: self.width,
+            shown,
         };
         let tree = crate::bar_row::tree(&content);
         view.show(&tree, [0., 0., self.width, m::BAR_H], scale, &mut look.text);
+    }
+
+    /// How shown the bar's three capsules are: the overview's strip takes the middle one's
+    /// place and lies over the others.
+    fn shown_groups(&self) -> [f64; 3] {
+        let now = Instant::now();
+        if !self.overview.visible(now) {
+            return [1.; 3];
+        }
+        let strip = self.host.view(self.strip_id).bounds();
+        std::array::from_fn(|n| match self.layout.glass.get(n) {
+            _ if n == 1 => 0.,
+            Some(g) => self.overview.group(strip, *g, now),
+            None => 1.,
+        })
+    }
+
+    /// The strip where it opens, laid out before it does: Hyalo has to know.
+    fn lay_overview(&mut self) {
+        let Some(look) = self.look.as_mut() else {
+            return;
+        };
+        let Some(capsule) = self.layout.glass.get(1).copied() else {
+            return;
+        };
+        let size = (self.width, f64::from(self.output_height));
+        let ids = [self.strip_id, self.titles_id, self.close_id];
+        // Each out of the host while they are laid out together.
+        let mut views =
+            ids.map(|id| std::mem::replace(self.host.view_mut(id), nk::shell::HostView::new(0)));
+        let [strip, titles, close] = &mut views;
+        let asked = self.overview.lay(
+            [strip, titles, close],
+            look,
+            &self.frame.workspaces,
+            (&self.name, size),
+            capsule,
+            &self.layout.dots,
+            self.cc.detail_scale.max(1.),
+        );
+        for (id, view) in ids.into_iter().zip(views) {
+            *self.host.view_mut(id) = view;
+        }
+        if let Some(asked) = asked {
+            crate::hyalo::send_newest(format!("strip {}", self.name), asked);
+        }
+    }
+
+    /// The overview as Hyalo has it. True when it changed.
+    fn follow_overview(&mut self, w: &mut Surface) -> bool {
+        let Some(look) = &self.look else { return false };
+        let reduced = look.appearance.reduced_motion;
+        let turned = self.frame.overview_turned.unwrap_or_else(Instant::now);
+        if !self
+            .overview
+            .follow(self.frame.overview.as_ref(), turned, reduced)
+        {
+            return false;
+        }
+        if self.overview.is_open() {
+            self.dismiss_active_panel(w);
+        }
+        true
+    }
+
+    fn overview_act(&mut self, a: Option<nk::Activated>) {
+        use crate::overview::Act;
+        let Some(act) = a.and_then(|a| self.overview.act(&a)) else {
+            return;
+        };
+        let _ = std::thread::Builder::new()
+            .name("overview".into())
+            .spawn(move || {
+                let done = match act {
+                    Act::Go(desktop) => crate::hyalo::go_to_desktop(desktop),
+                    Act::Focus(id) => crate::hyalo::act("focus-window", id),
+                    Act::Close(id) => crate::hyalo::act("close-window", id),
+                };
+                if let Err(e) = done {
+                    eprintln!("nidara-shell: overview: {e}");
+                }
+            });
     }
 
     /// The item of the row under the pointer, as the kit hit-tests it: the control it hovers.
@@ -829,7 +940,8 @@ impl Bar {
     /// take the whole output, as does a compositor without the focus grab.
     fn reach(&self, cards: bool, grab: bool) -> u32 {
         let whole = self.output_height;
-        if !grab || self.cc.editor.active || self.nc_visible() {
+        let overview = self.overview.visible(Instant::now());
+        if !grab || self.cc.editor.active || self.nc_visible() || overview {
             return whole;
         }
         let bottom = |r: [f64; 4]| r[1] + r[3];
@@ -999,7 +1111,8 @@ impl Bar {
             && !self.frame.locked;
         let focus = self.card_focus.is_some() || self.card_keyboard;
         let open = self.cc_visible() || self.nc_visible() || self.widget_visible();
-        let height = if open || banners || focus || self.switcher.shown.is_some() {
+        let overview = self.overview.visible(Instant::now());
+        let height = if open || banners || focus || overview || self.switcher.shown.is_some() {
             self.reach(banners || focus, w.capabilities().focus_grab)
         } else {
             HEIGHT
@@ -1010,7 +1123,7 @@ impl Bar {
             placement.keyboard = KeyboardMode::Exclusive;
         }
         // Over a fullscreen window too.
-        let level = if banners || self.nc_open() || self.switcher.shown.is_some() {
+        let level = if banners || overview || self.nc_open() || self.switcher.shown.is_some() {
             ShellSurfaceLevel::Overlay
         } else {
             ShellSurfaceLevel::Top
@@ -1109,6 +1222,13 @@ impl Bar {
         self.host.clip(self.cc_id, self.cc.view_clip());
         self.host
             .show(self.switcher_id, self.switcher.shown.is_some());
+        let overview = self.overview.is_open() && !self.frame.hidden;
+        self.host.show(self.strip_id, overview);
+        // Between desktops they are gone: shown with no motion is drawn whole.
+        self.host
+            .show(self.titles_id, overview && self.overview.titles.open());
+        self.host
+            .show(self.close_id, overview && self.overview.closes());
         // Open, the host's grab is held for them; the lock closes what was open.
         let open = !self.frame.locked;
         self.host.set_transient(self.cc_id, open && self.cc_open());
@@ -1228,6 +1348,10 @@ impl Bar {
     }
 
     fn activate_panel(&mut self, next: BarPanel, w: &mut Surface) {
+        if self.overview.is_open() {
+            // A panel opens over the desktop, not over its overview.
+            let _ = std::thread::Builder::new().spawn(crate::hyalo::close_overview);
+        }
         let previous = self.transients.replace(next);
         if let Some(previous) = previous.filter(|previous| *previous != next) {
             self.retire_panel(previous, w);
@@ -2236,6 +2360,21 @@ impl Bar {
             }
             tree.nodes.extend(own.nodes);
         }
+        if self.overview.is_open() {
+            use crate::overview::{STRIP, TITLES};
+            let name = crate::i18n::text("shell.bar.desktops");
+            let mut own = vec![];
+            for (id, root) in [(self.strip_id, STRIP), (self.titles_id, TITLES)] {
+                let node = Node::new(root, Role::Panel, name.clone());
+                own.push(self.host.view_mut(id).semantics(node, root + 1));
+            }
+            for own in own {
+                if let Some(root) = tree.nodes.get_mut(&tree.root) {
+                    root.children.push(own.root);
+                }
+                tree.nodes.extend(own.nodes);
+            }
+        }
         if self.nc_open() {
             let centre = self
                 .nc_view
@@ -2378,6 +2517,15 @@ impl Bar {
                 if !current_nc {
                     continue;
                 }
+            }
+            if self.overview.is_open()
+                && [self.strip_id, self.titles_id]
+                    .iter()
+                    .any(|id| self.host.view(*id).knows(request_id(&request)))
+            {
+                let answer = self.host.answer(request).and_then(|(_, a)| a);
+                self.overview_act(answer);
+                continue;
             }
             if self.switcher.shown.is_some()
                 && self.host.view(self.switcher_id).knows(request_id(&request))
@@ -2603,12 +2751,16 @@ impl Application for Bar {
             || self.host.held().is_some_and(nk::shell::Held::animating)
             || self.frame.switcher.is_some() && self.switcher.shown.is_none()
             || self.host.view(self.switcher_id).animating()
+            || self.overview.moving(Instant::now())
+            || [self.strip_id, self.titles_id, self.close_id]
+                .iter()
+                .any(|id| self.host.shown(*id) && self.host.view(*id).animating())
             || self.cc_appear.moving(std::time::Instant::now())
             || self.nc_appear.moving(std::time::Instant::now())
             || self.panel_appear.moving(std::time::Instant::now())
         {
             8
-        } else if self.switcher.waiting {
+        } else if self.switcher.waiting || self.overview.waiting {
             50
         } else {
             1000
@@ -2718,6 +2870,7 @@ impl Application for Bar {
                     }
                     self.clock = self.now();
                     self.follow_switcher(w);
+                    self.follow_overview(w);
                     self.refresh(w);
                 }
                 self.tray_replies(w);
@@ -2940,6 +3093,8 @@ impl Application for Bar {
                         });
                         self.widget_input(act, Some(serial), w);
                         self.publish_semantics(w);
+                    } else if id == self.strip_id || id == self.close_id {
+                        self.overview_act(activated);
                     } else if id == self.switcher_id {
                         self.switcher_act(activated);
                     } else {
@@ -3207,7 +3362,22 @@ impl Application for Bar {
         if std::mem::take(&mut self.panel_due) {
             self.sync_panel_layer(w);
         }
-        if self.follow_switcher(w) || self.switcher.waiting {
+        if self.follow_switcher(w) || self.switcher.waiting || self.overview.waiting {
+            self.refresh(w);
+        }
+        for id in [self.strip_id, self.titles_id, self.close_id] {
+            if self.host.view(id).animating()
+                && let Some(look) = self.look.as_mut()
+                && self.host.view_mut(id).tick(&mut look.text).is_some()
+            {
+                w.redraw();
+            }
+        }
+        let now = Instant::now();
+        if self.overview.moving(now) {
+            self.relayout_row();
+            w.redraw();
+        } else if self.overview.landed(now) {
             self.refresh(w);
         }
         if self.host.view(self.switcher_id).animating()
@@ -3359,6 +3529,17 @@ impl Application for Bar {
             .nc_visible()
             .then(|| (self.nc_appear.frame(now), self.panel_pivot()));
         self.host.set_appear(self.nc_id, nc);
+        let strip = self.overview.visible(now) && !self.frame.hidden;
+        let strip_pane = self
+            .overview
+            .pane(self.host.view(self.strip_id).bounds(), now);
+        let content = strip.then(|| (self.overview.content(now), (0., 0.)));
+        self.host.set_appear(self.strip_id, content);
+        let titles = &mut self.overview.titles;
+        let titles = (strip && titles.visible(now)).then(|| (titles.frame(now), (0., 0.)));
+        self.host.set_appear(self.titles_id, titles);
+        let closes = titles.filter(|_| self.overview.closes());
+        self.host.set_appear(self.close_id, closes);
         if !self.frame.hidden
             && let Some(glyphs) = self.row_glyphs.as_mut()
         {
@@ -3369,6 +3550,8 @@ impl Application for Bar {
         }
         let (row_id, cc_id, panel_id, nc_id) = (self.row_id, self.cc_id, self.panel_id, self.nc_id);
         let (switcher_id, switcher) = (self.switcher_id, &mut self.switcher);
+        let (strip_id, titles_id, close_id) = (self.strip_id, self.titles_id, self.close_id);
+        let overview = &mut self.overview;
         let look = self.look.as_mut().unwrap();
         // No compositor glass: each piece on an opaque base of its own (D5).
         let fallback = (!f.material).then_some(look.window.tokens.dropdown.menu.background);
@@ -3424,6 +3607,10 @@ impl Application for Bar {
                         if id == cc_id {
                             cc_model.paint(view, c, look, &frame.status, fallback);
                             Ok(())
+                        } else if id == strip_id {
+                            overview.paint(view, c, Some(strip_pane), fallback)
+                        } else if id == titles_id || id == close_id {
+                            overview.paint(view, c, None, fallback)
                         } else if id == switcher_id {
                             switcher.paint(view, c, fallback)
                         } else if id == panel_id {
@@ -3464,6 +3651,8 @@ impl Application for Bar {
                 ("cc", self.host.inspection_view(self.cc_id)),
                 ("panel", self.host.inspection_view(self.panel_id)),
                 ("switcher", self.host.inspection_view(self.switcher_id)),
+                ("overview", self.host.inspection_view(self.strip_id)),
+                ("titles", self.host.inspection_view(self.titles_id)),
             ],
         );
     }
@@ -3494,6 +3683,21 @@ impl Application for Bar {
                 pointer: None,
             })
             .collect();
+        // The overview open: the middle capsule is its strip, and what the strip covers goes.
+        let now = Instant::now();
+        let mut fading = vec![];
+        if !self.frame.hidden && self.overview.visible(now) {
+            let shown = self.shown_groups();
+            let strip = self.host.view(self.strip_id).bounds();
+            let row = std::mem::take(&mut panes);
+            for (n, pane) in row.into_iter().enumerate() {
+                match shown.get(n) {
+                    _ if n == 1 => panes.insert(0, self.overview.pane(strip, now)),
+                    Some(s) if *s < 1. => fading.push((pane, *s)),
+                    _ => panes.push(pane),
+                }
+            }
+        }
         // Over a fullscreen window the bar's capsules are gone: the first banner, or the
         // centre's first card, is the material's base.
         let base = self
@@ -3523,6 +3727,15 @@ impl Application for Bar {
             panes[0],
         )?;
         material.shapes = panes;
+        for (pane, opacity) in fading.into_iter().filter(|(_, o)| *o > 0.) {
+            material.groups.push(nk_wayland::Group {
+                clip: None,
+                opacity,
+                tone: material.tone,
+                shadow: material.shadow,
+                shapes: vec![pane],
+            });
+        }
         let reduce = self.frame.reduce_transparency;
         let nc_piece =
             crate::material::piece(tokens, "controlCenter", true, reduce, material.shapes[0]);
@@ -3548,6 +3761,16 @@ impl Application for Bar {
             }
             if id == self.panel_id {
                 let (groups, states) = self.widget_panel.as_ref()?.glass(view, tokens, reduce);
+                return Some(nk::shell::ViewGlass::new(groups, states));
+            }
+            if id == self.strip_id {
+                // Its pane is the capsule's, grown (above).
+                let states = view.frame().states.clone();
+                return Some(nk::shell::ViewGlass::new(vec![], states));
+            }
+            if id == self.titles_id || id == self.close_id {
+                let piece = nc_piece.as_ref()?;
+                let (groups, states) = view.glass(piece.tone, piece.shadow);
                 return Some(nk::shell::ViewGlass::new(groups, states));
             }
             if id == self.switcher_id {

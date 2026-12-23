@@ -32,7 +32,7 @@ use smithay::{
 use super::{HyaloRenderer, OutputElement, Scene};
 
 /// A picture of a window.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Snapshot {
     pub texture: GlesTexture,
     /// The texture's size, physical px.
@@ -216,6 +216,70 @@ pub struct SnapshotElement {
     geometry: Rectangle<i32, Physical>,
     alpha: f32,
     lens: Option<(GlesTexProgram, Vec<Uniform<'static>>)>,
+    /// Its corners cut: the box, its radius and its curve, output px.
+    cut: Option<(GlesTexProgram, Rectangle<f64, Physical>, f64, f64)>,
+}
+
+/// A desktop of `output` in small — its wallpaper and its windows where they are — in a
+/// texture `size` px wide and high, drawn at twice that so a window's text does not shimmer
+/// (wm/overview.rs). Its picture is kept on the output and drawn again only when something in
+/// it changed.
+pub fn desktop(
+    gles: &mut GlesRenderer,
+    scene: &Scene<'_>,
+    output: &smithay::output::Output,
+    desktop: i32,
+    size: Size<i32, Physical>,
+) -> Result<Snapshot, String> {
+    struct Kept(std::cell::RefCell<std::collections::HashMap<i32, (String, Snapshot)>>);
+    output.user_data().insert_if_missing(|| Kept(Default::default()));
+    let kept = &output.user_data().get::<Kept>().unwrap().0;
+    let geo = scene.space.output_geometry(output).ok_or("no output")?;
+    let scale = output.current_scale().fractional_scale();
+    let px = Size::<i32, Physical>::from((size.w * 2, size.h * 2));
+    let k = px.w as f64 / scale / geo.size.w.max(1) as f64;
+    let windows: Vec<_> = scene.wm.on_workspace(desktop).collect();
+    let mut key = format!("{px:?} {scale} {:?}", super::wallpaper::shown_as(output));
+    for m in &windows {
+        let Some(surface) = crate::wm::surface_of(&m.window) else { continue };
+        key.push_str(&format!(" {} {:?} {:?}", m.id, m.frame(), scene.wm.focused == Some(m.id)));
+        smithay::wayland::compositor::with_surface_tree_downward(
+            &surface,
+            (),
+            |_, _, _| smithay::wayland::compositor::TraversalAction::DoChildren(()),
+            |_, states, _| {
+                if let Some(s) = states.data_map.get::<smithay::backend::renderer::utils::RendererSurfaceStateUserData>() {
+                    key.push_str(&format!(" {:?}", s.lock().unwrap().current_commit()));
+                }
+            },
+            |_, _, _| true,
+        );
+    }
+    if let Some((_, picture)) = kept.borrow().get(&desktop).filter(|(k, _)| *k == key) {
+        return Ok(picture.clone());
+    }
+    let mut elements = Vec::new();
+    for m in windows.iter().rev() {
+        let Some(surface) = crate::wm::surface_of(&m.window) else { continue };
+        import_surface_tree(gles, &surface).map_err(|e| format!("{e:?}"))?;
+        let origin = (m.frame().loc - geo.loc).to_f64().upscale(k);
+        let place = crate::wm::minimize::Placement { origin, scale: k };
+        super::push_window(&mut elements, gles, scene, &m.window, Some(place), Point::from((0, 0)), Scale::from(scale), px);
+    }
+    elements.retain(|e| !matches!(e, OutputElement::Scrim(_)));
+    let card = super::wallpaper::Card { rect: Rectangle::from_size(px.to_f64()), radius: 0.0, exponent: 2.0, miniature: true };
+    let pixels = geo.size.to_f64().to_physical_precise_round(scale);
+    elements.extend(super::wallpaper::card(gles, output, geo.size, pixels, card, scene.when, scene.reduce_motion).into_iter().map(OutputElement::Wallpaper));
+    let mut taken = picture(gles, &elements, px, scale, Rectangle::from_size(px.to_f64().to_logical(scale)), 0.0, Vec::new())?;
+    // One id for a desktop's picture, whichever drawing of it: its commit says it changed.
+    if let Some((_, before)) = kept.borrow().get(&desktop) {
+        let mut commit = before.commit.get();
+        commit.increment();
+        taken.id = before.id.clone();
+        taken.commit.set(commit);
+    }
+    kept.borrow_mut().insert(desktop, (key, taken.clone()));
+    Ok(taken)
 }
 
 /// A picture of `surface`'s tree alone (a menu), its glass left out — the glass is drawn live,
@@ -276,6 +340,20 @@ impl SnapshotElement {
         k: f64,
         alpha: f64,
     ) -> Self {
+        let mut commit = snapshot.commit.get();
+        commit.increment();
+        snapshot.commit.set(commit);
+        Self::still(snapshot, frame, k, alpha)
+    }
+
+    /// The picture's corners cut.
+    pub fn with_corners(mut self, program: Option<GlesTexProgram>, frame: Rectangle<f64, Physical>, radius: f64, exponent: f64) -> Self {
+        self.cut = program.map(|p| (p, frame, radius, exponent));
+        self
+    }
+
+    /// `new`, for a picture that is the same as in the last frame unless it was taken again.
+    pub fn still(snapshot: &Snapshot, frame: Rectangle<f64, Physical>, k: f64, alpha: f64) -> Self {
         // The picture's box lands on `frame` scaled about its middle: a point `q` of the
         // picture goes to `centre + (q − box centre) × k × (frame / box)`.
         let fx = frame.size.w / snapshot.frame.size.w.max(1.0) * k;
@@ -285,17 +363,15 @@ impl SnapshotElement {
         let loc = Point::<f64, Physical>::from((centre.x - box_centre.x * fx, centre.y - box_centre.y * fy));
         let size = Size::<f64, Physical>::from((snapshot.size.w as f64 * fx, snapshot.size.h as f64 * fy));
         let geometry = Rectangle::new(loc.to_i32_round(), size.to_i32_round());
-        let mut commit = snapshot.commit.get();
-        commit.increment();
-        snapshot.commit.set(commit);
         Self {
             id: snapshot.id.clone(),
-            commit,
+            commit: snapshot.commit.get(),
             texture: snapshot.texture.clone(),
             size: snapshot.size,
             geometry,
             alpha: alpha.clamp(0.0, 1.0) as f32,
             lens: None,
+            cut: None,
         }
     }
 
@@ -462,8 +538,17 @@ impl<R: HyaloRenderer> RenderElement<R> for SnapshotElement {
         opaque_regions: &[Rectangle<i32, Physical>],
         _cache: Option<&UserDataMap>,
     ) -> Result<(), R::Error> {
-        R::gles_frame(frame)
-            .render_texture_from_to(
+        let gles = R::gles_frame(frame);
+        let mut cut = Vec::new();
+        if let Some((_, rect, radius, exponent)) = &self.cut {
+            let projection = *gles.projection();
+            // Safety: only reads the viewport Smithay set for this frame.
+            let fb = gles.with_context(|gl| unsafe { super::glass_gl::fb_size(gl) }).map_err(R::from_gles_error)?;
+            cut = super::window::rounded_uniforms(&projection, fb, *rect, *radius, *exponent, Some(*rect));
+            cut.push(Uniform::new("ink_count", 0.0f32));
+        }
+        let program = self.lens.as_ref().map(|l| &l.0).or(self.cut.as_ref().map(|c| &c.0));
+        gles.render_texture_from_to(
                 &self.texture,
                 src,
                 dst,
@@ -471,8 +556,8 @@ impl<R: HyaloRenderer> RenderElement<R> for SnapshotElement {
                 opaque_regions,
                 Transform::Normal,
                 self.alpha,
-                self.lens.as_ref().map(|l| &l.0),
-                self.lens.as_ref().map_or(&[][..], |l| &l.1[..]),
+                program,
+                self.lens.as_ref().map_or(&cut[..], |l| &l.1[..]),
             )
             .map_err(R::from_gles_error)
     }

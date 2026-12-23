@@ -1582,42 +1582,63 @@ the `wp_presentation` feedback we send; this is the same rule for ours.
 - A frame begun too close to the next vblank to make it shows a refresh later than predicted —
   the error sampling at the build always had. `msg stats` counts those (below).
 
-## The overview: the desktop zoomed out (#1105, first version 2026-12-14)
+## The overview: the desktop zoomed out (#1105)
 
-`wm/overview.rs`. Hyalo draws it whole; the shell only asks for it. **Super+W** is Hyalo's own
-binding (`overview toggle`), the bar's dots and `nidara-ipc toggleOverview` reach it through the
-shell (`surface:overview` in Shell1 → `msg do overview toggle`). Over IPC, `overview` is
-`Operation::OpenSurface`: anyone may open it, as the display selector.
+`wm/overview.rs`. **Hyalo draws the windows, the wallpapers, the miniatures and every motion, and
+keeps the keys and the carrying; the shell writes round them** (`apps/shell/src/overview.rs`,
+`references/rust-shell.md` → "The overview"): the strip's panel, the titles and icons, the close
+button. **Super+W** is Hyalo's own binding (`overview toggle`); the bar's dots and `nidara-ipc
+toggleOverview` reach it through the shell. Over IPC, `overview` is `Operation::OpenSurface`:
+anyone may open it, as the display selector.
 
-- **What it shows.** The output's desktop shrinks to a card in what the bar and the dock leave
-  free (`non_exclusive_zone`), its wallpaper drawn small from the SAME decoded picture
-  (`wallpaper::elements_sized`, no second decode), a near-black backdrop around it. The bar and
-  the dock stay over it. Bottom and background layers are not drawn meanwhile.
+- **What it shows.** The output's desktops in a row of cards (`desktops`: 1 to 5 and any higher
+  one there is, none another output holds), the current one whole in what the strip and the dock
+  leave free, its neighbours' edges at the sides. Behind them the wallpaper, small, out of focus
+  and dimmed. Both small pictures are made once, with the decode (`wallpaper.rs` `Small`).
+- **The two sides talk over IPC.** The shell sends `Request::OverviewStrip` when it lays its bar
+  out, not when the overview opens: the strip's box and, for each desktop, the rect its miniature
+  comes from (its dot) and goes to, in the bar's layer surface. So the cards are laid under it from
+  the first frame. Hyalo sends `Event::Overview` when what it shows changes, compared once each
+  loop round: the desktops with their modes, each window's place at REST, the one selected, the
+  desktop under a carried one (`over`), and `settled` (zoom and row at rest). Same permission as
+  `MinimizeTargets`.
+- **The miniatures are drawn over the shell** (`render/mod.rs` `push_overview_front`), as a
+  carried window is: the shell's panel is one opaque surface to Hyalo. Each is a picture of its
+  desktop kept until a window in it commits or moves (`snapshot.rs` `desktop`). A minimized window
+  is in its card and not in its miniature.
 - **Where windows go** (`layout`, pure, unit-tested): scaled in place with the card when no two
   overlap; spread in a grid when some do or one is minimized (minimized windows are shown like
-  the others, owner 2026-11-15). Spread order is by where each window's middle is, ties by id:
-  a window never swaps places because it came to the front. A window never grows past the
-  card's scale. Dialogs ride with their window.
+  the others, and travel from their place in the dock). Spread order is by where each window's
+  middle is, ties by id: a window never swaps places because it came to the front. A window never
+  grows past the card's scale. Dialogs ride with their window. A place that changes (a window
+  closed, moved or selected) is glided to, `GLIDE` 200 ms (`arrange_overview`).
 - **Drawing**: each window through `push_window` with a `Placement` (the minimize path), so its
-  corners, title bar, glass and shadow scale with it. A minimized window is drawn from its
-  surface as it was, growing out of its middle.
+  corners, title bar, glass and shadow scale with it; a card's corners are cut by the windows'
+  own rounded shader. Bottom and background layers are not drawn meanwhile.
 - **Input**: `anything_under` sees only the overlay and top layers while it is shown, so no app
-  gets the pointer where its window is not. A press anywhere else is the overview's (with its
-  release): a window is focused (restored if minimized), anything else closes. The pointer
-  selects only when it really moves (`Overview::pointer`): Hyalo re-sends the pointer where it
-  is after a change, and that took the selection from the arrows. Escape, the arrows,
-  Enter/Space; bindings still run; every other key is kept from the apps; modifiers pass.
+  gets the pointer where its window is not. A press anywhere else is the overview's, with its
+  release: let go without moving it chooses the window (restored if minimized) or a neighbour's
+  desktop, and on nothing it closes. Moved 8 px it carries the window: onto a miniature or a
+  neighbour's card to send it there, staying on the current desktop; held 600 ms at a side of the
+  output, the row moves on one desktop at a time. The pointer selects only when it really moves
+  (`Overview::pointer`): Hyalo re-sends the pointer where it is after a change, and that took the
+  selection from the arrows. ⚠️ A real mouse comes through `on_pointer_motion_relative`, the
+  harness through the absolute one: both must call `overview_hover`.
+- **Keys**: the arrows go from window to window and past the last one to the next desktop,
+  Enter/Space choose, 1 to 9 go to a desktop and close, Escape closes; bindings still run; every
+  other key is kept from the apps; modifiers pass. Changing desktop by any other way (a binding, a
+  gesture) moves the row and leaves it open (`overview_goes`).
 - **Motion**: one progress 0→1, `retarget` from where it is, `DURATION` 350 ms on the default
   curve; reduce motion → no movement. Closed and finished → `None` (`step_overview`, in
-  `step_motions`). A lock drops it.
+  `step_motions`), which owes one more frame after the last step: without it the zoom stopped just
+  short of its end. A lock drops it.
 - ⚠️ `overview::frame` locks the output's layer map: `scene_elements` reads it BEFORE taking
   its own `layer_map_for_output` (the lock is not reentrant; the first version froze Hyalo).
-- Not yet: the neighbouring desktops, the strip in the capsule, titles and icons, moving
-  windows between desktops, the close button, rounded corners on the card.
-- Check headless: `hyalo/scripts/headless-shot.sh` with a RELEASE build (a debug one decodes the
-  wallpaper too slowly to answer anything), kitty windows, `msg do overview open`, `key`/`click`
-  on `$HYALO_CONTROL`. `msg screenshot` is refused by default (allow-screenshot off since F7):
-  take pictures with the cage's `grim` (`HYALO_ACTIONS`).
+- Check headless: `apps/shell/check-switcher-headless.sh`'s way (a private Hyalo, sessiond and
+  shell, `$HYALO_CONTROL`: `press X Y 272`, `move X Y`, `release 272`), with a RELEASE Hyalo. ⚠️
+  On software GL the first zoomed frame compiles shaders for about 2 s, so a picture taken
+  before that looks like a motion stopped half way: wait 3 s after opening. Its cache of
+  them is small: about one desktop change in ten stalls a second again (LLVM in `perf`, not Hyalo).
 
 ## Switching applications and windows (#669)
 

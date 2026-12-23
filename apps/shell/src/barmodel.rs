@@ -53,6 +53,20 @@ pub fn dots(workspaces: &[Workspace], output: &str) -> Vec<Dot> {
         .collect()
 }
 
+/// Each dot's box, centred in the island's `capsule`.
+pub fn dot_rects(capsule: [f64; 4], dots: &[Dot]) -> Vec<[f64; 4]> {
+    let mut x = capsule[0] + PILL_PAD;
+    let y = capsule[1] + (capsule[3] - DOT) / 2.;
+    dots.iter()
+        .map(|d| {
+            let w = if *d == Dot::Active { DOT_ACTIVE } else { DOT };
+            let r = [x, y, w, DOT];
+            x += w + DOT_GAP;
+            r
+        })
+        .collect()
+}
+
 /// The island's capsule width for `dots`.
 pub fn island_width(dots: &[Dot]) -> f64 {
     let content: f64 = dots
@@ -145,6 +159,7 @@ mod tests {
             windows,
             active,
             focused: false,
+            ..Default::default()
         }
     }
 

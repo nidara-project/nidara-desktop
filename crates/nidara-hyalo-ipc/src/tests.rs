@@ -209,6 +209,13 @@ fn every_request_round_trips() {
             namespace: "nidara-dock".into(),
             targets: BTreeMap::from([("12".into(), [1., 2., 3., 4.])]),
         },
+        Request::OverviewStrip {
+            output: "DP-1".into(),
+            namespace: "nidara-bar".into(),
+            panel: [1., 2., 3., 4.],
+            corner: 8.,
+            slots: BTreeMap::from([("2".into(), [[1., 2., 3., 4.], [5., 6., 7., 8.]])]),
+        },
         Request::Do {
             command: "workspace 3".into(),
         },
@@ -343,6 +350,23 @@ fn every_event_round_trips_with_its_stamp() {
         Event::LockChanged { locked: true },
         Event::Switcher {
             step: SwitchStep::NextWindow,
+        },
+        Event::Overview {
+            overview: Some(Overview {
+                output: "DP-1".into(),
+                desktops: vec![OverviewDesktop {
+                    id: 1,
+                    mode: WorkspaceMode::Tiling,
+                }],
+                desktop: 1,
+                windows: vec![OverviewWindow {
+                    id: 4,
+                    at: [1., 2., 3., 4.],
+                }],
+                selected: Some(4),
+                over: None,
+                settled: true,
+            }),
         },
         Event::Snapshot {
             windows: vec![window(4)],
