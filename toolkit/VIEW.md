@@ -118,6 +118,22 @@ control. A `dialog` of the app's own that is open is tried too; the kit's own (A
 the kit's to try. Name a model for each page and state. It does not say whether the app is right
 or clear: that is for the app's own tests and for whoever opens it.
 
+**Using an app in its tests.** `nk::check::Story` (`check/story.rs`) opens a window's model with no
+desktop and does what a person does, each control by its key: `click`, `write` (replaces what a field
+holds), `choose` (a row of a drop-down or a menu button, by its label), `set` (a slider), `key` (where
+the focus is, else a shortcut), `answer` (a button of the alert or of the app's own dialog, by its id),
+`file` (the file question), `close`, `until` (polls the background, ten seconds at most), `speaking`
+(another language) and `change` (the model, from outside). `sees`, `sees_no`, `is_closed` and `model`
+say how it went; `read` gives the window in words and `picture` leaves one with `NK_PICTURES`. It goes
+through the same views, input and focus as the window, and what is open over it takes the input. A step
+that cannot be done stops the test with the window in words. The kit's own dialogs, popovers and the
+clipboard are not in it.
+
+**Proposing what is missing.** `nidara-propose` writes a page with what the app needed and how its
+author would have liked to write it, refuses to go on while it is unfinished or tells a folder or an
+address of the person's, and opens it in their browser as an issue. It has no way to send it: that is
+the person's.
+
 **Seeing it with no desktop.** `NK_PICTURES=<folder> cargo test every_window_works` also leaves a
 picture of each of those models there: `<name>.png`, `.dark.png`, `.narrow.png`, one for each other
 language (`.es.png`) and `.dialog.png` for the form of a dialog of its own. The window paints them

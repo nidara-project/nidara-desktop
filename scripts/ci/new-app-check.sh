@@ -39,4 +39,17 @@ for shape in window sidebar document; do
     echo "new-app-check: $shape has no pictures"; exit 1
   fi
 done
+# A proposal is written, held back until it is whole and tells nothing of this computer, and
+# arrives at the browser as it was written.
+propose="$root/toolkit/new-app/nidara-propose"
+"$propose" "A ñ & list" --dir "$work/p" >/dev/null
+file="$(echo "$work"/p/*.md)"
+if "$propose" --open "$file" 2>/dev/null; then echo "new-app-check: opened an empty proposal"; exit 1; fi
+sed -i 's/ …$//' "$file"
+"$propose" --check "$file" >/dev/null
+if ! NIDARA_PROPOSE_PRINT=1 "$propose" --open "$file" | grep -q '&title=A%20%c3%b1%20%26%20list&body=%2a%2aFor'; then
+  echo "new-app-check: a proposal did not reach the browser whole"; exit 1
+fi
+echo "$HOME/notes" >> "$file"
+if "$propose" --check "$file" 2>/dev/null; then echo "new-app-check: a proposal tells a folder"; exit 1; fi
 echo "new-app-check: ok — every shape is created, builds and passes its tests"

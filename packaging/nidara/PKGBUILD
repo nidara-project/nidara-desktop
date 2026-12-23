@@ -590,7 +590,8 @@ package_nidara-kit() {
 
   # `nidara-new-app`, the apps it starts from and what their authors read. The release says which
   # kit a new app is built with: the one whose tokens and icons are installed here.
-  install -Dm755 toolkit/new-app/nidara-new-app "$pkgdir/usr/bin/nidara-new-app"
+  # `nidara-propose` writes down what an app found missing, for its author to send.
+  install -Dm755 -t "$pkgdir/usr/bin" toolkit/new-app/nidara-{new-app,propose}
   install -dm755 "$pkgdir/usr/share/nidara-kit/new-app"
   cp -r --no-preserve=mode toolkit/new-app/{common,window,sidebar,document} "$pkgdir/usr/share/nidara-kit/new-app/"
   cp -r --no-preserve=mode .claude/skills/nidara-app "$pkgdir/usr/share/nidara-kit/new-app/skill"

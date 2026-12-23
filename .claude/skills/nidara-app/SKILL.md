@@ -98,8 +98,14 @@ when the answer comes, or it opens again.
 The kit decides colours, sizes, corners and motion. Do not work around it: no colour or measure of
 your own, no drawn control, no title bar, no page that imitates a dialog. `nk::shell` is the
 desktop's, not an app's. For a real drawing (a chart, a canvas) there is
-`nk::DrawingArea::painted`, with the inks it is given. When a piece is missing, say so and stop
-there; do not imitate it with another.
+`nk::DrawingArea::painted`, with the inks it is given.
+
+**When the kit lacks something**, or does it badly, do not imitate it with another piece. Say so,
+and write it down: `nidara-propose "A list that can be reordered"` leaves a page to fill in
+(`toolkit/new-app/nidara-propose` in a checkout), and `--check` says when it is ready. The best part
+of it is the call you would have liked to write. Never send it: show it to the person, and give them
+`nidara-propose --open <file>`, which opens it in their browser for them to send. Go on with what
+does not need it.
 
 What the app does choose:
 
@@ -127,16 +133,32 @@ What the app does choose:
    window, in every language and in a narrow one. **Give it every state the app can be in**: each
    page, with nothing, with a lot, each `dialog` open, an error shown. Mend what it says; do not
    take a state out to make it pass. `// check: allow, <why>` keeps a line that is right as it is.
-2. Tests for the app's own rules: saving and reading back, a broken file, what is computed. Their
+2. **Tell its stories**, one test for each thing the person can do, from start to end. It uses the
+   app as they would, with no desktop, and stops where they could not go on:
+
+   ```rust
+   nk::check::Story::new("adding", window(), app)
+       .click("add")
+       .write("what", "Bread")
+       .choose("category", "Food")
+       .answer("save")              // a button of the dialog or the alert that is open
+       .sees("Bread")
+       .picture("added");           // with NK_PICTURES
+   ```
+
+   `println!("{}", story.read())` says the window in words, every control with its key: cheaper than
+   a picture, and the way to know what to click. `key("Tab")`, `file(path)`, `until(|app| …)` for
+   the background, `close()`; the rest is in `VIEW.md`, "Using an app in its tests".
+3. Tests for the app's own rules: saving and reading back, a broken file, what is computed. Their
    files go in a folder of the test's own: `Store::open(path)` takes the path, and only `main`
    asks for `data_dir`.
-3. **Look at it**: `NK_PICTURES=target/pictures cargo test every_window_works` leaves there a picture
+4. **Look at it**: `NK_PICTURES=target/pictures cargo test every_window_works` leaves there a picture
    of each state, light, dark, narrow and in each language, and opens nothing on the person's
    screen. Open the few that matter (`<state>.png` first), not all. They have no glass.
-4. **Open it and use it**, every action, with real and with no data. The tests do not see whether
-   it is clear or good-looking, nor whether an action does the right thing. Never
+5. **Open it and use it**, every action, with real and with no data. The tests do not see whether
+   it is clear or good-looking, nor feel how it moves. Never
    try it on what the person has saved: `XDG_DATA_HOME=$(mktemp -d) cargo run`.
-5. Do everything once with only the keyboard: Tab, arrows, Enter, Escape.
-6. `data/<id>.desktop` says what it is (`Comment`, `Categories`), `data/<id>.svg` is an icon of its
+6. Do everything once with only the keyboard: Tab, arrows, Enter, Escape.
+7. `data/<id>.desktop` says what it is (`Comment`, `Categories`), `data/<id>.svg` is an icon of its
    own, and `packaging/PKGBUILD` has its description and the licence the person chose.
-7. Tell the person what works, what you could not try and what is missing.
+8. Tell the person what works, what you could not try and what is missing, with its proposals.

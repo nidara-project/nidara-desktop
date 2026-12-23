@@ -70,3 +70,22 @@ nk::check_app!(window(), {
         greeted: Some("Ana".into()),
     },
 });
+
+// What a person does, from start to end, one test each. `story.read()` says the window in words.
+#[cfg(test)]
+mod stories {
+    use super::*;
+    use nk::check::Story;
+
+    #[test]
+    fn greeting() {
+        Story::new("greeting", window(), App::default())
+            .write("name", "Ana")
+            .click("greet")
+            .sees("Hello, Ana.")
+            .picture("greeted")
+            .write("name", "Luis")
+            .key("Return")
+            .sees("Hello, Luis.");
+    }
+}

@@ -11,8 +11,8 @@ use std::time::Instant;
 
 /// A surface with no desktop behind it: nothing leaves the page.
 #[derive(Default)]
-struct Nowhere {
-    opened: bool,
+pub(crate) struct Nowhere {
+    pub(crate) opened: bool,
 }
 impl Transport for Nowhere {
     fn copy(&mut self, _: String) -> Result<()> {

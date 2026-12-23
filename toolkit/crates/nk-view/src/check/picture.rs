@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Pictures of an app's windows with no desktop, for whoever makes the app to look at.
-use crate::{Window, WindowContent, WindowStyle};
+use crate::{Window, WindowContent};
 use std::path::{Path, PathBuf};
 
 /// The folder `NK_PICTURES` names, made when it is not there. None: no pictures are asked for.
@@ -19,15 +19,13 @@ pub(super) fn slug(what: &str) -> String {
     what.to_lowercase().chars().map(plain).collect()
 }
 
-/// `page` as a compositor without the kit's glass shows it, in `look`.
+/// `page` as a compositor without the kit's glass shows it.
 pub(super) fn save(
     file: &Path,
     host: &mut Window,
-    look: &WindowStyle,
     page: WindowContent,
     (width, height): (u32, u32),
 ) -> Result<(), String> {
-    host.set_look(look.clone(), true);
     host.lay_out(page, (width.into(), height.into()));
     let frame = nk_wayland::Frame {
         width,

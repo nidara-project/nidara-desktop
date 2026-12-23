@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-use super::source::source;
+use super::{Story, source::source};
+use crate::dialogs::{Alert, DialogAnswer, DialogButton};
 use crate::prelude::*;
 use crate::{
     Activated, ActivationRequest, Button, Column, Image, Label, Node, Spacer, WindowModel,
@@ -193,4 +194,196 @@ fn a_window_has_its_picture_in_each_look() {
     assert_eq!(read(".narrow").0, (360, 400));
     assert!(read(".es").1 != light, "the words of the other language");
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// A small app with one of each question.
+#[derive(Default)]
+struct Notes {
+    notes: Vec<String>,
+    draft: Option<String>,
+    deleting: bool,
+    opening: bool,
+    closing: Option<crate::CloseRequest>,
+    kind: usize,
+    work: Option<std::sync::mpsc::Receiver<String>>,
+}
+impl WindowModel for Notes {
+    fn content(&self, _: &WindowStyle) -> Node {
+        let mut page = vec![
+            Button::new("add", "Add", "add").into(),
+            Button::new("delete", "Delete", "delete")
+                .enabled(!self.notes.is_empty())
+                .into(),
+            Button::new("open", "Open", "open").into(),
+            crate::DropDown::new(
+                "kind",
+                "Kind",
+                "kind",
+                vec!["Plain".into(), "List".into()],
+                self.kind,
+            )
+            .into(),
+        ];
+        let notes = self.notes.iter().enumerate();
+        page.extend(notes.map(|(n, note)| Label::new(format!("note/{n}"), note).into()));
+        Column::new("page", page).into()
+    }
+    fn shortcuts(&self) -> Vec<crate::WindowShortcut> {
+        vec![crate::WindowShortcut::new("<Control>n", "add")]
+    }
+    fn activate(&mut self, action: Activated, _: &mut ActivationRequest<'_>) -> bool {
+        match action.action.as_str() {
+            "add" => self.draft = Some(String::new()),
+            "delete" => self.deleting = true,
+            "open" => self.opening = true,
+            "kind" => self.kind = action.index().unwrap_or(9),
+            _ => return false,
+        }
+        true
+    }
+    fn close_requested(&mut self, request: crate::CloseRequest) {
+        match self.notes.is_empty() {
+            true => request.accept(),
+            false => self.closing = Some(request),
+        }
+    }
+    fn alert(&self) -> Option<(crate::Key, Alert)> {
+        let title = match (self.deleting, &self.closing) {
+            (true, _) => "Delete all?",
+            (_, Some(_)) => "Close?",
+            _ => return None,
+        };
+        let buttons = vec![
+            DialogButton::cancel("no", "Cancel"),
+            DialogButton::accept("yes", "Yes"),
+        ];
+        Some((
+            "delete".into(),
+            Alert {
+                title: title.into(),
+                message: "It is for good.".into(),
+                detail: None,
+                buttons,
+                countdown: None,
+            },
+        ))
+    }
+    fn answered(&mut self, answer: DialogAnswer) {
+        let yes = answer == DialogAnswer::Button("yes".into());
+        match self.closing.take() {
+            Some(request) if yes => request.accept(),
+            Some(_) => {}
+            None => {
+                self.deleting = false;
+                if yes {
+                    self.notes.clear();
+                }
+            }
+        }
+    }
+    fn dialog(&self) -> Option<crate::WindowDialog<Self>> {
+        self.draft.as_ref()?;
+        let form = |app: &Notes, _: &WindowStyle| {
+            let draft = app.draft.as_deref().unwrap_or_default();
+            crate::Entry::new("text", "Text", "text", draft).into()
+        };
+        let own = crate::WindowDialog::new("add", "New note")
+            .content(form)
+            .changed(|app: &mut Notes, a| app.draft = a.text().map(str::to_owned))
+            .buttons(|app| {
+                let ready = app.draft.as_ref().is_some_and(|d| !d.is_empty());
+                vec![
+                    DialogButton::cancel("no", "Cancel"),
+                    DialogButton::accept("keep", "Keep").enabled(ready),
+                ]
+            });
+        Some(own.answered(|app, answer| {
+            let draft = app.draft.take();
+            if answer != DialogAnswer::Cancel {
+                app.notes.extend(draft);
+            }
+        }))
+    }
+    fn file_question(&self) -> Option<nk_platform::file_chooser::FileQuestion> {
+        self.opening
+            .then(|| nk_platform::file_chooser::FileQuestion::open("Open"))
+    }
+    fn file_answered(&mut self, answer: nk_platform::file_chooser::FileAnswer) {
+        self.opening = false;
+        let nk_platform::file_chooser::FileAnswer::Chosen(paths) = answer else {
+            return;
+        };
+        let (send, receive) = std::sync::mpsc::channel();
+        self.work = Some(receive);
+        std::thread::spawn(move || send.send(format!("read {}", paths[0].display())));
+    }
+    fn poll(&mut self) -> bool {
+        let read = self.work.as_ref().and_then(|w| w.try_recv().ok());
+        let any = read.is_some();
+        self.notes.extend(read);
+        any
+    }
+}
+fn notes() -> Story<'static, Notes> {
+    let options = WindowOptions::new("notes", "Notes", (400, 400));
+    Story::new("notes", options, Notes::default())
+}
+
+#[test]
+fn a_story_does_what_a_person_does() {
+    let story = notes()
+        .click("add")
+        .write("text", "Bread")
+        .sees("New note")
+        .write("text", "Milk")
+        .answer("keep")
+        .sees("Milk")
+        .sees_no("Bread")
+        .sees_no("New note")
+        // Escape leaves the form, and what was typed in it.
+        .key("<Control>n")
+        .write("text", "Lost")
+        .key("Escape")
+        .sees_no("Lost")
+        .choose("kind", "List")
+        .click("open")
+        .file("/a/b.txt")
+        .until(|app| app.notes.len() == 2)
+        .sees("read /a/b.txt");
+    assert_eq!(story.model().kind, 1);
+    // A window with something in it asks first.
+    let story = story.close().sees("Close?").answer("no").sees("Milk");
+    let story = story.click("delete").answer("yes").sees_no("Milk");
+    story.key("Escape").is_closed();
+    // The one that asks closes with the answer to that.
+    notes()
+        .change(|app| app.notes.push("One".into()))
+        .close()
+        .answer("yes")
+        .is_closed();
+}
+
+#[test]
+fn a_story_stops_where_a_person_could_not_go_on() {
+    type Step = fn(Story<'static, Notes>) -> Story<'static, Notes>;
+    let steps: [(Step, &str); 7] = [
+        (|s| s.click("gone"), "there is no gone"),
+        (|s| s.click("delete"), "delete is disabled"),
+        (|s| s.write("add", "x"), "add is not a field"),
+        (|s| s.choose("kind", "Other"), "kind has no \"Other\""),
+        (
+            |s| s.click("add").answer("keep"),
+            "the answer keep is disabled",
+        ),
+        // What is under a question does not answer.
+        (|s| s.click("add").click("open"), "there is no open"),
+        (|s| s.sees("Bread"), "\"Bread\" is not there"),
+    ];
+    for (step, said) in steps {
+        let why = std::panic::catch_unwind(|| step(notes()))
+            .err()
+            .expect(said);
+        let why = why.downcast_ref::<String>().expect("words");
+        assert!(why.contains(said) && why.contains("[add] Add"), "{why}");
+    }
 }

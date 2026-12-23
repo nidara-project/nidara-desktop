@@ -4,14 +4,19 @@
 //! its languages, with no desktop, and uses every control.
 mod picture;
 mod source;
+mod story;
 
-use crate::{Node, Window, WindowModel, WindowOptions, WindowStyle, audit};
+use crate::{
+    Glyphs, Node, Spacer, Window, WindowContent, WindowModel, WindowOptions, WindowStyle, audit,
+};
 use nk_platform::{exports::Exports, portal::Appearance, strings};
 use nk_text::{FontSet, ParleyBackend};
 use std::collections::BTreeSet;
+use std::path::Path;
 use std::sync::Arc;
 
 pub use source::source;
+pub use story::Story;
 
 /// The narrowest a person makes a window: nothing may fall out of it.
 const NARROW: f64 = 360.;
@@ -58,64 +63,113 @@ pub fn window(
 
 /// With `NK_PICTURES=<folder>`, what the window looks like there: `<what>.png` in the first
 /// language, `.dark`, `.narrow`, one for each other language (`.es`), and `.dialog` for the
-/// form of a dialog of its own, without its buttons. The glass is Hyalo's, so what is of glass is painted plain, as on a compositor
-/// that has none.
+/// form of a dialog of its own, without its buttons. The glass is Hyalo's, so what is of glass
+/// is painted plain, as on a compositor that has none.
 fn pictures(
-    dir: &std::path::Path,
+    dir: &Path,
     what: &str,
     options: &WindowOptions<'_>,
     model: &impl WindowModel,
     languages: &[&'static str],
 ) -> Result<(), String> {
-    let exports = Exports::load(&Exports::root())?;
-    let (light, dark) = (look(&exports, false)?, look(&exports, true)?);
-    let glyphs = options.icons()?;
-    let fonts = Arc::new(FontSet::discover_required()?);
-    let (width, height) = options.asked_size();
+    let studio = Studio::open(options)?;
     let first = languages.first().copied().unwrap_or("en");
-    let narrow = width.min(NARROW as u32);
     let mut views = vec![
-        ("".to_owned(), &light, width, first),
-        (".dark".into(), &dark, width, first),
-        (".narrow".into(), &light, narrow, first),
+        ("".to_owned(), false, None, first),
+        (".dark".into(), true, None, first),
+        (".narrow".into(), false, Some(NARROW as u32), first),
     ];
     let others = languages.iter().skip(1);
-    views.extend(others.map(|lang| (format!(".{lang}"), &light, width, *lang)));
+    views.extend(others.map(|lang| (format!(".{lang}"), false, None, *lang)));
     let name = picture::slug(what);
-    for (kind, look, width, lang) in views {
+    for (kind, dark, width, lang) in views {
         strings::heard(lang, || {
-            let window = || -> Result<Window, String> {
-                let text = Box::new(ParleyBackend::new(fonts.clone())?);
-                let title = options.heading();
-                Ok(Window::new(look.clone(), title, text, glyphs.clone(), true))
-            };
-            let mut page = crate::window_loop::page(options.heading(), model, look);
-            let mut host = model.configure_window(window()?);
-            host.set_menu_bar(model.menu_bar());
-            let tall = match height {
-                0 => host.fit_height(width, 1., &page.content),
-                asked => asked,
-            };
             let file = dir.join(format!("{name}{kind}.png"));
-            picture::save(&file, &mut host, look, page.clone(), (width, tall))?;
-            let form = model.dialog().and_then(|d| d.shows);
-            if let (Some((title, form)), true) = (form, kind.is_empty()) {
-                let form = Node::column("nidara-check/dialog", vec![form(model, look)]);
-                page.content = form.padding(crate::Padding::all(crate::Space::S4));
-                (page.title, page.foot) = (title, None);
-                let mut host = window()?;
-                let size = (
-                    DIALOG as u32,
-                    host.fit_height(DIALOG as u32, 1., &page.content),
-                );
-                let file = dir.join(format!("{name}.dialog.png"));
-                picture::save(&file, &mut host, look, page, size)?;
+            studio.window(&file, options, model, dark, width)?;
+            if kind.is_empty() {
+                studio.dialog(&dir.join(format!("{name}.dialog.png")), options, model)?;
             }
             Ok::<_, String>(())
         })
         .0?;
     }
     Ok(())
+}
+
+/// What a window is laid out and painted with, with no desktop.
+struct Studio {
+    light: WindowStyle,
+    dark: WindowStyle,
+    glyphs: Glyphs,
+    fonts: Arc<FontSet>,
+}
+impl Studio {
+    fn open(options: &WindowOptions<'_>) -> Result<Self, String> {
+        let exports = Exports::load(&Exports::root())?;
+        Ok(Self {
+            light: look(&exports, false)?,
+            dark: look(&exports, true)?,
+            glyphs: options.icons()?,
+            fonts: Arc::new(FontSet::discover_required()?),
+        })
+    }
+    fn text(&self) -> Result<Box<ParleyBackend>, String> {
+        Ok(Box::new(ParleyBackend::new(self.fonts.clone())?))
+    }
+    fn host(&self, options: &WindowOptions<'_>, look: &WindowStyle) -> Result<Window, String> {
+        let (text, glyphs) = (self.text()?, self.glyphs.clone());
+        let (look, title) = (look.clone(), options.heading());
+        Ok(Window::new(look, title, text, glyphs, true))
+    }
+    /// The page of `model` into `file`, at most `width` wide.
+    fn window(
+        &self,
+        file: &Path,
+        options: &WindowOptions<'_>,
+        model: &impl WindowModel,
+        dark: bool,
+        width: Option<u32>,
+    ) -> Result<(), String> {
+        let look = if dark { &self.dark } else { &self.light };
+        let page = crate::window_loop::page(options.heading(), model, look);
+        let mut host = model.configure_window(self.host(options, look)?);
+        host.set_menu_bar(model.menu_bar());
+        let (asked, height) = options.asked_size();
+        let width = width.map_or(asked, |w| w.min(asked));
+        let height = match height {
+            0 => host.fit_height(width, 1., &page.content),
+            asked => asked,
+        };
+        picture::save(file, &mut host, page, (width, height))
+    }
+    /// The form of the dialog of its own that is open, if one is. False: none is.
+    fn dialog(
+        &self,
+        file: &Path,
+        options: &WindowOptions<'_>,
+        model: &impl WindowModel,
+    ) -> Result<bool, String> {
+        let Some(own) = model.dialog().and_then(|d| d.own()) else {
+            return Ok(false);
+        };
+        let Some(form) = own.content else {
+            return Ok(false);
+        };
+        let form = Node::column("nidara-check/dialog", vec![form(model, &self.light)]);
+        let page = WindowContent {
+            sidebar: Spacer::new("nidara-check/no-sidebar").into(),
+            content: form.padding(crate::Padding::all(crate::Space::S4)),
+            title: own.title,
+            can_back: false,
+            can_forward: false,
+            foot: None,
+        };
+        let mut host = self.host(options, &self.light)?;
+        let width = DIALOG as u32;
+        let size = (width, host.fit_height(width, 1., &page.content));
+        picture::save(file, &mut host, page, size)?;
+        Ok(true)
+    }
 }
 
 fn try_window(
@@ -141,7 +195,7 @@ fn try_window(
             let page = crate::window_loop::page(options.heading(), model, &look);
             let dialog = model
                 .dialog()
-                .and_then(|d| Some((d.shows?.1)(model, &look)));
+                .and_then(|d| Some(d.own()?.content?(model, &look)));
             (page, dialog)
         });
         let new = Window::new(

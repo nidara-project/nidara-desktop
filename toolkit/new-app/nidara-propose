@@ -1,0 +1,104 @@
+#!/bin/bash
+# SPDX-License-Identifier: LGPL-3.0-or-later
+# Writes down what the kit or the desktop lacks for an app, and opens it as an issue in the
+# person's browser for them to send (#1187). It never sends anything itself.
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: nidara-propose "A list that can be reordered" [--dir DIRECTORY]
+         writes DIRECTORY/<name>.md to fill in (default: ./proposals)
+       nidara-propose --check FILE
+         says what is missing in it, or should not be told
+       nidara-propose --open FILE
+         opens it in the browser as an issue of Nidara, for the person to read and send
+EOF
+}
+fail() { echo "nidara-propose: $1" >&2; exit 1; }
+
+check() {
+  local file="$1" bad=0 user home
+  [ -f "$file" ] || fail "no file $file"
+  note() { echo "$file: $1" >&2; bad=1; }
+  if grep -n '…$' "$file" >&2; then note 'those lines are still to be written'; fi
+  # What is only this person's is no part of a proposal.
+  home="${HOME:-/nonexistent}"; user="$(id -un)"
+  if grep -nF -e "$home" -e "/home/$user" "$file" >&2; then note "that is a folder of this computer"; fi
+  if grep -nE '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}' "$file" >&2; then note 'that is an address'; fi
+  # A browser's address holds no more.
+  [ "$(wc -c < "$file")" -le 5000 ] || note 'it is too long: at most 5000 bytes'
+  return "$bad"
+}
+encode() { # stdin as part of an address
+  local LC_ALL=C byte
+  od -An -v -tx1 | tr -s ' ' '\n' | while read -r byte; do
+    case "$byte" in '') ;; 3[0-9]|4[1-9a-f]|5[0-9a]|6[1-9a-f]|7[0-9a]|2d|2e|5f|7e) printf "\\x$byte" ;; *) printf '%%%s' "$byte" ;; esac
+  done
+}
+
+title='' dir=proposals
+case "${1:-}" in
+  ''|-h|--help) usage; exit 0 ;;
+  --check) [ $# -eq 2 ] || { usage >&2; exit 2; }; check "$2" && echo "ready: $2"; exit ;;
+  --open)
+    [ $# -eq 2 ] || { usage >&2; exit 2; }
+    check "$2" || exit 1
+    title="$(sed -n '1s/^# //p' "$2")"
+    [ -n "$title" ] || fail 'its first line is its title: # …'
+    url="https://github.com/nidara-project/nidara-desktop/issues/new?template=proposal.md"
+    url+="&title=$(printf %s "$title" | encode)&body=$(tail -n +3 "$2" | encode)"
+    if [ -n "${NIDARA_PROPOSE_PRINT:-}" ]; then printf '%s\n' "$url"; exit 0; fi
+    xdg-open "$url" >/dev/null 2>&1 || fail 'no browser opened'
+    echo 'It is in the browser, not sent: read it, add the pictures, and send it there.'
+    exit 0 ;;
+esac
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dir) [ $# -ge 2 ] || fail '--dir needs a value'; dir="$2"; shift 2 ;;
+    -*) fail "unknown option $1 (see --help)" ;;
+    *) [ -z "$title" ] || fail 'one title only: quote it'; title="$1"; shift ;;
+  esac
+done
+case "$title" in *[[:cntrl:]]*) fail 'a title is one line' ;; esac
+name="$(printf %s "$title" | LC_ALL=C tr 'A-Z' 'a-z' | LC_ALL=C sed 's/[^a-z0-9]\{1,\}/-/g; s/^-*//; s/-*$//' | cut -c1-60)"
+[ -n "$name" ] || fail 'a title has words'
+file="$dir/$name.md"
+[ ! -e "$file" ] || fail "$file is there already"
+
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+if [ -f "$here/../Cargo.toml" ]; then
+  kit="$(git -C "$here" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+else
+  kit="$(cat /usr/share/nidara-kit/new-app/release 2>/dev/null || echo unknown)"
+fi
+mkdir -p "$dir"
+cat > "$file" <<EOF
+# $title
+
+**For:** the kit | the shell | Settings | the documentation …
+
+**What the app was doing**
+
+What the person wanted to do, in one or two sentences …
+
+**What there is now**
+
+The names tried (\`grep\` in \`API.txt\`), and why each does not do …
+
+**How it would be written**
+
+\`\`\`rust
+// the call you would have liked to write …
+\`\`\`
+
+**What it has to do**
+
+By pointer, by keyboard, and what a screen reader hears …
+
+**Meanwhile**
+
+What the app does without it …
+
+Nidara $kit
+EOF
+echo "$file: fill it in, then nidara-propose --check $file"

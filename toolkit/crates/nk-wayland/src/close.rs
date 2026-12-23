@@ -12,6 +12,12 @@ use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 pub struct CloseRequest(Sender<()>);
 
 impl CloseRequest {
+    /// One with no window behind it, for a test of the app that answers it: the other end
+    /// receives when it is accepted, and is cut off when it is not.
+    pub fn untied() -> (Self, Receiver<()>) {
+        let (send, receive) = mpsc::channel();
+        (Self(send), receive)
+    }
     pub fn accept(self) {
         let _ = self.0.send(());
     }
