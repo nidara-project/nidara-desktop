@@ -2,6 +2,7 @@
 //! Whether an app keeps the kit's rules, tried by its own tests (`nk::check_app!`, VIEW.md
 //! "Checking an app"): `source` reads its code, `window` opens each of its windows, in each of
 //! its languages, with no desktop, and uses every control.
+mod picture;
 mod source;
 
 use crate::{Node, Window, WindowModel, WindowOptions, WindowStyle, audit};
@@ -17,14 +18,14 @@ const NARROW: f64 = 360.;
 /// As wide as a dialog of the app's own is given.
 const DIALOG: f64 = 420.;
 
-fn look(exports: &Exports) -> Result<WindowStyle, String> {
+fn look(exports: &Exports, dark: bool) -> Result<WindowStyle, String> {
     let appearance = Appearance {
         accent: [0., 0.5, 1.],
-        dark: false,
+        dark,
         reduce_transparency: false,
         window_background: "opaque".into(),
         reduced_motion: true,
-        font: "Inter 11".into(),
+        font: "Inter Variable 11".into(),
         fixed_width_font: "monospace 11".into(),
         text_scale: 1.,
     };
@@ -41,10 +42,80 @@ pub fn window(
     model: &impl WindowModel,
     languages: &[&'static str],
 ) -> Vec<String> {
+    let taken = match picture::folder() {
+        Ok(Some(dir)) => pictures(&dir, what, options, model, languages),
+        Ok(None) => Ok(()),
+        Err(e) => Err(e),
+    };
     match try_window(options, model, languages) {
         Ok(found) => found.into_iter().map(|f| format!("{what}: {f}")).collect(),
         Err(e) => vec![format!("{what}: the kit's data did not load: {e}")],
     }
+    .into_iter()
+    .chain(taken.err())
+    .collect()
+}
+
+/// With `NK_PICTURES=<folder>`, what the window looks like there: `<what>.png` in the first
+/// language, `.dark`, `.narrow`, one for each other language (`.es`), and `.dialog` for the
+/// form of a dialog of its own, without its buttons. The glass is Hyalo's, so what is of glass is painted plain, as on a compositor
+/// that has none.
+fn pictures(
+    dir: &std::path::Path,
+    what: &str,
+    options: &WindowOptions<'_>,
+    model: &impl WindowModel,
+    languages: &[&'static str],
+) -> Result<(), String> {
+    let exports = Exports::load(&Exports::root())?;
+    let (light, dark) = (look(&exports, false)?, look(&exports, true)?);
+    let glyphs = options.icons()?;
+    let fonts = Arc::new(FontSet::discover_required()?);
+    let (width, height) = options.asked_size();
+    let first = languages.first().copied().unwrap_or("en");
+    let narrow = width.min(NARROW as u32);
+    let mut views = vec![
+        ("".to_owned(), &light, width, first),
+        (".dark".into(), &dark, width, first),
+        (".narrow".into(), &light, narrow, first),
+    ];
+    let others = languages.iter().skip(1);
+    views.extend(others.map(|lang| (format!(".{lang}"), &light, width, *lang)));
+    let name = picture::slug(what);
+    for (kind, look, width, lang) in views {
+        strings::heard(lang, || {
+            let window = || -> Result<Window, String> {
+                let text = Box::new(ParleyBackend::new(fonts.clone())?);
+                let title = options.heading();
+                Ok(Window::new(look.clone(), title, text, glyphs.clone(), true))
+            };
+            let mut page = crate::window_loop::page(options.heading(), model, look);
+            let mut host = model.configure_window(window()?);
+            host.set_menu_bar(model.menu_bar());
+            let tall = match height {
+                0 => host.fit_height(width, 1., &page.content),
+                asked => asked,
+            };
+            let file = dir.join(format!("{name}{kind}.png"));
+            picture::save(&file, &mut host, look, page.clone(), (width, tall))?;
+            let form = model.dialog().and_then(|d| d.shows);
+            if let (Some((title, form)), true) = (form, kind.is_empty()) {
+                let form = Node::column("nidara-check/dialog", vec![form(model, look)]);
+                page.content = form.padding(crate::Padding::all(crate::Space::S4));
+                (page.title, page.foot) = (title, None);
+                let mut host = window()?;
+                let size = (
+                    DIALOG as u32,
+                    host.fit_height(DIALOG as u32, 1., &page.content),
+                );
+                let file = dir.join(format!("{name}.dialog.png"));
+                picture::save(&file, &mut host, look, page, size)?;
+            }
+            Ok::<_, String>(())
+        })
+        .0?;
+    }
+    Ok(())
 }
 
 fn try_window(
@@ -53,7 +124,7 @@ fn try_window(
     languages: &[&'static str],
 ) -> Result<Vec<String>, String> {
     let exports = Exports::load(&Exports::root())?;
-    let look = look(&exports)?;
+    let look = look(&exports, false)?;
     let glyphs = options.icons()?;
     let fonts = Arc::new(FontSet::discover_required().map_err(|e| e.to_string())?);
     let text = || ParleyBackend::new(fonts.clone()).map_err(|e| e.to_string());
@@ -68,7 +139,9 @@ fn try_window(
     for (n, lang) in languages.iter().enumerate() {
         let ((mut page, dialog), said) = strings::heard(lang, || {
             let page = crate::window_loop::page(options.heading(), model, &look);
-            let dialog = model.dialog().and_then(|d| Some((d.shows?)(model, &look)));
+            let dialog = model
+                .dialog()
+                .and_then(|d| Some((d.shows?.1)(model, &look)));
             (page, dialog)
         });
         let new = Window::new(

@@ -25,8 +25,8 @@ type Run<M> = Box<dyn FnOnce(DialogHost<'_, M>) -> Result<()>>;
 pub struct WindowDialog<M> {
     pub(crate) launcher: Key,
     pub(crate) run: Run<M>,
-    /// What one of the app's own shows, for `check`.
-    pub(crate) shows: Option<ContentOf<M>>,
+    /// The title and the content of one of the app's own, for `check`.
+    pub(crate) shows: Option<(String, ContentOf<M>)>,
 }
 
 /// For a crate that makes dialogs: one opened from `launcher` by `run`.
@@ -143,7 +143,7 @@ impl<M: WindowModel + 'static> OwnDialog<M> {
             buttons,
             changed,
         } = self;
-        let shows = content.clone();
+        let shows = content.clone().map(|c| (title.clone(), c));
         let mut dialog = window_dialog(launcher, move |at: DialogHost<'_, M>| {
             let mut own = Own {
                 model: at.model,

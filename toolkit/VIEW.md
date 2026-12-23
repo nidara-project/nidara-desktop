@@ -118,6 +118,12 @@ control. A `dialog` of the app's own that is open is tried too; the kit's own (A
 the kit's to try. Name a model for each page and state. It does not say whether the app is right
 or clear: that is for the app's own tests and for whoever opens it.
 
+**Seeing it with no desktop.** `NK_PICTURES=<folder> cargo test every_window_works` also leaves a
+picture of each of those models there: `<name>.png`, `.dark.png`, `.narrow.png`, one for each other
+language (`.es.png`) and `.dialog.png` for the form of a dialog of its own. The window paints them
+as on a compositor without the kit's glass (`check/picture.rs`): the pieces, their places and
+their colours are the app's; the glass, the window's buttons and an alert are not in them.
+
 **A new app.** `nidara-new-app "My App"` creates one that runs: window, words in two languages,
 launcher, icon, Arch package, an `AGENTS.md` and the `nidara-app` skill, which says how to make the
 rest (`.claude/skills/nidara-app/SKILL.md`). `--shape sidebar` starts from a list of pages,

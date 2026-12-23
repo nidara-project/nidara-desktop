@@ -653,6 +653,9 @@ A new app starts from `nidara-new-app` (`toolkit/new-app/`, #1187): its template
 `nk::check_app!` (`crates/nk-view/src/check/`, VIEW.md → "Checking an app") is how an app's
 `cargo test` tells its author, usually an agent, what is wrong. A mistake seen twice in apps
 becomes a rule there, with the slip in `check/tests.rs`, rather than one more line of the skill.
+`NK_PICTURES=<folder>` makes the same test leave pictures. It is a variable and not an MCP tool on
+purpose: every tool of `nidara-mcp` is in the context of every agent connected to it, whether or
+not it makes apps. What only an app's author needs goes in the `nidara-app` skill.
 What it says must be the app's to mend: a kit piece never takes a key an app would choose
 (`cx.key("row")` met `"category/row"`; the drop-down's is now `inside`).
 Which file to open or save is the model's `file_question`, and an app that edits files keeps an

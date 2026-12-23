@@ -130,11 +130,13 @@ What the app does choose:
 2. Tests for the app's own rules: saving and reading back, a broken file, what is computed. Their
    files go in a folder of the test's own: `Store::open(path)` takes the path, and only `main`
    asks for `data_dir`.
-3. **Open it and use it**, every action, with real and with no data. The tests do not see whether
+3. **Look at it**: `NK_PICTURES=target/pictures cargo test every_window_works` leaves there a picture
+   of each state, light, dark, narrow and in each language, and opens nothing on the person's
+   screen. Open the few that matter (`<state>.png` first), not all. They have no glass.
+4. **Open it and use it**, every action, with real and with no data. The tests do not see whether
    it is clear or good-looking, nor whether an action does the right thing. Never
    try it on what the person has saved: `XDG_DATA_HOME=$(mktemp -d) cargo run`.
-   Look at it light and dark, narrow and wide, and in its other languages (`LANG=es_ES.UTF-8`).
-4. Do everything once with only the keyboard: Tab, arrows, Enter, Escape.
-5. `data/<id>.desktop` says what it is (`Comment`, `Categories`), `data/<id>.svg` is an icon of its
+5. Do everything once with only the keyboard: Tab, arrows, Enter, Escape.
+6. `data/<id>.desktop` says what it is (`Comment`, `Categories`), `data/<id>.svg` is an icon of its
    own, and `packaging/PKGBUILD` has its description and the licence the person chose.
-6. Tell the person what works, what you could not try and what is missing.
+7. Tell the person what works, what you could not try and what is missing.
