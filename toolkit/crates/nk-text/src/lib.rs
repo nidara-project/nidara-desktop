@@ -35,6 +35,17 @@ pub struct Rect {
     pub width: f32,
     pub height: f32,
 }
+/// `[x, y, width, height]`, as `nk::Rect` and a drawing area's `rect()` give it.
+impl From<[f64; 4]> for Rect {
+    fn from([x, y, width, height]: [f64; 4]) -> Self {
+        Self {
+            x: x as f32,
+            y: y as f32,
+            width: width as f32,
+            height: height as f32,
+        }
+    }
+}
 impl Rect {
     pub fn center(self) -> Point {
         Point {

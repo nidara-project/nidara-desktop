@@ -335,6 +335,7 @@ pub struct TypeScale {
     steps: Vec<nk_text::TextStyle>,
     /// `$fs-display` (px) and `$fw-display`: the hero clock's register, outside the ramp.
     display: (f32, f32),
+    fixed_width: String,
 }
 /// The line height of interface text.
 const LINE_HEIGHT: f32 = 1.3;
@@ -343,7 +344,12 @@ impl TypeScale {
     pub fn load(e: &Exports, appearance: &Appearance) -> Result<Self, String> {
         let base =
             nk_platform::styles::font_style(&appearance.font, appearance.text_scale, LINE_HEIGHT)?;
-        Self::from_static(&e.statics, base)
+        let mut scale = Self::from_static(&e.statics, base)?;
+        // Only its family: its size follows the text beside it, as every step does.
+        if let Ok(font) = nk_platform::styles::font_style(&appearance.fixed_width_font, 1., 1.) {
+            scale.fixed_width = font.family;
+        }
+        Ok(scale)
     }
     /// From `static.json` (`"fse-small": "0.93em"`, `"fw-medium": "500"`) over `base`.
     pub fn from_static(
@@ -384,6 +390,7 @@ impl TypeScale {
             base,
             steps,
             display,
+            fixed_width: "monospace".into(),
         })
     }
     /// The DISPLAY register (`_tokens.scss`): the lock and login screens' hero clock, the one
@@ -395,6 +402,14 @@ impl TypeScale {
             weight: self.display.1,
             line_height: 1.2,
             ..self.base.clone()
+        }
+    }
+    /// A step in the fixed-width font the person chose, for code, paths or columns of figures:
+    /// `nk::text(code).style(look.types.fixed_width(Type::Body, Weight::Regular))`.
+    pub fn fixed_width(&self, t: Type, w: Weight) -> nk_text::TextStyle {
+        nk_text::TextStyle {
+            family: self.fixed_width.clone(),
+            ..self.style(t, w)
         }
     }
     pub fn style(&self, t: Type, w: Weight) -> nk_text::TextStyle {

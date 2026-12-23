@@ -349,6 +349,7 @@ fn the_region_page_writes_the_zone_of_the_city_chosen_and_its_format() {
         window_background: "tinted".into(),
         reduced_motion: false,
         font: "Inter 11".into(),
+        fixed_width_font: "monospace 11".into(),
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
@@ -474,6 +475,7 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
         window_background: "tinted".into(),
         reduced_motion: false,
         font: "Inter 11".into(),
+        fixed_width_font: "monospace 11".into(),
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
@@ -692,6 +694,7 @@ fn the_top_bar_page_writes_its_items_tray_and_clock() {
         window_background: "tinted".into(),
         reduced_motion: false,
         font: "Inter 11".into(),
+        fixed_width_font: "monospace 11".into(),
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
@@ -770,6 +773,7 @@ fn the_apps_hub_leads_only_to_subpages_drawn_here_and_none_is_in_the_sidebar() {
         window_background: "tinted".into(),
         reduced_motion: false,
         font: "Inter 11".into(),
+        fixed_width_font: "monospace 11".into(),
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
@@ -903,6 +907,7 @@ fn the_ai_page_writes_the_gates_and_leaves_the_assistant_s_settings_to_it() {
         window_background: "tinted".into(),
         reduced_motion: false,
         font: "Inter 11".into(),
+        fixed_width_font: "monospace 11".into(),
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
@@ -1042,6 +1047,7 @@ fn the_wallpaper_page_writes_its_keys_and_asks_for_a_picture_and_a_folder() {
         window_background: "tinted".into(),
         reduced_motion: false,
         font: "Inter 11".into(),
+        fixed_width_font: "monospace 11".into(),
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
@@ -1209,6 +1215,7 @@ fn settings_host(e: &Exports) -> nk::Window {
         window_background: "tinted".into(),
         reduced_motion: false,
         font: "Inter 11".into(),
+        fixed_width_font: "monospace 11".into(),
         text_scale: 1.,
     };
     let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/nidara");
@@ -1397,6 +1404,7 @@ fn every_control_of_every_page_keeps_the_rules() {
             window_background: "opaque".into(),
             reduced_motion: true,
             font: "Inter 11".into(),
+            fixed_width_font: "monospace 11".into(),
             text_scale: 1.,
         },
     )

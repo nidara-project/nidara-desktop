@@ -69,7 +69,7 @@ function type(t) {
 function signature(sig) {
   const inputs = sig.inputs.map(([name, t]) => {
     const text = type(t);
-    if (name !== "self") return text;
+    if (name !== "self") return name === "_" ? text : `${name.replace(/^_/, "")}: ${text}`;
     return text === "Self" ? "self" : text === "&Self" ? "&self" : text === "&mut Self" ? "&mut self" : `self: ${text}`;
   });
   return `(${inputs.join(", ")})${sig.output ? ` -> ${type(sig.output)}` : ""}`;

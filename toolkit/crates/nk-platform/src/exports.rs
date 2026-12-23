@@ -296,6 +296,7 @@ mod tests {
                             window_background: level.into(),
                             reduced_motion: false,
                             font: "Inter 11".into(),
+                            fixed_width_font: "monospace 11".into(),
                             text_scale: 1.0,
                         };
                         let t = e.tokens(&a).unwrap();
@@ -313,6 +314,7 @@ mod tests {
             window_background: "opaque".into(),
             reduced_motion: false,
             font: "Inter 11".into(),
+            fixed_width_font: "monospace 11".into(),
             text_scale: 1.0,
         };
         // An accent outside the list is a colour like any other.

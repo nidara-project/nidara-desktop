@@ -157,6 +157,9 @@ pub fn layer(page: usize) -> usize {
 /// What the view is built from: the page, and what the live samples hold.
 pub struct Model {
     pub page: usize,
+    /// The pages' code, unfolded, and whether this page's was copied.
+    pub code_open: bool,
+    pub code_copied: bool,
     pub switch: bool,
     pub check: bool,
     /// The slider row's sample (Brightness).
@@ -282,6 +285,8 @@ impl Default for Model {
             accent: 0,
             toggle: false,
             presses: 0,
+            code_open: false,
+            code_copied: false,
             slider: 40.,
             tile: 60.,
             open: false,
@@ -351,6 +356,14 @@ pub fn view(m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> View {
     );
     let (id, title, _) = PAGES[m.page.min(PAGES.len() - 1)];
     let mut body: Vec<Node> = header(id, cat).into_iter().collect();
+    let pieces = page_types(&cat.on_page(id));
+    body.extend(crate::code::section(
+        id,
+        &pieces,
+        m.code_open,
+        m.code_copied,
+        t,
+    ));
     body.extend(page(id, m, cat, t, k));
     body.extend(elsewhere(id, cat, t));
     let content = nk::Column::new(format!("page/{id}"), body)
@@ -4827,6 +4840,7 @@ mod tests {
                 window_background: "opaque".into(),
                 reduced_motion: true,
                 font: "Inter 11".into(),
+                fixed_width_font: "monospace 11".into(),
                 text_scale: 1.,
             },
         )
@@ -5105,6 +5119,40 @@ mod catalogue_tests {
         }
     }
 
+    /// Every page an app is built from has its code, and the code names each of its pieces.
+    #[test]
+    fn every_page_shows_the_code_of_its_pieces() {
+        // What a window of `nk::run_window` cannot open yet: they take a loop of one's own.
+        let own_loop = [
+            "Dialog",
+            "ColorDialog",
+            "FontDialog",
+            "About",
+            "ShortcutsDialog",
+        ];
+        let cat = Catalogue::load().unwrap();
+        for (at, (id, _, _)) in PAGES.iter().enumerate() {
+            if ["Overview", "Shell", "Apps"].contains(&LAYERS[layer(at)].0)
+                || *id == "system-dialog"
+            {
+                continue;
+            }
+            let code = crate::code::example(id).unwrap_or_else(|| panic!("{id}: no code"));
+            for ty in page_types(&cat.on_page(id)) {
+                let name = ty.rsplit("::").next().unwrap();
+                assert!(
+                    ty.starts_with("nk::shell::")
+                        || own_loop.contains(&name)
+                        || code.contains(name)
+                        || (name == "Column" && code.contains("nk::column!"))
+                        || (name == "Row" && code.contains("nk::row!"))
+                        || (name == "Label" && code.contains("nk::text(")),
+                    "{id}: its code has no {ty}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn headers_show_shared_types_once_in_catalogue_order() {
         let cat = Catalogue::load().unwrap();
@@ -5293,8 +5341,9 @@ fn every_icon_of_the_gallery_exists() {
         .flat_map(|d| std::fs::read_dir(d.unwrap().path()).unwrap())
         .map(|f| f.unwrap().file_name().into_string().unwrap())
         .collect();
-    for name in include_str!("pages.rs")
-        .split('"')
+    for name in [include_str!("pages.rs"), include_str!("examples.rs")]
+        .into_iter()
+        .flat_map(|s| s.split('"'))
         .filter(|s| s.len() > 3 && s.starts_with("nd-") && !s.contains(['{', ' ']))
     {
         assert!(known.contains(&format!("{name}-symbolic.svg")), "{name}");

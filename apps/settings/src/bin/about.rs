@@ -197,6 +197,7 @@ mod tests {
                 window_background: "tinted".into(),
                 reduced_motion: true,
                 font: "Inter 11".into(),
+                fixed_width_font: "monospace 11".into(),
                 text_scale: 1.5,
             },
         )
