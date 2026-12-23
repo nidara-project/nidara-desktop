@@ -236,6 +236,11 @@ impl Hyalo {
 
     /// `output` goes from workspace `from` to `to`: they slide.
     pub fn start_slide(&mut self, output: &str, from: i32, to: i32) {
+        // Zoomed out, the desktops are in a row already.
+        if self.overview_goes(output, from, to) {
+            self.queue_redraw(None);
+            return;
+        }
         self.wm.slides.retain(|s| s.output != output);
         let cfg = &self.config.animations;
         if !cfg.enabled || cfg.workspace == 0 || from == to {

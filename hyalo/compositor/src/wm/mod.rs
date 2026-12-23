@@ -272,6 +272,10 @@ pub struct Wm {
     pub x11_overrides: Vec<smithay::xwayland::X11Surface>,
     /// The desktop zoomed out (wm/overview.rs), open or closing.
     pub overview: Option<overview::Overview>,
+    /// Where each output's bar shows its desktops' miniatures, by output name.
+    pub overview_strips: HashMap<String, overview::Strip>,
+    /// The overview as the event stream was last told of it.
+    pub overview_announced: Option<nidara_hyalo_ipc::Overview>,
 }
 
 impl Wm {
@@ -1385,6 +1389,7 @@ impl Hyalo {
         } else {
             self.sync_space();
         }
+        self.overview_arrived(&output);
     }
 
     /// Shows or hides a special workspace over the focused output.

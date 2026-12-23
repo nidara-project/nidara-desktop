@@ -400,6 +400,9 @@ impl Hyalo {
         pos += event.delta();
         pos = self.clamp_to_outputs(pos);
         self.pointer_on_output(pos);
+        if self.overview_open() {
+            self.overview_hover(pos);
+        }
         let under = self.surface_under(pos);
         pointer.motion(self, under, &MotionEvent { location: pos, serial, time: Event::time(event) });
         pointer.frame(self);
@@ -602,6 +605,7 @@ impl Hyalo {
         // and so is that button's release.
         if button_state == ButtonState::Released && self.keys.overview_button == Some(button) {
             self.keys.overview_button = None;
+            self.overview_release();
             pointer.frame(self);
             return;
         }

@@ -209,6 +209,13 @@ fn every_request_round_trips() {
             namespace: "nidara-dock".into(),
             targets: BTreeMap::from([("12".into(), [1., 2., 3., 4.])]),
         },
+        Request::OverviewStrip {
+            output: "DP-1".into(),
+            namespace: "nidara-bar".into(),
+            panel: [1., 2., 3., 4.],
+            corner: 8.,
+            slots: BTreeMap::from([("2".into(), [[1., 2., 3., 4.], [5., 6., 7., 8.]])]),
+        },
         Request::Do {
             command: "workspace 3".into(),
         },

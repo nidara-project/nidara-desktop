@@ -52,6 +52,37 @@ pub enum Fullscreen {
     Fullscreen,
 }
 
+/// The overview open on an output: what the shell needs to draw each window's title and icon
+/// and the strip of desktops. Logical px, from the output's top left corner.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Overview {
+    pub output: String,
+    /// The output's desktops, in order, and the one it is on.
+    #[serde(default)]
+    pub desktops: Vec<i32>,
+    #[serde(default)]
+    pub desktop: i32,
+    /// The windows of that desktop, where they come to rest: `[x, y, width, height]`. Not the
+    /// one being carried.
+    #[serde(default)]
+    pub windows: Vec<OverviewWindow>,
+    /// The window the pointer or the keys are on.
+    #[serde(default)]
+    pub selected: Option<WindowId>,
+    /// The desktop a carried window would be dropped on.
+    #[serde(default)]
+    pub over: Option<i32>,
+    /// Nothing moves: the windows are where `windows` says.
+    #[serde(default)]
+    pub settled: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct OverviewWindow {
+    pub id: WindowId,
+    pub at: [f64; 4],
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkspaceMode {
@@ -578,6 +609,21 @@ pub enum Request {
         /// through serde's buffered content, which will not turn `"12"` into a number.
         targets: BTreeMap<String, [f64; 4]>,
     },
+    /// Where a bar shows the overview's desktops (wm/overview.rs): Hyalo draws each one's
+    /// miniature there while the overview is open. Rectangles `[x, y, width, height]`, logical
+    /// px, in the bar's layer surface — the one named `namespace` on `output`. Replaces what
+    /// that output was told before.
+    OverviewStrip {
+        output: String,
+        namespace: String,
+        /// The strip whole, open: the desktops are laid out under it.
+        panel: [f64; 4],
+        /// The miniatures' corner radius.
+        corner: f64,
+        /// By desktop, as a string (`MinimizeTargets`): where its miniature comes from — its
+        /// dot in the bar — and where it goes.
+        slots: BTreeMap<String, [[f64; 4]; 2]>,
+    },
     /// A window-manager command, written as in a binding: `workspace 3`, `focus-window 12`
     /// (wm/actions.rs).
     Do {
@@ -843,6 +889,10 @@ pub enum Event {
     /// to choose and, on `accept`, asks for the chosen window's focus.
     Switcher {
         step: SwitchStep,
+    },
+    /// The overview opened, or what it shows changed; none once it closes (wm/overview.rs).
+    Overview {
+        overview: Option<Overview>,
     },
     /// What became of a launch asked about with `observe_launch`.
     LaunchOutcome {

@@ -346,6 +346,7 @@ impl Hyalo {
                 }
             }
             Action::FocusWindow(id) => {
+                let _ = self.set_overview(Some(false));
                 self.any_target(Some(id))?;
                 self.focus_window(Some(id));
             }
@@ -354,6 +355,7 @@ impl Hyalo {
                 self.minimize(id)?;
             }
             Action::Unminimize(id) => {
+                let _ = self.set_overview(Some(false));
                 self.any_target(Some(id))?;
                 self.unminimize(id);
             }

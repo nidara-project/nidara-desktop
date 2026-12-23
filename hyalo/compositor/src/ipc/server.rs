@@ -210,7 +210,7 @@ fn operation(req: &Request) -> Operation {
         // Settings and the session may; so may the lock client (authorize_request).
         Request::KeyboardLayout { set: Some(_) } => Operation::Configure,
         Request::ReloadConfig => Operation::Reload,
-        Request::MinimizeTargets { .. } => Operation::MinimizeTargets,
+        Request::MinimizeTargets { .. } | Request::OverviewStrip { .. } => Operation::MinimizeTargets,
         Request::DebugOverlay { .. } => Operation::WindowControl,
         Request::Quit => Operation::EndSession,
         Request::Do { command } => {
@@ -356,6 +356,18 @@ fn handle(state: &mut Hyalo, req: Request) -> Reply {
                 rects.insert(id, smithay::utils::Rectangle::new((x, y).into(), (w, h).into()));
             }
             state.set_minimize_targets(output, namespace, rects);
+            Reply::Ok(Response::Handled)
+        }
+        Request::OverviewStrip { output, namespace, panel, corner, slots } => {
+            let rect = |[x, y, w, h]: [f64; 4]| smithay::utils::Rectangle::new((x, y).into(), (w, h).into());
+            let mut places = Vec::new();
+            for (desktop, [from, to]) in slots {
+                let Ok(desktop) = desktop.parse::<i32>() else {
+                    return Reply::Error(format!("{desktop:?} is not a desktop"));
+                };
+                places.push((desktop, rect(from), rect(to)));
+            }
+            state.set_overview_strip(output, crate::wm::overview::Strip { namespace, panel: rect(panel), corner, slots: places });
             Reply::Ok(Response::Handled)
         }
         Request::Do { command } => match command.parse::<crate::wm::actions::Action>() {
@@ -631,6 +643,11 @@ impl Hyalo {
     /// What changed in the window manager since the last round, to the event stream: once per
     /// round of the event loop, however many changes it made.
     pub fn broadcast_wm_changes(&mut self) {
+        let overview = self.overview_told();
+        if overview != self.wm.overview_announced {
+            broadcast(self, &Event::Overview { overview: overview.clone() });
+            self.wm.overview_announced = overview;
+        }
         let focus = self.wm.focused;
         let focus_changed = self.wm.announced_focus != Some(focus);
         if !(self.wm.dirty_windows || self.wm.dirty_workspaces || focus_changed) {
