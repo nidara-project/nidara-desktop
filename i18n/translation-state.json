@@ -1464,8 +1464,8 @@
   },
   "locales": {
     "de": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1792,14 +1792,14 @@
       "stale": []
     },
     "es": {
-      "translated": 1462,
-      "of": 1462,
+      "translated": 1460,
+      "of": 1460,
       "untranslated": [],
       "stale": []
     },
     "fr": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2126,8 +2126,8 @@
       "stale": []
     },
     "it": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2454,8 +2454,8 @@
       "stale": []
     },
     "ja": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2782,8 +2782,8 @@
       "stale": []
     },
     "nl": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3110,8 +3110,8 @@
       "stale": []
     },
     "pl": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3438,8 +3438,8 @@
       "stale": []
     },
     "pt-BR": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3766,8 +3766,8 @@
       "stale": []
     },
     "pt-PT": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4094,8 +4094,8 @@
       "stale": []
     },
     "ru": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4422,8 +4422,8 @@
       "stale": []
     },
     "zh-CN": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",

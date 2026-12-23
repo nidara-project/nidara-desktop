@@ -12,7 +12,6 @@
     "apps/shell/src/portal/share.rs": 1
   },
   "hand-reader-role": {
-    "apps/shell/src/ccdetail.rs": 3,
     "apps/shell/src/ccedit.rs": 3
   },
   "hand-text-style": {
@@ -22,7 +21,6 @@
   },
   "spacer-drawing-area": {
     "apps/shell/src/cc.rs": 5,
-    "apps/shell/src/ccdetail.rs": 2,
     "apps/shell/src/ccedit.rs": 1
   },
   "colour-in-code": {
