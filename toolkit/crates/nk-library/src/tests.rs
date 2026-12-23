@@ -1316,3 +1316,33 @@ fn a_sidebar_entrys_glyph_is_the_headers() {
     let r = rect(&laid(&sidebar(0), (300., 200.), 1.), "nav/0/icon");
     assert_eq!((r[2], r[3]), (frame_style().icon, frame_style().icon));
 }
+
+#[test]
+fn a_tall_slider_shows_its_value_over_its_icon_inside_the_tile() {
+    use crate::assemblies::{SliderTile, TileSize};
+    let tile = tokens().tile();
+    let base = TextStyle::default();
+    let slider = SliderTile::new(
+        "volume",
+        TileSize::Tall,
+        "volume/slider",
+        nk_view::SliderRange::new(0., 100., 5., 80.).unit("%"),
+        ("nd-audio-volume-low", 16., "nd-audio-volume-high"),
+        &tile,
+        &base,
+    );
+    let height = 2. * tile.cell + tile.gap;
+    let s = laid(
+        &Node::from(slider).width(tile.cell).height(height),
+        (tile.cell, height),
+        1.,
+    );
+    let at = |part: &str| s.rect(&Key::from(part)).unwrap();
+    let (value, icon) = (at("volume/value"), at("volume/icon"));
+    assert!(value[2] > 0. && value[3] > 0., "{value:?}");
+    assert!(value[1] + value[3] <= icon[1], "{value:?} {icon:?}");
+    assert!(icon[1] + icon[3] <= height, "{icon:?}");
+    for r in [value, icon] {
+        assert!((r[0] + r[2] / 2. - tile.cell / 2.).abs() <= 1., "{r:?}");
+    }
+}

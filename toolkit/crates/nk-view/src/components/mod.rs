@@ -58,8 +58,10 @@ mod adaptive;
 mod control_area;
 mod custom;
 pub use custom::{CustomPart, CustomValue, Foreign};
+mod battery_icon;
 mod combo_box;
 mod level_bar;
+mod level_ring;
 mod link;
 mod paned;
 mod progress_bar;
@@ -83,6 +85,7 @@ pub use segmented::SegmentedRow;
 mod segment;
 mod switch;
 mod tabs;
+pub use battery_icon::BatteryIcon;
 pub use button::{Button, ButtonAppearance};
 pub use check::Check;
 pub use color_plane::{ColorPlane, Hsv};
@@ -91,6 +94,7 @@ pub use control_area::{ControlArea, ControlRange};
 #[cfg(test)]
 pub(crate) use level_bar::Level;
 pub use level_bar::{LevelBar, LevelMarks};
+pub use level_ring::LevelRing;
 pub use link::Link;
 pub use painted::{DrawingAreaFrame, DrawingInput, Painted, Painter};
 pub use paned::Divider;
@@ -627,6 +631,8 @@ pub enum Part {
     Shape(Shape),
     ProgressBar(ProgressBar),
     LevelBar(LevelBar),
+    LevelRing(LevelRing),
+    BatteryIcon(BatteryIcon),
     Separator(Separator),
     Link(Link),
     Divider(Divider),
@@ -694,6 +700,8 @@ impl Part {
             Self::Shape(c) => c,
             Self::ProgressBar(c) => c,
             Self::LevelBar(c) => c,
+            Self::LevelRing(c) => c,
+            Self::BatteryIcon(c) => c,
             Self::Separator(c) => c,
             Self::Link(c) => c,
             Self::Divider(c) => c,

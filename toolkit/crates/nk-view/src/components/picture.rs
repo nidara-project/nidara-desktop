@@ -9,18 +9,32 @@ pub struct Picture {
     pub picture: String,
     pub description: String,
     pub size: (f64, f64),
+    /// Cut to this corner with no border, instead of the tokens' frame: a cover.
+    #[serde(default)]
+    pub corner: Option<Corner>,
+    /// The glyph shown in its middle, and its size, while the raster is not there. The view
+    /// leaves it out once it is.
+    #[serde(default)]
+    pub icon: Option<(String, f64)>,
 }
 impl Component for Picture {
     fn body(&self, cx: &Build<'_>) -> Node {
-        Node::spacer(cx.key("art"))
-            .width(self.size.0)
-            .height(self.size.1)
+        let art = match &self.icon {
+            Some((name, size)) => Node::row(
+                cx.key("art"),
+                vec![Node::icon(cx.key("glyph"), name.clone(), *size).ink(crate::Ink::Dim)],
+            )
+            .align(crate::Align::Center)
+            .justify(crate::Justify::Center),
+            None => Node::spacer(cx.key("art")),
+        };
+        art.width(self.size.0).height(self.size.1)
     }
     fn picture(&self) -> Option<&str> {
         Some(&self.picture)
     }
     fn image(&self) -> Option<&str> {
-        Some(&self.description)
+        (!self.description.is_empty()).then_some(&*self.description)
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
         if phase != PaintPhase::Under {
@@ -29,6 +43,16 @@ impl Component for Picture {
         let s = &cx.look.tokens.picture;
         let (background, border) = (cx.ink(s.background), cx.ink(s.border_color));
         let r = cx.rect;
+        if let Some(corner) = self.corner {
+            let radius = corner.of(r[2], r[3], &cx.look.tokens.radii);
+            cx.canvas.clip(rect(&cx.visible));
+            if cx.picture.is_none() {
+                cx.canvas.rounded_rect(rect(&r), radius, background);
+            }
+            framed(cx, r, radius, 0.);
+            cx.canvas.pop_clip();
+            return;
+        }
         let radius = s.radius.min(r[2].min(r[3]) / 2.);
         cx.canvas.clip(rect(&cx.visible));
         cx.canvas.rounded_rect(rect(&r), radius, background);

@@ -70,6 +70,11 @@ nk::Badge: From<Badge>
 nk::Badge: Widget
 nk::Badge::fn icon(self, name: impl Into<String>) -> Self
 nk::Badge::fn new(key: impl Into<Key>, text: impl Into<String>) -> Self
+nk::BatteryIcon (struct)
+nk::BatteryIcon: From<BatteryIcon>
+nk::BatteryIcon: Widget
+nk::BatteryIcon::fn charging(self, on: bool) -> Self
+nk::BatteryIcon::fn new(key: impl Into<Key>, charge: f64, size: f64) -> Self
 nk::Bezier (struct)
 nk::Bezier.0: [f64; 4]
 nk::Bezier::fn at(self, t: f64) -> f64
@@ -443,6 +448,15 @@ nk::LevelBar::fn name(self, name: impl Into<String>) -> Self
 nk::LevelBar::fn new(key: impl Into<Key>, value: f64) -> Self
 nk::LevelBar::fn range(self, min: f64, max: f64) -> Self
 nk::LevelBar::fn value_text(self, text: impl Into<String>) -> Self
+nk::LevelRing (struct)
+nk::LevelRing: From<LevelRing>
+nk::LevelRing: Widget
+nk::LevelRing::fn high(self, warning: f64, critical: f64) -> Self
+nk::LevelRing::fn label(self, text: impl Into<String>) -> Self
+nk::LevelRing::fn low(self, warning: f64, critical: f64) -> Self
+nk::LevelRing::fn name(self, name: impl Into<String>) -> Self
+nk::LevelRing::fn new(key: impl Into<Key>, value: f64, size: f64) -> Self
+nk::LevelRing::fn value_text(self, text: impl Into<String>) -> Self
 nk::Link (struct)
 nk::Link: From<Link>
 nk::Link: Widget
@@ -605,6 +619,7 @@ nk::Node.tooltip_points: bool
 nk::Node.width: Option<f64>
 nk::Node: From<ActionBar>
 nk::Node: From<Adaptive>
+nk::Node: From<BatteryIcon>
 nk::Node: From<Button>
 nk::Node: From<Calendar>
 nk::Node: From<CheckButton>
@@ -623,6 +638,7 @@ nk::Node: From<Group>
 nk::Node: From<Image>
 nk::Node: From<Label>
 nk::Node: From<LevelBar>
+nk::Node: From<LevelRing>
 nk::Node: From<Link>
 nk::Node: From<ListBox>
 nk::Node: From<ListRow>
@@ -749,6 +765,8 @@ nk::PasswordEntry::fn wash(self, w: Wash) -> Self
 nk::Picture (struct)
 nk::Picture: From<Picture>
 nk::Picture: Widget
+nk::Picture::fn corner(self, corner: Corner) -> Self
+nk::Picture::fn icon(self, name: impl Into<String>, size: f64) -> Self
 nk::Picture::fn new(key: impl Into<Key>, picture: impl Into<String>, description: impl Into<String>, size: (f64, f64)) -> Self
 nk::PictureGrid (struct)
 nk::PictureGrid: From<PictureGrid>
@@ -937,6 +955,7 @@ nk::SliderRange::fn live(self) -> Self
 nk::SliderRange::fn new(min: f64, max: f64, step: f64, value: f64) -> Self
 nk::SliderRange::fn shown(&self, value: f64) -> f64
 nk::SliderRange::fn unit(self, unit: impl Into<String>) -> Self
+nk::SliderRange::fn value_text(&self) -> String
 nk::SortOrder (enum)
 nk::SortOrder::Ascending
 nk::SortOrder::Descending

@@ -2107,6 +2107,25 @@ fn levels() -> Node {
     let level = |k: &str, caption: &str, bar: nk::LevelBar| {
         sample(&format!("st/level/{k}"), caption, bar.width(160.).into())
     };
+    let ring = |k: &str, caption: &str, value: f64, size: f64| {
+        sample(
+            &format!("st/level/{k}"),
+            caption,
+            nk::LevelRing::new(format!("st/level/{k}/r"), value, size)
+                .label(format!("{:.0}", value * 100.))
+                .high(0.8, 0.95)
+                .into(),
+        )
+    };
+    let battery = |k: &str, caption: &str, charge: f64, charging: bool| {
+        sample(
+            &format!("st/level/{k}"),
+            caption,
+            nk::BatteryIcon::new(format!("st/level/{k}/b"), charge, 32.)
+                .charging(charging)
+                .into(),
+        )
+    };
     nk::Column::new(
         "st/levels",
         vec![
@@ -2157,6 +2176,22 @@ fn levels() -> Node {
                             .width(160.)
                             .into(),
                     ),
+                ],
+            ),
+            row(
+                "st/levels/rings",
+                vec![
+                    ring("ring", "Ring 62%", 0.62, 56.),
+                    ring("ring-critical", "Ring 97% (critical)", 0.97, 56.),
+                    ring("ring-small", "Small ring 24%", 0.24, 34.),
+                ],
+            ),
+            row(
+                "st/levels/batteries",
+                vec![
+                    battery("glyph", "Battery icon 72%", 0.72, false),
+                    battery("glyph-charging", "Charging", 0.72, true),
+                    battery("glyph-low", "Low", 0.1, false),
                 ],
             ),
         ],
@@ -2959,6 +2994,21 @@ fn pictures(m: &Model, t: &TypeScale, k: &nk::shell::PictureStyle) -> Vec<Node> 
                 nk::Picture::new("pic/missing/p", "gallery-none", "Not supplied", (160., 90.))
                     .into(),
             ),
+            sample(
+                "pic/cover",
+                "In a corner of its own",
+                nk::Picture::new("pic/cover/p", PHOTO_ID, "A cover", (90., 90.))
+                    .corner(Corner::Token(Radius::Md))
+                    .into(),
+            ),
+            sample(
+                "pic/icon",
+                "A glyph in its place",
+                nk::Picture::new("pic/icon/p", "gallery-none", "", (90., 90.))
+                    .corner(Corner::Token(Radius::Md))
+                    .icon("nd-audio-x-generic", 32.)
+                    .into(),
+            ),
         ],
     );
     let states = nk::Column::new(
@@ -3674,7 +3724,7 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
 
 /// The kit's tiles (#1156 step 4): `nk::shell::Tile` in each of its contents and `nk::shell::SliderTile`, on
 /// the tile grid with its tokens (`toolkit/tokens/tile.json`) — the Control Center's tiles,
-/// usable by any surface. Pictures and values are slots its surface paints (here: empty).
+/// usable by any surface.
 /// Room for `columns` × `rows` tiles and a margin around them.
 fn grid_size(s: &nk::shell::TileStyle, columns: usize, rows: usize) -> (f64, f64) {
     let side = |n: usize| n as f64 * s.cell + (n - 1) as f64 * s.gap + 48.;
@@ -3693,6 +3743,8 @@ fn tiles(m: &Model, t: &TypeScale, s: &nk::shell::TileStyle) -> Vec<Node> {
     };
     // Each player tile has keys of its own: the page's keys are unique.
     let player = |id: &str| TileContent::Picture {
+        picture: (id != "wide-player").then(|| PHOTO_ID.to_owned()),
+        icon: "nd-audio-x-generic".into(),
         title: "Song title".into(),
         subtitle: "Artist".into(),
         actions: vec![
@@ -3772,9 +3824,10 @@ fn tiles(m: &Model, t: &TypeScale, s: &nk::shell::TileStyle) -> Vec<Node> {
                     "ti-tall",
                     TileSize::Tall,
                     "ti/tall",
-                    nk::SliderRange::new(0., 100., 5., m.tile),
+                    nk::SliderRange::new(0., 100., 5., m.tile).unit("%"),
                     ("nd-display-brightness-low", 14., "nd-display-brightness"),
                     s,
+                    &base,
                 )
                 .named("Brightness", "tile")
                 .into(),
@@ -3806,9 +3859,10 @@ fn tiles(m: &Model, t: &TypeScale, s: &nk::shell::TileStyle) -> Vec<Node> {
                     "ti-full",
                     TileSize::Full,
                     "ti/full",
-                    nk::SliderRange::new(0., 100., 5., m.tile),
+                    nk::SliderRange::new(0., 100., 5., m.tile).unit("%"),
                     ("nd-audio-volume-low", 16., "nd-audio-volume-high"),
                     s,
+                    &base,
                 )
                 .named("Volume", "tile")
                 .into(),
@@ -3820,6 +3874,8 @@ fn tiles(m: &Model, t: &TypeScale, s: &nk::shell::TileStyle) -> Vec<Node> {
                     "download",
                     TileSize::Wide,
                     TileContent::Picture {
+                        picture: None,
+                        icon: "nd-audio-x-generic".into(),
                         title: "Report.pdf".into(),
                         subtitle: "12 of 40 MB".into(),
                         actions: vec![action("pause", "nd-media-playback-pause", "Pause", true)],
@@ -3849,7 +3905,7 @@ fn tiles(m: &Model, t: &TypeScale, s: &nk::shell::TileStyle) -> Vec<Node> {
         nk::Label::new(
             "ti/note",
             format!(
-                "nk::shell::Tile: a glyph, a badge with its titles, a picture with up to three actions (a player, a download), or its surface's own content; the whole tile one control, a toggle or not. nk::shell::SliderTile: 4×1 and 1×2. Pictures and values are slots the surface paints. Presses: {}.",
+                "nk::shell::Tile: a glyph, a badge with its titles, a picture with up to three actions (a player, a download), or its surface's own content; the whole tile one control, a toggle or not. nk::shell::SliderTile: 4×1 and 1×2, the value said beside it or on it. Presses: {}.",
                 m.presses
             )).style(Type::Small)
         .ink(Ink::Secondary)

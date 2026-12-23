@@ -741,6 +741,10 @@ impl Slider {
     pub fn shown(&self, value: f64) -> f64 {
         f64::from(self.range().snap(value as f32))
     }
+    /// Its value as a label beside it says it: its step's decimals and its unit.
+    pub fn value_text(&self) -> String {
+        self.range().text(self.shown(self.value) as f32)
+    }
 }
 
 /// The roles a control takes (CATALOG.md).
@@ -1559,6 +1563,7 @@ impl Node {
                 crate::components::SliderControl {
                     range: slider,
                     surface: crate::components::Surface::default(),
+                    content: None,
                 },
             )));
         }

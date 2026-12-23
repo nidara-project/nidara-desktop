@@ -405,8 +405,8 @@ pub struct Detail {
     pub audio: bool,
     /// The parts of the page the user unfolded.
     open: Vec<&'static str>,
-    /// The selected player's cover.
-    pub cover: Option<Arc<Raster>>,
+    /// The track has a cover (`super::COVER`).
+    cover: bool,
     pub clipboard_confirm: bool,
     pub error: String,
     pub max_height: f64,
@@ -455,7 +455,7 @@ impl Detail {
             },
             audio: false,
             open: vec![],
-            cover: None,
+            cover: false,
             clipboard_confirm: false,
             error: String::new(),
             max_height: 1080.,
@@ -473,6 +473,7 @@ impl Detail {
         panel: [f64; 4],
         look: Option<&mut Look>,
     ) {
+        self.cover = status.media.as_ref().is_some_and(|m| m.art.is_some());
         self.model(status);
         self.panel = panel;
         let Some(look) = look else {
@@ -798,7 +799,7 @@ impl Detail {
                     );
                 }
                 let mut line = vec![
-                    cover(k("cover"), self.cover.clone()),
+                    cover(k("cover"), self.cover),
                     nk::Column::new(k("texts"), texts).grow().into(),
                 ];
                 line.append(&mut ends);
@@ -810,10 +811,8 @@ impl Detail {
             }
             Some(Art::Battery(battery)) => {
                 let battery = *battery;
-                let glyph =
-                    nk::DrawingArea::painted(k("glyph"), "", (BATTERY, BATTERY), move |c, f| {
-                        crate::bar::paint_battery(c, rect(f.rect()), battery, &f.ink)
-                    });
+                let glyph = nk::BatteryIcon::new(k("glyph"), battery.fraction, BATTERY)
+                    .charging(battery.charging);
                 return nk::Column::new(
                     k("stack"),
                     vec![
@@ -1332,31 +1331,12 @@ fn tools(rows: &[Row], words: &[Words]) -> nk::Node {
     }
 }
 /// The player's cover in its corner; without one, its place with a note on it.
-fn cover(key: String, art: Option<Arc<Raster>>) -> nk::Node {
-    match art {
-        Some(art) => nk::DrawingArea::painted(key, "", (COVER, COVER), move |c, f| {
-            c.clip_rounded_rect(rect(f.rect()), COVER_RADIUS);
-            c.image(&art, rect(f.rect()), ImageFit::Cover);
-            c.pop_clip();
-        })
-        .into(),
-        None => {
-            let face = nk::Column::new(
-                format!("{key}/face"),
-                vec![nk::Image::new(format!("{key}/glyph"), "nd-audio-x-generic", 24.).into()],
-            )
-            .align(nk::Align::Center)
-            .justify(nk::Justify::Center)
-            .width(COVER)
-            .height(COVER);
-            nk::Button::with_child(key, "", "", face)
-                .corner(nk::Corner::Fixed(COVER_RADIUS as u32))
-                .enabled(false)
-                .presentational()
-                .surface()
-                .into()
-        }
-    }
+fn cover(key: String, art: bool) -> nk::Node {
+    let id = if art { super::COVER } else { "" };
+    nk::Picture::new(key, id, "", (COVER, COVER))
+        .corner(nk::Corner::Fixed(COVER_RADIUS))
+        .icon("nd-audio-x-generic", 24.)
+        .into()
 }
 /// A moment of a track or of a recording: 3:07, 1:02:45.
 fn track_time(seconds: f64) -> String {
@@ -1369,7 +1349,7 @@ fn track_time(seconds: f64) -> String {
 /// A round button's side.
 const DISC: f64 = 32.;
 const COVER: f64 = 72.;
-const COVER_RADIUS: f64 = 15.;
+const COVER_RADIUS: u32 = 15;
 const BATTERY: f64 = 48.;
 /// A clipboard picture beside its entry.
 const THUMB: f64 = 32.;

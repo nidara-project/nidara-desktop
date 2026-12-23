@@ -9,7 +9,7 @@ use nk_view::making::Make;
 use nk_view::node::RegionRole;
 use nk_view::{
     Align, Button, Column, Corner, DrawingArea, Frame, Image, Ink, Justify, Key, Label, Node,
-    Overlay, Padding, Role, Row, Slider, SliderRange, Space, Spacer, prelude::*,
+    Overlay, Padding, Picture, Role, Row, Slider, SliderRange, Space, Spacer, prelude::*,
 };
 
 /// A tile's size on the grid, in cells: 1×1, 2×1, 2×2, 1×2 and 4×1.
@@ -61,9 +61,12 @@ pub enum TileContent {
         toggle: Option<Key>,
         lit: bool,
     },
-    /// A picture (the slot `{id}/cover`, painted by the surface), title, subtitle and up to
-    /// three actions — a player, a contact, a timer. A 1×1 is the picture alone.
+    /// A picture, title, subtitle and up to three actions — a player, a contact, a timer. A
+    /// 1×1 is the picture alone. `picture` is the raster's identifier (`Glyphs::set_pictures`,
+    /// `Window::set_pictures`), `icon` the glyph shown in its place without one.
     Picture {
+        picture: Option<String>,
+        icon: String,
         title: String,
         subtitle: String,
         actions: Vec<TileAction>,
@@ -72,8 +75,7 @@ pub enum TileContent {
     Custom(Box<Node>),
 }
 
-/// A glass pane on the tile grid. Its pane's key is `p:{id}`, its parts' `{id}/…` (the slots a
-/// surface paints: `{id}/cover`). With `control`, the whole tile is one button; `toggle` makes
+/// A glass pane on the tile grid. Its pane's key is `p:{id}`, its parts' `{id}/…`. With `control`, the whole tile is one button; `toggle` makes
 /// it a toggle; `detail` adds the second action that opens its details, for keys and readers
 /// only (the pointer's is the tile's own).
 #[must_use]
@@ -251,15 +253,40 @@ impl Tile<'_> {
         .into()
     }
 
-    fn picture(&self, title: String, subtitle: String, actions: &[TileAction]) -> Node {
+    /// The picture `side` across in `corner`; without one, its place with `icon` on it.
+    fn cover(&self, picture: Option<&str>, icon: &str, side: f64, corner: Corner) -> Node {
+        let key = format!("{}/cover", self.id);
+        match picture {
+            // On a 1×1 the tile itself is the place.
+            None if self.size == TileSize::Single => {
+                boxed(key, icon, self.style.picture_icon, side, Ink::Primary)
+            }
+            _ => Picture::new(key, picture.unwrap_or_default(), "", (side, side))
+                .corner(corner)
+                .icon(icon, self.style.picture_icon)
+                .into(),
+        }
+    }
+
+    fn picture(
+        &self,
+        picture: Option<&str>,
+        icon: &str,
+        title: String,
+        subtitle: String,
+        actions: &[TileAction],
+    ) -> Node {
         let (s, id) = (self.style, &self.id);
         let k = |part: &str| format!("{id}/{part}");
+        let cover = |side: f64, corner: f64| {
+            self.cover(picture, icon, side, Corner::Fixed(corner.round() as u32))
+        };
         match self.size {
-            TileSize::Single => DrawingArea::new(k("cover"), s.cell).into(),
+            TileSize::Single => self.cover(picture, icon, s.cell, Corner::Pill),
             TileSize::Wide | TileSize::Full => {
                 let mut row = vec![
                     strut(k("lead"), s.picture_lead),
-                    DrawingArea::new(k("cover"), s.picture_wide).into(),
+                    cover(s.picture_wide, s.picture_corner_wide),
                     strut(k("gap"), s.picture_gap),
                     self.titles(title, subtitle).into(),
                 ];
@@ -289,7 +316,7 @@ impl Tile<'_> {
                 let mut col = vec![
                     Row::new(
                         k("art"),
-                        vec![DrawingArea::new(k("cover"), s.picture_square).into()],
+                        vec![cover(s.picture_square, s.picture_corner_square)],
                     )
                     .justify(Justify::Center)
                     .into(),
@@ -382,10 +409,18 @@ impl From<Tile<'_>> for Node {
                 lit,
             } => t.badge(icon, title.clone(), subtitle.clone(), toggle.clone(), *lit),
             TileContent::Picture {
+                picture,
+                icon,
                 title,
                 subtitle,
                 actions,
-            } => t.picture(title.clone(), subtitle.clone(), actions),
+            } => t.picture(
+                picture.as_deref(),
+                icon,
+                title.clone(),
+                subtitle.clone(),
+                actions,
+            ),
             TileContent::Custom(node) => (**node).clone(),
         };
         // A badge's state is the tile's when the badge is not a toggle of its own.
@@ -431,8 +466,7 @@ impl From<Tile<'_>> for Node {
     }
 }
 
-/// A tile that is a slider: a 4×1 with its low and high icons and its value (the slot
-/// `{id}/value`, painted by the surface), or a 1×2 filled from the bottom with its value at the
+/// A tile that is a slider: a 4×1 with its low and high icons and its value, or a 1×2 filled from the bottom with its value at the
 /// top and its icon at the bottom. `detail`: its details — the pointer's on a 4×1 (the tile
 /// around the slider), keys and readers only on a 1×2.
 #[must_use]
@@ -446,6 +480,7 @@ pub struct SliderTile<'a> {
     name: String,
     action: String,
     style: &'a TileStyle,
+    base: &'a TextStyle,
     full_corner: f64,
 }
 
@@ -459,6 +494,7 @@ impl<'a> SliderTile<'a> {
         range: SliderRange,
         icons: (impl Into<String>, f64, impl Into<String>),
         style: &'a TileStyle,
+        base: &'a TextStyle,
     ) -> Self {
         Self {
             id: id.into(),
@@ -470,6 +506,7 @@ impl<'a> SliderTile<'a> {
             name: String::new(),
             action: String::new(),
             style,
+            base,
             full_corner: style.corner_square,
         }
     }
@@ -494,12 +531,23 @@ impl From<SliderTile<'_>> for Node {
         let (s, id) = (t.style, t.id.clone());
         let k = |part: &str| format!("{id}/{part}");
         let corner = t.size.corner(s, t.full_corner);
+        let value = t.range.value_text();
         let content: Node = if t.size == TileSize::Tall {
             let fill = Column::new(
                 k("fill"),
                 vec![
                     strut(k("top"), s.tall_top),
-                    DrawingArea::new(k("value"), s.tall_value).into(),
+                    Row::new(
+                        k("value-line"),
+                        vec![
+                            Label::new(k("value"), value)
+                                .style(sized(t.base, s.title, s.title_weight))
+                                .into(),
+                        ],
+                    )
+                    .align(Align::Center)
+                    .height(s.tall_value)
+                    .into(),
                     Spacer::new(k("middle")).into(),
                     Image::new(k("icon"), t.icons.2.as_str(), s.icon).into(),
                     strut(k("bottom"), s.tall_bottom),
@@ -547,7 +595,19 @@ impl From<SliderTile<'_>> for Node {
                         Ink::Dim,
                     ),
                     strut(k("gap"), s.slider_gap),
-                    DrawingArea::new(k("value"), s.slider_value).into(),
+                    Row::new(
+                        k("value-line"),
+                        vec![
+                            Label::new(k("value"), value)
+                                .style(sized(t.base, s.small, 400.))
+                                .ink(Ink::Dim)
+                                .presentational() // the slider says it
+                                .into(),
+                        ],
+                    )
+                    .justify(Justify::End)
+                    .width(s.slider_value)
+                    .into(),
                     strut(k("end"), s.slider_lead),
                 ],
             )

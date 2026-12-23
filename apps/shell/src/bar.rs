@@ -2456,49 +2456,6 @@ pub(crate) fn widget_node(w: Widget, s: &crate::status::Status) -> (String, Stri
     }
 }
 
-/// The battery glyph: `nd-battery-symbolic.svg` redrawn (24-unit grid; body 1,6
-/// 18.5×12 r2 stroke 2, nub 22,9 2×6), filled in proportion to the charge — green on AC,
-/// red at 15 % and below (the semantic status colours, never the accent).
-/// The battery glyph in the skin's inks: the outline in its text, the charge in its text, its
-/// success while charging and its danger when low.
-pub(crate) fn paint_battery(
-    c: &mut Canvas,
-    r: Rect,
-    b: crate::status::Battery,
-    inks: &nk::shell::InkStyle,
-) {
-    const LOW: f64 = 0.15;
-    let (x0, y0) = (f64::from(r.x), f64::from(r.y));
-    let u = |n: f64| n * f64::from(r.width) / 24.;
-    let at = |x: f64, y: f64, w: f64, h: f64| Rect {
-        x: (x0 + u(x)) as f32,
-        y: (y0 + u(y)) as f32,
-        width: u(w) as f32,
-        height: u(h) as f32,
-    };
-    let solid = inks.primary.multiply_alpha(0.9);
-    // The stroke straddles the path: its outer edge is a unit outside it.
-    c.rounded_ring(at(0., 5., 20.5, 14.), u(3.), u(2.), solid);
-    c.rounded_rect(at(22., 9., 2., 6.), u(1.), solid);
-    let gap = 0.75;
-    let inner = 16.5 - 2. * gap;
-    let fill = inner * b.fraction;
-    if u(fill) > 0.5 {
-        let color = if b.charging {
-            inks.success.with_alpha(0.95)
-        } else if b.fraction <= LOW {
-            inks.danger.with_alpha(0.95)
-        } else {
-            inks.primary
-        };
-        c.rounded_rect(
-            at(2. + gap, 7. + gap, fill, 10. - 2. * gap),
-            u(1. - gap).max(0.5),
-            color,
-        );
-    }
-}
-
 fn rect(r: [f64; 4]) -> Rect {
     Rect {
         x: r[0] as f32,
@@ -2716,11 +2673,14 @@ impl Application for Bar {
                     let (changed, act) =
                         self.cc
                             .motion(self.host.view_mut(self.cc_id), (x, y), &self.frame.status);
+                    let slid = act.is_some();
                     if let Some(act) = act {
                         self.act(act, w);
                     }
                     if changed {
-                        if self.cc.editor.active {
+                        // A value that moved is said beside its slider, so the grid is laid
+                        // again.
+                        if self.cc.editor.active || slid {
                             self.refresh(w);
                         } else {
                             w.redraw();

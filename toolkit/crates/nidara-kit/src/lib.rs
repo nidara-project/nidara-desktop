@@ -40,12 +40,12 @@ pub use nk_platform::{
 pub use nk_text::TextStyle;
 pub use nk_view::{
     ActionBar, Activated, ActivationRequest, Adaptive, Align, AppAction, AppearanceRefresh,
-    Arrangement, ArrangementItem, ArrangementProjection, AuxiliaryWindow, Axis, Bezier, Button,
+    Arrangement, ArrangementItem, ArrangementProjection, AuxiliaryWindow, Axis, Bezier, BatteryIcon, Button,
     ButtonAppearance, Calendar, Cell, CheckButton, Children, CloseRequest, ColorEditor,
     ColorEditorLabels, Column, ComboBox, ConstraintLayout, ControlArea, ControlRange, Corner,
     CursorShape, DeckPage, DrawingArea, DrawingAreaFrame, DrawingInput, DropDown, Entry, Expander,
     FixedState, FlowBox, FontFace, Frame, GlassKind, Glyphs, Grid, Group, HostRequest, Hsv, Image,
-    Ink, Justify, Key, Label, LevelBar, Link, ListBox, ListBoxOption, ListRow, ListSource,
+    Ink, Justify, Key, Label, LevelBar, LevelRing, Link, ListBox, ListBoxOption, ListRow, ListSource,
     ListView, Margin, MenuButton, MenuItem, MenuSeparator, Motion, Node, Notice, NumberField,
     Overlay, OverlayChild, OwnDialog, Padding, PageDeck, Painter, Paned, PasswordEntry, Picture,
     PictureGrid, Place, Placeholder, PopoverButton, PopoverMenuBar, ProgressBar, Radii, Radius,

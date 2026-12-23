@@ -7410,6 +7410,7 @@ fn every_fill_of_a_component_answers_for_the_glass() {
     let content = [
         ("arrangement", "a drawing of the displays"),
         ("badge", "a label's plate"),
+        ("battery_icon", "a glyph"),
         ("capacity_bar", "a gauge"),
         ("check", "its mark"),
         ("color_plane", "the colours to choose from"),

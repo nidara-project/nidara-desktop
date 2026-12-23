@@ -5,7 +5,7 @@
     "badge: the circle of a badge tile (size), its gap to the titles and how far it sits in from the pad. icon: a tile's glyph. text: title and subtitle sizes, the title's weight, and the small size (a ring's name, a state).",
     "picture: the picture of a picture tile in its wide and square sizes, the row's lead and gap, its actions' glyph and the room each takes (wide, square).",
     "picture.between: above and below the square's titles. tall: a 1×2 slider's value from the top, its height, and the icon's distance from the bottom.",
-    "slider: a 4×1's lead, its low and high icons and the gap between them and the slider, and the value's width. track: a ring's track opacity (the CPU and memory rings).",
+    "slider: a 4×1's lead, its low and high icons and the gap between them and the slider, and the value's width. cornerWide and cornerSquare: the picture's own corner; icon: the glyph in its place while there is none.",
     "Default applies to every dark/reduceTransparency variant; exported once as tile in each components.json variant."
   ],
   "default": {
@@ -16,10 +16,9 @@
     "badge": {"size": 44, "gap": 8, "inset": 4},
     "icon": 28,
     "text": {"title": 14, "titleWeight": 700, "subtitle": 14, "small": 12},
-    "picture": {"wide": 44, "square": 62, "lead": 14, "gap": 12, "between": 4, "glyph": 18, "roomWide": 32, "roomSquare": 24, "side": 16},
+    "picture": {"wide": 44, "square": 62, "cornerWide": 10, "cornerSquare": 15, "icon": 22, "lead": 14, "gap": 12, "between": 4, "glyph": 18, "roomWide": 32, "roomSquare": 24, "side": 16},
     "tall": {"top": 12, "value": 24, "bottom": 24},
-    "slider": {"lead": 14, "icon": 16, "gap": 12, "value": 36},
-    "track": 0.18
+    "slider": {"lead": 14, "icon": 16, "gap": 12, "value": 36}
   },
   "variants": []
 }
