@@ -129,3 +129,30 @@ nk::check_app!(window(), {
         ..App::new(None)
     },
 });
+
+// What a person does, from start to end, one test each. `story.read()` says the window in words.
+#[cfg(test)]
+mod stories {
+    use super::*;
+    use nk::check::Story;
+
+    #[test]
+    fn writing_and_saving() {
+        let dir = std::env::temp_dir().join(format!("@ID@-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("letter.txt");
+
+        let app = App::new(None);
+        let text = app.document.key("text");
+        Story::new("writing", window(), app)
+            .write(text, "Dear Ana")
+            .key("<Control>s")
+            .file(&file)
+            .until(|app| !app.document.is_changed())
+            .sees("letter.txt")
+            .close()
+            .is_closed();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "Dear Ana");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}

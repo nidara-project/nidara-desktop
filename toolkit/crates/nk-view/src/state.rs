@@ -1712,7 +1712,7 @@ impl ViewState {
         }
         above
     }
-    fn index(&self, key: &Key) -> Option<usize> {
+    pub(crate) fn index(&self, key: &Key) -> Option<usize> {
         self.placed.iter().position(|p| &p.key == key)
     }
     /// The panes a node lies in, innermost first.

@@ -24,9 +24,26 @@ type Run<M> = Box<dyn FnOnce(DialogHost<'_, M>) -> Result<()>>;
 #[must_use]
 pub struct WindowDialog<M> {
     pub(crate) launcher: Key,
-    pub(crate) run: Run<M>,
-    /// The title and the content of one of the app's own, for `check`.
-    pub(crate) shows: Option<(String, ContentOf<M>)>,
+    made: Made<M>,
+}
+enum Made<M> {
+    Run(Run<M>),
+    Own(Own<M>),
+}
+impl<M: WindowModel> WindowDialog<M> {
+    pub(crate) fn run(self, at: DialogHost<'_, M>) -> Result<()> {
+        match self.made {
+            Made::Run(run) => run(at),
+            Made::Own(own) => own.run(at),
+        }
+    }
+    /// One of the app's own, for `check`.
+    pub(crate) fn own(self) -> Option<Own<M>> {
+        match self.made {
+            Made::Run(_) => None,
+            Made::Own(own) => Some(own),
+        }
+    }
 }
 
 /// For a crate that makes dialogs: one opened from `launcher` by `run`.
@@ -36,8 +53,7 @@ pub fn window_dialog<M>(
 ) -> WindowDialog<M> {
     WindowDialog {
         launcher: launcher.into(),
-        run: Box::new(run),
-        shows: None,
+        made: Made::Run(Box::new(run)),
     }
 }
 
@@ -83,7 +99,7 @@ pub struct DialogHost<'a, M> {
     pub close: &'a str,
 }
 
-type ContentOf<M> = std::rc::Rc<dyn Fn(&M, &WindowStyle) -> Node>;
+type ContentOf<M> = Box<dyn Fn(&M, &WindowStyle) -> Node>;
 type Buttons<M> = Box<dyn Fn(&M) -> Vec<DialogButton>>;
 type Changed<M> = Box<dyn FnMut(&mut M, Activated)>;
 type Answered<M> = Box<dyn FnOnce(&mut M, DialogAnswer)>;
@@ -115,7 +131,7 @@ impl<M: WindowModel + 'static> WindowDialog<M> {
 impl<M: WindowModel + 'static> OwnDialog<M> {
     /// What it shows, built again after each change.
     pub fn content(mut self, content: impl Fn(&M, &WindowStyle) -> Node + 'static) -> Self {
-        self.content = Some(std::rc::Rc::new(content));
+        self.content = Some(Box::new(content));
         self
     }
     /// Its answers, asked for again after each change: which can be pressed follows the model.
@@ -136,49 +152,59 @@ impl<M: WindowModel + 'static> OwnDialog<M> {
         self,
         answered: impl FnOnce(&mut M, DialogAnswer) + 'static,
     ) -> WindowDialog<M> {
-        let Self {
-            launcher,
-            title,
-            content,
-            buttons,
-            changed,
-        } = self;
-        let shows = content.clone().map(|c| (title.clone(), c));
-        let mut dialog = window_dialog(launcher, move |at: DialogHost<'_, M>| {
-            let mut own = Own {
-                model: at.model,
-                content,
-                buttons,
-                changed,
-                updates: at.updates,
-            };
-            let spec = Dialog {
-                title,
-                buttons: vec![],
-                close_label: at.close.to_owned(),
-            };
-            let answer = at
-                .host
-                .run_dialog(at.window, at.launcher, spec, &mut own, at.page)?;
-            if !own.withdrawn() {
-                let answered: Answered<M> = Box::new(answered);
-                at.model.change(|m| answered(m, answer));
-            }
-            Ok(())
-        });
-        dialog.shows = shows;
-        dialog
+        WindowDialog {
+            launcher: self.launcher,
+            made: Made::Own(Own {
+                title: self.title,
+                content: self.content,
+                buttons: self.buttons,
+                changed: self.changed,
+                answered: Box::new(answered),
+            }),
+        }
     }
 }
 
-struct Own<'a, M> {
+/// A dialog of the app's own, described.
+pub(crate) struct Own<M> {
+    pub(crate) title: String,
+    pub(crate) content: Option<ContentOf<M>>,
+    pub(crate) buttons: Option<Buttons<M>>,
+    pub(crate) changed: Option<Changed<M>>,
+    pub(crate) answered: Answered<M>,
+}
+impl<M: WindowModel> Own<M> {
+    fn run(self, at: DialogHost<'_, M>) -> Result<()> {
+        let mut open = Open {
+            model: at.model,
+            content: self.content,
+            buttons: self.buttons,
+            changed: self.changed,
+            updates: at.updates,
+        };
+        let spec = Dialog {
+            title: self.title,
+            buttons: vec![],
+            close_label: at.close.to_owned(),
+        };
+        let answer = at
+            .host
+            .run_dialog(at.window, at.launcher, spec, &mut open, at.page)?;
+        if !open.withdrawn() {
+            at.model.change(|m| (self.answered)(m, answer));
+        }
+        Ok(())
+    }
+}
+
+struct Open<'a, M> {
     model: &'a DialogModel<'a, M>,
     content: Option<ContentOf<M>>,
     buttons: Option<Buttons<M>>,
     changed: Option<Changed<M>>,
     updates: &'a mut dyn FnMut() -> Result<DialogUpdate>,
 }
-impl<M: WindowModel> DialogContent for Own<'_, M> {
+impl<M: WindowModel> DialogContent for Open<'_, M> {
     fn content(&mut self, host: &Window) -> Node {
         match &self.content {
             Some(content) => self.model.read(|m| content(m, host.look())),
@@ -244,7 +270,7 @@ mod tests {
                 ..Default::default()
             })
         };
-        let mut own = Own {
+        let mut own = Open {
             model: &model,
             content: None,
             buttons: Some(Box::new(|app: &App| {

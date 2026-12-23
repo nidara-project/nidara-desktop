@@ -153,6 +153,7 @@ nk::Children::fn add_to(self, children: &mut Vec<Node>) (required)
 nk::CloseRequest (struct)
 nk::CloseRequest::fn accept(self)
 nk::CloseRequest::fn cancel(self)
+nk::CloseRequest::fn untied() -> (Self, Receiver<()>)
 nk::ColorEditor (struct)
 nk::ColorEditor: From<ColorEditor>
 nk::ColorEditor::fn apply(color: Hsv, value: Option<&Value>) -> Option<Hsv>
@@ -1551,6 +1552,25 @@ nk::assemblies::TabOverview::fn search(self, action: impl Into<String>, query: i
 nk::calendar::Date = jiff::civil::Date
 nk::calendar::Weekday = jiff::civil::Weekday
 nk::calendar::today = fn today() -> Date
+nk::check::Story (struct)<'a, M>
+nk::check::Story::fn answer(self, id: &str) -> Self
+nk::check::Story::fn change(self, change: impl FnOnce(&mut M)) -> Self
+nk::check::Story::fn choose(self, key: impl Into<Key>, label: &str) -> Self
+nk::check::Story::fn click(self, key: impl Into<Key>) -> Self
+nk::check::Story::fn close(self) -> Self
+nk::check::Story::fn file(self, path: impl Into<PathBuf>) -> Self
+nk::check::Story::fn is_closed(self) -> Self
+nk::check::Story::fn key(self, accelerator: &str) -> Self
+nk::check::Story::fn model(&self) -> &M
+nk::check::Story::fn new(name: impl Into<String>, options: WindowOptions<'a>, model: M) -> Self
+nk::check::Story::fn picture(self, what: &str) -> Self
+nk::check::Story::fn read(&self) -> String
+nk::check::Story::fn sees(self, words: &str) -> Self
+nk::check::Story::fn sees_no(self, words: &str) -> Self
+nk::check::Story::fn set(self, key: impl Into<Key>, value: f64) -> Self
+nk::check::Story::fn speaking(self, language: &'static str) -> Self
+nk::check::Story::fn until(self, done: impl Fn(&M) -> bool) -> Self
+nk::check::Story::fn write(self, key: impl Into<Key>, text: &str) -> Self
 nk::check::none = fn none(found: Vec<String>)
 nk::check::source = fn source(dir: &str, language: &str) -> Vec<String>
 nk::check::window = fn window(what: &str, options: &WindowOptions<'_>, model: &impl WindowModel, languages: &[&'static str]) -> Vec<String>

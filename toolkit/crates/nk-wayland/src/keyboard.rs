@@ -29,24 +29,26 @@ impl Key {
             .split_whitespace()
             .any(|one| self.is_one(one).unwrap_or(false))
     }
+    /// The press an accelerator names (`<Control>s`, `Return`, `a`): what a script presses. None
+    /// when it is not one.
+    pub fn of(accelerator: &str) -> Option<Self> {
+        let (ctrl, alt, shift, sym) = parse(accelerator)?;
+        let text = char::from_u32(xkb::keysym_to_utf32(sym))
+            .filter(|c| !c.is_control() && *c != '\0' && !ctrl && !alt)
+            .map(String::from)
+            .unwrap_or_default();
+        Some(Self {
+            serial: Some(1),
+            sym: sym.raw(),
+            text,
+            shift,
+            ctrl,
+            alt,
+        })
+    }
     /// None when `one` is not an accelerator.
     fn is_one(&self, one: &str) -> Option<bool> {
-        let (mut ctrl, mut alt, mut shift, mut rest) = (false, false, false, one);
-        while let Some(after) = rest.strip_prefix('<') {
-            let (name, tail) = after.split_once('>')?;
-            match name.to_ascii_lowercase().as_str() {
-                "control" | "ctrl" | "ctl" | "primary" => ctrl = true,
-                "alt" | "mod1" => alt = true,
-                "shift" => shift = true,
-                // Super's shortcuts are the desktop's, never an app's.
-                _ => return None,
-            }
-            rest = tail;
-        }
-        let wanted = xkb::keysym_from_name(rest, xkb::KEYSYM_NO_FLAGS);
-        if wanted.raw() == 0 {
-            return None;
-        }
+        let (ctrl, alt, shift, wanted) = parse(one)?;
         let lower = |sym: u32| {
             let c = char::from_u32(xkb::keysym_to_utf32(sym.into()))?;
             c.is_alphabetic().then(|| c.to_lowercase().next())?
@@ -57,6 +59,26 @@ impl Key {
         let held = self.shift == shift || (sign && self.shift);
         Some(same && self.ctrl == ctrl && self.alt == alt && held)
     }
+}
+/// Control, Alt, Shift and the key of an accelerator.
+fn parse(one: &str) -> Option<(bool, bool, bool, xkb::Keysym)> {
+    let (mut ctrl, mut alt, mut shift, mut rest) = (false, false, false, one);
+    while let Some(after) = rest.strip_prefix('<') {
+        let (name, tail) = after.split_once('>')?;
+        match name.to_ascii_lowercase().as_str() {
+            "control" | "ctrl" | "ctl" | "primary" => ctrl = true,
+            "alt" | "mod1" => alt = true,
+            "shift" => shift = true,
+            // Super's shortcuts are the desktop's, never an app's.
+            _ => return None,
+        }
+        rest = tail;
+    }
+    let wanted = xkb::keysym_from_name(rest, xkb::KEYSYM_NO_FLAGS);
+    if wanted.raw() == 0 {
+        return None;
+    }
+    Some((ctrl, alt, shift, wanted))
 }
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PointerModifiers {

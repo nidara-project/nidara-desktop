@@ -653,6 +653,8 @@ A new app starts from `nidara-new-app` (`toolkit/new-app/`, #1187): its template
 `nk::check_app!` (`crates/nk-view/src/check/`, VIEW.md → "Checking an app") is how an app's
 `cargo test` tells its author, usually an agent, what is wrong. A mistake seen twice in apps
 becomes a rule there, with the slip in `check/tests.rs`, rather than one more line of the skill.
+`nk::check::Story` uses an app step by step (VIEW.md → "Using an app in its tests"), and
+`toolkit/new-app/nidara-propose` turns what it lacked into an issue its author sends.
 `NK_PICTURES=<folder>` makes the same test leave pictures. It is a variable and not an MCP tool on
 purpose: every tool of `nidara-mcp` is in the context of every agent connected to it, whether or
 not it makes apps. What only an app's author needs goes in the `nidara-app` skill.

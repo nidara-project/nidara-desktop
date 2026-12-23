@@ -19,7 +19,7 @@ thread_local! {
     static HEARD: RefCell<Option<Heard>> = const { RefCell::new(None) };
 }
 /// Runs `f` with this thread's texts in the language `lang`, and gives the texts it used:
-/// how `nk::check` tries an app in each of its languages.
+/// how `nk::check` tries an app in each of its languages. An empty `lang` is the first one.
 #[doc(hidden)]
 pub fn heard<T>(lang: &'static str, f: impl FnOnce() -> T) -> (T, BTreeSet<String>) {
     let said = BTreeSet::new();
@@ -67,7 +67,10 @@ impl Strings {
     fn chosen(&self) -> usize {
         HEARD
             .with_borrow(|h| h.as_ref().map(|h| h.lang))
-            .and_then(|lang| self.languages.iter().position(|l| l.code == lang))
+            .and_then(|lang| match lang {
+                "" => Some(0),
+                lang => self.languages.iter().position(|l| l.code == lang),
+            })
             .unwrap_or(self.chosen)
     }
     fn find(&self, key: &str) -> Option<&str> {

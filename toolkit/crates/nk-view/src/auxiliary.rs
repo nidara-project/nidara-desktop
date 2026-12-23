@@ -101,7 +101,10 @@ impl AuxiliaryWindow {
         size: (u32, u32),
         init: impl FnOnce() -> M + Send + 'static,
     ) -> Result<()> {
-        if !self.open(action.window, title, size, init)? {
+        let Some(parent) = action.window.as_deref_mut() else {
+            return Ok(());
+        };
+        if !self.open(parent, title, size, init)? {
             let running = self.running.as_ref().unwrap();
             let tx = running.commands.clone();
             let wake = running.wake.clone();

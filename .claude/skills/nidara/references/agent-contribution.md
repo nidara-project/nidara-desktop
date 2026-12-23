@@ -116,6 +116,10 @@ Examples (real, straight from this project's history):
   channel: architecture.md, "The appearance contract"); a new reusable `nidara-*` component.
 - **Performance / robustness:** reducing redraws, fixing a crash, de-duplicating logic.
 
+**An idea without its code is worth sending too.** `nidara-propose "…"` writes it down (for the kit,
+the shell or Settings), and `nidara-propose --open <file>` opens it in the user's browser: they read
+it and send it, never you.
+
 ### When unsure → ask the user, default to PERSONAL
 Phrase it plainly: *"Is this a personal preference for your setup, or a fix/feature other
 users would want too?"* If still unsure, keep it local. A missed upstream contribution

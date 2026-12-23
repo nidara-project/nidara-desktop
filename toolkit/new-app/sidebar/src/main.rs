@@ -166,3 +166,24 @@ nk::check_app!(window(), {
         ..App::new()
     },
 });
+
+// What a person does, from start to end, one test each. `story.read()` says the window in words.
+#[cfg(test)]
+mod stories {
+    use super::*;
+    use nk::check::Story;
+
+    #[test]
+    fn counting_and_hiding_the_hints() {
+        let story = Story::new("counting", window(), App::new())
+            .sees("This is your new app.")
+            .click("add")
+            .click("add")
+            .click("options")
+            .click("hints/switch")
+            .picture("options")
+            .click("home")
+            .sees_no("This is your new app.");
+        assert_eq!(story.model().count, 2);
+    }
+}

@@ -99,7 +99,7 @@ impl WindowShortcut {
 }
 
 /// What `key` asks for among `shortcuts`. A repeat has no serial, and asks for nothing.
-fn shortcut(shortcuts: &[WindowShortcut], key: &nk_wayland::Key) -> Option<Activated> {
+pub(crate) fn shortcut(shortcuts: &[WindowShortcut], key: &nk_wayland::Key) -> Option<Activated> {
     key.serial?;
     let found = shortcuts.iter().find(|s| key.matches(&s.accelerator))?;
     Some(Activated {
@@ -216,10 +216,29 @@ pub trait WindowModel {
 
 /// A request to transfer focus from a user action to another app.
 pub struct ActivationRequest<'a> {
-    pub(crate) window: &'a mut Surface,
+    /// None in a story (`check::Story`): nothing leaves the app.
+    pub(crate) window: Option<&'a mut Surface>,
     serial: Option<u32>,
     pending: &'a mut Option<PendingActivation>,
     focus: &'a mut Option<crate::Key>,
+}
+
+/// `model.activate` with no surface: whether the page changes, and where the focus goes.
+pub(crate) fn activate_alone(
+    model: &mut impl WindowModel,
+    action: Activated,
+) -> (bool, Option<crate::Key>) {
+    let (mut pending, mut focus) = (None, None);
+    let changed = model.activate(
+        action,
+        &mut ActivationRequest {
+            window: None,
+            serial: None,
+            pending: &mut pending,
+            focus: &mut focus,
+        },
+    );
+    (changed, focus)
 }
 
 struct PendingActivation {
@@ -236,19 +255,25 @@ impl ActivationRequest<'_> {
 
     /// Copy text in response to a user action.
     pub fn try_copy(&mut self, text: String) -> Result<()> {
-        self.window.try_copy(text)
+        match &mut self.window {
+            Some(window) => window.try_copy(text),
+            None => Ok(()),
+        }
     }
 
     /// Run `then` with a compositor-issued token, or with None on failure.
     /// While a request is pending, repeat actions leave it in place.
     pub fn request(&mut self, app_id: &str, then: impl FnOnce(Option<String>) + 'static) {
-        if self.pending.is_some() || self.window.is_closed() {
+        let Some(window) = &mut self.window else {
+            return then(None);
+        };
+        if self.pending.is_some() || window.is_closed() {
             return;
         }
         let target = Some(app_id);
         let token = match self.serial {
-            Some(serial) => self.window.request_activation_token(serial, target),
-            None => self.window.request_focused_activation_token(target),
+            Some(serial) => window.request_activation_token(serial, target),
+            None => window.request_focused_activation_token(target),
         };
         match token {
             Ok(request) => {
@@ -400,7 +425,7 @@ struct WindowLoop<'a, Model> {
 impl<Model: WindowModel> WindowLoop<'_, Model> {
     fn actions(&mut self, actions: Vec<Activated>, serial: Option<u32>, window: &mut Surface) {
         let mut activation = ActivationRequest {
-            window,
+            window: Some(window),
             serial,
             pending: &mut self.activation,
             focus: &mut self.focus,
@@ -551,10 +576,11 @@ impl<Model: WindowModel> WindowLoop<'_, Model> {
         let (appearance, exports) = (&mut self.appearance, &self.exports);
         let reduced_motion = &mut self.reduced_motion;
         let model = crate::DialogModel::new(&mut self.model);
-        (dialog.run)(crate::DialogHost {
+        let launcher = dialog.launcher.clone();
+        dialog.run(crate::DialogHost {
             host: &mut self.host,
             window,
-            launcher: &dialog.launcher,
+            launcher: &launcher,
             updates: &mut || {
                 let appearance = appearance.poll(exports);
                 if let Some((_, reduced)) = &appearance {
