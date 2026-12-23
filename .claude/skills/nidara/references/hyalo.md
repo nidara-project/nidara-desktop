@@ -1587,7 +1587,7 @@ the `wp_presentation` feedback we send; this is the same rule for ours.
 `wm/overview.rs`. **Hyalo draws the windows, the wallpapers, the miniatures and every motion, and
 keeps the keys and the carrying; the shell writes round them** (`apps/shell/src/overview.rs`,
 `references/rust-shell.md` → "The overview"): the strip's panel, the titles and icons, the close
-button. **Super+W** is Hyalo's own binding (`overview toggle`); the bar's dots and `nidara-ipc
+button, the desktop's mode. **Super+W** is Hyalo's own binding (`overview toggle`); the bar's dots and `nidara-ipc
 toggleOverview` reach it through the shell. Over IPC, `overview` is `Operation::OpenSurface`:
 anyone may open it, as the display selector.
 
@@ -1597,9 +1597,10 @@ anyone may open it, as the display selector.
   and dimmed. Both small pictures are made once, with the decode (`wallpaper.rs` `Small`).
 - **The two sides talk over IPC.** The shell sends `Request::OverviewStrip` when it lays its bar
   out, not when the overview opens: the strip's box and, for each desktop, the rect its miniature
-  comes from (its dot) and goes to, in the bar's layer surface. So the cards are laid under it from
-  the first frame. Hyalo sends `Event::Overview` when what it shows changes, compared once each
-  loop round: the desktops with their modes, each window's place at REST, the one selected, the
+  comes from (its dot) and goes to, in the bar's layer surface, and the room it wants under the
+  reduced desktop (`under`, the mode's control). So the cards are laid between them from the first
+  frame. Hyalo sends `Event::Overview` when what it shows changes, compared once each
+  loop round: the desktops with their modes, the current one's card, each window's place at REST, the one selected, the
   desktop under a carried one (`over`), and `settled` (zoom and row at rest). Same permission as
   `MinimizeTargets`.
 - **The miniatures are drawn over the shell** (`render/mod.rs` `push_overview_front`), as a
@@ -1628,6 +1629,8 @@ anyone may open it, as the display selector.
   Enter/Space choose, 1 to 9 go to a desktop and close, Escape closes; bindings still run; every
   other key is kept from the apps; modifiers pass. Changing desktop by any other way (a binding, a
   gesture) moves the row and leaves it open (`overview_goes`).
+- **A menu open over it has the input** (`menu_holds_input`: an xdg popup's grab, the bar's list of
+  modes): the overview takes no key, press or hover until it closes. Bindings still run.
 - **Motion**: one progress 0→1, `retarget` from where it is, `DURATION` 350 ms on the default
   curve; reduce motion → no movement. Closed and finished → `None` (`step_overview`, in
   `step_motions`), which owes one more frame after the last step: without it the zoom stopped just

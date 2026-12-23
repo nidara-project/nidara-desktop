@@ -128,6 +128,7 @@ impl Component for MenuButton {
         Some(super::dropdown::options_list(
             cx.look,
             &self.options,
+            &[],
             self.ticked,
             |n| self.on(n),
         ))

@@ -1187,6 +1187,26 @@ impl DropDown {
         }
         self
     }
+    /// A glyph for each option, in their order (`nd-` names), shown before its name in the
+    /// list.
+    pub fn icons(mut self, icons: Vec<String>) -> Self {
+        if let Kind::Control(c) = &mut self.0.kind
+            && let Some(Part::Dropdown(d)) = c.part.as_deref_mut()
+        {
+            d.icons = icons;
+        }
+        self
+    }
+    /// The form that floats over content: a glass capsule with the chosen option and, on a
+    /// disc at its end, its glyph (the arrow when the options have none).
+    pub fn floating(mut self) -> Self {
+        if let Kind::Control(c) = &mut self.0.kind
+            && let Some(Part::Dropdown(d)) = c.part.as_deref_mut()
+        {
+            d.floating = true;
+        }
+        self.glass()
+    }
     control_setters!();
 }
 widget!(

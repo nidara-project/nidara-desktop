@@ -230,6 +230,13 @@ impl XdgShellHandler for Hyalo {
 }
 
 impl Hyalo {
+    /// A menu is open with the keyboard and the pointer its own (`grab`): what else would take
+    /// them first (the overview) leaves them to it.
+    pub fn menu_holds_input(&self) -> bool {
+        let keyboard = self.seat.get_keyboard();
+        keyboard.is_some_and(|k| k.with_grab(|_, g| g.is::<PopupKeyboardGrab<Hyalo>>()).unwrap_or(false))
+    }
+
     /// The last menu of a chain closed: the keyboard leaves it for what the menu was opened
     /// from — if that takes the keyboard. A menu of the dock or the bar gives it back to the
     /// focused window instead: smithay's grab hands it to the menu's root, the dock, and what
@@ -252,7 +259,7 @@ impl Hyalo {
         }
         // The menu's grab ignores every focus change until it sees, on its next event, that its
         // menus are gone: end it now. (The pointer's ends itself on the next motion.)
-        if keyboard.with_grab(|_, g| g.is::<PopupKeyboardGrab<Hyalo>>()).unwrap_or(false) {
+        if self.menu_holds_input() {
             keyboard.unset_grab(self);
         }
         match root.filter(|r| self.takes_keyboard(r)) {

@@ -1452,6 +1452,8 @@ impl Node {
             c.part = Some(Box::new(crate::Part::Dropdown(
                 crate::components::Dropdown {
                     reserve_widest: false,
+                    icons: Vec::new(),
+                    floating: false,
                     chosen: d.chosen.min(d.options.len().saturating_sub(1)),
                     options: d.options,
                 },
@@ -1541,9 +1543,19 @@ impl Node {
                 label,
                 selected: on,
                 mark,
+                icon: None,
             })));
         }
         n
+    }
+    /// A menu row's glyph, before its label.
+    pub(crate) fn row_icon(mut self, icon: impl Into<String>) -> Self {
+        if let Kind::Control(c) = &mut self.kind
+            && let Some(crate::Part::MenuRow(row)) = c.part.as_deref_mut()
+        {
+            row.icon = Some(icon.into());
+        }
+        self
     }
     /// A slider (VIEW.md §12.1): as tall as its thumb and as wide as it is given (a column
     /// stretches it; in a row, `.grow()` it). `action` is reported on every change, its value

@@ -336,10 +336,11 @@ pub fn send_newest(key: String, asked: Request) {
 
 /// Window commands the dock sends, by stable ID; Hyalo answers each.
 pub fn act(verb: &str, id: u64) -> Result<(), String> {
-    request(&Request::Do {
-        command: format!("{verb} {id}"),
-    })
-    .map(|_| ())
+    run(format!("{verb} {id}"))
+}
+
+pub fn run(command: String) -> Result<(), String> {
+    request(&Request::Do { command }).map(|_| ())
 }
 
 #[cfg(test)]

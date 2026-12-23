@@ -231,6 +231,8 @@ pub struct Strip {
     pub namespace: String,
     /// The strip open: the desktops are laid out under it.
     pub panel: RectF,
+    /// What the shell keeps under the reduced desktop for itself.
+    pub under: f64,
     pub corner: f64,
     /// By desktop, where its miniature comes from — its dot — and where it goes.
     pub slots: Vec<(i32, RectF, RectF)>,
@@ -389,7 +391,7 @@ fn ground(wm: &Wm, space: &Space<Window>, output: &Output) -> Option<Ground> {
     if let Some((s, at)) = strip {
         let bottom = zone.loc.y + zone.size.h;
         zone.loc.y = zone.loc.y.max(at.y + s.panel.loc.y + s.panel.size.h).min(bottom - 1.0);
-        zone.size.h = bottom - zone.loc.y;
+        zone.size.h = (bottom - zone.loc.y - s.under.max(0.0)).max(1.0);
     }
     let dock = wm.minimize_targets.get(&output.name()).and_then(|t| at(&t.namespace));
     Some(Ground { output: og, zone, strip: strip.map(|(_, at)| at), dock })
@@ -692,7 +694,7 @@ impl crate::state::Hyalo {
 
     /// The pointer at `pos` carries the window pressed, or selects the one under it.
     pub fn overview_hover(&mut self, pos: Point<f64, Logical>) {
-        if self.wm.overview.as_ref().is_none_or(|o| o.pointer == Some(pos)) {
+        if self.menu_holds_input() || self.wm.overview.as_ref().is_none_or(|o| o.pointer == Some(pos)) {
             return;
         }
         let Some(f) = self.overview_settled() else { return };
@@ -843,11 +845,14 @@ impl crate::state::Hyalo {
         let f = frame(&self.wm, &self.space, &output, Instant::now())?;
         let carried = ov.carried();
         let over = carried.and_then(|p| f.slots.iter().chain(&f.desktops).find(|(_, r)| r.contains(p.at)).map(|(d, _)| *d));
+        let here = self.wm.active.get(&ov.output).copied().unwrap_or_default();
+        let told = |r: RectF| [r.loc.x - origin.x, r.loc.y - origin.y, r.size.w, r.size.h];
+        let card = f.desktops.iter().find(|(d, _)| *d == here).map_or([0.0; 4], |(_, r)| told(*r));
         let windows = f
             .targets
             .iter()
             .filter(|(id, _)| carried.is_none_or(|p| p.window != Some(*id)))
-            .map(|(id, r)| nidara_hyalo_ipc::OverviewWindow { id: *id, at: [r.loc.x - origin.x, r.loc.y - origin.y, r.size.w, r.size.h] })
+            .map(|(id, r)| nidara_hyalo_ipc::OverviewWindow { id: *id, at: told(*r) })
             .collect();
         Some(nidara_hyalo_ipc::Overview {
             output: ov.output.clone(),
@@ -855,7 +860,8 @@ impl crate::state::Hyalo {
                 .into_iter()
                 .map(|id| nidara_hyalo_ipc::OverviewDesktop { id, mode: self.workspace_mode(id) })
                 .collect(),
-            desktop: self.wm.active.get(&ov.output).copied().unwrap_or_default(),
+            desktop: here,
+            card,
             windows,
             selected: ov.selected,
             over,

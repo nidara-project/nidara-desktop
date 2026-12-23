@@ -248,6 +248,7 @@ fn disabled_and_menu_controls_have_no_extra_ring() {
             label: "Option".into(),
             selected: false,
             mark: Default::default(),
+            icon: None,
         })));
     }
     for node in [

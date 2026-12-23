@@ -1259,6 +1259,9 @@ pub struct MenuStyle {
     pub check_gap: f64,
     /// The tick's stroke, in the 24-unit box it is drawn in.
     pub check_stroke: f64,
+    /// A row's glyph, and its gap to the label.
+    pub icon_size: f64,
+    pub icon_gap: f64,
     /// Under the rows without the compositor's glass (D5).
     pub background: Color,
     pub border_color: Color,
@@ -1283,9 +1286,29 @@ impl MenuStyle {
     }
 }
 
+/// The dropdown's form over content (`components.json` `dropdown.floating`): a glass capsule,
+/// the label from one end and a disc with a glyph at the other.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FloatingStyle {
+    /// The disc's side, and its distance from the capsule's edge.
+    pub disc: f64,
+    pub inset: f64,
+    pub icon_size: f64,
+    /// Between the label and the disc.
+    pub gap: f64,
+    pub label_margin: f64,
+    pub disc_color: Color,
+}
+impl FloatingStyle {
+    pub fn height(&self) -> f64 {
+        self.disc + 2. * self.inset
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct DropdownStyle {
     pub trigger: TriggerStyle,
+    pub floating: FloatingStyle,
     pub menu: MenuStyle,
 }
 
@@ -1447,7 +1470,7 @@ pub(crate) fn dropdown_from(
             .then_some(c)
             .ok_or_else(|| format!("dropdown: no {name}"))
     };
-    let (t, m) = (part("trigger")?, part("menu")?);
+    let (t, f, m) = (part("trigger")?, part("floating")?, part("menu")?);
     let n = |c: &Value, k: &str| {
         c[k].as_f64()
             .filter(|v| v.is_finite() && *v >= 0.)
@@ -1523,6 +1546,8 @@ pub(crate) fn dropdown_from(
         check_size: n(m, "checkSize")?,
         check_gap: n(m, "checkGap")?,
         check_stroke: n(m, "checkStroke")?,
+        icon_size: n(m, "iconSize")?,
+        icon_gap: n(m, "iconGap")?,
         background: colour(m, "background")?,
         border_color: colour(m, "borderColor")?,
         text: colour(m, "text")?,
@@ -1530,7 +1555,18 @@ pub(crate) fn dropdown_from(
         accent_text: colour(m, "accentText")?,
         pressed_black: n(m, "pressedBlack")?,
     };
+    let floating = FloatingStyle {
+        disc: n(f, "disc")?,
+        inset: n(f, "inset")?,
+        icon_size: n(f, "iconSize")?,
+        gap: n(f, "gap")?,
+        label_margin: n(f, "labelMargin")?,
+        disc_color: colour(f, "discColor")?,
+    };
     if trigger.disabled_opacity > 1.
+        || floating.icon_size <= 0.
+        || floating.icon_size > floating.disc
+        || menu.icon_size <= 0.
         || menu.pressed_black > 1.
         || trigger.arrow_size <= 0.
         || menu.check_size <= 0.
@@ -1539,7 +1575,11 @@ pub(crate) fn dropdown_from(
     {
         return Err("dropdown: invalid measures".into());
     }
-    Ok(DropdownStyle { trigger, menu })
+    Ok(DropdownStyle {
+        trigger,
+        floating,
+        menu,
+    })
 }
 
 /// Settings' disclosure row, from rows/common/list and the shared row-height token.

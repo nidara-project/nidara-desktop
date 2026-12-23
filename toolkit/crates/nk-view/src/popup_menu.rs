@@ -45,7 +45,7 @@ const SCROLL: &str = "menu/scroll";
 /// Where its regions' ids start, clear of the host's own view.
 const REGIONS: u32 = 2_000_000;
 /// Between the owner and its list, on a layer.
-const GAP: f64 = 4.;
+pub(crate) const GAP: f64 = 4.;
 
 /// Where a menu opens, and how.
 #[derive(Clone, Copy, Debug)]
@@ -206,9 +206,9 @@ impl PopupMenu {
             placement: PopupPlacement {
                 anchor: [
                     r[0].floor() as i32,
-                    r[1].floor() as i32,
+                    (r[1] - list.gap).floor() as i32,
                     r[2].ceil().max(1.) as i32,
-                    r[3].ceil().max(1.) as i32,
+                    (r[3] + 2. * list.gap).ceil().max(1.) as i32,
                 ],
                 size: (width.ceil() as u32, height.ceil() as u32),
             },
@@ -790,6 +790,7 @@ impl Rows {
             items: Vec::new(),
             selected: 0,
             scroll: SCROLL.into(),
+            gap: 0.,
             edge: m.edge(),
             radius: m.radius,
             border: m.border,

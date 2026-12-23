@@ -358,7 +358,7 @@ fn handle(state: &mut Hyalo, req: Request) -> Reply {
             state.set_minimize_targets(output, namespace, rects);
             Reply::Ok(Response::Handled)
         }
-        Request::OverviewStrip { output, namespace, panel, corner, slots } => {
+        Request::OverviewStrip { output, namespace, panel, under, corner, slots } => {
             let rect = |[x, y, w, h]: [f64; 4]| smithay::utils::Rectangle::new((x, y).into(), (w, h).into());
             let mut places = Vec::new();
             for (desktop, [from, to]) in slots {
@@ -367,7 +367,7 @@ fn handle(state: &mut Hyalo, req: Request) -> Reply {
                 };
                 places.push((desktop, rect(from), rect(to)));
             }
-            state.set_overview_strip(output, crate::wm::overview::Strip { namespace, panel: rect(panel), corner, slots: places });
+            state.set_overview_strip(output, crate::wm::overview::Strip { namespace, panel: rect(panel), under, corner, slots: places });
             Reply::Ok(Response::Handled)
         }
         Request::Do { command } => match command.parse::<crate::wm::actions::Action>() {

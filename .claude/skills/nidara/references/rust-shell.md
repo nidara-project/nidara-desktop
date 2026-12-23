@@ -274,7 +274,7 @@ back. A dialog counts as the window it belongs to.
 
 `overview.rs`, on the bar's own surface. Hyalo draws the desktops, windows and miniatures and
 says what it shows (`references/hyalo.md`, "The overview"); the hub adds each window's title and app
-(`BarFrame.overview`, only for that output's bar) and the bar draws three views:
+(`BarFrame.overview`, only for that output's bar) and the bar draws four views:
 
 - **The strip** is the middle capsule grown: `Panel::pane` is that capsule's glass on its way to the
   strip's box, on Hyalo's duration and curve from the event's `time_us` (`hyalo.rs` `happened`), so the panel
@@ -287,6 +287,12 @@ says what it shows (`references/hyalo.md`, "The overview"); the hub adds each wi
 - **The titles**, one glass pill per window on its bottom edge, take no pointer (`Takes::Nothing`):
   the press is for the window under them, and Hyalo's. A reader gets a button per window.
 - **The close button** of the window selected. Titles and button show while Hyalo says `settled`.
+- **The desktop's mode** (`lay_mode`), under the reduced desktop: the kit's floating `DropDown`.
+  Every desktop is reduced to the same place, so it stays put from one to the next. Its list is the
+  only one the bar opens through the kit (`Bar::mode_act`, `list_event`, `Host::open_list`). A choice
+  leaves the overview open, and is written as Settings writes it (`prefs::set_desktop_mode`,
+  `workspaces.workspaceNMode`), so it is kept; a desktop past the fifth, or one whose setting
+  could not be written, has it for the session (`set-workspace-mode`).
 - A desktop chosen in the strip is gone to and the overview closes. A panel of the bar's opened
   meanwhile closes it. Over a fullscreen window the bar and the dock come back for as long as it is
   open (`Hub::overview_is_on`).

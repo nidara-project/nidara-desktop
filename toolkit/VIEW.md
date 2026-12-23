@@ -1906,8 +1906,14 @@ option with an arrow; a list row ends with it (§13.6).
   `fse-small` at `fw-medium`; the list's rows 9 × 6, `inset` 6 from a 1 border at the `md`
   corner, the tick 14 in a `check.ts` stroke of 2.2. Nothing is a default.
 
-Not carried yet: typing to find an option, and options with icons or sections; Settings asks
-for neither.
+- **Options with a glyph**: `.icons(names)`, one per option, before its name in the list
+  (`menu.iconSize`, `iconGap`).
+- **Over content**: `.floating()`, a glass capsule (its hover and press are Hyalo's), the chosen
+  option on it and, on a disc at its end, that option's glyph, or the arrow when there are none
+  (`dropdown.floating`). The whole capsule is the trigger. Its list opens a little apart from it:
+  glass does not touch glass.
+
+Not carried yet: typing to find an option, and options in sections; Settings asks for neither.
 
 ### 13.10 Segmented choice
 

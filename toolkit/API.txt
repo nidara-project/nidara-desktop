@@ -258,6 +258,8 @@ nk::DropDown: Widget
 nk::DropDown::fn corner(self, corner: Corner) -> Self
 nk::DropDown::fn description(self, text: impl Into<String>) -> Self
 nk::DropDown::fn enabled(self, on: bool) -> Self
+nk::DropDown::fn floating(self) -> Self
+nk::DropDown::fn icons(self, icons: Vec<String>) -> Self
 nk::DropDown::fn keys_only(self) -> Self
 nk::DropDown::fn new(key: impl Into<Key>, name: impl Into<String>, action: impl Into<String>, options: Vec<String>, chosen: usize) -> Self
 nk::DropDown::fn reserve_widest(self) -> Self

@@ -213,6 +213,7 @@ fn every_request_round_trips() {
             output: "DP-1".into(),
             namespace: "nidara-bar".into(),
             panel: [1., 2., 3., 4.],
+            under: 48.,
             corner: 8.,
             slots: BTreeMap::from([("2".into(), [[1., 2., 3., 4.], [5., 6., 7., 8.]])]),
         },
@@ -359,6 +360,7 @@ fn every_event_round_trips_with_its_stamp() {
                     mode: WorkspaceMode::Tiling,
                 }],
                 desktop: 1,
+                card: [1., 2., 3., 4.],
                 windows: vec![OverviewWindow {
                     id: 4,
                     at: [1., 2., 3., 4.],

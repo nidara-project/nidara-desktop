@@ -249,6 +249,7 @@ impl EditableField {
         Some(super::dropdown::options_list(
             cx.look,
             options,
+            &[],
             selected,
             |n| Some(n) == selected,
         ))
