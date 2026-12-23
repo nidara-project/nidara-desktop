@@ -859,7 +859,6 @@
     "share.share": "Teilen",
     "cc.grid.add": "Hinzufügen",
     "cc.grid.mode": "Bearbeitungsmodus",
-    "cc.detail.refresh": "Aktualisieren",
     "cc.grid.write-read-only": "Das Kontrollzentrum-Layout ist schreibgeschützt",
     "cc.grid.write-changed": "Das Kontrollzentrum-Layout wurde geändert; erneut versuchen",
     "cc.grid.write-failed": "Das Kontrollzentrum-Layout konnte nicht gespeichert werden",

@@ -31,8 +31,10 @@ use std::sync::Arc;
 
 /// The panel's content inset from its edge (`CC_PANEL_PAD`).
 pub const PAD: f64 = 16.;
-/// Where the reader ids of the grid's tiles start, as the kit numbers them.
-pub const GRID_IDS: u64 = 1 << 52;
+/// Where the reader ids of what the view shows start, as the kit numbers them.
+pub const VIEW_IDS: u64 = 1 << 52;
+/// Reader ids each view shown gets to itself: a page never reuses the one before's.
+pub const VIEW_ID_SPAN: u64 = 1 << 16;
 /// Below the bar's glass (`PANEL_HANG`).
 pub const HANG: f64 = 8.;
 /// The Control Center's corner: a 2×2's, 38 — the kit tile's
@@ -173,7 +175,14 @@ impl Cc {
             .editor
             .sync(stored, status, right, top, self.detail_height);
         self.panel = self.editor.panel;
+        let cover = self
+            .detail
+            .as_ref()
+            .is_some_and(|d| d.page == "media")
+            .then(|| self.cover(status))
+            .flatten();
         if let Some(detail) = &mut self.detail {
+            detail.cover = cover;
             detail.max_height = self.detail_height;
             detail.scale = self.detail_scale;
             detail.refresh(view, status, self.panel, look);
@@ -253,6 +262,9 @@ impl Cc {
         // The panel's view shows the page now, from nothing: its own regions, no hover, no
         // focus and no scroll carried over from the grid.
         *view = detail::view();
+        if page == "media" {
+            detail.cover = self.cover(status);
+        }
         detail.refresh(view, status, self.panel, look);
         self.panel = detail.panel;
         self.detail = Some(detail);
@@ -293,22 +305,14 @@ impl Cc {
             self.editor.set_focus(Some(t), true);
             return;
         }
-        if let Target::Detail(id) = target {
-            if let Some(d) = &mut self.detail {
-                d.focus_row(view, id);
-            }
-        } else {
-            self.editor.set_focus(None, false);
-            if let Some(key) = key_of(target) {
-                view.state_mut().request(&key, false);
-            }
-            if let Target::Tile(id)
-            | Target::OpenDetail(id)
-            | Target::Slider(id)
-            | Target::Badge(id) = target
-            {
-                self.editor.reveal(edit::Target::Tile(id));
-            }
+        self.editor.set_focus(None, false);
+        if let Some(key) = key_of(target) {
+            view.state_mut().request(&key, false);
+        }
+        if let Target::Tile(id) | Target::OpenDetail(id) | Target::Slider(id) | Target::Badge(id) =
+            target
+        {
+            self.editor.reveal(edit::Target::Tile(id));
         }
     }
     /// The grid's focus, as a target.
@@ -331,7 +335,7 @@ impl Cc {
         if [0xff09, 0xfe20].contains(&key.sym) {
             // The Tab order is the readers': the editor's button, then the tiles.
             let choices: Vec<_> = self
-                .nodes(view, 0, status, None)
+                .nodes(0, None)
                 .into_iter()
                 .filter(|(n, _)| !n.actions.is_empty())
                 .map(|(_, t)| t)
@@ -617,8 +621,6 @@ impl Cc {
     pub fn named(&mut self, target: Target, name: &str, status: &Status) -> Option<Act> {
         if let Target::Edit(edit::Target::Tile(id)) = target {
             self.editor.named(id, name, status)
-        } else if let Target::Detail(id) = target {
-            self.detail.as_mut()?.named(id, name).map(Act::Detail)
         } else {
             None
         }
@@ -804,7 +806,7 @@ impl Cc {
         fallback: Option<Color>,
     ) {
         if let Some(d) = &mut self.detail {
-            d.paint(view, c, look, fallback);
+            d.paint(view, c, &mut look.glyphs, fallback);
             return;
         }
         self.editor.paint_under(c, fallback);
@@ -895,29 +897,33 @@ impl Cc {
         Ok(())
     }
 
-    /// What a reader is told by hand, ids from `first` on: the open detail's rows, or edit
-    /// mode's; on the grid only edit mode's own controls (its Edit button), since the tiles
-    /// are the view's and the kit says them (`grid_reader`, `HostView::semantics`).
+    /// What a reader is told by hand, ids from `first` on: edit mode's own controls (on the
+    /// grid, its Edit button). The tiles and a detail's rows are the view's and the kit says
+    /// them (`view_reader`, `HostView::semantics`).
     pub fn nodes(
         &self,
-        view: &HostView,
         first: nk_a11y::NodeId,
-        _status: &Status,
         look: Option<&Look>,
     ) -> Vec<(nk_a11y::Node, Target)> {
-        if let Some(d) = &self.detail {
-            return d.nodes(view, first, look);
+        if self.detail.is_some() {
+            return vec![];
         }
         self.editor.controls_nodes(first, look)
     }
 
-    /// Whether the tiles are on screen as the view lays them: the kit describes them to a
-    /// reader and answers its requests (neither a detail nor edit mode is open).
-    pub fn grid_reader(&self) -> bool {
-        self.detail.is_none() && !self.editor.active
+    /// Whether what is on screen is the view's, the tiles or a detail: the kit describes it to
+    /// a reader and answers its requests (edit mode is not open).
+    pub fn view_reader(&self) -> bool {
+        !self.editor.active
     }
 
-    /// What a reader's request on a tile asked for, once the host answered it: as the
+    /// The first reader id of what the view shows now: the grid and each detail opened have
+    /// ids of their own, since an id a reader knows keeps its role.
+    pub fn view_ids(&self) -> nk_a11y::NodeId {
+        VIEW_IDS + self.detail_generation * VIEW_ID_SPAN
+    }
+
+    /// What a reader's request on a control asked for, once the host answered it: as the
     /// pointer's release would.
     pub fn reader(
         &mut self,
@@ -926,16 +932,6 @@ impl Cc {
         status: &Status,
     ) -> Option<Act> {
         self.released(view, a, status)
-    }
-
-    /// A reader's value for a slider, 0..100.
-    pub fn set_from_reader(
-        &mut self,
-        id: &'static str,
-        percent: f64,
-        status: &Status,
-    ) -> Option<Act> {
-        set_value(id, (percent / 100.).clamp(0., 1.), status)
     }
 }
 
@@ -2429,19 +2425,19 @@ mod tests {
         use nk_a11y::{Node, Role, Tree};
         let mut root = Node::new(1, Role::Panel, "Control Center");
         let mut nodes = std::collections::BTreeMap::new();
-        if cc.m.grid_reader() {
+        if cc.m.view_reader() {
             let seen = cc.m.seen(s).into_owned();
             relaid(cc, &seen)?;
             let mut tiles = cc
                 .host
                 .view_mut(cc.id)
-                .semantics(Node::new(GRID_IDS - 1, Role::Panel, ""), GRID_IDS);
+                .semantics(Node::new(VIEW_IDS - 1, Role::Panel, ""), VIEW_IDS);
             if let Some(grid) = tiles.nodes.remove(&tiles.root) {
                 root.children.extend(grid.children);
             }
             nodes.extend(tiles.nodes);
         }
-        for (node, _) in cc.m.nodes(cc.host.view(cc.id), 100, s, None) {
+        for (node, _) in cc.m.nodes(100, None) {
             root.children.push(node.id);
             nodes.insert(node.id, node);
         }
@@ -2476,8 +2472,8 @@ mod tests {
             let seen = cc.m.seen(s).into_owned();
             relaid(cc, &seen)?;
             let tree = cc.host.view_mut(cc.id).semantics(
-                nk_a11y::Node::new(GRID_IDS - 1, nk_a11y::Role::Panel, ""),
-                GRID_IDS,
+                nk_a11y::Node::new(VIEW_IDS - 1, nk_a11y::Role::Panel, ""),
+                VIEW_IDS,
             );
             let key = key_of(Target::Badge("night_light"))?;
             let view = cc.host.view(cc.id);
@@ -2745,7 +2741,7 @@ mod tests {
             alt: false,
         };
         let order: Vec<_> =
-            cc.m.nodes(cc.host.view(cc.id), 0, &s, None)
+            cc.m.nodes(0, None)
                 .into_iter()
                 .filter(|(n, _)| !n.actions.is_empty())
                 .map(|(_, t)| t)
@@ -2760,7 +2756,7 @@ mod tests {
                 Some(*t)
             );
             let focused: Vec<_> =
-                cc.m.nodes(cc.host.view(cc.id), 0, &s, None)
+                cc.m.nodes(0, None)
                     .into_iter()
                     .filter(|(n, _)| n.states.focused)
                     .map(|(_, t)| t)

@@ -24,6 +24,55 @@ pub fn watch(conn: &Connection, emit: impl FnMut(Option<Snapshot>) -> bool) -> R
     crate::document::watch(conn, SERVICE, emit)
 }
 
+/// How a network is protected: a text to translate, or a standard's own name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Security {
+    Said(&'static str),
+    Named(String),
+}
+
+/// Whether joining it asks for a secret.
+pub fn secured(ap: &Value) -> bool {
+    ap["flags"].as_u64().unwrap_or(0) & 1 != 0
+        || ap["wpaFlags"].as_u64().unwrap_or(0) != 0
+        || ap["rsnFlags"].as_u64().unwrap_or(0) != 0
+}
+
+pub fn security(ap: &Value) -> Security {
+    if ap["needsEnterprise"] == true {
+        return Security::Said("settings.network.security.enterprise");
+    }
+    if !secured(ap) {
+        return Security::Said("settings.network.security.open");
+    }
+    let wpa = ap["wpaFlags"].as_u64().unwrap_or(0);
+    let rsn = ap["rsnFlags"].as_u64().unwrap_or(0);
+    let alternatives: Vec<_> = [(rsn & 0x400 != 0, "WPA3"), (rsn & 0x800 != 0, "OWE")]
+        .into_iter()
+        .filter_map(|(present, label)| present.then_some(label))
+        .collect();
+    Security::Named(if !alternatives.is_empty() {
+        alternatives.join(" / ")
+    } else if rsn != 0 {
+        "WPA2".into()
+    } else if wpa != 0 {
+        "WPA".into()
+    } else {
+        "WEP".into()
+    })
+}
+
+/// The band and the channel of a frequency in MHz; none outside the Wi-Fi bands.
+pub fn channel(frequency: u64) -> Option<(&'static str, u64)> {
+    Some(match frequency {
+        2484 => ("2.4 GHz", 14),
+        2412..=2472 => ("2.4 GHz", (frequency - 2407) / 5),
+        5000..=5924 => ("5 GHz", (frequency - 5000) / 5),
+        5955..=7115 => ("6 GHz", (frequency - 5950) / 5),
+        _ => return None,
+    })
+}
+
 /// Prefer the currently active profile, then a saved profile with the same
 /// SSID and authentication family.
 pub fn saved_ap<'a>(data: &'a Value, device: &Value, ap: &Value) -> Option<&'a Value> {
@@ -35,9 +84,7 @@ pub fn saved_ap<'a>(data: &'a Value, device: &Value, ap: &Value) -> Option<&'a V
     active
         .and_then(|link| saved().find(|profile| profile["uuid"] == link["uuid"]))
         .or_else(|| {
-            let secured = ap["flags"].as_u64().unwrap_or(0) & 1 != 0
-                || ap["wpaFlags"].as_u64().unwrap_or(0) != 0
-                || ap["rsnFlags"].as_u64().unwrap_or(0) != 0;
+            let secured = secured(ap);
             saved()
                 .find(|p| p["secured"] == secured && p["needsEnterprise"] == ap["needsEnterprise"])
         })
@@ -164,6 +211,14 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    #[test]
+    fn a_frequency_says_its_band_and_channel() {
+        assert_eq!(channel(2412), Some(("2.4 GHz", 1)));
+        assert_eq!(channel(2484), Some(("2.4 GHz", 14)));
+        assert_eq!(channel(5180), Some(("5 GHz", 36)));
+        assert_eq!(channel(5955), Some(("6 GHz", 1)));
+        assert_eq!(channel(900), None);
+    }
     #[test]
     fn aps_keep_the_active_radio_and_saved_credentials_match_authentication() {
         let snapshot = json!({

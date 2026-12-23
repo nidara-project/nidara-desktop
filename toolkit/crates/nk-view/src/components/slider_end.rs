@@ -31,26 +31,32 @@ impl Component for SliderRow {
                 .ink(ink)
                 .alpha(style.icon_opacity)
         };
-        let gap = |part: &str, w: f64| Node::spacer(k(part)).width(w);
-        let mut parts = vec![];
-        if let Some([lesser, _]) = &end.icons {
-            parts.push(glyph("lesser", lesser));
-            parts.push(gap("lesser-gap", style.icon_gap));
-        }
-        parts.push(
-            Node::slider(key.clone(), end.name, end.action, end.slider)
-                .width(style.width)
+        // The gaps are margins, never spacers: a spacer would take the room of a slider that
+        // grows (`full_width`).
+        let (before, after) = match end.icons {
+            Some(_) => (style.icon_gap, style.icon_gap),
+            None => (0., 0.),
+        };
+        let slider = Node::slider(key.clone(), end.name, end.action, end.slider);
+        let slider = if end.full_width {
+            slider.grow()
+        } else {
+            slider.width(style.width)
+        };
+        let mut parts = vec![
+            slider
+                .margin_resolved(0., after, 0., before)
                 .enabled(!end.disabled),
-        );
-        if let Some([_, greater]) = &end.icons {
-            parts.push(gap("greater-gap", style.icon_gap));
+        ];
+        if let Some([lesser, greater]) = &end.icons {
+            parts.insert(0, glyph("lesser", lesser));
             parts.push(glyph("greater", greater));
         }
-        parts.push(gap("value-gap", style.value_gap));
         parts.push(
             Node::text(k("value"), shown, crate::TypeStyle::BODY)
                 .ink(ink)
-                .room(room),
+                .room(room)
+                .margin_resolved(0., 0., 0., style.value_gap),
         );
         Node::row(cx.key("body"), parts).align(Align::Center)
     }

@@ -33,7 +33,7 @@ Escape closes it); opened by the pointer, the bar keeps the on-demand keyboard.
 |---|---|
 | `cclayout.rs` | Pure and unit-tested: the registry, `DEFAULT_LAYOUT`, membership, and the layout (DEFAULT = flow-packed; PERSONAL = the stored cells, clashes moved to the first free cell). Moves, resizing, gravity, lift and membership edits share these pure rules |
 | `cc.rs` | The panel: placement, glass, reader nodes, coalesced writes; the grid's view on nk-view |
-| `ccdetail.rs` | Detail rows, stable identities, AT-SPI and typed actions; its view on nk-view |
+| `ccdetail.rs` | Detail rows, stable identities and typed actions; its view, made of the kit's rows |
 | `ccedit.rs` | View-local edit mode, preview, gallery, keyboard and named reader actions |
 | `ccaux.rs` | Mapped-only resources, bounded clipboard helpers and visible image previews |
 | `ccdata.rs` | Audio/Media object snapshots from the status workers |
@@ -131,23 +131,49 @@ The body/right click of a tile with a detail opens it on this same surface. Its
 quick toggle/slider/player controls keep their action; reader nodes expose a
 separate Details entry where needed. Outside edit mode no edit menu is added.
 Back or Escape returns to the grid; a click outside closes the whole CC. Tab and
-Up/Down navigate, Enter/Space activate, Left/Right step a slider (Night Light's
-temperature by 100), sliders accept SetValue. Lists fit the output and scroll;
+Up/Down navigate (in a time field Up/Down turn the hour or the minute, and digits type
+it), Enter/Space activate, Left/Right step a slider (Night Light's temperature by 100),
+sliders accept SetValue. Lists fit the output and scroll;
 offscreen rows remain in the reader tree and Focus reveals them.
 
 A bar widget's capsule never opens the Control Center (#1305): it opens its own panel,
 `bar_panel.rs` (`BAR.md`). Wi-Fi's and battery's hold this same page (`Detail::alone`: no
-Back row) on their own glass under their capsule, as TS's `buildBarExpanded` did.
+back button) on their own glass under their capsule, as TS's `buildBarExpanded` did.
 
 The page is an nk-view view (`VIEW.md`, #1048): `ccdetail.rs` keeps the model
 (rows, identities, typed actions, the secret form) and nk-view lays it out and
 owns hover, press, focus, keys, the held slider and the scroll. A row acts on
 release over itself, as every nk-view control does; a slider reports while
 dragged and on release, and its thumb stays where it was let go until the
-service's value arrives. A secret row is a field that receives only its bullets
-(§12.2); a choice's mark and a clipboard entry's picture are painted slots (§12.3), and a
-setting that is on or off (Ethernet, Wi-Fi, Bluetooth power, Night Light and its schedule,
-recording audio) ends its row with a switch (§12.6).
+service's value arrives.
+
+Every page is the kit's pieces (#1430), laid by `Detail::tree` in one shape:
+
+- **The title's line** stays while the rest scrolls: a round back button in the panel's own
+  face (`Button::surface`, as a tile's badge), the page's name, and the page's master switch
+  at its end (`Place::Title`: Wi-Fi, Bluetooth, Ethernet, Night Light). The switch is never
+  repeated below. On the bar's own panel it is the same line without the back button.
+- **Lines lie on the glass**, never in cards; `Row::ruled` draws a separator before one.
+- **What a line does is a button at its end**, saying so (`Row::verb`: Connect, Disconnect, Set
+  as default); the line itself answers nothing and says how the thing stands under its name.
+  Further controls of a line are rows of their own at `Place::End` (mute, a player's source).
+- `Place::Tool` rows stand side by side: a player's transport, a page's last buttons, whose
+  main one is `ButtonAppearance::Default`.
+- A setting ends in a switch, a time in an `nk::TimeField`, a fact in its value; a level is an
+  `nk::SliderEnd` as wide as the line; the modes of a capture are one
+  `nk::SegmentedControl`, under the first mode's key. `Action::Fold` unfolds a part of the
+  page in place (`nk::Expander`): a network's details, the other networks, the players.
+
+Per page: Wi-Fi lists the network it is on with its details folded, the known ones, then the
+others folded (unfolded when nothing stands above them), and opens Settings' page last;
+opening it asks for a scan (`on_open`). Media is the large tile's player: cover, track and
+artist, the source at their end, the position with its times and the transport. Media's
+position and a recording's clock are built again every second while they run
+(`Detail::running`).
+
+Readers hear the kit's own nodes (`HostView::semantics`), as on the grid: a line's button is
+described by its line. Each page opened takes ids of its own (`Cc::view_ids`), since an id a
+reader knows keeps its role and an update that breaks that is discarded whole.
 
 A switch and a toggle tile (Ethernet, Bluetooth, Night Light, Appearance, Focus) show
 what they were last asked for, and their next click asks for the opposite of it, until

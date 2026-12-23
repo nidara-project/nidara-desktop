@@ -631,7 +631,14 @@ pub async fn serve(
                     }
                     tokio::time::sleep(Duration::from_millis(30)).await;
                 }
-                m = owners.next() => if m.is_none() { break },
+                m = owners.next() => {
+                    let Some(m) = m else { break };
+                    // Gone, even if it is back by the time it is looked at: what comes back
+                    // knows no agent, whatever its name.
+                    if m.args().is_ok_and(|a| a.new_owner().is_none()) {
+                        registered.clear();
+                    }
+                }
                 m = clients.next() => {
                     let Some(m) = m else { break };
                     // Only a lost client matters, and only to the UI check.

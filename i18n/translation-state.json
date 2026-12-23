@@ -1125,7 +1125,6 @@
     "dev.log.critical.hint": "8fbf5bdf",
     "cc.grid.add": "61cc55aa",
     "cc.grid.mode": "26926bf5",
-    "cc.detail.refresh": "56e3badc",
     "cc.grid.write-read-only": "695e5551",
     "cc.grid.write-changed": "4bfce6d9",
     "cc.grid.write-failed": "4e388036",
@@ -1186,7 +1185,6 @@
     "shell.cc.network-interface": "7b4db7ef",
     "shell.cc.network-ip": "ea424d38",
     "shell.cc.network-gateway": "5a0e1818",
-    "shell.cc.detail-value": "8f5ca8ee",
     "shell.nc.clear-failed": "fc2759c9",
     "shell.cc.action-failed": "14de564a",
     "shell.cc.screenshot-failed": "c54a0083",
@@ -1466,8 +1464,8 @@
   },
   "locales": {
     "de": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1728,7 +1726,6 @@
         "shell.cc.battery-time",
         "shell.cc.clip-image",
         "shell.cc.cpu",
-        "shell.cc.detail-value",
         "shell.cc.network-gateway",
         "shell.cc.network-interface",
         "shell.cc.network-ip",
@@ -1795,14 +1792,14 @@
       "stale": []
     },
     "es": {
-      "translated": 1462,
-      "of": 1462,
+      "translated": 1460,
+      "of": 1460,
       "untranslated": [],
       "stale": []
     },
     "fr": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2063,7 +2060,6 @@
         "shell.cc.battery-time",
         "shell.cc.clip-image",
         "shell.cc.cpu",
-        "shell.cc.detail-value",
         "shell.cc.network-gateway",
         "shell.cc.network-interface",
         "shell.cc.network-ip",
@@ -2130,8 +2126,8 @@
       "stale": []
     },
     "it": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2392,7 +2388,6 @@
         "shell.cc.battery-time",
         "shell.cc.clip-image",
         "shell.cc.cpu",
-        "shell.cc.detail-value",
         "shell.cc.network-gateway",
         "shell.cc.network-interface",
         "shell.cc.network-ip",
@@ -2459,8 +2454,8 @@
       "stale": []
     },
     "ja": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2721,7 +2716,6 @@
         "shell.cc.battery-time",
         "shell.cc.clip-image",
         "shell.cc.cpu",
-        "shell.cc.detail-value",
         "shell.cc.network-gateway",
         "shell.cc.network-interface",
         "shell.cc.network-ip",
@@ -2788,8 +2782,8 @@
       "stale": []
     },
     "nl": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3050,7 +3044,6 @@
         "shell.cc.battery-time",
         "shell.cc.clip-image",
         "shell.cc.cpu",
-        "shell.cc.detail-value",
         "shell.cc.network-gateway",
         "shell.cc.network-interface",
         "shell.cc.network-ip",
@@ -3117,8 +3110,8 @@
       "stale": []
     },
     "pl": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3379,7 +3372,6 @@
         "shell.cc.battery-time",
         "shell.cc.clip-image",
         "shell.cc.cpu",
-        "shell.cc.detail-value",
         "shell.cc.network-gateway",
         "shell.cc.network-interface",
         "shell.cc.network-ip",
@@ -3446,8 +3438,8 @@
       "stale": []
     },
     "pt-BR": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3708,7 +3700,6 @@
         "shell.cc.battery-time",
         "shell.cc.clip-image",
         "shell.cc.cpu",
-        "shell.cc.detail-value",
         "shell.cc.network-gateway",
         "shell.cc.network-interface",
         "shell.cc.network-ip",
@@ -3775,8 +3766,8 @@
       "stale": []
     },
     "pt-PT": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4037,7 +4028,6 @@
         "shell.cc.battery-time",
         "shell.cc.clip-image",
         "shell.cc.cpu",
-        "shell.cc.detail-value",
         "shell.cc.network-gateway",
         "shell.cc.network-interface",
         "shell.cc.network-ip",
@@ -4104,8 +4094,8 @@
       "stale": []
     },
     "ru": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4366,7 +4356,6 @@
         "shell.cc.battery-time",
         "shell.cc.clip-image",
         "shell.cc.cpu",
-        "shell.cc.detail-value",
         "shell.cc.network-gateway",
         "shell.cc.network-interface",
         "shell.cc.network-ip",
@@ -4433,8 +4422,8 @@
       "stale": []
     },
     "zh-CN": {
-      "translated": 1140,
-      "of": 1462,
+      "translated": 1139,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4695,7 +4684,6 @@
         "shell.cc.battery-time",
         "shell.cc.clip-image",
         "shell.cc.cpu",
-        "shell.cc.detail-value",
         "shell.cc.network-gateway",
         "shell.cc.network-interface",
         "shell.cc.network-ip",

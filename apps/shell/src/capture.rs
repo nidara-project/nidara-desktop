@@ -19,6 +19,8 @@ pub struct State {
     pub screenshot: ShotState,
     pub notice: Option<&'static str>,
     pub running: bool,
+    /// When the recording that runs began.
+    pub since: Option<std::time::Instant>,
     pub starting: bool,
     pub path: String,
     pub error: String,
@@ -178,6 +180,7 @@ fn worker(rx: mpsc::Receiver<Job>, state: std::sync::Arc<Mutex<State>>) {
                     } => start_recording(mode, audio, &output).map(|r| {
                         update(&state, |s| {
                             s.running = true;
+                            s.since = Some(std::time::Instant::now());
                             s.notice = r.notice;
                             s.path = r.file.to_string_lossy().into();
                         });
@@ -211,6 +214,7 @@ fn worker(rx: mpsc::Receiver<Job>, state: std::sync::Arc<Mutex<State>>) {
                 && r.file.metadata().is_ok_and(|m| m.len() > 0);
             update(&state, |s| {
                 s.running = false;
+                s.since = None;
                 if !okay {
                     s.error = if detail.is_empty() {
                         "recording failed".into()

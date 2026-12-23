@@ -8,7 +8,7 @@ use ip::{Editor, Form, Target};
 use join::{Join, Profile};
 use nk::{Activated, Node, Space, TypeScale, Value};
 use nk_platform::file_chooser::{Chooser, FileQuestion, Operation, StartError};
-use nk_platform::network::{self, IFACE, PATH, Snapshot, items, text as item_text};
+use nk_platform::network::{self, IFACE, PATH, Security, Snapshot, items, text as item_text};
 use serde_json::Value as Json;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -700,41 +700,11 @@ fn row(key: &str, title: &str, details: &str, controls: Vec<Node>) -> Node {
     row.into()
 }
 
-fn security_key(ap: &Json) -> Option<&'static str> {
-    let flags = ap["flags"].as_u64().unwrap_or(0);
-    let wpa = ap["wpaFlags"].as_u64().unwrap_or(0);
-    let rsn = ap["rsnFlags"].as_u64().unwrap_or(0);
-    if ap["needsEnterprise"] == true {
-        Some("settings.network.security.enterprise")
-    } else if flags & 1 == 0 && wpa == 0 && rsn == 0 {
-        Some("settings.network.security.open")
-    } else {
-        None
-    }
-}
-
 fn security(ap: &Json, e: &Exports) -> Result<String, String> {
-    if let Some(key) = security_key(ap) {
-        return e.text(key).map(str::to_owned);
+    match network::security(ap) {
+        Security::Said(key) => e.text(key).map(str::to_owned),
+        Security::Named(name) => Ok(name),
     }
-    let wpa = ap["wpaFlags"].as_u64().unwrap_or(0);
-    let rsn = ap["rsnFlags"].as_u64().unwrap_or(0);
-    let alternatives: Vec<_> = [(rsn & 0x400 != 0, "WPA3"), (rsn & 0x800 != 0, "OWE")]
-        .into_iter()
-        .filter_map(|(present, label)| present.then_some(label))
-        .collect();
-    Ok(if alternatives.is_empty() {
-        if rsn != 0 {
-            "WPA2"
-        } else if wpa != 0 {
-            "WPA"
-        } else {
-            "WEP"
-        }
-        .into()
-    } else {
-        alternatives.join(" / ")
-    })
 }
 
 impl Network {

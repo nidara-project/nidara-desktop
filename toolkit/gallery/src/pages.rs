@@ -2569,6 +2569,22 @@ fn slider_rows(m: &Model) -> Node {
             row("plain", "Plain", "noop", 30., false, false),
             row("live", "Brightness", "bright", m.bright, true, false),
             row("off", "Disabled", "noop", 60., true, true),
+            nk::Row::new(
+                "sl/r/full",
+                vec![
+                    nk::SliderEnd::new(
+                        "sl/r/full/slider",
+                        "Volume",
+                        "noop",
+                        nk::SliderRange::new(0., 100., 1., 45.).unit(" %"),
+                    )
+                    .icons(["nd-audio-volume-low".into(), "nd-audio-volume-high".into()])
+                    .full_width()
+                    .into(),
+                ],
+            )
+            .padding(Padding::symmetric(Space::S3, nk::ListRow::INSET))
+            .into(),
         ],
     )
     .into()

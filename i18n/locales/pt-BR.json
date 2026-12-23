@@ -859,7 +859,6 @@
     "share.share": "Compartilhar",
     "cc.grid.add": "Adicionar",
     "cc.grid.mode": "Modo de edição",
-    "cc.detail.refresh": "Atualizar",
     "cc.grid.write-read-only": "O layout da Central de controle é somente leitura",
     "cc.grid.write-changed": "O layout da Central de controle mudou; tente novamente",
     "cc.grid.write-failed": "Não foi possível salvar o layout da Central de controle",

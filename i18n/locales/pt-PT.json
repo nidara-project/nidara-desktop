@@ -859,7 +859,6 @@
     "share.share": "Partilhar",
     "cc.grid.add": "Adicionar",
     "cc.grid.mode": "Modo de edição",
-    "cc.detail.refresh": "Atualizar",
     "cc.grid.write-read-only": "A disposição do Centro de controlo é só de leitura",
     "cc.grid.write-changed": "A disposição do Centro de controlo mudou; tente novamente",
     "cc.grid.write-failed": "Não foi possível guardar a disposição do Centro de controlo",

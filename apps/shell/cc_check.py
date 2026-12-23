@@ -144,10 +144,11 @@ def verify_cc_initiates_prompt(ctx, actions):
         return next((node for node in children(ctx['dock_node']('Bar'))
                      if node.get_name() == 'Control Center' and node.get_action_iface()), None)
 
-    def panel_control(name):
+    def panel_control(name, about=None):
         panel = next((node for node in children(ctx['dock_node']('Bar'))
                       if node.get_name() == 'Control Center' and node.get_role_name() == 'panel'), None)
-        return next((node for node in children(panel) if node.get_name() == name), None)
+        return next((node for node in ctx['descend'](panel) if node.get_name() == name
+                     and about in (None, node.get_description())), None) if panel else None
 
     def click(pipe, node):
         region = node.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
@@ -166,7 +167,10 @@ def verify_cc_initiates_prompt(ctx, actions):
         tile = until('Wi-Fi tile', lambda: panel_control('Wi-Fi'))
         time.sleep(1.2)
         click(pipe, tile)
-        row = until('secure network in the Wi-Fi detail', lambda: panel_control('Secure test'))
+        others = until('the other networks', lambda: panel_control('Other Networks'))
+        if panel_control('Connect', 'Secure test') is None:
+            click(pipe, others)
+        row = until('secure network in the Wi-Fi detail', lambda: panel_control('Connect', 'Secure test'))
         time.sleep(1.2)
         click(pipe, row)
         until('Control Center connection carries its activation grant', lambda:
@@ -370,6 +374,14 @@ def run(ctx):
         assert n.get_action_iface().do_action(0),name
     def actions():
         return network_actions(log)
+    def button(name, about):
+        """A line's button, by the line it stands in: several say the same."""
+        panel=next((n for n in ctx['children'](ctx['dock_node']('Bar'))
+                    if n.get_name()=='Control Center' and n.get_role_name()=='panel'),None)
+        return next((n for n in ctx['descend'](panel) if n.get_name()==name
+                     and n.get_description()==about),None) if panel else None
+    def press(name, about):
+        assert until(f'{name} · {about}',lambda:button(name,about)).get_action_iface().do_action(0),(name,about)
     def back():
         click(next(name for name in names() if name=='Back' or name.endswith(' · Back')));until('grid restored',lambda:'Screenshot' in tiles())
     def open_detail(entry, marker):
@@ -377,17 +389,23 @@ def run(ctx):
             if marker in tiles():return True
             if 'Screenshot' in tiles():click(entry)
             return False
-        until('detail '+entry,ready)
+        try:
+            until('detail '+entry,ready)
+        except RuntimeError:
+            ctx['shot'](log/'cc-detail-missing.png')
+            raise RuntimeError(f'detail {entry}: no {marker} in {names()}')
     until('secrets renderer registered before opening the Wi-Fi detail',lambda:any(m=='RegisterSecretsUi' for m,_ in actions()))
-    open_detail('Wi-Fi','Secure test')
+    open_detail('Wi-Fi · Details','Other Networks')
+    click('Other Networks')
+    until('the other networks unfold',lambda:button('Connect','Secure test'))
     assert any('Home' in name for name in names()),names()
     time.sleep(1.5);ctx['shot'](log/'cc-wifi.png')
-    click('Scan')
+    # The page looks for networks as it opens.
     until('scan reaches Network1',lambda:any(m=='Scan' for m,_ in actions()))
     # As a person does it: with the pointer, which also gives the Control Center the keyboard.
     # The prompt takes the keyboard from it and must give it back when it closes: the Escape
     # steps below need it (the reader's activation above gives the panel no keyboard).
-    secure=until('control Secure test',lambda:node('Secure test'))
+    secure=until('control Secure test',lambda:button('Connect','Secure test'))
     at=secure.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
     surface=ctx['bar_layer']()
     x,y=surface['x']+at.x+at.width//2,surface['y']+at.y+at.height//2
@@ -398,19 +416,25 @@ def run(ctx):
     time.sleep(1.5);ctx['shot'](log/'cc-wifi-connected.png')
     back()
     bt_entry=until('Bluetooth detail entry',lambda:next((name for name in names() if name.startswith('Bluetooth · ')),None))
-    click(bt_entry);click('Test headphones')
+    click(bt_entry);press('Connect','Test headphones')
     bt_actions=log/'bluetooth-actions.jsonl'
     until('Bluetooth connect',lambda:bt_actions.exists() and 'Connect' in bt_actions.read_text())
-    until('Bluetooth connected state',lambda:node('Test headphones').get_state_set().contains(Atspi.StateType.CHECKED))
-    click('Test headphones')
+    until('Bluetooth connected state',lambda:button('Disconnect','Test headphones'))
+    time.sleep(1.);ctx['shot'](log/'cc-bluetooth.png')
+    press('Disconnect','Test headphones')
     until('Bluetooth disconnect',lambda:'Disconnect' in bt_actions.read_text())
     back()
     media_entry=until('Media detail entry',lambda:next((name for name in names() if name in ('Media','Fixture song') or name.startswith('Media · ')),None))
-    click(media_entry);click('Fixture player B')
+    click(media_entry);click('Audio source')
+    time.sleep(1.);ctx['shot'](log/'cc-media-sources.png')
+    click('Fixture player B')
+    time.sleep(1.);ctx['shot'](log/'cc-media.png')
     def pinned():
         return subprocess.check_output(['busctl','--user','get-property','org.nidara.Session','/org/nidara/Media','org.nidara.Media1','PinnedBus'],text=True).strip()
     until('Media1 selection',lambda:'nidaraCCB' in pinned())
-    until('selected player shown in the CC',lambda:node('Fixture player B').get_state_set().contains(Atspi.StateType.CHECKED))
+    until('the sources fold once one is chosen',lambda:not node('Fixture player B'))
+    click('Audio source')
+    until('selected player shown in the CC',lambda:(n:=node('Fixture player B')) and n.get_state_set().contains(Atspi.StateType.CHECKED))
     click('Play or pause')
     media_actions=log/'media-B-actions.jsonl'
     until('selected player transport',lambda:media_actions.exists() and 'PlayPause' in media_actions.read_text())
@@ -424,6 +448,7 @@ def run(ctx):
         entry=next((name for name in names() if name.startswith(detail+' · ')),None)
         click(entry or detail)
         until('Back in '+detail,lambda:any(name=='Back' or name.endswith(' · Back') for name in names()))
+        time.sleep(1.);ctx['shot'](log/('cc-'+detail.lower().replace(' ','-')+'.png'))
         if detail=='Night light':
             slider=until('temperature slider',lambda:node('Color temperature'))
             slider.get_value_iface().set_current_value(4500.)

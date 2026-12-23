@@ -216,7 +216,9 @@ are presentational. A tile with no control (a gauge, a readout) is `named(name)`
 `.description(values)`: one group a reader hears with what it shows. A surface whose slider a
 service applies holds the value asked until the service says it (the CC's `held`), as its
 toggles do theirs. A surface splices the view's `HostView::semantics` and answers through
-`Host::answer`, as the CC's grid does (`Cc::grid_reader`); it never builds tile nodes by hand.
+`Host::answer`, as the CC's grid and detail pages do (`Cc::view_reader`); it never builds nodes by hand. A surface
+that swaps one view for another gives each its own range of reader ids (`Cc::view_ids`): an id
+reused for another role makes the reader discard the whole update.
 A notification on its own glass is `nk::shell::NotificationCard` (#1156; the NC's, any surface's that
 lists notices): the app's icon, the title with its age (a chevron in its place on hover when it
 opens), the body, a thumbnail or a picture across the open card, `nk::shell::NotificationAction`s, and
@@ -231,6 +233,11 @@ grid sits inside the search's rounded ends. Measures in `toolkit/tokens/icon-gri
 (`Tokens::icon_grid`). Apps lifts the search pane onto a layer of its own (`Host::lift_pane`, as a window's sidebar)
 with a graded blur layer under it, so rows scroll under the glass and leave through the panel's
 top blurred; `nk::Scroll::floating_top` starts the scroll bar and keyboard reveals below it.
+On a panel that is glass already a button is a well in the panel's face
+(`nk::Button::with_child(..).surface()`), never `.glass()`: glass on glass merges. What a line
+of such a panel does is a button at its end, its master switch sits on the title's line
+(`apps/shell/CC.md`), and a level as wide as the line is `nk::SliderEnd::full_width`. A surface
+that shows applications' icons paints with `HostView::paint_with_glyphs`.
 A slider row is a list row ending in `nk::SliderEnd`
 (§13.7): measures from `range.slider`, its value in room for its widest text (`nk::Label::room`).
 For a full-width introduction in a split window, call

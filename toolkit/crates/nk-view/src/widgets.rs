@@ -1344,8 +1344,15 @@ impl SliderEnd {
                 slider: range,
                 icons: None,
                 disabled: false,
+                full_width: false,
             },
         }
+    }
+    /// The slider takes all the room its line leaves: a line of its own in a panel, where no
+    /// title stands beside it.
+    pub fn full_width(mut self) -> Self {
+        self.end.full_width = true;
+        self
     }
     /// The glyphs at its lesser and greater ends (`nd-` names).
     pub fn icons(mut self, icons: [String; 2]) -> Self {
@@ -1359,7 +1366,9 @@ impl SliderEnd {
 }
 impl From<SliderEnd> for Node {
     fn from(s: SliderEnd) -> Node {
-        Node::slider_end(s.key, s.end)
+        let full = s.end.full_width;
+        let node = Node::slider_end(s.key, s.end);
+        if full { node.grow() } else { node }
     }
 }
 widget!(

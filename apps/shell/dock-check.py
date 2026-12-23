@@ -39,7 +39,13 @@ def focused_title():
 def until(what, check, timeout=10):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
-        value = check()
+        try:
+            value = check()
+        except GLib.GError as e:
+            # A node went between the walk that found it and the question to it: walk again.
+            if 'Unknown object' not in e.message:
+                raise
+            value = None
         if value:
             return value
         time.sleep(.05)
@@ -270,6 +276,13 @@ def children(node):
     # A child can go between the count and the fetch (the tree updates under the walk).
     found = (node.get_child_at_index(i) for i in range(node.get_child_count()))
     return [c for c in found if c is not None]
+
+
+def descend(node):
+    """Everything under `node`, at any depth: a list's rows sit inside it."""
+    for child in children(node):
+        yield child
+        yield from descend(child)
 
 
 def dock_node(name='Dock'):
@@ -882,8 +895,8 @@ try:
             log = (LOG / 'shell.log').read_text()
             assert 'uwsm' not in log and 'system menu: Logout' not in log, 'Cancel logged out'
         island = next(n for n in children(dock_node('Bar')) if n.get_name() == 'Desktops')
-        assert not island.get_state_set().contains(Atspi.StateType.ENABLED), 'the island acts'
-        result['bar']['island'] = 'disabled until the overview'
+        assert island.get_state_set().contains(Atspi.StateType.ENABLED), 'the island opens the overview'
+        result['bar']['island'] = 'opens the overview'
         # The widgets (status.rs): Wi-Fi only with an adapter, the battery only with one;
         # focus only while Do Not Disturb is on, and its click turns it off.
         def bar_names():
@@ -968,7 +981,14 @@ try:
         def cc_tiles():
             panel = next((n for n in children(dock_node('Bar'))
                           if n.get_name() == 'Control Center' and n.get_role_name() == 'panel'), None)
-            return {n.get_name(): n for n in children(panel)} if panel else {}
+            if not panel:
+                return {}
+            # A name said twice is the control, not the words beside it.
+            said = {}
+            for n in descend(panel):
+                if n.get_name() not in said or n.get_action_iface():
+                    said[n.get_name()] = n
+            return said
 
         with open(os.environ['HYALO_CONTROL'], 'w', buffering=1) as pipe:
             x, y = bar_point('Control Center')
@@ -989,7 +1009,7 @@ try:
             names = sorted(tiles)
             for wanted in [('Focus', 'Enfoque'), ('Appearance', 'Apariencia'), ('Screenshot', 'Captura')]:
                 assert any(w in names for w in wanted), (wanted, names)
-            assert 'Wi-Fi' in names, names
+            assert 'Wi-Fi · Details' in names, names
             focus = next(n for k, n in tiles.items() if k in ('Focus', 'Enfoque'))
             assert not focus.get_state_set().contains(Atspi.StateType.CHECKED), 'focus already on'
             focus.get_action_iface().do_action(0)
@@ -1024,8 +1044,16 @@ try:
                 time.sleep(.3)
                 pipe.write(f'click {x} {y}\n')
                 panel = until('the Wi-Fi capsule\'s own panel', lambda: own_panel('Wi-Fi'))
-                rows = [n.get_name() for n in children(panel)]
-                assert any('Home' in r for r in rows), rows
+                def join(verb, network):
+                    # A network's button, described by the network it joins or leaves.
+                    return next((n for n in descend(own_panel('Wi-Fi') or panel)
+                                 if n.get_name() == verb and n.get_description() == network), None)
+                rows = [n.get_name() for n in descend(panel)]
+                assert any('Secure test' in r for r in rows), rows
+                if not join('Connect', 'Home'):
+                    others = next(n for n in descend(panel)
+                                  if n.get_name() == 'Other Networks' and n.get_action_iface())
+                    assert others.get_action_iface().do_action(0)
                 assert not any(r == 'Back' or r.endswith(' · Back') for r in rows), rows
                 assert not cc_tiles(), 'the Control Center stays closed'
                 time.sleep(1.5)
@@ -1035,7 +1063,8 @@ try:
                 # connect to it.
                 assert bar_layer()['height'] <= 96, bar_layer()
                 from cc_check import network_actions
-                home = next(n for n in children(panel) if 'Home' in n.get_name())
+                home = until('the other networks unfold', lambda: join('Connect', 'Home'))
+                time.sleep(.5)
                 e = home.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
                 hx, hy = layer['x'] + e.x + e.width // 2, layer['y'] + e.y + e.height // 2
                 pipe.write(f'move {hx} {hy}\nmove {hx + 1} {hy}\n')
@@ -1043,8 +1072,7 @@ try:
                 pipe.write(f'click {hx} {hy}\n')
                 until('a press on the panel reaches it', lambda: any(
                     m.startswith('Connect') and '/ap/1' in json.dumps(a) for m, a in network_actions(LOG)))
-                until('the panel says it is connected', lambda: (p := own_panel('Wi-Fi')) and any(
-                    'Home' in n.get_name() and 'Disconnect' in n.get_name() for n in children(p)))
+                until('the panel says it is connected', lambda: join('Disconnect', 'Home'))
                 time.sleep(1.5)
                 shot(LOG / 'bar-wifi-home.png')
                 pipe.write(f'click {x} {y}\n')
