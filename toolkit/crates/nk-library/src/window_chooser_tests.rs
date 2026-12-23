@@ -285,7 +285,7 @@ fn a_row_of_desktops_goes_to_one_and_says_where_its_pictures_go() {
     assert_eq!(w, 120. - 2. * c.padding, "less where the row would not fit");
     assert_eq!(h, (w * 9. / 16.).round());
     let desktops = (1..=5)
-        .map(|n| DesktopEntry::new(format!("Desktop {n}")).icon("nd-window-tiling", "Tiling"))
+        .map(|n| DesktopEntry::new(format!("Desktop {n}")).detail("Tiling"))
         .collect();
     let view: Node = DesktopChooser::new("dc", "Desktops", "desktop", desktops, 1, size)
         .target(Some(3))

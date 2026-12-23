@@ -292,12 +292,9 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
                             "chooser-desktop",
                             (0..4)
                                 .map(|n| {
-                                    let (glyph, mode) = match n % 2 {
-                                        0 => ("nd-window-floating", "Floating"),
-                                        _ => ("nd-window-tiling", "Tiling"),
-                                    };
+                                    let mode = ["Floating", "Tiling"][n % 2];
                                     let name = format!("Desktop {}", n + 1);
-                                    nk::shell::DesktopEntry::new(name).icon(glyph, mode)
+                                    nk::shell::DesktopEntry::new(name).detail(mode)
                                 })
                                 .collect(),
                             m.desktop,

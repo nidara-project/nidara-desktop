@@ -492,17 +492,12 @@ fn mode(desktop: i32, open: Option<&Open>, workspaces: &[Workspace]) -> Option<W
 fn entry(desktop: i32, mode: Option<WorkspaceMode>) -> nk::shell::DesktopEntry {
     let name = format!("{} {desktop}", crate::i18n::text("overview.workspace"));
     let entry = nk::shell::DesktopEntry::new(name);
-    match mode {
-        Some(WorkspaceMode::Tiling) => entry.icon(
-            "nd-window-tiling",
-            crate::i18n::text("workspace.mode.tiling"),
-        ),
-        Some(WorkspaceMode::Floating) => entry.icon(
-            "nd-window-floating",
-            crate::i18n::text("workspace.mode.floating"),
-        ),
-        None => entry,
-    }
+    let detail = match mode {
+        Some(WorkspaceMode::Tiling) => "workspace.mode.tiling",
+        Some(WorkspaceMode::Floating) => "workspace.mode.floating",
+        None => return entry,
+    };
+    entry.detail(crate::i18n::text(detail))
 }
 
 fn icon_id(window: u64) -> String {

@@ -2973,8 +2973,8 @@ them chosen: a switcher between applications. No name is written; a reader hears
 
 `nk::shell::DesktopChooser::new(key, name, action, desktops, current, picture)` is a row of virtual
 desktops, each its picture, `picture` large, over its name: the strip of the desktops' overview.
-`nk::shell::DesktopEntry::new(name)` names each; `.icon(glyph, detail)` puts a glyph by the name
-and says it to a reader (how the desktop places its windows), `.picture(id)` gives its picture.
+`nk::shell::DesktopEntry::new(name)` names each; `.detail(text)` is what a reader hears
+after the name (how the desktop places its windows), `.picture(id)` gives its picture.
 
 - **The app keeps the desktop on show** (`current`), on the choosers' neutral plate. Activating
   desktop `n` reports `action` with `Value::Index(n)`. A reader hears a list box, that one selected.

@@ -10,12 +10,11 @@
 //! `Value::Index(n)`. A reader hears a list box of the desktops, the one on show selected.
 use super::*;
 
-/// One desktop: its name, the glyph before it and its picture's identifier.
+/// One desktop: its name, what else a reader hears of it and its picture's identifier.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DesktopEntry {
     pub name: String,
-    pub icon: Option<String>,
-    /// What `icon` says, for a reader.
+    /// More of it for a reader.
     pub detail: String,
     pub picture: Option<String>,
 }
@@ -23,15 +22,12 @@ impl DesktopEntry {
     pub fn new(name: impl Into<String>) -> Self {
         Self {
             name: name.into(),
-            icon: None,
             detail: String::new(),
             picture: None,
         }
     }
-    /// A glyph before the name, and what it says to a reader: how the desktop places its
-    /// windows.
-    pub fn icon(mut self, glyph: impl Into<String>, detail: impl Into<String>) -> Self {
-        self.icon = Some(glyph.into());
+    /// What a reader hears after the name: how the desktop places its windows.
+    pub fn detail(mut self, detail: impl Into<String>) -> Self {
         self.detail = detail.into();
         self
     }
@@ -124,12 +120,8 @@ impl Component for DesktopTile {
     fn body(&self, cx: &Build<'_>) -> Node {
         let t = cx.look.tokens.chooser();
         let m = &cx.look.tokens.dropdown.menu;
-        let mut caption = vec![];
-        if let Some(icon) = &self.desktop.icon {
-            caption.push(Node::icon(cx.key("glyph"), icon.clone(), t.desktop_glyph));
-        }
         let style = cx.look.types.style(m.font.0, m.font.1);
-        caption.push(Node::text(cx.key("title"), self.desktop.name.clone(), style).lines(1));
+        let title = Node::text(cx.key("title"), self.desktop.name.clone(), style).lines(1);
         Node::column(
             cx.key("content"),
             vec![
@@ -137,9 +129,7 @@ impl Component for DesktopTile {
                     .width(self.size.0)
                     .height(self.size.1),
                 Node::spacer(cx.key("gap")).height(t.title_gap),
-                Node::row(cx.key("caption"), caption)
-                    .gap(nk_view::Space::S1)
-                    .align(nk_view::Align::Center)
+                Node::row(cx.key("caption"), vec![title])
                     .justify(nk_view::Justify::Center)
                     .width(self.size.0),
             ],
