@@ -52,6 +52,7 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Rows of cells under columns, sorted from the headers; a tree of them (§25) | `nk::Table` (`nk::TableColumn`, `nk::TableRow`, `nk::TableSource`, `nk::TableSort`) |
 | Pages chosen from a strip of tabs that the app opens and closes (§26) | `nk::TabView` of `nk::Tab`s |
 | Every tab as a card with its page's picture, and the button that opens it (§30) | `nk::assemblies::TabOverview::over(tab_view)`, `nk::TabButton` |
+| A row of large icons, one of them chosen, its name under them (§31) | `nk::shell::IconChooser` of `nk::shell::IconEntry`s |
 | An app's windows, each its picture over its title, to choose one (§31) | `nk::shell::WindowChooser` of `nk::shell::WindowEntry`s |
 | What a node says of itself when the pointer rests on it (§27) | `.tooltip(text)` on any node, `.pointing_tooltip(text)` with a pointer; `nk::shell::Tooltip` and `nk::shell::TooltipTiming` on a surface of its own |
 | A popup of controls the user acts on, opened by a button and pointing at it (§28) | `nk::PopoverButton`; `nk::shell::Popover` on a surface of its own |
@@ -2948,6 +2949,20 @@ gallery's does).
 - **In the share dialog.** `apps/shell/src/portal/share.rs`: two marking choosers, the
   screens and the windows xdg-desktop-portal-wlr offers, one choice across both, taken by
   Share.
+
+### The icon chooser (#669)
+
+`nk::shell::IconChooser::new(key, name, action, icons, chosen)` is a row of large icons, one of
+them chosen, and that one's name under them all: a switcher between applications.
+`nk::shell::IconEntry::new(name, picture)` names each and its picture's identifier.
+
+- **The app keeps the choice** and builds it again with another `chosen`. Activating icon `n`
+  reports `action` with `Value::Index(n)`.
+- A choice that moves without the focus, as a switcher's does with the keys the compositor
+  hands it, is said by the surface: the reader's root node takes it as its `announcement`.
+- The chosen icon stands on a neutral plate, never the accent: an icon of that colour would
+  disappear in it. Measures and colours are `chooser.json`'s `icons`.
+- More icons than fit across go on in further rows, the arrows walking them.
 
 Not carried yet: closing a window from its tile, a live picture (Hyalo drawing the real
 windows, not captures), and the chooser growing out of the app's icon.

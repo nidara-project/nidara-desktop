@@ -112,6 +112,13 @@ pub struct ChooserStyle {
     /// and colour.
     pub hover_border: f64,
     pub hover: Color,
+    /// `nk::shell::IconChooser`: an icon, the plate round it, from the icons to the chosen one's
+    /// name, and the plate's colour under the choice and under the pointer.
+    pub icon: f64,
+    pub icon_padding: f64,
+    pub icon_name_gap: f64,
+    pub icon_chosen: Color,
+    pub icon_hover: Color,
 }
 fn chooser_from(component: &Value, set: &Value) -> Result<ChooserStyle, String> {
     let n = |k: &str| {
@@ -119,6 +126,21 @@ fn chooser_from(component: &Value, set: &Value) -> Result<ChooserStyle, String> 
             .as_f64()
             .filter(|v| v.is_finite() && *v >= 0.)
             .ok_or_else(|| format!("chooser: no {k}"))
+    };
+    let icons = |k: &str| {
+        component["icons"][k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v >= 0.)
+            .ok_or_else(|| format!("chooser: no icons.{k}"))
+    };
+    let color = |value: &Value, what: &str| {
+        let name = value
+            .as_str()
+            .ok_or_else(|| format!("chooser: no {what}"))?;
+        set["tokens"][name]
+            .as_str()
+            .ok_or_else(|| format!("colour tokens: no {name}"))
+            .and_then(parse_color)
     };
     let style = ChooserStyle {
         picture: (n("pictureWidth")?, n("pictureHeight")?),
@@ -128,15 +150,12 @@ fn chooser_from(component: &Value, set: &Value) -> Result<ChooserStyle, String> 
         icon_share: n("iconShare")?,
         placeholder_radius: n("placeholderRadius")?,
         hover_border: n("hoverBorder")?,
-        hover: {
-            let name = component["hoverColor"]
-                .as_str()
-                .ok_or("chooser: no hoverColor")?;
-            set["tokens"][name]
-                .as_str()
-                .ok_or_else(|| format!("colour tokens: no {name}"))
-                .and_then(parse_color)?
-        },
+        hover: color(&component["hoverColor"], "hoverColor")?,
+        icon: icons("size")?,
+        icon_padding: icons("padding")?,
+        icon_name_gap: icons("nameGap")?,
+        icon_chosen: color(&component["icons"]["chosenColor"], "icons.chosenColor")?,
+        icon_hover: color(&component["icons"]["hoverColor"], "icons.hoverColor")?,
     };
     if style.columns == 0
         || style.icon_share > 1.

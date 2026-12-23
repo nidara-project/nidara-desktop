@@ -51,7 +51,7 @@ pub(crate) fn system_words() -> impl Fn(&str, &str) -> String {
 pub mod assemblies {
     pub use crate::about_dialog::{About, AboutLabels};
     pub use crate::color_dialog::{ColorDialog, ColorDialogLabels};
-    pub use crate::components::WindowEntry;
+    pub use crate::components::{IconEntry, WindowEntry};
     pub use crate::document::{Document, DocumentContent, DocumentLabels};
     pub use crate::file_views::{FileList, PathBar, PlacesSidebar};
     pub use crate::font_dialog::{FontChoice, FontDialog, FontDialogLabels, FontSize};
@@ -63,7 +63,7 @@ pub mod assemblies {
     pub use crate::sidebar_layout::SidebarLayout;
     pub use crate::tab_overview::TabOverview;
     pub use crate::tiles::{SliderTile, Tile, TileAction, TileContent, TileSize};
-    pub use crate::widgets::WindowChooser;
+    pub use crate::widgets::{IconChooser, WindowChooser};
 }
 
 #[cfg(test)]

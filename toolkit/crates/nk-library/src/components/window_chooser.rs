@@ -73,6 +73,14 @@ impl Component for WindowChooser {
     fn contains_controls(&self) -> bool {
         true
     }
+    /// Its first row and the room its focus outline takes. In a popover, `widest` says it.
+    fn preferred_width(&self, look: ComponentContext<'_>) -> f64 {
+        if !self.marks {
+            return 0.;
+        }
+        let (t, f) = (look.tokens.chooser(), &look.tokens.focus);
+        self.columns(look) as f64 * (t.picture.0 + 2. * t.padding) + 2. * (f.gap + f.width)
+    }
     fn body(&self, cx: &Build<'_>) -> Node {
         let mut columns = self.columns(cx.look);
         let f = &cx.look.tokens.focus;

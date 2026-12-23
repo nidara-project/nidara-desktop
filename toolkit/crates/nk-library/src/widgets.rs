@@ -233,6 +233,32 @@ impl WindowChooser {
     }
 }
 widget!(
+    /// A row of large icons, one of them chosen, its name under them all (VIEW.md §31): a
+    /// switcher between applications. Its app keeps the choice; activating icon `n` reports
+    /// `action` with `Value::Index(n)`. More icons than fit across go on in further rows.
+    IconChooser
+);
+impl IconChooser {
+    /// `name` is what a reader calls the list; `chosen` the chosen icon's place.
+    pub fn new(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        action: impl Into<String>,
+        icons: Vec<crate::components::IconEntry>,
+        chosen: usize,
+    ) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::custom(crate::components::IconChooser {
+                name: name.into(),
+                action: action.into(),
+                icons,
+                chosen,
+            }),
+        ))
+    }
+}
+widget!(
     /// A heading over a group of rows and an optional note under it, both aligned with the
     /// text of plain list rows (`Adw.PreferencesGroup`, SwiftUI's `Section`). Its parts sit
     /// close together; sections stand [`Section::SPACING`] apart in their stack, so each

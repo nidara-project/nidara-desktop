@@ -257,6 +257,11 @@ impl Hyalo {
             tracing::debug!("keyboard focus refused: the session is locked");
             return;
         }
+        // Given at the end of a switch between applications (wm/switcher.rs).
+        if let Some(s) = &mut self.keys.switching {
+            s.resume = surface;
+            return;
+        }
         let target = surface.map(|s| self.keyboard_target(s));
         let keyboard = self.seat.get_keyboard().unwrap();
         keyboard.set_focus(self, target, serial);
@@ -417,6 +422,7 @@ impl Hyalo {
     /// The session has just become locked (a new lock, or the guard): whatever held the input
     /// lets go of it — a drag, a menu's grab, a panel's grab — and the watch starts.
     fn let_go_of_input(&mut self) {
+        self.end_switch(nidara_hyalo_ipc::SwitchStep::Cancel);
         let serial = SERIAL_COUNTER.next_serial();
         let pointer = self.seat.get_pointer().unwrap();
         pointer.unset_grab(self, serial, smithay::backend::input::InputTime::now());

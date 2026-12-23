@@ -5059,6 +5059,7 @@ mod catalogue_tests {
             "when a surface that is no app window (the dock) shows the tooltip it opens",
         ),
         ("WindowEntry", "a window a WindowChooser offers"),
+        ("IconEntry", "an icon an IconChooser offers"),
         (
             "TabCover",
             "what an assembly lays over a TabView's pages (the TabOverview)",

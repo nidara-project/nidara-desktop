@@ -253,6 +253,23 @@ Out-of-grid moves are no-op/rollback; only capacity refusals use cc.menu.size-fu
 - `NK_SETTINGS_BIN` adds the native Settings' Dock page to the check. Settings paints from
   the portal's Settings, so the check serves a stand-in for it on the private bus.
 
+## The switcher (Alt+Tab, #669)
+
+`switcher.rs`. Hyalo says the steps (`references/hyalo.md`, "Switching applications and
+windows"); the hub keeps the choice in `BarFrame.switcher` from the first step to the last, for
+the bar of the output in use. Applications are grouped as in the dock (`model.rs` `group_key`),
+over every desktop, by Hyalo's `focus_order`; one with only minimized windows is listed and comes
+back. A dialog counts as the window it belongs to.
+
+- The panel is a floated layer of the bar's surface, seen only after 150 ms: a quick tap shows
+  nothing. Over a fullscreen window the bar rises to Overlay for it.
+- Applications are the kit's `IconChooser`, windows its `WindowChooser` with pictures captured
+  once per showing and dropped with it; a picture that does not come leaves the icon.
+- The keys never reach the shell. The pointer and a reader choose through `Request::Switch`, whose
+  `epoch` refuses an answer to a switch that has ended.
+- `apps/shell/check-switcher-headless.sh` drives the whole gesture in a private Hyalo (`HYALO_BIN`
+  must have the switcher) and leaves captures in `NK_HARNESS_LOG`.
+
 ## Native dock drag hold expiry (#1024)
 
 In `apps/shell/src/dock.rs`, expiring a local `held`/`gone`/`dropped` hold uses

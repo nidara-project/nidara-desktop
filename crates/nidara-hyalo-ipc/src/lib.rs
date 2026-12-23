@@ -749,6 +749,24 @@ pub enum Response {
     },
 }
 
+/// One step of a switch between applications or windows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SwitchStep {
+    NextApp,
+    PreviousApp,
+    /// Among the windows of the current application.
+    NextWindow,
+    PreviousWindow,
+    /// The arrows: the next or the previous of whatever is listed.
+    Next,
+    Previous,
+    /// The keys were let go: what is chosen takes the focus.
+    Accept,
+    /// Left as it was.
+    Cancel,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum Event {
@@ -820,6 +838,11 @@ pub enum Event {
     /// logind announced sleep (`sleeping`), or the computer came back from it.
     SleepChanged {
         sleeping: bool,
+    },
+    /// Alt+Tab and the key above Tab (wm/switcher.rs), in order: the shell shows what there is
+    /// to choose and, on `accept`, asks for the chosen window's focus.
+    Switcher {
+        step: SwitchStep,
     },
     /// What became of a launch asked about with `observe_launch`.
     LaunchOutcome {

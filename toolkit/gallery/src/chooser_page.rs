@@ -14,6 +14,17 @@ const WINDOWS: [(&str, Option<[u8; 3]>); 5] = [
     ("draft.md", None),
     ("todo.txt", None),
 ];
+/// Applications to switch between, and their icons' tint.
+const ICONS: [(&str, [u8; 3]); 5] = [
+    ("Files", [70, 120, 200]),
+    ("Terminal", [70, 74, 84]),
+    ("Music", [200, 80, 120]),
+    ("Calendar", [60, 150, 110]),
+    ("An application with a long name", [180, 110, 70]),
+];
+fn icon_id(n: usize) -> String {
+    format!("gallery-app-{n}")
+}
 /// A picture's size, as a window's capture is.
 const PICTURE: (u32, u32) = (320, 200);
 pub const ICON_ID: &str = "gallery-editor-icon";
@@ -55,8 +66,22 @@ pub fn pictures() -> Vec<(String, std::sync::Arc<nk_render::Raster>)> {
             }),
         ));
     }
-    // The editor's icon: a rounded page with a fold, on transparency.
+    // The applications' icons: a rounded square in each one's tint.
     let side = 96;
+    for (n, (_, [r, g, b])) in ICONS.iter().enumerate() {
+        let corner = |v: u32| (28. - f64::from(v.min(side - 1 - v))).max(0.);
+        all.push((
+            icon_id(n),
+            raster(side, side, &|x, y| {
+                if corner(x).hypot(corner(y)) > 28. {
+                    [0, 0, 0, 0]
+                } else {
+                    [*r, *g, *b, 255]
+                }
+            }),
+        ));
+    }
+    // The editor's icon: a rounded page with a fold, on transparency.
     all.push((
         ICON_ID.to_owned(),
         raster(side, side, &|x, y| {
@@ -75,13 +100,15 @@ pub fn pictures() -> Vec<(String, std::sync::Arc<nk_render::Raster>)> {
     all
 }
 
-/// The app's side: the window last chosen, and the one marked and the one shared in the
-/// chooser that marks.
+/// The app's side: the window last chosen, the one marked and the one shared in the
+/// chooser that marks, and the icon chosen.
 #[derive(Default)]
 pub struct Chooser {
     chosen: Option<usize>,
     marked: Option<usize>,
     shared: Option<usize>,
+    /// The icon chosen.
+    icon: usize,
 }
 impl Chooser {
     /// What an action of the page does; false when it is not the page's.
@@ -89,6 +116,10 @@ impl Chooser {
         match (action, value) {
             ("chooser-window", Some(Value::Index(n))) => {
                 self.chosen = Some(n);
+                true
+            }
+            ("chooser-icon", Some(Value::Index(n))) => {
+                self.icon = n;
                 true
             }
             ("chooser-mark", Some(Value::Index(n))) => {
@@ -202,6 +233,39 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
                          accent, and the dialog's own button takes it. The tile under the \
                          pointer is ringed and the focus outlined, so only the mark is filled. \
                          A reader hears a list box of options, the marked one selected.",
+                    ),
+                ],
+            )
+            .gap(Space::S3)
+            .into(),
+        ),
+        crate::pages::section(
+            "chooser-icons",
+            "Icons, one of them chosen",
+            t,
+            nk::Column::new(
+                "chooser/icons-col",
+                vec![
+                    nk::Group::new(
+                        "chooser/icons-group",
+                        nk::shell::IconChooser::new(
+                            "chooser/icons",
+                            "Applications",
+                            "chooser-icon",
+                            ICONS
+                                .iter()
+                                .enumerate()
+                                .map(|(n, (name, _))| nk::shell::IconEntry::new(*name, icon_id(n)))
+                                .collect(),
+                            m.icon,
+                        ),
+                    )
+                    .into(),
+                    note(
+                        "chooser/icons-note",
+                        "A switcher between applications: a row of large icons, the chosen one \
+                         on a neutral plate and its name under them all. Its app keeps the \
+                         choice.",
                     ),
                 ],
             )
@@ -352,7 +416,11 @@ mod tests {
         assert!(m.act("chooser-window", Some(Value::Index(2))));
         assert_eq!(m.chosen, Some(2));
         assert!(!m.act("other", None));
-        let ids: Vec<String> = pictures().into_iter().map(|(id, _)| id).collect();
+        let ids: Vec<String> = pictures()
+            .into_iter()
+            .map(|(id, _)| id)
+            .filter(|id| !id.starts_with("gallery-app-"))
+            .collect();
         assert_eq!(
             ids,
             [

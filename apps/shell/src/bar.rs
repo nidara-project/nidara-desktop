@@ -51,6 +51,8 @@ pub struct BarFrame {
     pub cc_toggle: u64,
     /// That request came from the keyboard: the open Control Center takes it.
     pub cc_keyboard: bool,
+    /// Alt+Tab, when this is the output in use.
+    pub switcher: Option<Arc<crate::switcher::Switcher>>,
     pub nc_active: bool,
     pub nc_generation: u64,
     pub nc_error: String,
@@ -206,6 +208,10 @@ pub struct Bar {
     cc_id: nk::shell::ViewId,
     /// A widget's own panel (`bar_panel.rs`, #1305), never the Control Center.
     panel_id: nk::shell::ViewId,
+    switcher_id: nk::shell::ViewId,
+    /// Alt+Tab's panel (switcher.rs), on a layer of its own; it paints next.
+    switcher: crate::switcher::Panel,
+    switcher_due: bool,
     widget_panel: Option<crate::bar_panel::Panel>,
     /// It appearing and going, as the Control Center (`nk::Transition`).
     panel_appear: nk::Transition,
@@ -359,6 +365,12 @@ impl Bar {
             nk::shell::HostView::new(crate::banner_view::REGIONS),
             nk::shell::Takes::Panes,
         );
+        // Over everything of the bar's.
+        let switcher_id = host.add(
+            nk::shell::HostView::new(crate::switcher::REGIONS),
+            nk::shell::Takes::Bounds,
+        );
+        host.show(switcher_id, false);
         Self {
             locale_generation: crate::i18n::generation(),
             host,
@@ -372,6 +384,9 @@ impl Bar {
             nc_id,
             cc_id,
             panel_id,
+            switcher_id,
+            switcher: Default::default(),
+            switcher_due: false,
             widget_panel: None,
             panel_appear: nk::Transition::new(nk::TransitionStyle::POP, false),
             panel_moved: false,
@@ -828,6 +843,9 @@ impl Bar {
         if self.widget_visible() && self.host.float_layer(self.panel_id).is_none() {
             lowest = lowest.max(bottom(self.host.view(self.panel_id).bounds()));
         }
+        if self.switcher.shown.is_some() && self.host.float_layer(self.switcher_id).is_none() {
+            lowest = lowest.max(bottom(self.host.view(self.switcher_id).bounds()));
+        }
         if cards {
             let view = self.host.view(self.banner_id);
             for (_, r) in self.banners.cards(view) {
@@ -892,6 +910,87 @@ impl Bar {
         }
     }
 
+    /// The switcher as the hub and the clock have it: shown once its keys have been held a
+    /// moment, on a layer of its own, and laid out again at each step. True when it changed.
+    fn follow_switcher(&mut self, w: &mut Surface) -> bool {
+        if self.look.is_none() || !self.switcher.follow(self.frame.switcher.as_ref()) {
+            return false;
+        }
+        let shown = self.switcher.shown.is_some();
+        if shown {
+            // The keys are the switcher's now: what was open under the bar goes.
+            self.dismiss_active_panel(w);
+            if let Err(e) = self.host.float(w, self.switcher_id) {
+                eprintln!("nidara-shell: the switcher stays on the bar: {e}");
+            }
+        } else {
+            *self.host.view_mut(self.switcher_id) =
+                nk::shell::HostView::new(crate::switcher::REGIONS);
+        }
+        self.host.show(self.switcher_id, shown);
+        self.switcher_due = true;
+        true
+    }
+
+    fn lay_switcher(&mut self, w: &mut Surface) {
+        if let (Some(_), Some(look)) = (&self.switcher.shown, self.look.as_mut()) {
+            let (output, scale) = ((self.width, f64::from(self.output_height)), w.scale());
+            let view = self.host.view_mut(self.switcher_id);
+            self.switcher.lay(view, w, look, output, scale);
+            self.switcher_due = true;
+        }
+    }
+
+    fn sync_switcher_layer(&mut self, w: &mut Surface) {
+        let (Some(look), Some(tokens)) = (&self.look, &self.frame.tokens) else {
+            return;
+        };
+        let view = self.host.view(self.switcher_id);
+        let bounds = self.switcher.shown.is_some().then(|| view.bounds());
+        let rect = bounds.map(|b| {
+            let room = SHADOW_ROOM;
+            [b[0] - room, b[1] - room, b[2] + 2. * room, b[3] + 2. * room]
+        });
+        let input: Vec<[f64; 4]> = bounds.into_iter().collect();
+        let reduce = self.frame.reduce_transparency;
+        let glass = self
+            .switcher
+            .glass(view, tokens, reduce)
+            .and_then(|(groups, states)| {
+                let pane = *groups.first()?.shapes.first()?;
+                let base = crate::material::piece(tokens, "controlCenter", true, reduce, pane)?;
+                Some(Material {
+                    shapes: vec![],
+                    groups,
+                    states,
+                    ..base
+                })
+            });
+        let fallback = (!self.root_material).then_some(look.window.tokens.dropdown.menu.background);
+        let panel = &mut self.switcher;
+        let painted = self
+            .host
+            .sync_float(w, self.switcher_id, rect, &input, glass, |view, c| {
+                panel.paint(view, c, fallback)
+            });
+        match painted {
+            Ok(true) => {}
+            Ok(false) => self.switcher_due = true,
+            Err(e) => eprintln!("nidara-shell: the switcher cannot be drawn: {e}"),
+        }
+    }
+
+    /// The window chosen in the switcher with the pointer or by a reader.
+    fn switcher_act(&mut self, a: Option<nk::Activated>) {
+        if let (Some(s), Some(a)) = (&self.switcher.shown, a)
+            && let Some(id) = crate::switcher::chosen(s, &a)
+        {
+            let _ = self
+                .requests
+                .send(crate::hub::Request::Switch { id, epoch: s.epoch });
+        }
+    }
+
     fn sync_surface(&mut self, w: &mut Surface) {
         let banners = !self
             .banners
@@ -900,7 +999,7 @@ impl Bar {
             && !self.frame.locked;
         let focus = self.card_focus.is_some() || self.card_keyboard;
         let open = self.cc_visible() || self.nc_visible() || self.widget_visible();
-        let height = if open || banners || focus {
+        let height = if open || banners || focus || self.switcher.shown.is_some() {
             self.reach(banners || focus, w.capabilities().focus_grab)
         } else {
             HEIGHT
@@ -910,7 +1009,8 @@ impl Bar {
         {
             placement.keyboard = KeyboardMode::Exclusive;
         }
-        let level = if banners || self.nc_open() {
+        // Over a fullscreen window too.
+        let level = if banners || self.nc_open() || self.switcher.shown.is_some() {
             ShellSurfaceLevel::Overlay
         } else {
             ShellSurfaceLevel::Top
@@ -1007,6 +1107,8 @@ impl Bar {
         self.host
             .show(self.cc_id, self.cc_open() && self.cc.view_shown());
         self.host.clip(self.cc_id, self.cc.view_clip());
+        self.host
+            .show(self.switcher_id, self.switcher.shown.is_some());
         // Open, the host's grab is held for them; the lock closes what was open.
         let open = !self.frame.locked;
         self.host.set_transient(self.cc_id, open && self.cc_open());
@@ -2037,6 +2139,7 @@ impl Bar {
         self.nc_sync_appear();
         self.cc.detail_scale = w.scale();
         self.relayout();
+        self.lay_switcher(w);
         self.relayout_nc_view(w.scale());
         self.relayout_banners(w.scale());
         let viewport = self.cc.editor.viewport;
@@ -2116,6 +2219,20 @@ impl Bar {
             let own = panel.semantics(self.host.view_mut(self.panel_id));
             if let Some(root) = tree.nodes.get_mut(&tree.root) {
                 root.children.push(own.root);
+            }
+            tree.nodes.extend(own.nodes);
+        }
+        if let Some(s) = &self.switcher.shown {
+            let name = crate::i18n::text("dock.special.launcher.name");
+            let node = Node::new(crate::switcher::PANEL, Role::Panel, name);
+            let own = self
+                .host
+                .view_mut(self.switcher_id)
+                .semantics(node, crate::switcher::PANEL + 1);
+            if let Some(root) = tree.nodes.get_mut(&tree.root) {
+                root.children.push(own.root);
+                // No focus moves with the choice, so a reader is told of it.
+                root.announcement = Some(s.said());
             }
             tree.nodes.extend(own.nodes);
         }
@@ -2261,6 +2378,13 @@ impl Bar {
                 if !current_nc {
                     continue;
                 }
+            }
+            if self.switcher.shown.is_some()
+                && self.host.view(self.switcher_id).knows(request_id(&request))
+            {
+                let answer = self.host.answer(request).and_then(|(_, a)| a);
+                self.switcher_act(answer);
+                continue;
             }
             if self.widget_open() && self.host.view(self.panel_id).knows(request_id(&request)) {
                 let answer = self.host.answer(request).and_then(|(_, a)| a);
@@ -2477,11 +2601,15 @@ impl Application for Bar {
                     .as_ref()
                     .is_some_and(|p| p.animating(self.host.view(self.panel_id))))
             || self.host.held().is_some_and(nk::shell::Held::animating)
+            || self.frame.switcher.is_some() && self.switcher.shown.is_none()
+            || self.host.view(self.switcher_id).animating()
             || self.cc_appear.moving(std::time::Instant::now())
             || self.nc_appear.moving(std::time::Instant::now())
             || self.panel_appear.moving(std::time::Instant::now())
         {
             8
+        } else if self.switcher.waiting {
+            50
         } else {
             1000
         }
@@ -2589,11 +2717,34 @@ impl Application for Bar {
                         None => self.cc_toggle_seen = Some(asked),
                     }
                     self.clock = self.now();
+                    self.follow_switcher(w);
                     self.refresh(w);
                 }
                 self.tray_replies(w);
             }
             Event::Closed => w.close(),
+            Event::Capture { id, result } => {
+                let picture = result
+                    .map_err(|e| eprintln!("nidara-shell: a window picture failed: {e:?}"))
+                    .ok()
+                    .and_then(|i| {
+                        nk_render::Raster::from_rgba(i.width as u16, i.height as u16, i.rgba).ok()
+                    });
+                if self.switcher.captured(id, picture) && self.switcher.shown.is_some() {
+                    self.refresh(w);
+                }
+            }
+            // The switcher's pointer left its layer.
+            Event::Layer {
+                id,
+                event: nk_wayland::LayerEvent::Leave,
+            } if self.host.float_layer(self.switcher_id) == Some(id) => {
+                let view = self.host.view_mut(self.switcher_id);
+                if view.state_mut().pointer_leave() {
+                    self.switcher_due = true;
+                    w.redraw();
+                }
+            }
             // The widget's panel's own layer: its pointer is the bar's, where the panel is on it.
             Event::Layer { id, event } if self.host.from_float(id, (0., 0.)).is_some() => {
                 let at = |x, y| self.host.from_float(id, (x, y)).unwrap_or((x, y));
@@ -2789,6 +2940,8 @@ impl Application for Bar {
                         });
                         self.widget_input(act, Some(serial), w);
                         self.publish_semantics(w);
+                    } else if id == self.switcher_id {
+                        self.switcher_act(activated);
                     } else {
                         match activated {
                             Some(a) if id == self.nc_id => self.nc_view_act(a, Some(serial), w),
@@ -3054,6 +3207,22 @@ impl Application for Bar {
         if std::mem::take(&mut self.panel_due) {
             self.sync_panel_layer(w);
         }
+        if self.follow_switcher(w) || self.switcher.waiting {
+            self.refresh(w);
+        }
+        if self.host.view(self.switcher_id).animating()
+            && let Some(look) = self.look.as_mut()
+            && self
+                .host
+                .view_mut(self.switcher_id)
+                .tick(&mut look.text)
+                .is_some()
+        {
+            self.switcher_due = true;
+        }
+        if std::mem::take(&mut self.switcher_due) {
+            self.sync_switcher_layer(w);
+        }
         if self.menu.is_none() && self.look.as_mut().is_some_and(Look::refresh) {
             self.refresh(w);
         }
@@ -3168,6 +3337,7 @@ impl Application for Bar {
     fn paint(&mut self, f: nk_wayland::Frame) -> nk_wayland::Result<nk_wayland::Painted> {
         // What the bar painted, its panel's layer paints next (`idle`).
         self.panel_due |= self.host.float_layer(self.panel_id).is_some();
+        self.switcher_due |= self.switcher.shown.is_some();
         self.root_material = f.material;
         if self.frame.locked || self.look.is_none() {
             self.raster.reset();
@@ -3198,6 +3368,7 @@ impl Application for Bar {
             ));
         }
         let (row_id, cc_id, panel_id, nc_id) = (self.row_id, self.cc_id, self.panel_id, self.nc_id);
+        let (switcher_id, switcher) = (self.switcher_id, &mut self.switcher);
         let look = self.look.as_mut().unwrap();
         // No compositor glass: each piece on an opaque base of its own (D5).
         let fallback = (!f.material).then_some(look.window.tokens.dropdown.menu.background);
@@ -3253,6 +3424,8 @@ impl Application for Bar {
                         if id == cc_id {
                             cc_model.paint(view, c, look, &frame.status, fallback);
                             Ok(())
+                        } else if id == switcher_id {
+                            switcher.paint(view, c, fallback)
                         } else if id == panel_id {
                             if let Some(p) = widget_panel.as_mut() {
                                 p.paint(view, c, &mut look.glyphs, fallback);
@@ -3290,6 +3463,7 @@ impl Application for Bar {
                 ("nc", self.host.inspection_view(self.nc_id)),
                 ("cc", self.host.inspection_view(self.cc_id)),
                 ("panel", self.host.inspection_view(self.panel_id)),
+                ("switcher", self.host.inspection_view(self.switcher_id)),
             ],
         );
     }
@@ -3374,6 +3548,10 @@ impl Application for Bar {
             }
             if id == self.panel_id {
                 let (groups, states) = self.widget_panel.as_ref()?.glass(view, tokens, reduce);
+                return Some(nk::shell::ViewGlass::new(groups, states));
+            }
+            if id == self.switcher_id {
+                let (groups, states) = self.switcher.glass(view, tokens, reduce)?;
                 return Some(nk::shell::ViewGlass::new(groups, states));
             }
             if id == self.nc_id {

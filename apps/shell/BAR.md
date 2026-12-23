@@ -148,6 +148,11 @@ A widget's own panel (`bar_panel.rs`: volume, Wi-Fi, battery) hangs at the same 
 the same corner, the menus' (`dropdown.menu`, `Panel::radius`), so everything the bar opens
 under a capsule is one shape. Only the Control Center's own pages take a tile's corner.
 
+## The switcher
+
+Alt+Tab's panel hangs from the bar's surface too, on a floated layer of its own in the middle of
+the output (`switcher.rs`; `references/rust-shell.md` → "The switcher").
+
 ## The system menu
 
 The TS system menu's rows and strings (`bar.system-menu.*`): About this computer (its own kit window with a short hardware and version summary),
