@@ -1078,6 +1078,18 @@ fn a_toast_waits_while_the_pointer_is_on_it_and_one_that_stays_never_goes() {
 }
 
 #[test]
+fn a_long_message_wraps_and_its_button_keeps_its_label_whole() {
+    let t0 = Instant::now();
+    let button = |title: &str| {
+        let toast = Toast::new("a", title, "dismiss", "Close").button("Undo this", "undo");
+        let mut s = laid(&toasted(Some(toast)), (360., 300.), 1.);
+        settle(&mut s, &tokens(), &mut backend(), t0);
+        rect(&s, "page/button")[2]
+    };
+    assert_eq!(button(&"a long message ".repeat(8)), button("Short"));
+}
+
+#[test]
 fn a_toast_sits_at_the_bottom_centre_over_the_content_with_live_buttons() {
     let t0 = Instant::now();
     let mut s = laid(&toasted(None), (360., 300.), 1.);

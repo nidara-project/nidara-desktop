@@ -100,6 +100,7 @@ impl Gallery {
             title: v.title.into(),
             can_back: at > 0,
             can_forward: at + 1 < history_len,
+            foot: None,
         }
     }
     fn rebuild(&mut self) {

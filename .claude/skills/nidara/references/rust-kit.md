@@ -646,13 +646,16 @@ is written in `toolkit/API.txt` with `node scripts/kit-api.mjs`, following `tool
 Write pages in the short form (`nk::column![]`, `nk::text`, `nk::actions!`: `toolkit/VIEW.md` →
 "The short form"); `toolkit/gallery/src/one_page.rs` and `plain_notes.rs` are written in it.
 A new app starts from `nidara-new-app` (`toolkit/new-app/`, #1187): its templates are the files in
-`common/`, `window/`, `sidebar/` and `document/`, with `@ID@`, `@NAME@` and `@KIT@` filled in and a leading
+`common/`, `window/`, `sidebar/` and `document/`, plus a copy of the `nidara-app` skill (one text,
+`.claude/skills/nidara-app/`, which the package ships as `new-app/skill`), with `@ID@`, `@NAME@` and `@KIT@` filled in and a leading
 `dot-` turned into `.`. No build reaches them: after changing one, or renaming anything they use, run
 `scripts/ci/new-app-check.sh`. An app's own words are `nk::strings!` (VIEW.md → "An app's words").
 Which file to open or save is the model's `file_question`, and an app that edits files keeps an
 `nk::assemblies::Document` (VIEW.md → "Files" and "A document"): it owns the questions about
 changes, conflicts and failed saves. Write a file with `nk::files::save`, never `fs::write` over
-what the person already had.
+what the person already had. The app's own data goes in `nk::files::data_dir(id)`, its messages
+come from `WindowModel::foot` (VIEW.md §23), and what lies on glass over a page's text needs
+`over_content()`: without a layer of its own the page's text shows through as if it were on top.
 For a single-page window or a wizard, use `nk::run_window` (#1265) with
 `WindowOptions` and a `WindowModel`. The Kit supplies the window loop,
 standard glyphs and fonts, appearance refresh and recovery, sizing and focus

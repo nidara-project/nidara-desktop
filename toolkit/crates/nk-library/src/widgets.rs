@@ -419,11 +419,22 @@ impl ToastOverlay {
                 key,
                 Part::custom(crate::components::ToastOverlay {
                     toast: toast.map(|t| t.0),
-                    content: Box::new(content.into()),
+                    content: Some(Box::new(content.into())),
                 }),
             )
             .grow(),
         )
+    }
+    /// The messages of a whole window, for `WindowModel::foot`: at its foot whatever the page
+    /// holds, while the page scrolls under them.
+    pub fn foot(key: impl Into<Key>, toast: Option<Toast>) -> Self {
+        Self(Node::drawing(
+            key,
+            Part::custom(crate::components::ToastOverlay {
+                toast: toast.map(|t| t.0),
+                content: None,
+            }),
+        ))
     }
 }
 widget!(

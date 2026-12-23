@@ -77,6 +77,13 @@ for part in common "$shape"; do
   done < <(cd "$templates/$part" && find . -type f -printf '%P\n')
 done
 ln -s AGENTS.md "$dir/CLAUDE.md"
+
+# How to make an app, for the agent that works on it: the text of this same kit.
+skill="$templates/skill"
+[ -d "$skill" ] || skill="$here/../../.claude/skills/nidara-app"
+mkdir -p "$dir/.agents/skills" "$dir/.claude/skills"
+cp -r --no-preserve=mode "$skill" "$dir/.agents/skills/nidara-app"
+ln -s ../../.agents/skills/nidara-app "$dir/.claude/skills/nidara-app"
 if command -v git >/dev/null && ! git -C "$dir" rev-parse --git-dir >/dev/null 2>&1; then
   git -C "$dir" init -q
 fi

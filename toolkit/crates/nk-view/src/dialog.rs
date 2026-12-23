@@ -371,7 +371,7 @@ impl ModalFrame {
         if !self.alert
             && let Some(key) = state.first_focusable_under(&"dialog/content".into())
         {
-            state.focus_automatically(&key);
+            state.focus_arriving(&key);
         } else if let Some(button) = self.spec.initial_response() {
             state.focus_automatically(&Key(format!("dialog/response/{}", button.id)));
         } else {
@@ -562,6 +562,7 @@ impl Runner<'_> {
             title: self.child.name.clone(),
             can_back: false,
             can_forward: false,
+            foot: None,
         }
     }
     fn rebuild(&mut self) -> Result<()> {
@@ -759,6 +760,7 @@ impl Runner<'_> {
             title: host.name.clone(),
             can_back: false,
             can_forward: false,
+            foot: None,
         })
     }
 }
@@ -1171,6 +1173,7 @@ fn prepare(
         title: child.name.clone(),
         can_back: false,
         can_forward: false,
+        foot: None,
     };
     let root = modal.content(&chrome, &child.look, None);
     let mut measured = ViewState::new(0);
@@ -1201,6 +1204,7 @@ fn prepare(
         title: child.name.clone(),
         can_back: false,
         can_forward: false,
+        foot: None,
     };
     child.show(page);
     let (natural, minimum_height) = child
@@ -1594,6 +1598,7 @@ mod tests {
                 title: String::new(),
                 can_back: false,
                 can_forward: false,
+                foot: None,
             };
             let root = frame.content(&page, host.look(), None);
             for h in [400., 180.] {

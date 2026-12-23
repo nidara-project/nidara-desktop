@@ -983,6 +983,7 @@ impl Browser {
             title: self.title.clone(),
             can_back: !self.back.is_empty(),
             can_forward: !self.forward.is_empty(),
+            foot: None,
         }
     }
 }

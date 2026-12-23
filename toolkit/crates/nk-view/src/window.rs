@@ -185,6 +185,8 @@ pub struct WindowContent {
     pub title: String,
     pub can_back: bool,
     pub can_forward: bool,
+    /// What stays at the foot of the window, over the page that scrolls under it.
+    pub foot: Option<Node>,
 }
 
 /// Which page the last layout showed, and where to take its picture.
@@ -654,9 +656,23 @@ impl Window {
                 .content
                 .height((self.size.1 - f.band - f.content_gap - menu_height).max(0.));
         }
+        let foot = page.foot.take();
         let main = match &self.layout {
             Some(layout) => layout.content(f, self.size, time, page, bar),
             None => f.page_view(0., page.content, bar),
+        };
+        let main = match foot {
+            // Centred over the page, beside the sidebar.
+            Some(foot) => {
+                let room = self.layout.as_ref().map_or(0., |l| l.page_room(f, time));
+                Node::overlay("window/foot", main).layer(
+                    crate::Align::Center,
+                    crate::Align::End,
+                    crate::Padding::default(),
+                    Node::row("window/foot/page", vec![foot]).margin_resolved(0., 0., 0., room),
+                )
+            }
+            None => main,
         };
         // The frame moves the sidebar's glass and the content's panes itself as the sidebar
         // slides or the window resizes. An ease of nk-view's own over each step would trail

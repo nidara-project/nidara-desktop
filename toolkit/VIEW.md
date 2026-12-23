@@ -107,7 +107,8 @@ written in. It gives the module `t("key")`, `tf("key", &[("name", value)])` for 
 macro adds a test that fails when a language lacks a text or fills other names.
 
 **A new app.** `nidara-new-app "My App"` creates one that runs: window, words in two languages,
-launcher, icon, Arch package and an `AGENTS.md`. `--shape sidebar` starts from a list of pages,
+launcher, icon, Arch package, an `AGENTS.md` and the `nidara-app` skill, which says how to make the
+rest (`.claude/skills/nidara-app/SKILL.md`). `--shape sidebar` starts from a list of pages,
 `--shape document` from an editor that opens and saves files.
 
 `Node` stays the tree's one value (what `Window` and `ViewState` take), but its constructors
@@ -1422,6 +1423,7 @@ The desktop draws it, over this window and in a process of its own
 working meanwhile. A type is a MIME type or a pattern, and only helps to choose. The desktop asks
 before a file is replaced. Never build a file chooser as a page of the app.
 
+`nk::files::data_dir("my-app")` is where the app keeps its own data, made if it is not there yet.
 `nk::files::save` writes a whole file in one step where it can, so a full disk leaves the old one
 as it was, and `nk::files::Version` says whether something else has written to it since.
 
@@ -2550,6 +2552,11 @@ app says it in its label), and an empty state's own scroll when its texts outgro
 
 ## 23. Toast (#1275)
 
+**In a window the app returns it from `WindowModel::foot`:** `nk::ToastOverlay::foot(key, toast)`,
+always, with `None` when there is nothing to say (so one that goes is seen to go). It stays at the
+window's foot, beside the sidebar, while the page scrolls under it. An overlay inside the page
+would sit at the end of a long one, out of sight.
+
 `nk::ToastOverlay::new(key, content, toast)` is a view with room for a toast at its bottom
 (`Adw.ToastOverlay`): `content` as it is, and over it the `nk::Toast` the app has on show, if
 any. `nk::Toast::new(id, title, dismiss, close)` is the message; `.button(label, action)`
@@ -2558,7 +2565,8 @@ the app takes it away.
 
 - **The app holds which toast is on show**, as it holds everything; one at a time. An app with
   several queues them in its model and shows the next when one is dismissed.
-- **The kit draws it** on glass (a pill glass `Frame`), centred at the bottom, `inset` spacing steps
+- **The kit draws it** on glass over the page (a pill glass `Frame` on a layer of its own, so its
+  glass blurs the page's text and not only what is behind the window), centred at the bottom, `inset` spacing steps
   from the edge, its text wrapping at the tokens' width, with the app's button and a close
   button (`nd-window-close`, named `close` to a reader). It comes in and goes out as a reveal
   does (§7), its glass forming; while it goes, the overlay draws the last toast it showed from
@@ -3053,12 +3061,16 @@ Three more of the catalogue's missing pieces: two level 2 widgets and a level 3 
 (`Gtk.SpinButton`, `NSTextField` with an `NSStepper`, SwiftUI's `Stepper`).
 
 - **One field, one Tab stop.** Its input is the kit's text field in a number mode
-  (`EditableField::number`, a `NumberSpec`): it takes a sign, digits and a point, and refuses
-  anything else, pasted or composed. Up and Down step it, Page Up and Page Down by ten steps,
+  (`EditableField::number`, a `NumberSpec`): it takes a sign, digits and one mark, and refuses
+  anything else, pasted or composed. Either `,` or `.` is typed; it shows the person's own
+  (`nk::strings::decimal_mark()`, the system's `LC_NUMERIC`). Up and Down step it, Page Up and Page Down by ten steps,
   Ctrl+Home and Ctrl+End go to its ends. Its − and + sit inside the field, like a search
   field's clear button: the pointer's, not Tab stops (`pointer_only`), and the one at an end is
   disabled.
 - **`.range(min, max)`, `.step(step)`, `.digits(n)`**: 0 to 100 by 1 with no decimals by default.
+- **It is as wide as the numbers of its range**, or `.width(px)`.
+- **Tab selects what a one-line field holds** (`Component::arrive`), here as in `Entry` and
+  `PasswordEntry`, and so does a dialog that opens on it: what is typed takes its place.
 - **Every number is reported at once,** as a `Value::Number` clamped to the range, under
   `changed`, by the key `"{key}/input"`. Text that is no number ("", "-") is never reported.
   Typing below the minimum reports the minimum and leaves the typed text alone, so "1" can

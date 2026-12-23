@@ -9,7 +9,7 @@ mod thumbnails;
 pub use contents::{Version, read, save};
 pub use listing::{Entry, Listing, Options, Sort};
 pub use mime::{Filter, MimeDb};
-pub use places::{Location, Place, PlaceKind, Recent, Sources, file_uri};
+pub use places::{Location, Place, PlaceKind, Recent, Sources, data_dir, file_uri};
 pub use thumbnails::Preview;
 
 #[cfg(test)]

@@ -16,6 +16,7 @@ fn page(_: &Window) -> WindowContent {
         title: "Parent".into(),
         can_back: false,
         can_forward: false,
+        foot: None,
     }
 }
 

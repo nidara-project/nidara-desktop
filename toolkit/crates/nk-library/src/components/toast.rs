@@ -36,7 +36,8 @@ pub struct ToastSpec {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ToastOverlay {
     pub toast: Option<ToastSpec>,
-    pub content: Box<Node>,
+    /// What it lies over. None: whoever places it (the window's foot).
+    pub content: Option<Box<Node>>,
 }
 
 /// What a toast overlay keeps: the last toast it showed, drawn while it goes.
@@ -115,17 +116,23 @@ impl Component for ToastOverlay {
                         .padding(Padding::symmetric(py, px)),
                 )
                 .max_width(t.toast_width)
+                // Over the page, whose text its glass blurs.
+                .over_content()
             },
         );
         let reveal = Node::reveal(cx.key("reveal"), self.toast.is_some(), card);
-        Node::overlay(cx.key("overlay"), (*self.content).clone()).layer(
-            Align::Center,
-            Align::End,
-            Padding {
-                bottom: Some(t.toast_inset),
-                ..Padding::default()
-            },
-            reveal,
-        )
+        let inset = Padding {
+            bottom: Some(t.toast_inset),
+            ..Padding::default()
+        };
+        match &self.content {
+            Some(content) => Node::overlay(cx.key("overlay"), (**content).clone()).layer(
+                Align::Center,
+                Align::End,
+                inset,
+                reveal,
+            ),
+            None => Node::column(cx.key("foot"), vec![reveal]).padding(inset),
+        }
     }
 }

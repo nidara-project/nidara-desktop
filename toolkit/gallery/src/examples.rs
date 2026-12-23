@@ -830,7 +830,7 @@ mod people {
 mod messages {
     use nk::{EmptyState, InlineFeedback, Toast, ToastOverlay};
 
-    fn page(notes: Vec<nk::Node>, moved: bool, error: bool) -> nk::Node {
+    fn page(notes: Vec<nk::Node>, error: bool) -> nk::Node {
         let mut page = nk::Column::new("notes", notes);
         if error {
             page = nk::column![
@@ -838,12 +838,18 @@ mod messages {
                 InlineFeedback::error("error", "The name is already used")
             ];
         }
-        // It goes away by itself, or with its button.
+        page.into()
+    }
+
+    // What `WindowModel::foot` returns: over the page, at the foot of the window.
+    // It goes away by itself, or with its button.
+    // In part of a page: `ToastOverlay::new(key, content, toast)`.
+    fn foot(moved: bool) -> Option<nk::Node> {
         let toast = moved.then(|| {
             Toast::new("moved", "Note moved to the trash", "toast-gone", "Close")
                 .button("Undo", "undo")
         });
-        ToastOverlay::new("page", page, toast).into()
+        Some(ToastOverlay::foot("said", toast).into())
     }
 
     fn nothing() -> nk::Node {

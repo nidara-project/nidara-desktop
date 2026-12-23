@@ -80,6 +80,9 @@ pub fn answer(cx: &Read<'_>, hover: [f64; 4], press: [f64; 4]) -> Glass {
     }
 }
 impl Component for Button {
+    fn keeps_width(&self, _look: ComponentContext<'_>) -> bool {
+        true
+    }
     fn press_behavior(&self) -> Option<Press> {
         Some(Press)
     }

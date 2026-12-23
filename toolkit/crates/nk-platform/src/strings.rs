@@ -181,6 +181,28 @@ macro_rules! strings {
     };
 }
 
+/// What stands between the units and the decimals of a number where the person is: `,` in
+/// Spanish, `.` in English. The system's own number format (`LC_NUMERIC`), read once; a `.`
+/// when the system does not have it.
+pub fn decimal_mark() -> char {
+    static MARK: std::sync::OnceLock<char> = std::sync::OnceLock::new();
+    *MARK.get_or_init(|| system_mark(c""))
+}
+fn system_mark(name: &std::ffi::CStr) -> char {
+    // SAFETY: `name` ends in a zero, the locale is made here, used while it lives and freed
+    // once, and the text the C library lends is read before that.
+    unsafe {
+        let locale = libc::newlocale(libc::LC_NUMERIC_MASK, name.as_ptr(), std::ptr::null_mut());
+        if locale.is_null() {
+            return '.';
+        }
+        let mark = std::ffi::CStr::from_ptr(libc::nl_langinfo_l(libc::RADIXCHAR, locale));
+        let mark = mark.to_str().ok().and_then(|m| m.chars().next());
+        libc::freelocale(locale);
+        mark.filter(|m| matches!(m, '.' | ',')).unwrap_or('.')
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -211,5 +233,17 @@ mod tests {
         assert_eq!(gaps(PL), ["pl: no only"]);
         let other = PL.replace("{who}", "{name}");
         assert_eq!(gaps(&other).len(), 2);
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn the_decimal_mark_is_the_systems() {
+    assert_eq!(system_mark(c"C"), '.');
+    assert_eq!(system_mark(c"none_XX.UTF-8"), '.');
+    // Only where the system has it.
+    let has = std::process::Command::new("locale").arg("-a").output();
+    if has.is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("es_ES.utf8")) {
+        assert_eq!(system_mark(c"es_ES.UTF-8"), ',');
     }
 }

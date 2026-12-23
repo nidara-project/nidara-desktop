@@ -1077,6 +1077,7 @@ nk::Toast::fn timeout(self, after: Duration) -> Self
 nk::ToastOverlay (struct)
 nk::ToastOverlay: From<ToastOverlay>
 nk::ToastOverlay: Widget
+nk::ToastOverlay::fn foot(key: impl Into<Key>, toast: Option<Toast>) -> Self
 nk::ToastOverlay::fn new(key: impl Into<Key>, content: impl Into<Node>, toast: Option<Toast>) -> Self
 nk::Tokens (struct)
 nk::Tokens.adaptive: AdaptiveStyle
@@ -1282,6 +1283,7 @@ nk::WindowContent (struct)
 nk::WindowContent.can_back: bool
 nk::WindowContent.can_forward: bool
 nk::WindowContent.content: Node
+nk::WindowContent.foot: Option<Node>
 nk::WindowContent.sidebar: Node
 nk::WindowContent.title: String
 nk::WindowDialog (struct)<M>
@@ -1297,6 +1299,7 @@ nk::WindowModel::fn decorate(&self, look: &WindowStyle, page: &mut WindowContent
 nk::WindowModel::fn dialog(&self) -> Option<WindowDialog<Self>>
 nk::WindowModel::fn file_answered(&mut self, answer: FileAnswer)
 nk::WindowModel::fn file_question(&self) -> Option<FileQuestion>
+nk::WindowModel::fn foot(&self) -> Option<Node>
 nk::WindowModel::fn menu_bar(&self) -> Option<Model>
 nk::WindowModel::fn poll(&mut self) -> bool
 nk::WindowModel::fn poll_interval_ms(&self) -> u32
@@ -1547,6 +1550,7 @@ nk::assemblies::TabOverview::fn over(self, view: TabView) -> TabView
 nk::assemblies::TabOverview::fn search(self, action: impl Into<String>, query: impl Into<String>, label: impl Into<String>, clear_label: impl Into<String>) -> Self
 nk::calendar::Date = jiff::civil::Date
 nk::calendar::Weekday = jiff::civil::Weekday
+nk::calendar::today = fn today() -> Date
 nk::column!
 nk::constraint::Item (struct)
 nk::constraint::Item.across: Rule
@@ -1638,6 +1642,7 @@ nk::files::Sources::fn user() -> Result<Self>
 nk::files::Version (struct)
 nk::files::Version: From<&Metadata>
 nk::files::Version::fn of(path: &Path) -> Result<Option<Self>>
+nk::files::data_dir = fn data_dir(app_id: &str) -> Result<PathBuf>
 nk::files::file_uri = fn file_uri(path: &Path) -> Option<String>
 nk::files::read = fn read(path: &Path) -> Result<(Vec<u8>, Version)>
 nk::files::save = fn save(path: &Path, bytes: &[u8]) -> Result<Version>
@@ -1694,4 +1699,5 @@ nk::strings::Strings::fn language(&self) -> &'static str
 nk::strings::Strings::fn new(languages: &[(&'static str, &str)]) -> Self
 nk::strings::Strings::fn speaking(languages: &[(&'static str, &str)], lang: Option<&str>) -> Self
 nk::strings::Strings::fn text<'a>(self: &'a Self, key: &'a str) -> &'a str
+nk::strings::decimal_mark = fn decimal_mark() -> char
 nk::text = fn text(text: impl Into<String>) -> Label

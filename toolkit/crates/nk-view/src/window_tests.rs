@@ -13,6 +13,7 @@ fn show(w: &mut Window, groups: Vec<Node>) {
         title: "Test".into(),
         can_back: false,
         can_forward: false,
+        foot: None,
     });
     assert!(
         page_ref!(w).component_errors().is_empty(),

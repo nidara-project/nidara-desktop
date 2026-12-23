@@ -174,3 +174,52 @@ fn its_plus_and_minus_step_its_input() {
     assert_eq!(number(s.respond(&"n/input".into(), Request::Step(1))), 6.);
     assert_eq!(number(s.respond(&"n/input".into(), Request::Step(-1))), 5.);
 }
+
+#[test]
+fn its_decimals_follow_the_persons_mark_and_either_is_typed() {
+    let spec = crate::components::NumberSpec {
+        min: 0.,
+        max: 100.,
+        step: 1.,
+        digits: 2,
+        mark: ',',
+    };
+    assert_eq!(spec.format(3.5), "3,50");
+    assert_eq!(spec.parse("3,50"), Some(3.5));
+    assert_eq!(spec.parse("3.50"), Some(3.5));
+    assert_eq!(spec.parse("1.234,5"), None);
+    assert_eq!(spec.parse(","), None);
+}
+
+#[test]
+fn without_a_width_it_is_as_wide_as_its_numbers() {
+    let wide = |max: f64| {
+        let field = NumberField::new("n", "Amount", "amount", 5.).range(0., max);
+        let row = ListRow::new("row", "Amount").trailing(field);
+        let mut s = ViewState::new(100);
+        lay(&mut s, &Column::new("root", vec![row.into()]).into());
+        s.rect(&"n/input".into()).unwrap()[2]
+    };
+    assert!(wide(9.) > 10., "one figure and the caret: {}", wide(9.));
+    assert!(wide(100_000.) > wide(9.) + 20.);
+    assert_eq!(wide(1e12), wide(f64::MAX));
+}
+
+#[test]
+fn tab_selects_its_number_and_a_second_mark_is_refused() {
+    let mut s = fixture(5.);
+    assert!(s.key(KeyInput::Tab).is_none());
+    lay(&mut s, &view(5.));
+    // What is typed takes the number's place, and it is one number whatever is pressed.
+    assert_eq!(number(typed(&mut s, 0x37, "7", false)), 7.);
+    lay(&mut s, &view(7.));
+    typed(&mut s, 0x2c, ",", false);
+    lay(&mut s, &view(7.));
+    assert_eq!(number(typed(&mut s, 0x35, "5", false)), 7.5);
+    lay(&mut s, &view(7.5));
+    for (sym, mark) in [(0x2c, ","), (0x2e, "."), (0x2d, "-")] {
+        assert!(typed(&mut s, sym, mark, false).is_none(), "{mark}");
+        lay(&mut s, &view(7.5));
+        assert_eq!(text(&s), "7,5");
+    }
+}

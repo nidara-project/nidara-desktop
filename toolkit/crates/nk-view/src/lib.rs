@@ -98,6 +98,10 @@ pub mod node {
 mod widgets;
 pub mod calendar {
     pub use jiff::civil::{Date, Weekday};
+    /// Today, where the person is. For `Calendar::today`, and for an app that keeps dates.
+    pub fn today() -> Date {
+        jiff::Zoned::now().date()
+    }
 }
 pub use widgets::{
     ActionBar, Adaptive, Arrangement, Button, Calendar, CheckButton, Children, ColorEditor,

@@ -23,6 +23,10 @@ for shape in window sidebar document; do
   if grep -rnE '@(ID|NAME|KIT)@' "$app" --exclude-dir=.git; then
     echo "new-app-check: $shape was left with something to fill in"; exit 1
   fi
+  # An agent finds how to make an app in it, whichever folder it looks in.
+  if ! cmp -s "$app/.claude/skills/nidara-app/SKILL.md" "$root/.claude/skills/nidara-app/SKILL.md"; then
+    echo "new-app-check: $shape has no nidara-app skill of its own"; exit 1
+  fi
   # The kit's own versions, so nothing is downloaded that the kit's build did not.
   cp "$root/toolkit/Cargo.lock" "$app/"
   bash -n "$app/packaging/PKGBUILD"

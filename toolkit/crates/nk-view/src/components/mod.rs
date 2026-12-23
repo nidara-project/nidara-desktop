@@ -321,6 +321,13 @@ pub trait Component: Any {
         None
     }
     fn edit_command(&self, _cx: &mut Input<'_>, _command: EditCommand<'_>) {}
+    /// The focus came to it from the keyboard, or as a dialog opened: a one-line field selects
+    /// its text, so what is typed takes its place.
+    fn arrive(&self, _cx: &mut Input<'_>) {}
+    /// In a row short of room, the words that grow beside it give way before it does.
+    fn keeps_width(&self, look: ComponentContext<'_>) -> bool {
+        self.preferred_width(look) > 0.
+    }
     fn edit_ime(&self, _cx: &mut Input<'_>, _batch: &nk_wayland::ImeBatch) {}
     fn key_event(&self, cx: &mut Input<'_>, key: &nk_wayland::Key) {
         if let Some(command) = self.edit_behavior().and_then(|edit| edit.command(key)) {
