@@ -7,6 +7,7 @@
 //! | `portal` | the four appearance values that pick the token set, plus reduced motion and the font |
 //! | `colors` | the colour tokens derived from the palette, for any accent |
 //! | `exports` | `settings-data`'s strings and token sets |
+//! | `strings` | an app's own words, in every language it ships |
 //! | `styles` | the exported tokens' readers: a colour, a number, a font |
 //! | `material` | the exported glass of a panel |
 //! | `font_description` | a Pango font description, as the portal gives it |
@@ -29,6 +30,7 @@ pub mod material;
 pub mod network;
 pub mod open_uri;
 pub mod portal;
+pub mod strings;
 pub mod styles;
 
 /// Target of compositor activation grants for session authentication and consent.

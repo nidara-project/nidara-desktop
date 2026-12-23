@@ -1601,4 +1601,12 @@ nk::prelude::Widget::fn tooltip(self, impl Into<String>) -> Self
 nk::prelude::Widget::fn width(self, f64) -> Self
 nk::row!
 nk::run_window = fn run_window<Model: WindowModel>(WindowOptions<'_>, impl FnOnce(&Exports) -> Result<Model>) -> Result<()>
+nk::strings::Strings (struct)
+nk::strings::Strings::fn count(&self, &str, u64) -> String
+nk::strings::Strings::fn fill(&self, &str, &[(&str, &str)]) -> String
+nk::strings::Strings::fn gaps(&self) -> Vec<String>
+nk::strings::Strings::fn language(&self) -> &'static str
+nk::strings::Strings::fn new(&[(&'static str, &str)]) -> Self
+nk::strings::Strings::fn speaking(&[(&'static str, &str)], Option<&str>) -> Self
+nk::strings::Strings::fn text<'a>(self: &'a Self, &'a str) -> &'a str
 nk::text = fn text(impl Into<String>) -> Label

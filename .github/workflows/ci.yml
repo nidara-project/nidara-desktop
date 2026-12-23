@@ -923,6 +923,12 @@ jobs:
             exit 1
           fi
           git checkout -q toolkit/API.txt
+      # The apps `nidara-new-app` starts from are templates: no other build reaches them.
+      - name: A new app of each shape builds and passes its tests
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+        env:
+          NK_SETTINGS_DATA: ${{ github.workspace }}/build/settings-data
+        run: scripts/ci/new-app-check.sh
       - name: Case table, layout timing and isolated peak RSS
         if: ${{ !cancelled() }}
         shell: bash

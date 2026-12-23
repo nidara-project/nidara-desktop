@@ -99,6 +99,16 @@ fn activate(&mut self, action: nk::Activated, _: &mut nk::ActivationRequest<'_>)
 - `nk::actions!` declares an app's actions once. The names in quotes are what menus, shortcuts and
   agents use, so they do not change with the code. `Activated::of`, `text` and `index` read them.
 
+**An app's words (#1187).** `nk::strings!("en", "es");` reads `i18n/en.json` and `i18n/es.json`
+beside the app's `Cargo.toml`, flat objects of key and text, the first being the language it is
+written in. It gives the module `t("key")`, `tf("key", &[("name", value)])` for a text with
+`{name}` in it and `tn("key", n)` for a count, whose forms are `key.one`, `key.few`, `key.many` and
+`key.other` with `{n}`. The language is `LANG`'s; a text it lacks is the first language's. The
+macro adds a test that fails when a language lacks a text or fills other names.
+
+**A new app.** `nidara-new-app "My App"` creates one that runs: window, words in two languages,
+launcher, icon, Arch package and an `AGENTS.md`. `--shape sidebar` starts from a list of pages.
+
 `Node` stays the tree's one value (what `Window` and `ViewState` take), but its constructors
 are the kit's own: the rest of this file names the public types.
 

@@ -1,0 +1,28 @@
+# Builds the package from this folder's own tree: cd packaging && makepkg -s
+pkgname=@ID@
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="A new Nidara app"
+arch=(x86_64)
+license=(unknown) # yours to choose
+# The kit's tokens, words and icons, which the app reads while it runs.
+depends=(nidara-kit libxkbcommon gcc-libs glibc)
+makedepends=(cargo git)
+options=(!debug)
+
+build() {
+  cd "$startdir/.."
+  cargo build --release --locked
+}
+
+check() {
+  cd "$startdir/.."
+  cargo test --release --locked
+}
+
+package() {
+  cd "$startdir/.."
+  install -Dm755 "${CARGO_TARGET_DIR:-target}/release/$pkgname" "$pkgdir/usr/bin/$pkgname"
+  install -Dm644 "data/$pkgname.desktop" -t "$pkgdir/usr/share/applications"
+  install -Dm644 "data/$pkgname.svg" -t "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+}

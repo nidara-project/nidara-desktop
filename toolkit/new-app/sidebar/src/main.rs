@@ -1,0 +1,139 @@
+use nk::assemblies::SidebarLayout;
+use nk::prelude::*;
+use nk::{
+    Activated, ActivationRequest, Node, Padding, Space, Value, Window, WindowModel, WindowOptions,
+    WindowStyle,
+};
+
+nk::strings!("en", "es");
+
+nk::actions! {
+    enum Do {
+        Open = "open",
+        Add = "add",
+        Hints = "hints",
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Page {
+    Home,
+    Options,
+}
+
+impl Page {
+    const ALL: [Page; 2] = [Page::Home, Page::Options];
+
+    fn id(self) -> &'static str {
+        match self {
+            Page::Home => "home",
+            Page::Options => "options",
+        }
+    }
+    fn title(self) -> &'static str {
+        match self {
+            Page::Home => t("home"),
+            Page::Options => t("options"),
+        }
+    }
+    fn icon(self) -> &'static str {
+        match self {
+            Page::Home => "nd-home",
+            Page::Options => "nd-preferences-system",
+        }
+    }
+}
+
+/// What the app knows. The pages are described from it.
+struct App {
+    page: Page,
+    count: u64,
+    hints: bool,
+}
+
+impl App {
+    fn new() -> Self {
+        Self {
+            page: Page::Home,
+            count: 0,
+            hints: true,
+        }
+    }
+    fn home(&self) -> Node {
+        nk::column![
+            self.hints.then(|| nk::text(t("intro")).wrap()),
+            nk::text(tn("count", self.count)),
+            nk::Button::new("add", t("add"), Do::Add),
+        ]
+        .gap(Space::S3)
+        .into()
+    }
+    fn options(&self) -> Node {
+        nk::Group::new(
+            "options",
+            nk::ListRow::new("hints", t("hints")).trailing(nk::Switch::new(
+                "hints/switch",
+                t("hints"),
+                Do::Hints,
+                self.hints,
+            )),
+        )
+        .into()
+    }
+}
+
+impl WindowModel for App {
+    fn configure_window(&self, window: Window) -> Window {
+        window.with_layout(
+            SidebarLayout::new(nk::SidebarLabels::system())
+                .page_width(400.)
+                .without_history_buttons(),
+        )
+    }
+
+    fn sidebar(&self, _: &WindowStyle) -> Option<Node> {
+        let pages = Page::ALL.map(|page| {
+            nk::SidebarEntry::new(page.id(), page.title(), page.icon(), Do::Open)
+                .value(Value::Text(page.id().into()))
+                .selected(page == self.page)
+        });
+        Some(nk::SidebarList::new("pages").entries(pages).into())
+    }
+
+    fn title(&self) -> Option<String> {
+        Some(self.page.title().into())
+    }
+
+    fn content(&self, _: &WindowStyle) -> Node {
+        nk::column![match self.page {
+            Page::Home => self.home(),
+            Page::Options => self.options(),
+        }]
+        .padding(Padding::all(Space::S4))
+        .grow()
+        .into()
+    }
+
+    fn activate(&mut self, action: Activated, _: &mut ActivationRequest<'_>) -> bool {
+        match action.of() {
+            Some(Do::Open) => {
+                let page = Page::ALL
+                    .into_iter()
+                    .find(|p| Some(p.id()) == action.text());
+                self.page = page.unwrap_or(self.page);
+            }
+            Some(Do::Add) => self.count += 1,
+            Some(Do::Hints) => self.hints = !self.hints,
+            None => return false,
+        }
+        true
+    }
+}
+
+fn main() {
+    let window = WindowOptions::new("@ID@", t("app"), (820, 560));
+    if let Err(e) = nk::run_window(window, |_| Ok(App::new())) {
+        eprintln!("@ID@: {e}");
+        std::process::exit(1);
+    }
+}

@@ -42,6 +42,9 @@ makes it runs the script, commits the file, and for a line that is gone follows 
 
 ## How an app gets it
 
+`nidara-new-app "My App"` creates one that already runs, with this in its `Cargo.toml` (in this
+repository, `toolkit/new-app/nidara-new-app`). By hand:
+
 ```toml
 [dependencies]
 nidara-kit = { git = "https://github.com/nidara-project/nidara-desktop", tag = "v0.15.0" }

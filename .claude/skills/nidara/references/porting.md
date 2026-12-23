@@ -128,9 +128,10 @@ as `Text`.
 
 ## Strings
 
-Keep every translatable string (`translatable="yes"`, `_("…")`) in one place per app, with its
-source msgid, so translation can be wired once the Rust apps have it (#1193). Never translate
-into a key.
+Every translatable string (`translatable="yes"`, `_("…")`) goes in `i18n/<code>.json`, read with
+`nk::strings!` (`toolkit/VIEW.md` → "An app's words"). Bring the original's translations across:
+`{name}` for its `%s`, and `.one`/`.few`/`.many`/`.other` for its plurals. `nidara-new-app` leaves
+the files in place to start from.
 
 ## What a port delivers
 
