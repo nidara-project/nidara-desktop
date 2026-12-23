@@ -374,7 +374,7 @@ fn hyalo_denial_and_ambiguous_windows_never_turn_into_success() {
     let requests = Arc::new(Mutex::new(vec![]));
     let observed = requests.clone();
     let server = std::thread::spawn(move || {
-        for stream in listener.incoming().take(3) {
+        for stream in listener.incoming().take(4) {
             let mut stream = stream.unwrap();
             let mut s = String::new();
             BufReader::new(&stream).read_line(&mut s).unwrap();
@@ -401,9 +401,13 @@ fn hyalo_denial_and_ambiguous_windows_never_turn_into_success() {
     let out = cli(&["closeWindow", "0x1"]);
     assert!(stderr(&out).contains("AccessDenied"));
     assert_eq!(out.status.code(), Some(1));
+    let out = cli(&["switchApps"]);
+    assert!(stderr(&out).contains("AccessDenied"));
+    assert!(stderr(&cli(&["switchWindows", "up"])).contains("next or prev"));
     server.join().unwrap();
     std::fs::remove_file(path).unwrap();
     assert_eq!(requests.lock().unwrap()[2]["command"], "close-window 1");
+    assert_eq!(requests.lock().unwrap()[3]["command"], "switch-apps next");
 }
 
 #[test]

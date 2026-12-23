@@ -1633,7 +1633,7 @@ asks for the focus (`apps/shell/src/switcher.rs`, `references/rust-shell.md`).
   focus in between is written into `resume`. Locking cancels it.
 - **`AboveTab` is a key, not a letter** (`binds.rs`, xkb code 49): it is ` in one layout and º in
   another. It may be bound with any modifiers.
-- Asked with no modifier held (`nidara-hyalo msg do switch-apps`), a step is the whole switch: it
+- Asked with no modifier held (`nidara-ipc switchApps`, `switchWindows`), a step is the whole switch: it
   moves the focus, so it needs the same permission as focusing a window.
 - With no shell listening, Hyalo cycles the windows itself, with nothing on screen.
 
