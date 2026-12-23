@@ -277,7 +277,9 @@ says what it shows (`references/hyalo.md`, "The overview"); the hub adds each wi
 (`BarFrame.overview`, only for that output's bar) and the bar draws three views:
 
 - **The strip** is the middle capsule grown: `Panel::pane` is that capsule's glass on its way to the
-  strip's box, on Hyalo's duration and curve, so the panel and the miniatures move as one. The row
+  strip's box, on Hyalo's duration and curve from the event's `time_us` (`hyalo.rs` `happened`), so the panel
+  and the miniatures move as one. ⚠️ In a debug build the bar paints a frame in 50 to 120 ms and trails
+  them; release takes 1 to 2 ms, so judge the motion only there. The row
   drops its middle item meanwhile, and a side group the strip lies over fades (`Panel::group`,
   `bar_row::Content::shown`): never glass on glass. The desktops are the kit's `DesktopChooser`;
   its pictures' rects go to Hyalo (`Request::OverviewStrip`) every time the bar is laid out and

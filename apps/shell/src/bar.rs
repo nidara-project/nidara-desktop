@@ -55,6 +55,8 @@ pub struct BarFrame {
     pub switcher: Option<Arc<crate::switcher::Switcher>>,
     /// The desktops' overview, when Hyalo has it open on this output.
     pub overview: Option<Arc<crate::overview::Open>>,
+    /// When it last opened or closed: Hyalo's zoom and the strip move from there.
+    pub overview_turned: Option<Instant>,
     pub nc_active: bool,
     pub nc_generation: u64,
     pub nc_error: String,
@@ -712,7 +714,11 @@ impl Bar {
     fn follow_overview(&mut self, w: &mut Surface) -> bool {
         let Some(look) = &self.look else { return false };
         let reduced = look.appearance.reduced_motion;
-        if !self.overview.follow(self.frame.overview.as_ref(), reduced) {
+        let turned = self.frame.overview_turned.unwrap_or_else(Instant::now);
+        if !self
+            .overview
+            .follow(self.frame.overview.as_ref(), turned, reduced)
+        {
             return false;
         }
         if self.overview.is_open() {

@@ -134,17 +134,17 @@ impl Default for Panel {
 }
 
 impl Panel {
-    /// What Hyalo says now. True when it changed.
-    pub fn follow(&mut self, now: Option<&Arc<Open>>, reduced: bool) -> bool {
+    /// What Hyalo says now, and when it last opened or closed it. True when it changed.
+    pub fn follow(&mut self, now: Option<&Arc<Open>>, turned: Instant, reduced: bool) -> bool {
         let at = Instant::now();
         let settled = now.is_some_and(|o| o.told.settled);
         if self.open == now.is_some() && (now.is_none() || self.shown.as_ref() == now) {
             return false;
         }
         if self.open != now.is_some() {
-            self.from = self.progress(at);
+            self.from = self.progress(turned);
             self.open = now.is_some();
-            self.start = (!reduced).then_some(at);
+            self.start = (!reduced).then_some(turned);
             self.moved = true;
         }
         if let Some(open) = now {
@@ -583,8 +583,8 @@ mod tests {
             ..Default::default()
         };
         let open = Arc::new(Open::default());
-        assert!(p.follow(Some(&open), false));
-        assert!(!p.follow(Some(&open), false), "nothing new");
+        assert!(p.follow(Some(&open), Instant::now(), false));
+        assert!(!p.follow(Some(&open), Instant::now(), false), "nothing new");
         let start = p.start.unwrap();
         let first = p.pane(strip, start);
         assert_eq!((first.x, first.width, first.radius), (900., 120., 16.));
@@ -595,7 +595,7 @@ mod tests {
         // The left group is under it, the clock's is not.
         assert_eq!(p.group(strip, [4., 4., 420., 32.], start + DURATION), 0.);
         assert_eq!(p.group(strip, [1500., 4., 300., 32.], start + DURATION), 1.);
-        assert!(p.follow(None, true));
+        assert!(p.follow(None, Instant::now(), true));
         assert!(!p.visible(Instant::now()), "at once with reduced motion");
     }
 

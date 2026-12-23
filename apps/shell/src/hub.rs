@@ -312,6 +312,8 @@ pub struct Hub {
     switcher: Option<Arc<crate::switcher::Switcher>>,
     /// The desktops' overview as Hyalo last said (overview.rs).
     overview: Option<nidara_hyalo_ipc::Overview>,
+    /// When it last opened or closed, by Hyalo's word.
+    overview_turned: Option<std::time::Instant>,
     /// What Shell1 answers from, and its connection for StateChanged.
     status: Arc<Status>,
     shell1: Option<zbus::blocking::Connection>,
@@ -457,6 +459,7 @@ impl Hub {
             cc_toggle: (0, String::new(), false),
             switcher: None,
             overview: None,
+            overview_turned: None,
             status,
             shell1,
             can_settings: false,
@@ -895,15 +898,19 @@ impl Hub {
                 }
             }
             HubEvent::Hyalo(HyaloUpdate::Switcher(step)) => return self.switch(step),
-            HubEvent::Hyalo(HyaloUpdate::Overview(told)) => {
+            HubEvent::Hyalo(HyaloUpdate::Overview(told, at)) => {
                 if self.overview == told {
                     return false;
+                }
+                if self.overview.is_some() != told.is_some() {
+                    self.overview_turned = Some(at);
                 }
                 self.overview = told;
             }
             HubEvent::Hyalo(HyaloUpdate::Unavailable(why)) => {
                 self.switcher = None;
                 self.overview = None;
+                self.overview_turned = None;
                 eprintln!("nidara-shell: Hyalo unavailable: {why}");
                 self.windows.clear();
             }
@@ -1624,6 +1631,7 @@ impl Hub {
                     .filter(|s| s.output == bar.name)
                     .cloned(),
                 overview: self.overview_on(&bar.name),
+                overview_turned: self.overview_turned,
                 nc_active: self.nc_output.is_some(),
                 nc_generation: self.nc_generation,
                 nc_error: self.nc_error.clone(),
@@ -2200,7 +2208,7 @@ mod tests {
                 .to_vec(),
             ..Default::default()
         };
-        let update = |o| HubEvent::Hyalo(HyaloUpdate::Overview(o));
+        let update = |o| HubEvent::Hyalo(HyaloUpdate::Overview(o, std::time::Instant::now()));
         assert!(hub.handle(update(Some(told.clone()))));
         assert!(!hub.handle(update(Some(told))), "nothing new");
         let open = hub.overview_on("DP-1").unwrap();

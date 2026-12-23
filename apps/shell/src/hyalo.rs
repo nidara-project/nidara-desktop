@@ -76,9 +76,25 @@ pub enum HyaloUpdate {
     Lock(bool),
     /// Alt+Tab and the key above Tab, a step at a time (switcher.rs).
     Switcher(SwitchStep),
-    /// The desktops' overview as it is now, None once it closes (overview.rs).
-    Overview(Option<Overview>),
+    /// The desktops' overview as it is now, None once it closes, and when Hyalo said so
+    /// (overview.rs).
+    Overview(Option<Overview>, std::time::Instant),
     Unavailable(String),
+}
+
+/// An event's `time_us` (CLOCK_MONOTONIC, as `Instant` is) as this process counts time: a
+/// motion both draw starts at the same moment on both sides.
+fn happened(time_us: u64) -> std::time::Instant {
+    let mut now = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: a plain syscall writing into the struct above.
+    unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut now) };
+    let now_us = now.tv_sec as u64 * 1_000_000 + now.tv_nsec as u64 / 1000;
+    let ago = std::time::Duration::from_micros(now_us.saturating_sub(time_us));
+    let here = std::time::Instant::now();
+    here.checked_sub(ago).unwrap_or(here)
 }
 
 /// One request, one reply, within the deadline (nidara-hyalo-ipc).
@@ -226,7 +242,9 @@ fn stream(epoch: u64, emit: &impl Fn(HyaloUpdate)) -> Result<(), String> {
                     emit(HyaloUpdate::Lock(now));
                 }
                 Event::Switcher { step } => emit(HyaloUpdate::Switcher(step)),
-                Event::Overview { overview } => emit(HyaloUpdate::Overview(overview)),
+                Event::Overview { overview } => {
+                    emit(HyaloUpdate::Overview(overview, happened(event.time_us)))
+                }
                 Event::WindowsChanged { .. }
                 | Event::FocusChanged { .. }
                 | Event::OutputsChanged { .. }
