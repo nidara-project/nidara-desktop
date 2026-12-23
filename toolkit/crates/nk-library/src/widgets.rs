@@ -200,6 +200,7 @@ impl WindowChooser {
                 icon,
                 marks: false,
                 chosen: None,
+                points: false,
                 across: None,
             }),
         ))
@@ -225,6 +226,17 @@ impl WindowChooser {
             c.chosen = chosen;
         }
         self
+    }
+    /// It is a switcher's, now on window `chosen`: marked with the plate an icon chooser's
+    /// choice has, since the choice moves with the keys and stays nowhere.
+    pub fn pointing(self, chosen: usize) -> Self {
+        let mut next = self.marking(Some(chosen));
+        if let Kind::Drawing(d) = &mut next.0.kind
+            && let Some(c) = d.part.as_custom_mut::<crate::components::WindowChooser>()
+        {
+            c.points = true;
+        }
+        next
     }
     /// How wide it asks to be with `windows` windows: for a popover's `widest`.
     pub fn width(tokens: &nk_view::Tokens, windows: usize) -> f64 {

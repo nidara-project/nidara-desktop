@@ -175,7 +175,7 @@ pub fn page(m: &Chooser, t: &TypeScale) -> Vec<Node> {
                          popover pointing at an app with two or more windows; a click, Enter \
                          or a reader chooses one, and the arrows walk the rows. A window whose \
                          picture has not come yet shows the app's icon. The tile under the \
-                         pointer or the focus is filled as a menu's row.",
+                         pointer or the focus stands on a neutral plate.",
                     ),
                 ],
             )

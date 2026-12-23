@@ -249,7 +249,7 @@ impl Switcher {
                         .collect(),
                     Some(icon_id(self.app)),
                 )
-                .marking(Some(n))
+                .pointing(n)
                 .into()
             }
         };

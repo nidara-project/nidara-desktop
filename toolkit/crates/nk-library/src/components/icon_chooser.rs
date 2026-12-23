@@ -130,9 +130,9 @@ impl IconTile {
     fn plate(&self, look: ComponentContext<'_>, i: Interaction) -> Option<Color> {
         let t = look.tokens.chooser();
         if i.marked || (i.enabled && i.pressed) {
-            Some(t.icon_chosen)
+            Some(t.plate)
         } else {
-            (i.enabled && i.hover).then_some(t.icon_hover)
+            (i.enabled && i.hover).then_some(t.plate_hover)
         }
     }
 }

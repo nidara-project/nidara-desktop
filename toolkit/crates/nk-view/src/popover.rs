@@ -41,8 +41,9 @@ pub struct PopoverPlacement {
     pub pointer: bool,
     /// The anchor's right edge is its right edge, not its left (a bar's right side).
     pub align_end: bool,
-    /// The most a popover may be wide when what it holds asks for more than the tokens' most
-    /// (a window chooser's row of pictures); None: the tokens'. A menu ignores it.
+    /// The most what a popover holds may be wide, its padding outside, when it asks for more
+    /// than the tokens' most (a window chooser's row of pictures); None: the tokens'. A menu
+    /// ignores it.
     pub widest: Option<f64>,
     /// The span, left to right in the host surface's coordinates, it is kept inside when it
     /// opens below or above what opened it: a bar's menus keep the gap its capsules keep
@@ -676,7 +677,8 @@ impl Popover {
 }
 
 /// How big `content` asks to be, its padding round it: as wide as it is at its natural size,
-/// between the tokens' least and most widths (or `widest`, when the host gives more room),
+/// between the tokens' least and most widths (or `widest` and the padding, when the host gives
+/// more room),
 /// and as tall as it is at that width.
 pub(crate) fn measure(
     view: &mut ViewState,
@@ -688,7 +690,7 @@ pub(crate) fn measure(
 ) -> (u32, u32) {
     let mut style = tokens.tokens.popover;
     if let Some(w) = widest {
-        style.max_width = style.max_width.max(w);
+        style.max_width = style.max_width.max(w + 2. * style.padding);
     }
     let pad = style.padding;
     let inner = |w: f64| (w - 2. * pad).max(1.);
@@ -712,6 +714,18 @@ pub(crate) fn measure(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_row_as_wide_as_the_host_allows_fits_inside_the_padding() {
+        let (tokens, types) = (crate::testing::tokens(), crate::testing::types());
+        let row = Node::spacer("row").width(832.).height(100.);
+        let mut view = ViewState::new(REGIONS);
+        let look = tokens.with_types(&types);
+        let text = &mut crate::testing::backend();
+        let size = measure(&mut view, &row, 1., look, text, Some(832.));
+        let pad = 2. * tokens.popover.padding;
+        assert_eq!(size, ((832. + pad) as u32, (100. + pad) as u32));
+    }
 
     #[test]
     fn a_popup_below_is_kept_inside_its_room_and_moved_no_more_than_that() {
