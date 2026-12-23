@@ -377,9 +377,13 @@ def run(ctx):
             if marker in tiles():return True
             if 'Screenshot' in tiles():click(entry)
             return False
-        until('detail '+entry,ready)
+        try:
+            until('detail '+entry,ready)
+        except RuntimeError:
+            ctx['shot'](log/'cc-detail-missing.png')
+            raise RuntimeError(f'detail {entry}: no {marker} in {names()}')
     until('secrets renderer registered before opening the Wi-Fi detail',lambda:any(m=='RegisterSecretsUi' for m,_ in actions()))
-    open_detail('Wi-Fi','Secure test')
+    open_detail('Wi-Fi · Details','Secure test')
     assert any('Home' in name for name in names()),names()
     time.sleep(1.5);ctx['shot'](log/'cc-wifi.png')
     click('Scan')
@@ -407,6 +411,7 @@ def run(ctx):
     back()
     media_entry=until('Media detail entry',lambda:next((name for name in names() if name in ('Media','Fixture song') or name.startswith('Media · ')),None))
     click(media_entry);click('Fixture player B')
+    time.sleep(1.);ctx['shot'](log/'cc-media.png')
     def pinned():
         return subprocess.check_output(['busctl','--user','get-property','org.nidara.Session','/org/nidara/Media','org.nidara.Media1','PinnedBus'],text=True).strip()
     until('Media1 selection',lambda:'nidaraCCB' in pinned())
@@ -424,6 +429,7 @@ def run(ctx):
         entry=next((name for name in names() if name.startswith(detail+' · ')),None)
         click(entry or detail)
         until('Back in '+detail,lambda:any(name=='Back' or name.endswith(' · Back') for name in names()))
+        time.sleep(1.);ctx['shot'](log/('cc-'+detail.lower().replace(' ','-')+'.png'))
         if detail=='Night light':
             slider=until('temperature slider',lambda:node('Color temperature'))
             slider.get_value_iface().set_current_value(4500.)

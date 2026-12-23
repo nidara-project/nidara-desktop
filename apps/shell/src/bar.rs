@@ -888,7 +888,7 @@ impl Bar {
                     icons.as_mut()?.get(name, size.round() as u32).ok()
                 };
                 if let Some(p) = panel.as_mut() {
-                    p.paint(view, c, look, &mut glyph, fallback);
+                    p.paint(view, c, &mut glyph, fallback);
                 }
                 Ok(())
             });
@@ -2111,7 +2111,7 @@ impl Bar {
             if let Some(n) = opener.and_then(|id| tree.nodes.get_mut(&id)) {
                 n.states.expanded = true;
             }
-            let own = panel.semantics(self.host.view_mut(self.panel_id), self.look.as_ref());
+            let own = panel.semantics(self.host.view_mut(self.panel_id));
             if let Some(root) = tree.nodes.get_mut(&tree.root) {
                 root.children.push(own.root);
             }
@@ -2148,23 +2148,18 @@ impl Bar {
                 width: panel[2],
                 height: panel[3],
             };
-            if self.cc.grid_reader() {
-                // The tiles are the view's: the kit says them, under the panel.
+            if self.cc.view_reader() {
+                // The tiles, or a detail's rows, are the view's: the kit says them, under the panel.
                 let mut tiles = self.host.view_mut(self.cc_id).semantics(
-                    Node::new(crate::cc::GRID_IDS - 1, Role::Panel, ""),
-                    crate::cc::GRID_IDS,
+                    Node::new(crate::cc::VIEW_IDS - 1, Role::Panel, ""),
+                    self.cc.view_ids(),
                 );
                 if let Some(grid) = tiles.nodes.remove(&tiles.root) {
                     group.children.extend(grid.children);
                 }
                 tree.nodes.extend(tiles.nodes);
             }
-            for (node, _) in self.cc.nodes(
-                self.host.view(self.cc_id),
-                CC_TILES,
-                &self.frame.status,
-                self.look.as_ref(),
-            ) {
+            for (node, _) in self.cc.nodes(CC_TILES, self.look.as_ref()) {
                 group.children.push(node.id);
                 tree.nodes.insert(node.id, node);
             }
@@ -2239,12 +2234,7 @@ impl Bar {
             return None;
         }
         self.cc
-            .nodes(
-                self.host.view(self.cc_id),
-                CC_TILES,
-                &self.frame.status,
-                None,
-            )
+            .nodes(CC_TILES, None)
             .into_iter()
             .find(|(n, _)| n.id == id)
             .map(|(_, t)| t)
@@ -2270,36 +2260,25 @@ impl Bar {
                     continue;
                 }
             }
-            if self.widget_open() {
-                use crate::bar_panel::Ask;
-                let (id, ask) = match &request {
-                    nk_a11y::Request::Activate(id) => (*id, Ask::Activate),
-                    nk_a11y::Request::Focus(id) => (*id, Ask::Focus),
-                    nk_a11y::Request::SetValue(id, v) => (*id, Ask::SetValue(*v)),
-                    nk_a11y::Request::Named(id, name) => (*id, Ask::Named(name.as_str())),
-                    #[allow(unreachable_patterns)]
-                    _ => continue,
-                };
-                let answer = self.widget_panel.as_mut().and_then(|p| {
-                    p.request(
+            if self.widget_open() && self.host.view(self.panel_id).knows(request_id(&request)) {
+                let answer = self.host.answer(request).and_then(|(_, a)| a);
+                let act = self.widget_panel.as_mut().and_then(|p| {
+                    p.released(
                         self.host.view_mut(self.panel_id),
-                        id,
-                        ask,
+                        answer,
                         &self.frame.status,
                     )
                 });
-                if let Some(act) = answer {
-                    self.widget_input(act, None, w);
-                    w.redraw();
-                    self.publish_semantics(w);
-                    continue;
-                }
+                self.widget_input(act, None, w);
+                w.redraw();
+                self.publish_semantics(w);
+                continue;
             }
             if self.cc_open()
-                && self.cc.grid_reader()
+                && self.cc.view_reader()
                 && self.host.view(self.cc_id).knows(request_id(&request))
             {
-                // A tile's control: the host answers it as the view's own, and what it
+                // A tile's control or a detail's: the host answers it as the view's own, and what it
                 // activated goes where a release on it would.
                 if let Some((_, answer)) = self.host.answer(request) {
                     let status = self.frame.status.clone();
@@ -2311,27 +2290,6 @@ impl Bar {
                     }
                 }
                 self.refresh(w);
-                continue;
-            }
-            if let nk_a11y::Request::SetValue(id, value) = request {
-                let target = self.cc_target(id);
-                if let Some(crate::cc::Target::Detail(id)) = target {
-                    if let Some(act) = self.cc.action(
-                        self.host.view_mut(self.cc_id),
-                        crate::cc::Target::Detail(id),
-                        &self.frame.status,
-                        Some(value),
-                    ) {
-                        self.act(act, w);
-                    }
-                    self.refresh(w);
-                    continue;
-                }
-                if let Some(crate::cc::Target::Slider(slider)) = target
-                    && let Some(act) = self.cc.set_from_reader(slider, value, &self.frame.status)
-                {
-                    self.act(act, w);
-                }
                 continue;
             }
             if let nk_a11y::Request::Named(id, ref name) = request {
@@ -3328,7 +3286,7 @@ impl Application for Bar {
                             Ok(())
                         } else if id == panel_id {
                             if let Some(p) = widget_panel.as_mut() {
-                                p.paint(view, c, look, &mut glyph, fallback);
+                                p.paint(view, c, &mut glyph, fallback);
                             }
                             Ok(())
                         } else if id == nc_id {

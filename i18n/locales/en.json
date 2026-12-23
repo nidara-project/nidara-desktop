@@ -1184,7 +1184,6 @@
     "shell.cc.network-interface": "Interface",
     "shell.cc.network-ip": "IP",
     "shell.cc.network-gateway": "Gateway",
-    "shell.cc.detail-value": "{label} · {value}",
     "shell.nc.clear-failed": "Could not clear notifications",
     "shell.cc.action-failed": "Could not complete the action",
     "shell.cc.screenshot-failed": "Could not take the screenshot",

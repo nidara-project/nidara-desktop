@@ -21,8 +21,6 @@ use nk_wayland::{Group, Pane, StateRegion};
 pub const REGIONS: u32 = 400_000;
 /// Its root for a reader; its controls take the ids after it.
 pub const PANEL: NodeId = 1 << 50;
-/// A page's row `id` is this far past `PANEL` for a reader (`Detail::nodes`).
-const ROWS: NodeId = 10_000;
 
 /// Which panel it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,15 +52,6 @@ pub enum Act {
     Page(detail::Action),
 }
 
-/// What a reader asks of one of its nodes.
-#[derive(Clone, Copy, Debug)]
-pub enum Ask<'a> {
-    Activate,
-    Focus,
-    SetValue(f64),
-    Named(&'a str),
-}
-
 const LEVEL: &str = "volume/level";
 const MUTE: &str = "volume/mute";
 
@@ -74,10 +63,13 @@ pub struct Panel {
     pub max_height: f64,
     appearance: Option<nk_platform::portal::Appearance>,
     page: Option<Detail>,
+    /// The first reader id of its controls, clear of every panel's before it: an id a reader
+    /// knows keeps its role.
+    ids: NodeId,
 }
 
 impl Panel {
-    /// `generation` keeps its page's row ids apart from every page before it.
+    /// `generation` keeps its rows and reader ids apart from every panel before it.
     pub fn new(which: Which, under: (f64, f64), generation: u64) -> Self {
         Self {
             which,
@@ -89,6 +81,7 @@ impl Panel {
                 d.alone = true;
                 d
             }),
+            ids: PANEL + 1 + generation * crate::cc::VIEW_ID_SPAN,
         }
     }
 
@@ -245,12 +238,11 @@ impl Panel {
         &mut self,
         view: &mut nk::shell::HostView,
         c: &mut Canvas,
-        look: &mut Look,
         glyph: &mut dyn FnMut(&str, f64) -> Option<std::sync::Arc<nk_icons::Icon>>,
         fallback: Option<Color>,
     ) {
         match &mut self.page {
-            Some(d) => d.paint(view, c, look, fallback),
+            Some(d) => d.paint(view, c, glyph, fallback),
             None => {
                 if let Err(e) = view.paint(c, glyph, fallback.is_none()) {
                     eprintln!("nidara-shell: the bar's panel cannot be drawn: {e}");
@@ -318,7 +310,7 @@ impl Panel {
     }
 
     /// Its nodes for a reader, under a panel named for it; its ids start after `PANEL`.
-    pub fn semantics(&self, view: &mut nk::shell::HostView, look: Option<&Look>) -> nk_a11y::Tree {
+    pub fn semantics(&self, view: &mut nk::shell::HostView) -> nk_a11y::Tree {
         let mut root = nk_a11y::Node::new(PANEL, Role::Panel, self.name());
         let b = self.bounds(view);
         root.bounds = nk_a11y::Bounds {
@@ -327,55 +319,7 @@ impl Panel {
             width: b[2],
             height: b[3],
         };
-        let Some(d) = &self.page else {
-            return view.semantics(root, PANEL + 1);
-        };
-        let mut nodes = std::collections::BTreeMap::new();
-        for (n, _) in d.nodes(view, PANEL, look) {
-            root.children.push(n.id);
-            nodes.insert(n.id, n);
-        }
-        nodes.insert(PANEL, root);
-        nk_a11y::Tree { root: PANEL, nodes }
-    }
-
-    /// Whether a reader's id is one of the panel's.
-    pub fn knows(&self, view: &nk::shell::HostView, id: NodeId) -> bool {
-        match &self.page {
-            Some(d) => id
-                .checked_sub(PANEL + ROWS)
-                .is_some_and(|row| d.rows.iter().any(|r| r.id == row)),
-            None => view.knows(id),
-        }
-    }
-
-    /// A reader's request on one of its nodes: `None` when the id is not the panel's; else
-    /// what it asks for, if anything.
-    pub fn request(
-        &mut self,
-        view: &mut nk::shell::HostView,
-        id: NodeId,
-        ask: Ask<'_>,
-        status: &Status,
-    ) -> Option<Option<Act>> {
-        if !self.knows(view, id) {
-            return None;
-        }
-        if let Some(d) = &mut self.page {
-            let row = id - PANEL - ROWS;
-            return Some(match ask {
-                Ask::Activate => d.action(row, None).map(Act::Page),
-                Ask::SetValue(v) => d.action(row, Some(v)).map(Act::Page),
-                Ask::Named(name) => d.named(row, name).map(Act::Page),
-                Ask::Focus => {
-                    d.focus_row(view, row);
-                    None
-                }
-            });
-        }
-        let activate = matches!(ask, Ask::Activate);
-        let answer = view.request(id, activate)?;
-        Some(answer.and_then(|a| self.activated(view, &a, status)))
+        view.semantics(root, self.ids)
     }
 }
 
@@ -496,7 +440,7 @@ mod tests {
         let Some((mut host, id)) = laid(&p, &status(0.4, true)) else {
             return;
         };
-        let tree = p.semantics(host.view_mut(id), None);
+        let tree = p.semantics(host.view_mut(id));
         let root = &tree.nodes[&tree.root];
         assert_eq!(root.id, PANEL);
         assert_eq!(root.role, Role::Panel);
@@ -520,12 +464,20 @@ mod tests {
                 "accessPoints": [{"path": "/ap/home", "label": "Home", "ssid": [72],
                     "strength": 90}]}]}),
         )));
+        let (Some(tokens), Some(types)) = (
+            crate::nc_view::exported_tokens(),
+            crate::nc_view::exported_types(),
+        ) else {
+            return;
+        };
         let mut p = Panel::new(Which::Wifi, (1500., 44.), 3);
-        let mut view = nk::shell::HostView::new(REGIONS);
+        let mut host = nk::shell::Host::new();
+        let id = host.add(nk::shell::HostView::new(REGIONS), nk::shell::Takes::Bounds);
+        host.view_mut(id).set_style(tokens, types, false);
         let d = p.page.as_mut().expect("Wi-Fi holds its page");
         assert!(d.alone, "nothing to go back to");
-        d.refresh(&mut view, &s, [1300., 44., 396., 0.], None);
-        let tree = p.semantics(&mut view, None);
+        d.lay_untranslated(host.view_mut(id), &s, [1300., 44., 396., 0.]);
+        let tree = p.semantics(host.view_mut(id));
         let root = &tree.nodes[&tree.root];
         assert_eq!((root.id, root.role), (PANEL, Role::Panel));
         assert_eq!(root.name, crate::i18n::text("cc.wifi.name"));
@@ -537,22 +489,17 @@ mod tests {
             "no Back row"
         );
         // A network's row, asked for by a reader, connects through the panel.
-        let home = d
-            .rows
-            .iter()
-            .find(|r| matches!(r.action, Some(detail::Action::Connect { .. })))
+        let home = tree
+            .nodes
+            .values()
+            .find(|n| n.name.starts_with("Home"))
             .expect("Home's row")
             .id;
-        assert!(tree.nodes.contains_key(&(PANEL + ROWS + home)));
-        let answer = p.request(&mut view, PANEL + ROWS + home, Ask::Activate, &s);
+        let (_, a) = host.answer(nk_a11y::Request::Activate(home)).unwrap();
+        let act = p.released(host.view_mut(id), a, &s);
         assert!(
-            matches!(
-                answer,
-                Some(Some(Act::Page(detail::Action::Connect { .. })))
-            ),
-            "{answer:?}"
+            matches!(act, Some(Act::Page(detail::Action::Connect { .. }))),
+            "{act:?}"
         );
-        // An id that is not the panel's is left to the rest of the bar.
-        assert_eq!(p.request(&mut view, 7, Ask::Activate, &s), None);
     }
 }

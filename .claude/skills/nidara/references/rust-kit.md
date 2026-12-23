@@ -216,7 +216,9 @@ are presentational. A tile with no control (a gauge, a readout) is `named(name)`
 `.description(values)`: one group a reader hears with what it shows. A surface whose slider a
 service applies holds the value asked until the service says it (the CC's `held`), as its
 toggles do theirs. A surface splices the view's `HostView::semantics` and answers through
-`Host::answer`, as the CC's grid does (`Cc::grid_reader`); it never builds tile nodes by hand.
+`Host::answer`, as the CC's grid and detail pages do (`Cc::view_reader`); it never builds nodes by hand. A surface
+that swaps one view for another gives each its own range of reader ids (`Cc::view_ids`): an id
+reused for another role makes the reader discard the whole update.
 A notification on its own glass is `nk::shell::NotificationCard` (#1156; the NC's, any surface's that
 lists notices): the app's icon, the title with its age (a chevron in its place on hover when it
 opens), the body, a thumbnail or a picture across the open card, `nk::shell::NotificationAction`s, and

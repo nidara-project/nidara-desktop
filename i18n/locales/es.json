@@ -1184,7 +1184,6 @@
     "shell.cc.network-interface": "Interfaz",
     "shell.cc.network-ip": "IP",
     "shell.cc.network-gateway": "Puerta de enlace",
-    "shell.cc.detail-value": "{label} · {value}",
     "shell.nc.clear-failed": "No se pudieron borrar las notificaciones",
     "shell.cc.action-failed": "No se pudo completar la acción",
     "shell.cc.screenshot-failed": "No se pudo hacer la captura",

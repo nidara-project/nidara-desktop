@@ -33,7 +33,7 @@ Escape closes it); opened by the pointer, the bar keeps the on-demand keyboard.
 |---|---|
 | `cclayout.rs` | Pure and unit-tested: the registry, `DEFAULT_LAYOUT`, membership, and the layout (DEFAULT = flow-packed; PERSONAL = the stored cells, clashes moved to the first free cell). Moves, resizing, gravity, lift and membership edits share these pure rules |
 | `cc.rs` | The panel: placement, glass, reader nodes, coalesced writes; the grid's view on nk-view |
-| `ccdetail.rs` | Detail rows, stable identities, AT-SPI and typed actions; its view on nk-view |
+| `ccdetail.rs` | Detail rows, stable identities and typed actions; its view, made of the kit's rows |
 | `ccedit.rs` | View-local edit mode, preview, gallery, keyboard and named reader actions |
 | `ccaux.rs` | Mapped-only resources, bounded clipboard helpers and visible image previews |
 | `ccdata.rs` | Audio/Media object snapshots from the status workers |
@@ -131,8 +131,9 @@ The body/right click of a tile with a detail opens it on this same surface. Its
 quick toggle/slider/player controls keep their action; reader nodes expose a
 separate Details entry where needed. Outside edit mode no edit menu is added.
 Back or Escape returns to the grid; a click outside closes the whole CC. Tab and
-Up/Down navigate, Enter/Space activate, Left/Right step a slider (Night Light's
-temperature by 100), sliders accept SetValue. Lists fit the output and scroll;
+Up/Down navigate (in a time field Up/Down turn the hour or the minute, and digits type
+it), Enter/Space activate, Left/Right step a slider (Night Light's temperature by 100),
+sliders accept SetValue. Lists fit the output and scroll;
 offscreen rows remain in the reader tree and Focus reveals them.
 
 A bar widget's capsule never opens the Control Center (#1305): it opens its own panel,
@@ -144,10 +145,18 @@ The page is an nk-view view (`VIEW.md`, #1048): `ccdetail.rs` keeps the model
 owns hover, press, focus, keys, the held slider and the scroll. A row acts on
 release over itself, as every nk-view control does; a slider reports while
 dragged and on release, and its thumb stays where it was let go until the
-service's value arrives. A secret row is a field that receives only its bullets
-(§12.2); a choice's mark and a clipboard entry's picture are painted slots (§12.3), and a
-setting that is on or off (Ethernet, Wi-Fi, Bluetooth power, Night Light and its schedule,
-recording audio) ends its row with a switch (§12.6).
+service's value arrives.
+
+Every row is the kit's (#1430): the page's name beside a back button, then `nk::Group`s of
+`nk::ListRow`s, a titled `nk::Section` for each output or program of the volume page. What
+kind a row is decides its piece, in `Detail::row_node`: something connected or not carries a
+check (`Row::toggle`), one choice of several a radio mark (`Row::choice`), a setting that is
+on or off ends in a switch (`Row::switch`), a time in an `nk::TimeField`, a level in an
+`nk::SliderEnd`, a fact in its value (`Row::fact`), and a notice has no control at all
+(`Row::note`). A row says how the thing stands under its name ("Connected · 40%"), never the
+verb a press would do. Readers hear the kit's own nodes (`HostView::semantics`), as on the
+grid; each page opened takes ids of its own (`Cc::view_ids`), since an id a reader knows
+keeps its role and an update that breaks that is discarded whole.
 
 A switch and a toggle tile (Ethernet, Bluetooth, Night Light, Appearance, Focus) show
 what they were last asked for, and their next click asks for the opposite of it, until
