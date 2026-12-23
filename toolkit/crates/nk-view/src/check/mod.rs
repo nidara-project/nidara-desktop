@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+//! Whether an app keeps the kit's rules, tried by its own tests (`nk::check_app!`, VIEW.md
+//! "Checking an app"): `source` reads its code, `window` opens each of its windows, in each of
+//! its languages, with no desktop, and uses every control.
+mod source;
+
+use crate::{Node, Window, WindowModel, WindowOptions, WindowStyle, audit};
+use nk_platform::{exports::Exports, portal::Appearance, strings};
+use nk_text::{FontSet, ParleyBackend};
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+pub use source::source;
+
+/// The narrowest a person makes a window: nothing may fall out of it.
+const NARROW: f64 = 360.;
+/// As wide as a dialog of the app's own is given.
+const DIALOG: f64 = 420.;
+
+fn look(exports: &Exports) -> Result<WindowStyle, String> {
+    let appearance = Appearance {
+        accent: [0., 0.5, 1.],
+        dark: false,
+        reduce_transparency: false,
+        window_background: "opaque".into(),
+        reduced_motion: true,
+        font: "Inter 11".into(),
+        fixed_width_font: "monospace 11".into(),
+        text_scale: 1.,
+    };
+    WindowStyle::load(exports, &appearance)
+}
+
+/// Tries the window of `model` in each of `languages`, `what` it is naming it in the findings:
+/// its page, its sidebar, its foot and a dialog of its own, laid out in the size `options` give it and in a narrow
+/// one, and each control clicked, reached with Tab and pressed. Every line of the answer says
+/// one thing to mend.
+pub fn window(
+    what: &str,
+    options: &WindowOptions<'_>,
+    model: &impl WindowModel,
+    languages: &[&'static str],
+) -> Vec<String> {
+    match try_window(options, model, languages) {
+        Ok(found) => found.into_iter().map(|f| format!("{what}: {f}")).collect(),
+        Err(e) => vec![format!("{what}: the kit's data did not load: {e}")],
+    }
+}
+
+fn try_window(
+    options: &WindowOptions<'_>,
+    model: &impl WindowModel,
+    languages: &[&'static str],
+) -> Result<Vec<String>, String> {
+    let exports = Exports::load(&Exports::root())?;
+    let look = look(&exports)?;
+    let glyphs = options.icons()?;
+    let fonts = Arc::new(FontSet::discover_required().map_err(|e| e.to_string())?);
+    let text = || ParleyBackend::new(fonts.clone()).map_err(|e| e.to_string());
+    let (width, height) = options.asked_size();
+    let mut found = vec![];
+    let mut say = |f: String| {
+        if !found.contains(&f) {
+            found.push(f);
+        }
+    };
+    let height = if height == 0 { 800 } else { height };
+    for (n, lang) in languages.iter().enumerate() {
+        let ((mut page, dialog), said) = strings::heard(lang, || {
+            let page = crate::window_loop::page(options.heading(), model, &look);
+            let dialog = model.dialog().and_then(|d| Some((d.shows?)(model, &look)));
+            (page, dialog)
+        });
+        let new = Window::new(
+            look.clone(),
+            options.heading(),
+            Box::new(text()?),
+            glyphs.clone(),
+            true,
+        );
+        let mut host = model.configure_window(new);
+        host.set_menu_bar(model.menu_bar());
+        let state = host.lay_out(page.clone(), (width.into(), height.into()));
+        for f in state.audit_layout(&said, width.into()) {
+            say(format!("[{lang}] {f}"));
+        }
+        for (key, name, size) in state.audit_glyphs() {
+            if glyphs.clone().get(name, size).is_none() {
+                say(format!("no icon is called {name} ({})", key.0));
+            }
+        }
+        let narrow = NARROW.min(width.into());
+        for f in host
+            .lay_out(page.clone(), (narrow, height.into()))
+            .audit_layout(&BTreeSet::new(), narrow)
+        {
+            say(format!("[{lang}] {f}, in a window {narrow} wide"));
+        }
+        if let Some(form) = &dialog {
+            page.content = form.clone();
+            page.foot = None;
+            let mut host = Window::new(
+                look.clone(),
+                options.heading(),
+                Box::new(text()?),
+                glyphs.clone(),
+                true,
+            );
+            for f in host
+                .lay_out(page.clone(), (DIALOG, height.into()))
+                .audit_layout(&said, DIALOG)
+            {
+                say(format!("[{lang}] in its dialog, {f}"));
+            }
+        }
+        // What a control does is the same in every language.
+        if n > 0 {
+            continue;
+        }
+        let page = crate::window_loop::page(options.heading(), model, &look);
+        let mut parts: Vec<(&Node, f64)> = vec![(&page.content, width.into())];
+        if model.sidebar(&look).is_some() {
+            parts.push((&page.sidebar, look.frame.sidebar));
+        }
+        parts.extend(page.foot.iter().map(|foot| (foot, f64::from(width))));
+        parts.extend(dialog.iter().map(|form| (form, DIALOG)));
+        let mut text = text()?;
+        for (tree, wide) in parts {
+            for rules in [audit::focus, audit::pointer] {
+                let tried = rules(tree, wide, &look.tokens, &look.types, &mut text);
+                tried.broken.into_iter().for_each(&mut say);
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// The checks of an app, as two of its tests: `the_code_follows_the_kit` reads its code, and
+/// `every_window_works` opens it as each of the models named, in each language of
+/// `nk::strings!`. Written once, in `main.rs`, after `nk::strings!`:
+///
+/// ```ignore
+/// nk::check_app!(window(), {
+///     "empty" => App::default(),
+///     "with notes" => App { notes: some(), ..App::default() },
+/// });
+/// ```
+///
+/// Name a model for each page, for nothing and for much, and for each dialog of its own open.
+#[macro_export]
+macro_rules! check_app {
+    ($options:expr, { $($what:expr => $model:expr),+ $(,)? }) => {
+        #[cfg(test)]
+        mod nidara_check {
+            use super::*;
+
+            #[test]
+            fn the_code_follows_the_kit() {
+                let written_in = STRINGS.codes()[0];
+                $crate::check::none($crate::check::source(env!("CARGO_MANIFEST_DIR"), written_in));
+            }
+            #[test]
+            fn every_window_works() {
+                let mut found = ::std::vec::Vec::new();
+                $(found.extend($crate::check::window(
+                    $what,
+                    &$options,
+                    &$model,
+                    &STRINGS.codes(),
+                ));)+
+                $crate::check::none(found);
+            }
+        }
+    };
+}
+
+/// Stops a test with everything there is to mend, one thing to a line.
+pub fn none(found: Vec<String>) {
+    assert!(
+        found.is_empty(),
+        "{} to mend:\n  {}\n",
+        found.len(),
+        found.join("\n  ")
+    );
+}
+
+#[cfg(test)]
+mod tests;

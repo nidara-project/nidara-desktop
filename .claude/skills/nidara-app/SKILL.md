@@ -121,11 +121,17 @@ What the app does choose:
 
 ## Before saying it is done
 
-1. `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, `cargo test`.
+1. `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, `cargo test`. The app came with
+   `nk::check_app!` in `main.rs`, which is part of `cargo test`: it reads the code (words not in
+   `i18n/`, a colour of its own, `fs::write`, waiting in the window) and uses every control of the
+   window, in every language and in a narrow one. **Give it every state the app can be in**: each
+   page, with nothing, with a lot, each `dialog` open, an error shown. Mend what it says; do not
+   take a state out to make it pass. `// check: allow, <why>` keeps a line that is right as it is.
 2. Tests for the app's own rules: saving and reading back, a broken file, what is computed. Their
    files go in a folder of the test's own: `Store::open(path)` takes the path, and only `main`
    asks for `data_dir`.
-3. **Open it and use it**, every action, with real and with no data. Compiling is not proof. Never
+3. **Open it and use it**, every action, with real and with no data. The tests do not see whether
+   it is clear or good-looking, nor whether an action does the right thing. Never
    try it on what the person has saved: `XDG_DATA_HOME=$(mktemp -d) cargo run`.
    Look at it light and dark, narrow and wide, and in its other languages (`LANG=es_ES.UTF-8`).
 4. Do everything once with only the keyboard: Tab, arrows, Enter, Escape.

@@ -568,7 +568,8 @@ package_nidara-kit() {
   pkgdesc="What Nidara apps need to run: the kit's tokens, strings and icons, and the GTK4 kit of the installer"
   # The icons are Lucide's (ISC, with MIT for what came from Feather); their LICENSE is in the theme.
   license=(LGPL-3.0-or-later ISC MIT)
-  depends=(gjs gtk4)
+  # The fonts are the kit's own: an app does not start without them.
+  depends=(gjs gtk4 inter-font noto-fonts noto-fonts-emoji noto-fonts-cjk)
 
   cd "$srcdir/nidara-desktop-$pkgver"
 

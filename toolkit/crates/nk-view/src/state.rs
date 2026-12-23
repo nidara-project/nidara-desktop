@@ -1795,6 +1795,58 @@ impl ViewState {
         around.map(|(i, _)| i).or(exact)
     }
 
+    /// What `check` finds wrong in the page as it is laid out, `width` wide: a key used twice,
+    /// a control no reader can name, one that falls out of the window, and a text of the app's
+    /// own (`said`) that is cut.
+    pub(crate) fn audit_layout(
+        &self,
+        said: &std::collections::BTreeSet<String>,
+        width: f64,
+    ) -> Vec<String> {
+        let mut found: Vec<String> = self
+            .component_errors()
+            .into_iter()
+            .map(|(key, e)| format!("{}: {e}", key.0))
+            .collect();
+        let mut keys = HashSet::new();
+        for (i, p) in self.placed.iter().enumerate() {
+            let key = &p.key.0;
+            if !keys.insert(key) {
+                found.push(format!("the key {key} is used twice"));
+            }
+            match &p.what {
+                What::Control(c) => {
+                    if c.name.trim().is_empty() {
+                        found.push(format!("{key} has no name for a screen reader"));
+                    }
+                    let out = p
+                        .visible()
+                        .is_some_and(|r| r[0] < -1. || r[0] + r[2] > width + 1.);
+                    if out && self.shown(i) {
+                        found.push(format!("{key} falls out of the window"));
+                    }
+                }
+                What::Text { full, .. } if said.contains(full) && self.shown(i) => {
+                    let shown = self.text.get(&p.key).map(|f| f.shown.as_str());
+                    if let Some(shown) = shown.filter(|s| s.ends_with('…') && !full.ends_with('…'))
+                    {
+                        found.push(format!("\"{full}\" is cut to \"{shown}\" ({key})"));
+                    }
+                }
+                _ => {}
+            }
+        }
+        found
+    }
+    /// The interface glyphs (`nd-` names) the page asks for.
+    pub(crate) fn audit_glyphs(&self) -> impl Iterator<Item = (&Key, &str, f64)> {
+        self.placed.iter().filter_map(|p| match &p.what {
+            What::Icon(icon) if !icon.picture && icon.name.starts_with("nd-") => {
+                Some((&p.key, icon.name.as_str(), icon.size))
+            }
+            _ => None,
+        })
+    }
     /// What `audit` clicks: every control the pointer reaches at its middle, and where. A
     /// sample held in one state (`shown`) is a picture of a control.
     pub(crate) fn audit_targets(&self) -> Vec<(Key, (f64, f64))> {

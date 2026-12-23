@@ -4,6 +4,7 @@ use nk::{
     Activated, ActivationRequest, CloseRequest, FileAnswer, FileQuestion, Key, Node, Padding,
     Space, Window, WindowModel, WindowOptions, WindowShortcut, WindowStyle,
 };
+use std::path::PathBuf;
 
 nk::strings!("en", "es");
 
@@ -25,13 +26,12 @@ struct App {
 }
 
 impl App {
-    fn new() -> Self {
+    fn new(file: Option<PathBuf>) -> Self {
         let mut document = Document::new()
             .extension("txt")
             .types(t("text-files"), ["text/plain"]);
         let mut text = String::new();
-        // The file it was started with, from another app.
-        if let Some(path) = std::env::args_os().nth(1) {
+        if let Some(path) = file {
             document.open_path(path, &mut text);
         }
         Self { document, text }
@@ -108,10 +108,24 @@ impl WindowModel for App {
     }
 }
 
+fn window() -> WindowOptions<'static> {
+    WindowOptions::new("@ID@", t("app"), (720, 560))
+}
+
 fn main() {
-    let window = WindowOptions::new("@ID@", t("app"), (720, 560));
-    if let Err(e) = nk::run_window(window, |_| Ok(App::new())) {
+    // The file it was started with, from another app.
+    let file = std::env::args_os().nth(1).map(PathBuf::from);
+    if let Err(e) = nk::run_window(window(), |_| Ok(App::new(file))) {
         eprintln!("@ID@: {e}");
         std::process::exit(1);
     }
 }
+
+// `cargo test` reads this code and uses the window, once as each of these.
+nk::check_app!(window(), {
+    "empty" => App::new(None),
+    "with text" => App {
+        text: "One line\nand another".into(),
+        ..App::new(None)
+    },
+});

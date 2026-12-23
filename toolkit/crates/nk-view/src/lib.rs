@@ -62,6 +62,7 @@ pub mod dialogs {
         Alert, AlertCountdown, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate,
     };
 }
+pub mod check;
 /// The door for the crates that make pieces. An app has no use for it: `nidara-kit` hides it.
 pub mod making;
 mod sheet;

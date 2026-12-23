@@ -650,6 +650,11 @@ A new app starts from `nidara-new-app` (`toolkit/new-app/`, #1187): its template
 `.claude/skills/nidara-app/`, which the package ships as `new-app/skill`), with `@ID@`, `@NAME@` and `@KIT@` filled in and a leading
 `dot-` turned into `.`. No build reaches them: after changing one, or renaming anything they use, run
 `scripts/ci/new-app-check.sh`. An app's own words are `nk::strings!` (VIEW.md → "An app's words").
+`nk::check_app!` (`crates/nk-view/src/check/`, VIEW.md → "Checking an app") is how an app's
+`cargo test` tells its author, usually an agent, what is wrong. A mistake seen twice in apps
+becomes a rule there, with the slip in `check/tests.rs`, rather than one more line of the skill.
+What it says must be the app's to mend: a kit piece never takes a key an app would choose
+(`cx.key("row")` met `"category/row"`; the drop-down's is now `inside`).
 Which file to open or save is the model's `file_question`, and an app that edits files keeps an
 `nk::assemblies::Document` (VIEW.md → "Files" and "A document"): it owns the questions about
 changes, conflicts and failed saves. Write a file with `nk::files::save`, never `fs::write` over

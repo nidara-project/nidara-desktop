@@ -2,11 +2,31 @@
 //! An app's own words, in every language it ships (`gettext`'s role). The system's words are
 //! `exports`'.
 use crate::exports::plural;
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
 
 struct Language {
     code: &'static str,
     words: BTreeMap<String, String>,
+}
+
+/// What a check hears an app say, in the language it asks for.
+struct Heard {
+    lang: &'static str,
+    said: BTreeSet<String>,
+}
+thread_local! {
+    static HEARD: RefCell<Option<Heard>> = const { RefCell::new(None) };
+}
+/// Runs `f` with this thread's texts in the language `lang`, and gives the texts it used:
+/// how `nk::check` tries an app in each of its languages.
+#[doc(hidden)]
+pub fn heard<T>(lang: &'static str, f: impl FnOnce() -> T) -> (T, BTreeSet<String>) {
+    let said = BTreeSet::new();
+    let before = HEARD.replace(Some(Heard { lang, said }));
+    let out = f();
+    let heard = HEARD.replace(before);
+    (out, heard.map(|h| h.said).unwrap_or_default())
 }
 
 /// The texts of an app by key, one flat JSON object per language: `{"greeting": "Hello"}`. The
@@ -38,10 +58,20 @@ impl Strings {
     }
     /// The code of the language spoken.
     pub fn language(&self) -> &'static str {
-        self.languages[self.chosen].code
+        self.languages[self.chosen()].code
+    }
+    /// The codes of its languages, the first the one it is written in.
+    pub fn codes(&self) -> Vec<&'static str> {
+        self.languages.iter().map(|l| l.code).collect()
+    }
+    fn chosen(&self) -> usize {
+        HEARD
+            .with_borrow(|h| h.as_ref().map(|h| h.lang))
+            .and_then(|lang| self.languages.iter().position(|l| l.code == lang))
+            .unwrap_or(self.chosen)
     }
     fn find(&self, key: &str) -> Option<&str> {
-        [self.chosen, 0]
+        [self.chosen(), 0]
             .iter()
             .find_map(|&l| self.languages[l].words.get(key))
             .map(String::as_str)
@@ -51,6 +81,11 @@ impl Strings {
     pub fn text<'a>(&'a self, key: &'a str) -> &'a str {
         let found = self.find(key);
         debug_assert!(found.is_some(), "no text for {key:?}");
+        HEARD.with_borrow_mut(|h| {
+            if let (Some(h), Some(text)) = (h, found) {
+                h.said.insert(text.to_owned());
+            }
+        });
         found.unwrap_or(key)
     }
     /// The text of `key` with each `{name}` in it replaced.
@@ -81,7 +116,7 @@ impl Strings {
                 .into_iter()
                 .find(|k| l.words.contains_key(k))
         };
-        let found = of(&self.languages[self.chosen]).or_else(|| of(&self.languages[0]));
+        let found = of(&self.languages[self.chosen()]).or_else(|| of(&self.languages[0]));
         let number = n.to_string();
         self.fill(found.as_deref().unwrap_or(key), &[("n", &number)])
     }

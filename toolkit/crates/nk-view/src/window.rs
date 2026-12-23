@@ -2133,6 +2133,15 @@ impl Window {
     }
 }
 
+/// What `check` asks of a window that never opens.
+impl Window {
+    pub(crate) fn lay_out(&mut self, page: WindowContent, size: (f64, f64)) -> &ViewState {
+        (self.size, self.scale) = (size, 1.);
+        self.show(page);
+        page_ref!(self)
+    }
+}
+
 /// What tests ask of a window that never opened.
 #[cfg(any(test, feature = "testing"))]
 #[doc(hidden)]
