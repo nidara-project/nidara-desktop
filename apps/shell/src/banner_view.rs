@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The banners on nk-view (#1186 point 1): each notice as it arrives, as the kit's
-//! notification card (`nk::assemblies::NotificationCard`, the centre's own), stacked down the right of
+//! notification card (`nk::shell::NotificationCard`, the centre's own), stacked down the right of
 //! the output under the bar. This module only builds the view from the banners and says what
 //! an activation means; hover, press, swipe, focus, the regions and what a reader hears are
 //! the kit's. Their timers, and holding them while one is under the pointer, are the hub's.
@@ -11,8 +11,9 @@ use crate::{
     notifications::Banner,
     popup::Look,
 };
-use nk::prelude::*;
-use nk::{Activated, HostView, Key, KeyInput, Node, Space, Ticked, Tokens};
+use nk::shell::prelude::*;
+use nk::shell::{HostView, KeyInput, Ticked};
+use nk::{Activated, Key, Node, Space, Tokens};
 use nk_render::Canvas;
 use nk_text::TextStyle;
 use nk_wayland::{Group, Pane, Shadow, Tone};
@@ -242,14 +243,14 @@ fn card(b: &Banner, tokens: &Tokens, text: &TextStyle, now: u64) -> Node {
         .actions
         .iter()
         .filter(|a| a.id != "default" && !a.label.is_empty())
-        .map(|a| nk::assemblies::NotificationAction {
+        .map(|a| nk::shell::NotificationAction {
             key: format!("b{i}/act/{}", a.id).into(),
             label: a.label.clone(),
             action: format!("act:{i}:{c}:{}", a.id),
         })
         .collect();
     let style = tokens.notification();
-    let mut card = nk::assemblies::NotificationCard::new(format!("b{i}"), title, age, &style, text)
+    let mut card = nk::shell::NotificationCard::new(format!("b{i}"), title, age, &style, text)
         .body(body)
         .error(error)
         .description(said)

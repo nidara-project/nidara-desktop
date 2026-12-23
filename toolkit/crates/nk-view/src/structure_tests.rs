@@ -38,8 +38,8 @@ fn split(position: f64) -> Node {
                 "split",
                 "Sidebar",
                 "resize",
-                Label::new("start", "Start", style(14.)),
-                Label::new("end", "End", style(14.)),
+                Label::new("start", "Start").style(style(14.)),
+                Label::new("end", "End").style(style(14.)),
             )
             .position(position)
             .grow()
@@ -80,8 +80,8 @@ fn a_vertical_paned_puts_one_pane_above_the_other() {
                 "split",
                 "Preview",
                 "resize",
-                Label::new("start", "Start", style(14.)),
-                Label::new("end", "End", style(14.)),
+                Label::new("start", "Start").style(style(14.)),
+                Label::new("end", "End").style(style(14.)),
             )
             .vertical()
             .position(100.)
@@ -199,7 +199,7 @@ fn bar(view_width: f64) -> ViewState {
             ActionBar::new("bar", "Editing")
                 .start(button("Add"))
                 .start(button("Remove"))
-                .center(Label::new("count", "3 items", style(14.)))
+                .center(Label::new("count", "3 items").style(style(14.)))
                 .end(button("Share"))
                 .end(button("Done"))
                 .into(),
@@ -337,13 +337,10 @@ fn a_child_wider_than_the_row_takes_a_line_of_its_own_no_wider_than_the_row() {
             FlowBox::new(
                 "flow",
                 vec![
-                    Label::new("short", "Hi", style(14.)).into(),
-                    Label::new(
-                        "long",
-                        "A label far longer than the row it is in",
-                        style(14.),
-                    )
-                    .into(),
+                    Label::new("short", "Hi").style(style(14.)).into(),
+                    Label::new("long", "A label far longer than the row it is in")
+                        .style(style(14.))
+                        .into(),
                 ],
             )
             .into(),

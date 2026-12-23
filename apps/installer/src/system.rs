@@ -2,7 +2,7 @@
 //! System choices from the live PCI inventory.
 use super::i18n::{number, t, tf};
 use super::room::Room;
-use nk::{Ink, Node, Space, Type, Weight, WindowStyle, prelude::*};
+use nk::{Ink, Node, Space, Type, Weight, prelude::*};
 
 pub const KERNELS: [(&str, &str); 3] = [
     ("Linux", "system.linux"),
@@ -119,9 +119,7 @@ impl Setup {
     }
 }
 
-pub fn view(look: &WindowStyle, s: &Setup, room: Room, compact: bool) -> Vec<Node> {
-    let body = look.types.style(Type::Body, Weight::Regular);
-    let small = look.types.style(Type::Small, Weight::Regular);
+pub fn view(s: &Setup, room: Room, compact: bool) -> Vec<Node> {
     let (intro, note, ink) = s.feedback();
     let hero = nk::Column::new(
         "system-hero",
@@ -132,13 +130,10 @@ pub fn view(look: &WindowStyle, s: &Setup, room: Room, compact: bool) -> Vec<Nod
                 if compact { 48. } else { room.scale(58., 72.) },
             )
             .into(),
-            nk::Label::new(
-                "heading",
-                t("system.title"),
-                look.types.style(Type::Title1, Weight::Semibold),
-            )
-            .into(),
-            nk::Label::new("hint", intro, body.clone())
+            nk::Label::new("heading", t("system.title"))
+                .style((Type::Title1, Weight::Semibold))
+                .into(),
+            nk::Label::new("hint", intro)
                 .ink(Ink::Secondary)
                 .wrap()
                 .into(),
@@ -234,7 +229,8 @@ pub fn view(look: &WindowStyle, s: &Setup, room: Room, compact: bool) -> Vec<Nod
             None => cpu.clone(),
         };
         cards.push(
-            nk::Label::new("hardware", description, small.clone())
+            nk::Label::new("hardware", description)
+                .style(Type::Small)
                 .ink(Ink::Secondary)
                 .wrap()
                 .into(),

@@ -4,7 +4,7 @@ use super::{Answer, Event, Request, Service, Ticket};
 use crate::ccauth;
 use nk::assemblies::{Alert, Dialog, DialogAnswer, DialogButton, DialogContent, DialogUpdate};
 use nk::{
-    Activated, Column, Glyphs, Label, Node, PasswordEntry, Space, Type, Value, Weight, Window,
+    Activated, Column, Glyphs, Label, Node, PasswordEntry, Space, Type, Value, Window,
     WindowAppearance, WindowStyle,
 };
 use nk_platform::exports::Exports;
@@ -230,13 +230,9 @@ impl Body {
         }
     }
 
-    fn content(&self, host: &Window, exports: &Exports, busy: bool, failed: bool) -> Node {
+    fn content(&self, exports: &Exports, busy: bool, failed: bool) -> Node {
         let text = |key: &str| crate::i18n::text_for(exports, key);
-        let types = &host.look().types;
-        let body = types.style(Type::Body, Weight::Regular);
-        let label = |key: &str, value: String| -> Node {
-            Label::new(key, value, body.clone()).lines(2).into()
-        };
+        let label = |key: &str, value: String| -> Node { Label::new(key, value).lines(2).into() };
         let field = |id: &str, name: String| -> Node {
             Column::new(
                 format!("field/{id}"),
@@ -289,9 +285,7 @@ impl Body {
                     .as_str()
                     .filter(|_| form.kind.display() || form.kind == BluetoothKind::Confirm)
                 {
-                    fields.push(
-                        Label::new("code", code, types.style(Type::Title2, Weight::Regular)).into(),
-                    );
+                    fields.push(Label::new("code", code).style(Type::Title2).into());
                 }
                 if let Some(entered) = meta["entered"]
                     .as_u64()
@@ -362,9 +356,8 @@ struct Prompt {
 }
 
 impl DialogContent for Prompt {
-    fn content(&mut self, host: &Window) -> Node {
-        self.body
-            .content(host, &self.exports, self.busy, self.failed)
+    fn content(&mut self, _: &Window) -> Node {
+        self.body.content(&self.exports, self.busy, self.failed)
     }
 
     fn buttons(&self) -> Option<Vec<DialogButton>> {

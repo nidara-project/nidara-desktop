@@ -300,11 +300,7 @@ fn a_view_showing_a_tab_it_does_not_have_reports_it() {
     let _ = Node::from(TabView::new(
         "tv",
         "Places",
-        vec![Tab::new(
-            "home",
-            "Home",
-            Label::new("l", "x", crate::TypeStyle::BODY),
-        )],
+        vec![Tab::new("home", "Home", Label::new("l", "x"))],
         "nowhere",
         "choose",
     ));

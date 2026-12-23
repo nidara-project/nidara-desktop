@@ -494,7 +494,7 @@ fn the_appearance_page_writes_its_accent_schedule_and_fonts_and_has_no_wallpaper
     let page = m.page(&host, &f.session, &e).unwrap();
     let look = host.look();
     let mut text = nk_text::ParleyBackend::with_system_fonts(fonts).unwrap();
-    let mut state = nk::ViewState::new(1);
+    let mut state = nk::shell::ViewState::new(1);
     state.layout(
         &page.content,
         (800., 720.),

@@ -3,7 +3,7 @@
 //! that keeps its text while another tab shows. Home is fixed; the others close; New tab opens
 //! the next folder. The tab button opens the overview of every tab, each card with its page as
 //! last seen, with a search over the titles. Fictional folders.
-use nk::{Ink, Node, Space, Type, TypeScale, Value, Weight, Widget};
+use nk::{Ink, Node, Space, TypeScale, Value, Widget};
 
 /// Every folder the page can open: its key, its title, its glyph and what it holds.
 const FOLDERS: [(&str, &str, &str, &str); 5] = [
@@ -107,7 +107,6 @@ impl Tabs {
 }
 
 pub fn page(m: &Tabs, t: &TypeScale) -> Vec<Node> {
-    let body = t.style(Type::Body, Weight::Regular);
     let tabs = m
         .open
         .iter()
@@ -117,7 +116,7 @@ pub fn page(m: &Tabs, t: &TypeScale) -> Vec<Node> {
                 let content = nk::Column::new(
                     format!("tb2/page/{key}"),
                     vec![
-                        nk::Label::new(format!("tb2/page/{key}/holds"), holds, body.clone())
+                        nk::Label::new(format!("tb2/page/{key}/holds"), holds)
                             .ink(Ink::Secondary)
                             .into(),
                         nk::Entry::new(
@@ -183,7 +182,6 @@ pub fn page(m: &Tabs, t: &TypeScale) -> Vec<Node> {
                      The button with the number shows every tab as a card, with its page as it \
                      was last seen; a folder not shown yet has its glyph. Choose a card, or \
                      press Escape, to go back.",
-                    body,
                 )
                 .ink(Ink::Secondary)
                 .wrap()

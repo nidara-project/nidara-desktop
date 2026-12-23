@@ -112,8 +112,8 @@ impl About {
     }
 
     /// Its content, for a window of its own: the action, if any, is a button in it.
-    pub fn content(&self, look: &WindowStyle) -> Node {
-        self.body(look, true)
+    pub fn content(&self, _: &WindowStyle) -> Node {
+        self.body(true)
     }
 
     /// Shows it over `host`'s window, opened from `launcher`, until it is closed or its
@@ -138,37 +138,21 @@ impl About {
         host.run_dialog(window, launcher, spec, &mut draft, parent_page)
     }
 
-    fn body(&self, look: &WindowStyle, own_window: bool) -> Node {
-        let types = &look.types;
+    fn body(&self, own_window: bool) -> Node {
         let mut brand = vec![];
         if let Some(icon) = &self.icon {
             brand.push(Image::new("about/mark", icon, ICON).into());
         }
         brand.push(
-            Label::new(
-                "about/name",
-                &self.name,
-                types.style(Type::Title3, Weight::Bold),
-            )
-            .into(),
+            Label::new("about/name", &self.name)
+                .style((Type::Title3, Weight::Bold))
+                .into(),
         );
         if let Some(v) = &self.version {
-            brand.push(
-                Label::new("about/version", v, types.style(Type::Body, Weight::Regular))
-                    .ink(Ink::Secondary)
-                    .into(),
-            );
+            brand.push(Label::new("about/version", v).ink(Ink::Secondary).into());
         }
         if let Some(d) = &self.description {
-            brand.push(
-                Label::new(
-                    "about/description",
-                    d,
-                    types.style(Type::Body, Weight::Regular),
-                )
-                .wrap()
-                .into(),
-            );
+            brand.push(Label::new("about/description", d).wrap().into());
         }
         if let Some((label, uri)) = &self.website {
             brand.push(Link::new("about/website", label, uri).into());
@@ -180,14 +164,14 @@ impl About {
                 .into(),
         ];
         if !self.details.is_empty() {
-            parts.push(self.facts(look));
+            parts.push(self.facts());
         }
-        let small = types.style(Type::Caption, Weight::Regular);
         let legal: Vec<Node> = [("copyright", &self.copyright), ("license", &self.license)]
             .into_iter()
             .filter_map(|(id, text)| {
                 text.as_ref().map(|t| {
-                    Label::new(format!("about/{id}"), t, small.clone())
+                    Label::new(format!("about/{id}"), t)
+                        .style(Type::Caption)
                         .ink(Ink::Secondary)
                         .wrap()
                         .into()
@@ -217,9 +201,7 @@ impl About {
 
     /// The facts: every name in one column as wide as the widest, every value wrapping beside
     /// it, a line between groups.
-    fn facts(&self, look: &WindowStyle) -> Node {
-        let key_style = look.types.style(Type::Caption, Weight::Medium);
-        let value_style = look.types.style(Type::Caption, Weight::Regular);
+    fn facts(&self) -> Node {
         let names: Vec<String> = self
             .details
             .iter()
@@ -242,12 +224,14 @@ impl About {
                     Row::new(
                         format!("about/row/{i}"),
                         vec![
-                            Label::new(format!("about/key/{i}"), name, key_style.clone())
+                            Label::new(format!("about/key/{i}"), name)
+                                .style((Type::Caption, Weight::Medium))
                                 .room(names.clone())
                                 .ink(Ink::Secondary)
                                 .into(),
                             Node::from(
-                                Label::new(format!("about/value/{i}"), value, value_style.clone())
+                                Label::new(format!("about/value/{i}"), value)
+                                    .style(Type::Caption)
                                     .wrap(),
                             )
                             .grow(),
@@ -275,8 +259,8 @@ struct Draft<U> {
     updates: U,
 }
 impl<U: FnMut() -> Result<DialogUpdate, String>> DialogContent for Draft<U> {
-    fn content(&mut self, host: &Window) -> Node {
-        self.about.body(host.look(), false)
+    fn content(&mut self, _: &Window) -> Node {
+        self.about.body(false)
     }
     fn activated(&mut self, _action: Activated) -> Result<(), String> {
         Ok(())
@@ -388,7 +372,7 @@ mod tests {
             ("credits", "Credits")
         );
         let look = look();
-        let s = lay(&look, &draft.about.body(&look, false));
+        let s = lay(&look, &draft.about.body(false));
         assert!(
             s.rect(&"about/more".into()).is_none(),
             "not in the body too"

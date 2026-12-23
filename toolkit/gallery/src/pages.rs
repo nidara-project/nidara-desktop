@@ -2,10 +2,11 @@
 //! The gallery's view (VIEW.md §13.3): a sidebar of pages and the current page, every piece
 //! of it a kit node. A page shows one component in each of its states side by side, with
 //! the catalogue entries it answers and their GTK and AppKit equivalents.
-use nk::prelude::*;
+use nk::shell::DropdownStyle;
+use nk::shell::prelude::*;
 use nk::{
-    Align, Cell, Corner, DropdownStyle, FixedState, Ink, Justify, Node, Padding, Radius, Role,
-    Space, Type, TypeScale, Weight,
+    Align, Cell, Corner, FixedState, Ink, Justify, Node, Padding, Radius, Role, Space, Type,
+    TypeScale, Weight,
 };
 use serde::Deserialize;
 
@@ -321,10 +322,10 @@ impl Default for Model {
 /// The kit's measures a page needs besides its type: the slider's.
 pub struct Measures<'a> {
     pub dropdown: &'a DropdownStyle,
-    pub tile: &'a nk::TileStyle,
-    pub notification: &'a nk::NotificationStyle,
-    pub icon_grid: &'a nk::IconGridStyle,
-    pub picture: &'a nk::PictureStyle,
+    pub tile: &'a nk::shell::TileStyle,
+    pub notification: &'a nk::shell::NotificationStyle,
+    pub icon_grid: &'a nk::shell::IconGridStyle,
+    pub picture: &'a nk::shell::PictureStyle,
     pub colors: &'a [(String, nk_render::Color)],
     pub content_width: f64,
     pub row_height: f64,
@@ -349,7 +350,7 @@ pub fn view(m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> View {
         },
     );
     let (id, title, _) = PAGES[m.page.min(PAGES.len() - 1)];
-    let mut body: Vec<Node> = header(id, cat, t).into_iter().collect();
+    let mut body: Vec<Node> = header(id, cat).into_iter().collect();
     body.extend(page(id, m, cat, t, k));
     body.extend(elsewhere(id, cat, t));
     let content = nk::Column::new(format!("page/{id}"), body)
@@ -392,10 +393,11 @@ fn page_types<'a>(items: &[&'a Item]) -> Vec<&'a str> {
 }
 
 /// The kit's types a page shows, at its head; its title is the band's.
-fn header(id: &str, cat: &Catalogue, t: &TypeScale) -> Option<Node> {
+fn header(id: &str, cat: &Catalogue) -> Option<Node> {
     let types = page_types(&cat.on_page(id)).join(", ");
     (!types.is_empty()).then(|| {
-        nk::Label::new("head/nk", types, t.style(Type::Body, Weight::Semibold))
+        nk::Label::new("head/nk", types)
+            .style((Type::Body, Weight::Semibold))
             .ink(Ink::Secondary)
             .wrap()
             .into()
@@ -504,18 +506,15 @@ fn over_picture(key: &str, size: (f64, f64), child: Node) -> Node {
 }
 
 /// A sample with its state named under it.
-fn sample(key: &str, label: &str, t: &TypeScale, child: Node) -> Node {
+fn sample(key: &str, label: &str, child: Node) -> Node {
     nk::Column::new(
         format!("{key}/sample"),
         vec![
             child,
-            nk::Label::new(
-                format!("{key}/caption"),
-                label,
-                t.style(Type::Caption, Weight::Regular),
-            )
-            .ink(Ink::Dim)
-            .into(),
+            nk::Label::new(format!("{key}/caption"), label)
+                .style(Type::Caption)
+                .ink(Ink::Dim)
+                .into(),
         ],
     )
     .gap(Space::S2)
@@ -532,7 +531,7 @@ fn row(key: &str, children: Vec<Node>) -> Node {
 
 fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Vec<Node> {
     match id {
-        "status" => status(cat, t),
+        "status" => status(cat),
         "window" => window(t),
         "sidebar" => sidebar(m, t),
         "button" => buttons(m, t),
@@ -550,11 +549,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
             nodes.push(crate::shortcut_page::hints(t));
             nodes.push(on_glass("t-inks", t, |k| {
                 INKS.iter()
-                    .map(|(ink, n)| {
-                        nk::Label::new(k(n), *n, t.style(Type::Body, Weight::Regular))
-                            .ink(*ink)
-                            .into()
-                    })
+                    .map(|(ink, n)| nk::Label::new(k(n), *n).ink(*ink).into())
                     .collect()
             }));
             nodes.push(on_glass("sc", t, |k| {
@@ -573,24 +568,19 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "color" => color_editor(m, t),
         "pictures" => pictures(m, t, k.picture),
         "layout" => layout(m, t),
-        "scroll" => scroll(t),
-        "overlay" => vec![samples("o", "Layers over a base", t, overlay(t))],
+        "scroll" => scroll(),
+        "overlay" => vec![samples("o", "Layers over a base", t, overlay())],
         "constraints" => vec![samples(
             "rel",
             "A title between two buttons",
             t,
-            constraints(m, t),
+            constraints(m),
         )],
-        "grid" => vec![samples(
-            "gr",
-            "Cells and what spans them",
-            t,
-            grid(t, k.tile),
-        )],
+        "grid" => vec![samples("gr", "Cells and what spans them", t, grid(k.tile))],
         "tile" => tiles(m, t, k.tile),
         "notification" => notifications(m, t, k),
         "icongrid" => icon_items(m, t, k.icon_grid),
-        "reveal" => vec![samples("r", "Try it: open and close", t, reveal(m, t))],
+        "reveal" => vec![samples("r", "Try it: open and close", t, reveal(m))],
         "disclosure" => disclosures(m, t),
         "deck" => deck(m, t),
         "navigation" => navigation(m, t),
@@ -610,8 +600,8 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
                         nk::Label::new(
                             "editor/count",
                             format!("{} words", m.note.split_whitespace().count()),
-                            t.style(Type::Caption, Weight::Regular),
                         )
+                        .style(Type::Caption)
                         .ink(nk::Ink::Dim)
                         .into(),
                     ],
@@ -688,8 +678,8 @@ fn window(t: &TypeScale) -> Vec<Node> {
                 "This gallery is an nk::Window: the title band (the sidebar button, back and \
                  forward, the page's title), the content scrolling under it, and Hyalo's \
                  window controls.",
-                body(),
             )
+            .style(body())
             .lines(4)
             .into(),
         ),
@@ -781,8 +771,8 @@ fn sidebar(m: &Model, t: &TypeScale) -> Vec<Node> {
                 "The floating glass pane on the left is nk::assemblies::SidebarLayout: it opens \
                  and closes with its button, and lies over the page when the window is narrow. \
                  What it holds is an nk::SidebarList.",
-                body(),
             )
+            .style(body())
             .wrap()
             .into(),
         ),
@@ -797,7 +787,7 @@ fn sidebar(m: &Model, t: &TypeScale) -> Vec<Node> {
     ]
 }
 
-fn status(cat: &Catalogue, t: &TypeScale) -> Vec<Node> {
+fn status(cat: &Catalogue) -> Vec<Node> {
     let all = cat.groups.iter().flat_map(|g| &g.items).collect::<Vec<_>>();
     let done = all
         .iter()
@@ -811,11 +801,7 @@ fn status(cat: &Catalogue, t: &TypeScale) -> Vec<Node> {
         count("hand"),
         count("missing"),
     );
-    let mut out: Vec<Node> = vec![
-        nk::Label::new("st/summary", summary, t.style(Type::Body, Weight::Regular))
-            .lines(3)
-            .into(),
-    ];
+    let mut out: Vec<Node> = vec![nk::Label::new("st/summary", summary).lines(3).into()];
     // The same rows Settings shows: each component's name, what it is called elsewhere under
     // it, its state at the end, in a group with the kit's separators.
     for (gi, g) in cat.groups.iter().enumerate() {
@@ -838,16 +824,13 @@ fn status(cat: &Catalogue, t: &TypeScale) -> Vec<Node> {
                 nk::ListRow::new(k.clone(), &i.name)
                     .subtitle(about)
                     .trailing(
-                        nk::Label::new(
-                            format!("{k}/status"),
-                            status_text(&i.status),
-                            t.style(Type::Small, Weight::Semibold),
-                        )
-                        .ink(if i.status == "view" {
-                            Ink::Primary
-                        } else {
-                            Ink::Secondary
-                        }),
+                        nk::Label::new(format!("{k}/status"), status_text(&i.status))
+                            .style((Type::Small, Weight::Semibold))
+                            .ink(if i.status == "view" {
+                                Ink::Primary
+                            } else {
+                                Ink::Secondary
+                            }),
                     )
                     .into()
             })
@@ -856,13 +839,10 @@ fn status(cat: &Catalogue, t: &TypeScale) -> Vec<Node> {
             nk::Column::new(
                 format!("s/st{gi}"),
                 vec![
-                    nk::Label::new(
-                        format!("s/st{gi}/cap"),
-                        &g.name,
-                        t.style(Type::Caption, Weight::Semibold),
-                    )
-                    .ink(Ink::Secondary)
-                    .into(),
+                    nk::Label::new(format!("s/st{gi}/cap"), &g.name)
+                        .style((Type::Caption, Weight::Semibold))
+                        .ink(Ink::Secondary)
+                        .into(),
                     nk::Group::new(
                         format!("s/st{gi}/card"),
                         nk::Column::new(format!("st/{gi}"), rows),
@@ -903,7 +883,8 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
             }),
         ];
         let label = |key: String, said: &str| -> Node {
-            nk::Label::new(key, said, t.style(Type::Caption, Weight::Regular))
+            nk::Label::new(key, said)
+                .style(Type::Caption)
                 .ink(Ink::Secondary)
                 .into()
         };
@@ -946,7 +927,6 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
             sample(
                 "b/count",
                 &format!("Pressed {} times", m.presses),
-                t,
                 nk::Button::new("b/count", "Press me", "press").into(),
             ),
             sample(
@@ -956,7 +936,6 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
                 } else {
                     "Toggle: off"
                 },
-                t,
                 nk::Button::new("b/toggle", "Toggle", "toggle")
                     .role(Role::Toggle)
                     .marked(m.toggle)
@@ -973,7 +952,7 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
             t,
             over_picture("b/g", (640., 260.), table(true)),
         ),
-        section("b-links", "Links", t, links(t)),
+        section("b-links", "Links", t, links()),
         on_glass("b-link", t, |k| {
             let link = |id: &str, label: &str| {
                 nk::Link::new(
@@ -994,7 +973,7 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
 
 /// `nk::Link`: text that goes to an address, opened by its host through the portal; one the
 /// app takes itself; its states.
-fn links(t: &TypeScale) -> Node {
+fn links() -> Node {
     let link = |k: &str, label: &str| {
         nk::Link::new(
             format!("b/link/{k}"),
@@ -1003,7 +982,7 @@ fn links(t: &TypeScale) -> Node {
         )
     };
     let state =
-        |k: &str, caption: &str, l: nk::Link| sample(&format!("b/link/{k}"), caption, t, l.into());
+        |k: &str, caption: &str, l: nk::Link| sample(&format!("b/link/{k}"), caption, l.into());
     row(
         "b/links",
         vec![
@@ -1042,7 +1021,7 @@ fn switch_row(
     f: &dyn Fn(nk::Switch) -> nk::Switch,
 ) -> Node {
     let switch: Node = f(nk::Switch::new(format!("{key}/switch"), label, action, on)).into();
-    let disabled = matches!(&switch.kind, nk::Kind::Control(c) if !c.enabled);
+    let disabled = matches!(&switch.kind, nk::shell::Kind::Control(c) if !c.enabled);
     setting(key, label, None)
         .trailing(switch)
         .enabled(!disabled)
@@ -1328,8 +1307,8 @@ fn checks(m: &Model, t: &TypeScale) -> Vec<Node> {
                     if m.check { "shown" } else { "hidden" },
                     options[m.choice.min(options.len() - 1)]
                 ),
-                nk::TypeStyle::SMALL,
             )
+            .style(nk::TypeStyle::SMALL)
             .ink(Ink::Secondary)
             .into(),
         ],
@@ -1391,7 +1370,7 @@ pub const SPEEDS: [&str; 3] = ["Slow", "Normal", "Fast"];
 const COMMANDS: [&str; 3] = ["Suspend", "Restart", "Power off"];
 /// The toggles menu's rows: each on or off.
 pub const TOGGLES: [&str; 2] = ["Large text", "Screen reader"];
-fn menu_buttons(m: &Model, t: &TypeScale) -> nk::Column {
+fn menu_buttons(m: &Model) -> nk::Column {
     let commands = || COMMANDS.map(String::from).to_vec();
     let one = |k: &str, shown: Option<FixedState>, disabled: bool| -> Node {
         let b = nk::MenuButton::new(
@@ -1438,7 +1417,8 @@ fn menu_buttons(m: &Model, t: &TypeScale) -> nk::Column {
                     )
                     .ticked(m.command)
                     .into(),
-                    nk::Label::new("mb/live/said", said, t.style(Type::Small, Weight::Regular))
+                    nk::Label::new("mb/live/said", said)
+                        .style(Type::Small)
                         .ink(Ink::Secondary)
                         .into(),
                     nk::MenuButton::new(
@@ -1497,7 +1477,7 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
             ))
             .into()
         };
-    let list = nk::PopupMenu::drawn(
+    let list = nk::shell::PopupMenu::drawn(
         "dd/menu",
         vec![
             row("rest", "Rest", false, &|n| n),
@@ -1532,8 +1512,8 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
             nk::Label::new(
                 "dd/live/said",
                 format!("Try it: speed {}", SPEEDS[m.speed.min(SPEEDS.len() - 1)]),
-                t.style(Type::Small, Weight::Regular),
             )
+            .style(Type::Small)
             .ink(Ink::Secondary)
             .into(),
         ],
@@ -1584,13 +1564,10 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
                             .width(220.),
                         )
                         .into(),
-                    nk::Label::new(
-                        "dd/combo/said",
-                        format!("Try it: font \"{}\"", m.font_name),
-                        t.style(Type::Small, Weight::Regular),
-                    )
-                    .ink(Ink::Secondary)
-                    .into(),
+                    nk::Label::new("dd/combo/said", format!("Try it: font \"{}\"", m.font_name))
+                        .style(Type::Small)
+                        .ink(Ink::Secondary)
+                        .into(),
                 ],
             )
             .gap(Space::S2)
@@ -1638,10 +1615,10 @@ pub fn menu_bar(m: &Model) -> Option<nk::menu::Model> {
     })
 }
 
-/// A menu of commands (`nk::PopupMenu`): its rows as its popup shows them, on the same panel
+/// A menu of commands (`nk::shell::PopupMenu`): its rows as its popup shows them, on the same panel
 /// glass as a dropdown's list. The dock's and the bar's menus open it.
 fn menus(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
-    let rows = nk::PopupMenu::drawn(
+    let rows = nk::shell::PopupMenu::drawn(
         "mn/menu",
         vec![
             nk::MenuItem::action("mn/open", "Open", "noop").into(),
@@ -1675,13 +1652,7 @@ fn menus(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
             nk::Row::new(
                 "mn/example",
                 vec![
-                    nk::Label::new(
-                        "mn/result",
-                        m.menu_action,
-                        t.style(Type::Body, Weight::Regular),
-                    )
-                    .grow()
-                    .into(),
+                    nk::Label::new("mn/result", m.menu_action).grow().into(),
                     nk::Button::new("mn/reset", "Reset example", "menu-reset").into(),
                 ],
             )
@@ -1693,7 +1664,7 @@ fn menus(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
             "mn-button",
             "Menu button (a glyph that opens commands; each row reports itself, every time)",
             t,
-            menu_buttons(m, t).into(),
+            menu_buttons(m).into(),
         ),
         on_glass("mb", t, |k| {
             let one = |id: &str| {
@@ -1741,11 +1712,7 @@ const DECK_PAGES: [&str; 3] = ["Inbox", "Drafts", "About"];
 /// `Gtk.StackSwitcher`). Only the page on show is built; the others are lazy.
 fn deck(m: &Model, t: &TypeScale) -> Vec<Node> {
     let shown = m.deck.min(DECK_PAGES.len() - 1);
-    let body = |key: &str, text: &str| -> Node {
-        nk::Label::new(key, text, t.style(Type::Body, Weight::Regular))
-            .lines(3)
-            .into()
-    };
+    let body = |key: &str, text: &str| -> Node { nk::Label::new(key, text).lines(3).into() };
     let content = |i: usize| -> Node {
         match i {
             0 => nk::Column::new(
@@ -1823,9 +1790,7 @@ fn navigation(m: &Model, t: &TypeScale) -> Vec<Node> {
                         1 => "1 level".to_owned(),
                         n => format!("{n} levels"),
                     }
-                ),
-                t.style(Type::Body, Weight::Regular),
-            )
+                ))
             .lines(2)
             .into(),
         ];
@@ -1882,7 +1847,7 @@ fn progress(t: &TypeScale) -> Vec<Node> {
             t,
             spinners.into(),
         ),
-        section("st-levels", "Level bars", t, levels(t)),
+        section("st-levels", "Level bars", t, levels()),
         on_glass("st", t, |k| {
             vec![
                 nk::ProgressBar::new(k("progress"), 0.4)
@@ -1902,7 +1867,6 @@ fn progress(t: &TypeScale) -> Vec<Node> {
 /// What an app tells the person where they are: `nk::InlineFeedback`, `nk::Toast` and
 /// `nk::EmptyState`.
 fn messages(m: &Model, t: &TypeScale) -> Vec<Node> {
-    let body = t.style(Type::Body, Weight::Regular);
     let mail =
         |key: &str| nk::Entry::new(key, "Email", "noop", "ann@").placeholder("name@example.org");
     let empty = if m.status_loading {
@@ -1931,9 +1895,7 @@ fn messages(m: &Model, t: &TypeScale) -> Vec<Node> {
                     "Save shows a toast; it goes by itself, or with its close button. Point at it and it waits."
                 } else {
                     m.toast_note.as_str()
-                },
-                body.clone(),
-            )
+                })
             .wrap()
             .ink(Ink::Dim)
             .into(),
@@ -2128,9 +2090,9 @@ fn sections(t: &TypeScale) -> Vec<Node> {
 
 /// `nk::LevelBar`: a level the app measures, in its normal, warning and critical fills, both
 /// ways (low is bad, high is bad), and `nk::ProgressBar`, how far a task has come.
-fn levels(t: &TypeScale) -> Node {
+fn levels() -> Node {
     let level = |k: &str, caption: &str, bar: nk::LevelBar| {
-        sample(&format!("st/level/{k}"), caption, t, bar.width(160.).into())
+        sample(&format!("st/level/{k}"), caption, bar.width(160.).into())
     };
     nk::Column::new(
         "st/levels",
@@ -2177,7 +2139,6 @@ fn levels(t: &TypeScale) -> Node {
                     sample(
                         "st/level/progress",
                         "Progress 40%",
-                        t,
                         nk::ProgressBar::new("st/level/copying", 0.4)
                             .name("Copying")
                             .width(160.)
@@ -2192,7 +2153,6 @@ fn levels(t: &TypeScale) -> Node {
 }
 
 fn adaptive_page(t: &TypeScale) -> Vec<Node> {
-    let body = t.style(Type::Body, Weight::Regular);
     let card = |k: &str, title: &str| -> Node {
         nk::Group::new(
             format!("ad/{k}"),
@@ -2208,7 +2168,7 @@ fn adaptive_page(t: &TypeScale) -> Vec<Node> {
             .into()
     };
     let note = |k: &str, text: &str| -> Node {
-        nk::Label::new(format!("ad/{k}/note"), text, body.clone())
+        nk::Label::new(format!("ad/{k}/note"), text)
             .wrap()
             .ink(Ink::Dim)
             .into()
@@ -2321,8 +2281,8 @@ fn segmenteds(m: &Model, t: &TypeScale) -> Vec<Node> {
             nk::Label::new(
                 "sg/live/said",
                 format!("Try it: dock size {}", SIZES[m.size.min(SIZES.len() - 1)]),
-                t.style(Type::Small, Weight::Regular),
             )
+            .style(Type::Small)
             .ink(Ink::Secondary)
             .into(),
         ],
@@ -2437,8 +2397,8 @@ fn swatches(m: &Model, t: &TypeScale, colors: &[(String, nk_render::Color)]) -> 
                         .map(|(name, _)| name.as_str())
                         .unwrap_or("none")
                 ),
-                t.style(Type::Small, Weight::Regular),
             )
+            .style(Type::Small)
             .ink(Ink::Secondary)
             .into(),
         ],
@@ -2467,13 +2427,10 @@ fn color_editor(m: &Model, t: &TypeScale) -> Vec<Node> {
             nk::ColorEditor::new("sw/any/off", "noop", m.color)
                 .enabled(false)
                 .into(),
-            nk::Label::new(
-                "sw/any/said",
-                format!("The editor holds {}", m.color.hex()),
-                t.style(Type::Small, Weight::Regular),
-            )
-            .ink(Ink::Secondary)
-            .into(),
+            nk::Label::new("sw/any/said", format!("The editor holds {}", m.color.hex()))
+                .style(Type::Small)
+                .ink(Ink::Secondary)
+                .into(),
         ],
     )
     .gap(Space::S2);
@@ -2495,14 +2452,10 @@ fn sliders(m: &Model, t: &TypeScale) -> Vec<Node> {
         nk::Row::new(
             format!("sl/{k}/line"),
             vec![
-                nk::Label::new(
-                    format!("sl/{k}/label"),
-                    label,
-                    t.style(Type::Body, Weight::Regular),
-                )
-                // One column of labels, so every track starts at the same place.
-                .room(vec!["Disabled".into()])
-                .into(),
+                nk::Label::new(format!("sl/{k}/label"), label)
+                    // One column of labels, so every track starts at the same place.
+                    .room(vec!["Disabled".into()])
+                    .into(),
                 s.grow(),
             ],
         )
@@ -2630,12 +2583,7 @@ fn numbers(m: &Model, t: &TypeScale) -> Vec<Node> {
                             .width(140.)
                             .step_names("Fewer copies", "More copies")
                             .into(),
-                        nk::Label::new(
-                            "e/copies/value",
-                            format!("Value: {}", m.copies),
-                            t.style(Type::Body, Weight::Regular),
-                        )
-                        .into(),
+                        nk::Label::new("e/copies/value", format!("Value: {}", m.copies)).into(),
                     ],
                 )
                 .gap(Space::S4)
@@ -2695,11 +2643,7 @@ fn passwords() -> Node {
 
 fn glass(t: &TypeScale) -> Vec<Node> {
     let card = |k: &str, label: &str, corner: Corner| {
-        let text = nk::Label::new(
-            format!("g/{k}/text"),
-            label,
-            t.style(Type::Body, Weight::Medium),
-        );
+        let text = nk::Label::new(format!("g/{k}/text"), label).style((Type::Body, Weight::Medium));
         nk::Frame::new(
             format!("g/{k}"),
             corner,
@@ -2828,20 +2772,15 @@ fn text(t: &TypeScale) -> Vec<Node> {
                 .map(|(w, wn)| {
                     let head = format!("{wn} {}", t.style(Type::Body, *w).weight);
                     let mut cells: Vec<Node> = vec![
-                        nk::Label::new(
-                            format!("t/{wn}/head"),
-                            head,
-                            t.style(Type::Caption, Weight::Semibold),
-                        )
-                        .ink(Ink::Secondary)
-                        .into(),
+                        nk::Label::new(format!("t/{wn}/head"), head)
+                            .style((Type::Caption, Weight::Semibold))
+                            .ink(Ink::Secondary)
+                            .into(),
                     ];
                     cells.extend(types.iter().enumerate().map(|(i, (ty, name))| {
-                        Node::from(nk::Label::new(
-                            format!("t/{i}/{wn}"),
-                            *name,
-                            t.style(*ty, *w),
-                        ))
+                        Node::from(
+                            nk::Label::new(format!("t/{i}/{wn}"), *name).style(t.style(*ty, *w)),
+                        )
                     }));
                     Node::from(nk::Column::new(format!("t/{wn}"), cells).gap(Space::S2))
                 })
@@ -2853,14 +2792,7 @@ fn text(t: &TypeScale) -> Vec<Node> {
     let inks = row(
         "t/inks",
         INKS.iter()
-            .map(|(ink, n)| {
-                nk::Label::new(
-                    format!("t/ink/{n}"),
-                    *n,
-                    t.style(Type::Body, Weight::Regular),
-                )
-                .ink(*ink)
-            })
+            .map(|(ink, n)| nk::Label::new(format!("t/ink/{n}"), *n).ink(*ink))
             .map(Node::from)
             .collect(),
     );
@@ -2879,9 +2811,7 @@ fn text(t: &TypeScale) -> Vec<Node> {
             "t-lines",
             "Wrapped to two lines",
             t,
-            nk::Label::new("t/long", long, t.style(Type::Body, Weight::Regular))
-                .lines(2)
-                .into(),
+            nk::Label::new("t/long", long).lines(2).into(),
         ),
     ]
 }
@@ -2969,7 +2899,7 @@ fn sample_pictures() -> Vec<(String, String)> {
 
 /// `nk::Picture` and `nk::PictureGrid` (#1146): a picture at a size, and pictures to choose
 /// one of, as Settings' Wallpaper shows them; the grid in every state, and one to try.
-fn pictures(m: &Model, t: &TypeScale, k: &nk::PictureStyle) -> Vec<Node> {
+fn pictures(m: &Model, t: &TypeScale, k: &nk::shell::PictureStyle) -> Vec<Node> {
     let grid = |key: &str, chosen, on: bool, shown: &[(usize, FixedState)], action: &str| {
         let name = if action == "noop" {
             "Sample pictures"
@@ -2996,13 +2926,11 @@ fn pictures(m: &Model, t: &TypeScale, k: &nk::PictureStyle) -> Vec<Node> {
             sample(
                 "pic/photo",
                 "A picture, 320 × 180",
-                t,
                 nk::Picture::new("pic/photo/p", PHOTO_ID, "A landscape", (320., 180.)).into(),
             ),
             sample(
                 "pic/missing",
                 "Not supplied yet",
-                t,
                 nk::Picture::new("pic/missing/p", "gallery-none", "Not supplied", (160., 90.))
                     .into(),
             ),
@@ -3017,13 +2945,11 @@ fn pictures(m: &Model, t: &TypeScale, k: &nk::PictureStyle) -> Vec<Node> {
                     sample(
                         "pg/rest",
                         "Rest: the first chosen",
-                        t,
                         grid("rest", Some(0), true, &[], "noop"),
                     ),
                     sample(
                         "pg/hover",
                         "Hover and pressed: the second and third",
-                        t,
                         grid(
                             "hover",
                             Some(0),
@@ -3040,13 +2966,11 @@ fn pictures(m: &Model, t: &TypeScale, k: &nk::PictureStyle) -> Vec<Node> {
                     sample(
                         "pg/focus",
                         "Focus: the fifth",
-                        t,
                         grid("focus", Some(0), true, &[(4, FixedState::Focus)], "noop"),
                     ),
                     sample(
                         "pg/off",
                         "Disabled",
-                        t,
                         grid("off", Some(0), false, &[], "noop"),
                     ),
                 ],
@@ -3062,13 +2986,10 @@ fn pictures(m: &Model, t: &TypeScale, k: &nk::PictureStyle) -> Vec<Node> {
         "pg/try",
         vec![
             grid("live", m.picture, true, &[], "picture"),
-            nk::Label::new(
-                "pg/try/said",
-                format!("Try it: {chosen}"),
-                t.style(Type::Small, Weight::Regular),
-            )
-            .ink(Ink::Secondary)
-            .into(),
+            nk::Label::new("pg/try/said", format!("Try it: {chosen}"))
+                .style(Type::Small)
+                .ink(Ink::Secondary)
+                .into(),
         ],
     )
     .gap(Space::S3);
@@ -3090,9 +3011,7 @@ fn pictures(m: &Model, t: &TypeScale, k: &nk::PictureStyle) -> Vec<Node> {
             format!(
                 "nk::Picture: the raster supplied under its identifier, filling its frame and cut to its corner, in the kit's border; heard as an image. nk::PictureGrid: tiles of {tw} × {th} in rows, {} apart; a list box of options to a reader. The arrows move the focus and never choose.",
                 k.grid.gap
-            ),
-            t.style(Type::Small, Weight::Regular),
-        )
+            )).style(Type::Small)
         .ink(Ink::Secondary)
         .lines(4)
         .into(),
@@ -3115,13 +3034,10 @@ fn icons(t: &TypeScale) -> Vec<Node> {
         .iter()
         .map(|s| {
             let mut items: Vec<Node> = vec![
-                nk::Label::new(
-                    format!("i/{s}/label"),
-                    format!("{s:.0} px"),
-                    t.style(Type::Small, Weight::Regular),
-                )
-                .ink(Ink::Dim)
-                .into(),
+                nk::Label::new(format!("i/{s}/label"), format!("{s:.0} px"))
+                    .style(Type::Small)
+                    .ink(Ink::Dim)
+                    .into(),
             ];
             items.extend(
                 names
@@ -3138,7 +3054,6 @@ fn icons(t: &TypeScale) -> Vec<Node> {
                 sample(
                     &format!("i/ink/{n}"),
                     n,
-                    t,
                     nk::Image::new(format!("i/ink/{n}"), "nd-ai", 24.)
                         .ink(*ink)
                         .into(),
@@ -3163,7 +3078,7 @@ fn people(m: &Model, t: &TypeScale) -> Vec<Node> {
         let key = format!("i/avatar/{name}");
         let shown = if name.is_empty() { "No name yet" } else { name };
         let avatar = nk::Avatar::new(format!("{key}/avatar"), name, 48.);
-        sample(&key, shown, t, avatar.into())
+        sample(&key, shown, avatar.into())
     };
     vec![
         section(
@@ -3176,13 +3091,11 @@ fn people(m: &Model, t: &TypeScale) -> Vec<Node> {
                     sample(
                         "i/avatar/large",
                         "80 px",
-                        t,
                         nk::Avatar::new("i/avatar/80", "Ada Lovelace", 80.).into(),
                     ),
                     sample(
                         "i/avatar/picture",
                         "Picture",
-                        t,
                         nk::Avatar::new("i/avatar/pic", "Ada Lovelace", 48.)
                             .picture(Some(AVATAR_ID))
                             .into(),
@@ -3190,7 +3103,6 @@ fn people(m: &Model, t: &TypeScale) -> Vec<Node> {
                     sample(
                         "i/avatar/mark",
                         "Marked",
-                        t,
                         nk::Avatar::new("i/avatar/marked", "Ada Lovelace", 48.)
                             .picture(Some(AVATAR_ID))
                             .mark(true)
@@ -3199,7 +3111,6 @@ fn people(m: &Model, t: &TypeScale) -> Vec<Node> {
                     sample(
                         "i/avatar/mark-initials",
                         "Marked, no picture",
-                        t,
                         nk::Avatar::new("i/avatar/marked-initials", "Ada Lovelace", 48.)
                             .mark(true)
                             .into(),
@@ -3238,7 +3149,6 @@ fn people(m: &Model, t: &TypeScale) -> Vec<Node> {
                                     "{:.0} px from {:.0}, {:.0}",
                                     m.crop.side, m.crop.x, m.crop.y
                                 ),
-                                t,
                                 nk::Avatar::new("i/cropper/avatar/pic", "", 96.)
                                     .picture(Some(AVATAR_ID))
                                     .into(),
@@ -3248,7 +3158,6 @@ fn people(m: &Model, t: &TypeScale) -> Vec<Node> {
                     sample(
                         "i/cropper/off",
                         "Disabled",
-                        t,
                         nk::ImageCropper::new(
                             "i/cropper/disabled",
                             "Photo",
@@ -3279,18 +3188,15 @@ fn people(m: &Model, t: &TypeScale) -> Vec<Node> {
 }
 
 /// A small card for the layout samples: a group, not glass.
-fn block(key: &str, label: &str, t: &TypeScale) -> Node {
+fn block(key: &str, label: &str) -> Node {
     nk::Group::new(
         key,
         nk::Column::new(
             format!("{key}/col"),
             vec![
-                nk::Label::new(
-                    format!("{key}/text"),
-                    label,
-                    t.style(Type::Small, Weight::Medium),
-                )
-                .into(),
+                nk::Label::new(format!("{key}/text"), label)
+                    .style((Type::Small, Weight::Medium))
+                    .into(),
             ],
         )
         .padding(Padding::symmetric(Space::S2, Space::S3)),
@@ -3306,16 +3212,13 @@ fn layout(m: &Model, t: &TypeScale) -> Vec<Node> {
             nk::Row::new(
                 format!("l/gap/{i}"),
                 vec![
-                    nk::Label::new(
-                        format!("l/gap/{i}/label"),
-                        format!("Gap {name}"),
-                        t.style(Type::Small, Weight::Regular),
-                    )
-                    .ink(Ink::Dim)
-                    .into(),
-                    block(&format!("l/gap/{i}/a"), "A", t),
-                    block(&format!("l/gap/{i}/b"), "B", t),
-                    block(&format!("l/gap/{i}/c"), "C", t),
+                    nk::Label::new(format!("l/gap/{i}/label"), format!("Gap {name}"))
+                        .style(Type::Small)
+                        .ink(Ink::Dim)
+                        .into(),
+                    block(&format!("l/gap/{i}/a"), "A"),
+                    block(&format!("l/gap/{i}/b"), "B"),
+                    block(&format!("l/gap/{i}/c"), "C"),
                 ],
             )
             .gap(*s)
@@ -3332,8 +3235,8 @@ fn layout(m: &Model, t: &TypeScale) -> Vec<Node> {
             nk::Row::new(
                 format!("l/j/{k}"),
                 vec![
-                    block(&format!("l/j/{k}/a"), &format!("Justify {k}"), t),
-                    block(&format!("l/j/{k}/b"), "B", t),
+                    block(&format!("l/j/{k}/a"), &format!("Justify {k}")),
+                    block(&format!("l/j/{k}/b"), "B"),
                 ],
             )
             .gap(Space::S2)
@@ -3345,9 +3248,9 @@ fn layout(m: &Model, t: &TypeScale) -> Vec<Node> {
         nk::Row::new(
             "l/spacer",
             vec![
-                block("l/spacer/a", "Start", t),
+                block("l/spacer/a", "Start"),
                 nk::Spacer::new("l/spacer/gap").into(),
-                block("l/spacer/b", "A spacer between", t),
+                block("l/spacer/b", "A spacer between"),
             ],
         )
         .gap(Space::S2)
@@ -3359,14 +3262,14 @@ fn layout(m: &Model, t: &TypeScale) -> Vec<Node> {
         nk::Column::new(
             "l/separator",
             vec![
-                block("l/separator/above", "Above a separator", t),
+                block("l/separator/above", "Above a separator"),
                 nk::Separator::new("l/separator/across").into(),
                 nk::Row::new(
                     "l/separator/pair",
                     vec![
-                        block("l/separator/left", "Left", t),
+                        block("l/separator/left", "Left"),
                         nk::Separator::vertical("l/separator/down").into(),
-                        block("l/separator/right", "Right of a vertical one", t),
+                        block("l/separator/right", "Right of a vertical one"),
                     ],
                 )
                 .gap(Space::S2)
@@ -3385,12 +3288,10 @@ fn layout(m: &Model, t: &TypeScale) -> Vec<Node> {
             block(
                 "l/paned/start",
                 "Drag the line, or Tab to it and use the arrows",
-                t,
             ),
             block(
                 "l/paned/end",
                 &format!("The start pane is {:.0} px", m.split),
-                t,
             ),
         )
         .position(m.split)
@@ -3405,17 +3306,14 @@ fn layout(m: &Model, t: &TypeScale) -> Vec<Node> {
         nk::Column::new(
             "l/bar/view",
             vec![
-                block("l/bar/content", "What the bar serves", t),
+                block("l/bar/content", "What the bar serves"),
                 nk::ActionBar::new("l/bar", "Sample commands")
                     .start(command("add", "Add"))
                     .start(command("remove", "Remove"))
                     .center(
-                        nk::Label::new(
-                            "l/bar/count",
-                            "3 items",
-                            t.style(Type::Small, Weight::Regular),
-                        )
-                        .ink(Ink::Dim),
+                        nk::Label::new("l/bar/count", "3 items")
+                            .style(Type::Small)
+                            .ink(Ink::Dim),
                     )
                     .end(command("done", "Done"))
                     .into(),
@@ -3425,7 +3323,7 @@ fn layout(m: &Model, t: &TypeScale) -> Vec<Node> {
                     .start(nk::Button::new("l/top/new", "New", "noop"))
                     .end(nk::Button::new("l/top/sort", "Sort", "noop"))
                     .into(),
-                block("l/top/content", "Under it, with .top()", t),
+                block("l/top/content", "Under it, with .top()"),
             ],
         )
         .into(),
@@ -3471,19 +3369,17 @@ fn layout(m: &Model, t: &TypeScale) -> Vec<Node> {
     .collect()
 }
 
-fn scroll(t: &TypeScale) -> Vec<Node> {
+fn scroll() -> Vec<Node> {
     let mut out: Vec<Node> = vec![nk::Label::new(
         "sc/note",
-        "This page is the scroll region: the content scrolls under the wheel, Page Up and Page Down, Ctrl+Home and Ctrl+End, and its bar shows while it moves.",
-        t.style(Type::Body, Weight::Regular),
-    )
+        "This page is the scroll region: the content scrolls under the wheel, Page Up and Page Down, Ctrl+Home and Ctrl+End, and its bar shows while it moves.")
     .lines(3)
     .into()];
-    out.extend((1..=30).map(|i| block(&format!("sc/{i}"), &format!("Row {i}"), t)));
+    out.extend((1..=30).map(|i| block(&format!("sc/{i}"), &format!("Row {i}"))));
     out
 }
 
-fn constraints(m: &Model, t: &TypeScale) -> Vec<Node> {
+fn constraints(m: &Model) -> Vec<Node> {
     use nk::constraint::{Item, Rule::*};
     let toggle = if m.long_title {
         "Shorten title"
@@ -3495,7 +3391,6 @@ fn constraints(m: &Model, t: &TypeScale) -> Vec<Node> {
     } else {
         "Design review"
     };
-    let body = t.style(Type::Body, Weight::Regular);
     let layout = nk::ConstraintLayout::new(
         "rel/layout",
         vec![
@@ -3505,7 +3400,7 @@ fn constraints(m: &Model, t: &TypeScale) -> Vec<Node> {
                 Center,
             ),
             Item::new(
-                nk::Label::new("rel/title", title, body.clone()).wrap(),
+                nk::Label::new("rel/title", title).wrap(),
                 Between("rel/back".into(), "rel/toggle".into(), Space::S3),
                 Center,
             ),
@@ -3517,26 +3412,23 @@ fn constraints(m: &Model, t: &TypeScale) -> Vec<Node> {
         ],
     )
     .expect("gallery title constraints");
-    vec![layout.into(), nk::Label::new("rel/note","Change the title or resize the window. The title uses the space between the two buttons.",body).ink(Ink::Secondary).into()]
+    vec![layout.into(), nk::Label::new("rel/note","Change the title or resize the window. The title uses the space between the two buttons.").ink(Ink::Secondary).into()]
 }
 
-fn overlay(t: &TypeScale) -> Vec<Node> {
+fn overlay() -> Vec<Node> {
     let base = nk::Group::new(
         "o/base",
         nk::Column::new(
             "o/base/col",
             vec![
-                nk::Label::new(
-                    "o/base/text",
-                    "The base gives the size",
-                    t.style(Type::Body, Weight::Medium),
-                )
-                .into(),
+                nk::Label::new("o/base/text", "The base gives the size")
+                    .style((Type::Body, Weight::Medium))
+                    .into(),
                 nk::Label::new(
                     "o/base/room",
                     "Layers lie over it, placed by alignment and inset.",
-                    t.style(Type::Small, Weight::Regular),
                 )
+                .style(Type::Small)
                 .ink(Ink::Secondary)
                 .reserve(5)
                 .into(),
@@ -3570,18 +3462,18 @@ fn overlay(t: &TypeScale) -> Vec<Node> {
         nk::Label::new(
             "o/note",
             "Layers placed by alignment and inset, as the CC's remove marks are.",
-            t.style(Type::Small, Weight::Regular),
         )
+        .style(Type::Small)
         .ink(Ink::Secondary)
         .into(),
     ]
 }
 
-fn grid(t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
+fn grid(s: &nk::shell::TileStyle) -> Vec<Node> {
     let tile = |k: &str, at: (usize, usize), span: (usize, usize)| Cell {
         at,
         span,
-        child: block(&format!("gr/{k}"), &format!("{}×{}", span.0, span.1), t),
+        child: block(&format!("gr/{k}"), &format!("{}×{}", span.0, span.1)),
     };
     // The Control Center's grid as it is: its four columns, its cell and gap from the tile
     // tokens (`toolkit/tokens/tile.json`), and every size a tile has there, the 4×1 included.
@@ -3605,20 +3497,18 @@ fn grid(t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
         .into(),
         nk::Label::new(
             "gr/note",
-            "Square cells, and pieces of one or more of them: 1×1, 2×1, 1×2, 2×2 and 4×1. Where each goes is the surface's to decide (VIEW.md §12.4).",
-            t.style(Type::Small, Weight::Regular),
-        )
+            "Square cells, and pieces of one or more of them: 1×1, 2×1, 1×2, 2×2 and 4×1. Where each goes is the surface's to decide (VIEW.md §12.4).").style(Type::Small)
         .ink(Ink::Secondary)
         .lines(2)
         .into(),
     ]
 }
 
-/// The kit's icon item (#1168): `nk::assemblies::IconItem` on `nk::Grid`, Apps' tile, with its tokens
+/// The kit's icon item (#1168): `nk::shell::IconItem` on `nk::Grid`, Apps' tile, with its tokens
 /// (`toolkit/tokens/icon-grid.json`): the icon, the name under it (one line, ended in an
 /// ellipsis), one marked new. Here the icons are themed glyphs; Apps paints app icons in the
 /// same slot.
-fn icon_items(m: &Model, t: &TypeScale, s: &nk::IconGridStyle) -> Vec<Node> {
+fn icon_items(m: &Model, t: &TypeScale, s: &nk::shell::IconGridStyle) -> Vec<Node> {
     let base = t.style(Type::Body, Weight::Regular);
     let items = [
         ("Files", "nd-folder"),
@@ -3636,8 +3526,8 @@ fn icon_items(m: &Model, t: &TypeScale, s: &nk::IconGridStyle) -> Vec<Node> {
         .iter()
         .enumerate()
         .map(|(n, (name, icon))| {
-            let item = nk::assemblies::IconItem::new(format!("ig-{n}"), *name, "press", s, &base)
-                .icon(*icon);
+            let item =
+                nk::shell::IconItem::new(format!("ig-{n}"), *name, "press", s, &base).icon(*icon);
             nk::Cell {
                 at: (n % columns, n / columns),
                 span: (1, 1),
@@ -3658,18 +3548,16 @@ fn icon_items(m: &Model, t: &TypeScale, s: &nk::IconGridStyle) -> Vec<Node> {
         nk::Label::new(
             "ig/note",
             format!(
-                "nk::assemblies::IconItem: an icon with its name under it, the whole of it one control in a square cell; a dot by the icon when new. nk::assemblies::icon_grid_layout places a panel of them under a floating search: at most {} × {}, the same panel on any larger output. Presses: {}.",
+                "nk::shell::IconItem: an icon with its name under it, the whole of it one control in a square cell; a dot by the icon when new. nk::shell::icon_grid_layout places a panel of them under a floating search: at most {} × {}, the same panel on any larger output. Presses: {}.",
                 s.columns, s.rows, m.presses
-            ),
-            t.style(Type::Small, Weight::Regular),
-        )
+            )).style(Type::Small)
         .ink(Ink::Secondary)
         .lines(4)
         .into(),
     ]
 }
 
-/// The kit's notification card (#1156 step 3, point 5): `nk::assemblies::NotificationCard` folded, open
+/// The kit's notification card (#1156 step 3, point 5): `nk::shell::NotificationCard` folded, open
 /// with its actions, fronting a group and with an error, at the notification centre's width
 /// (the tile grid's) with its tokens (`toolkit/tokens/notification.json`). Here the
 /// icons are themed glyphs and the thumbnail a sample picture; a surface can paint those slots
@@ -3679,7 +3567,7 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
     let s = k.notification;
     let width = 4. * k.tile.cell + 3. * k.tile.gap;
     let card = |id: &str, title: &str, age: &str, icon: &str| {
-        nk::assemblies::NotificationCard::new(format!("no-{id}"), title, age, s, &base)
+        nk::shell::NotificationCard::new(format!("no-{id}"), title, age, s, &base)
             .icon(icon)
             .open("press", title)
             .close("press", "Close notification")
@@ -3695,12 +3583,12 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
             .body("Are we still on for tomorrow at ten?")
             .more(true, "press")
             .actions(vec![
-                nk::assemblies::NotificationAction {
+                nk::shell::NotificationAction {
                     key: "no-open/act/reply".into(),
                     label: "Reply".into(),
                     action: "press".into(),
                 },
-                nk::assemblies::NotificationAction {
+                nk::shell::NotificationAction {
                     key: "no-open/act/mark".into(),
                     label: "Mark as read".into(),
                     action: "press".into(),
@@ -3718,12 +3606,12 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
         card("banner", "Incoming call", "now", "nd-hand")
             .body("Ana is calling.")
             .actions(vec![
-                nk::assemblies::NotificationAction {
+                nk::shell::NotificationAction {
                     key: "no-banner/act/answer".into(),
                     label: "Answer".into(),
                     action: "press".into(),
                 },
-                nk::assemblies::NotificationAction {
+                nk::shell::NotificationAction {
                     key: "no-banner/act/decline".into(),
                     label: "Decline".into(),
                     action: "press".into(),
@@ -3750,27 +3638,25 @@ fn notifications(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
         nk::Label::new(
             "no/note",
             format!(
-                "nk::assemblies::NotificationCard: the app's icon, the title with its age (a chevron in its place on hover when it opens), the body, a thumbnail or a picture across the open card, its actions and its close on hover; the whole card one control, a swipe its close. As a banner its actions show unopened and a reader is told of it. Icons and pictures are slots the surface paints. Presses: {}.",
+                "nk::shell::NotificationCard: the app's icon, the title with its age (a chevron in its place on hover when it opens), the body, a thumbnail or a picture across the open card, its actions and its close on hover; the whole card one control, a swipe its close. As a banner its actions show unopened and a reader is told of it. Icons and pictures are slots the surface paints. Presses: {}.",
                 m.presses
-            ),
-            t.style(Type::Small, Weight::Regular),
-        )
+            )).style(Type::Small)
         .ink(Ink::Secondary)
         .lines(4)
         .into(),
     ]
 }
 
-/// The kit's tiles (#1156 step 4): `nk::assemblies::Tile` in each of its contents and `nk::assemblies::SliderTile`, on
+/// The kit's tiles (#1156 step 4): `nk::shell::Tile` in each of its contents and `nk::shell::SliderTile`, on
 /// the tile grid with its tokens (`toolkit/tokens/tile.json`) — the Control Center's tiles,
 /// usable by any surface. Pictures and values are slots its surface paints (here: empty).
 /// Room for `columns` × `rows` tiles and a margin around them.
-fn grid_size(s: &nk::TileStyle, columns: usize, rows: usize) -> (f64, f64) {
+fn grid_size(s: &nk::shell::TileStyle, columns: usize, rows: usize) -> (f64, f64) {
     let side = |n: usize| n as f64 * s.cell + (n - 1) as f64 * s.gap + 48.;
     (side(columns), side(rows))
 }
-fn tiles(m: &Model, t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
-    use nk::assemblies::{TileAction, TileContent, TileSize};
+fn tiles(m: &Model, t: &TypeScale, s: &nk::shell::TileStyle) -> Vec<Node> {
+    use nk::shell::{TileAction, TileContent, TileSize};
     let base = t.style(Type::Body, Weight::Regular);
     let action = |k: &str, icon: &str, name: &str, primary: bool| TileAction {
         key: format!("ti/{k}").into(),
@@ -3807,7 +3693,7 @@ fn tiles(m: &Model, t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
     };
     let cell = |at: (usize, usize), span: (usize, usize), child: Node| Cell { at, span, child };
     let tile = |id: &str, size: TileSize, content: TileContent| {
-        nk::assemblies::Tile::new(format!("ti-{id}"), size, content, s, &base)
+        nk::shell::Tile::new(format!("ti-{id}"), size, content, s, &base)
     };
     let grid = nk::Grid::new(
         "ti/grid",
@@ -3857,7 +3743,7 @@ fn tiles(m: &Model, t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
             cell(
                 (0, 1),
                 (1, 2),
-                nk::assemblies::SliderTile::new(
+                nk::shell::SliderTile::new(
                     "ti-tall",
                     TileSize::Tall,
                     "ti/tall",
@@ -3891,7 +3777,7 @@ fn tiles(m: &Model, t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
             cell(
                 (0, 3),
                 (4, 1),
-                nk::assemblies::SliderTile::new(
+                nk::shell::SliderTile::new(
                     "ti-full",
                     TileSize::Full,
                     "ti/full",
@@ -3938,18 +3824,16 @@ fn tiles(m: &Model, t: &TypeScale, s: &nk::TileStyle) -> Vec<Node> {
         nk::Label::new(
             "ti/note",
             format!(
-                "nk::assemblies::Tile: a glyph, a badge with its titles, a picture with up to three actions (a player, a download), or its surface's own content; the whole tile one control, a toggle or not. nk::assemblies::SliderTile: 4×1 and 1×2. Pictures and values are slots the surface paints. Presses: {}.",
+                "nk::shell::Tile: a glyph, a badge with its titles, a picture with up to three actions (a player, a download), or its surface's own content; the whole tile one control, a toggle or not. nk::shell::SliderTile: 4×1 and 1×2. Pictures and values are slots the surface paints. Presses: {}.",
                 m.presses
-            ),
-            t.style(Type::Small, Weight::Regular),
-        )
+            )).style(Type::Small)
         .ink(Ink::Secondary)
         .lines(4)
         .into(),
     ]
 }
 
-fn reveal(m: &Model, t: &TypeScale) -> Vec<Node> {
+fn reveal(m: &Model) -> Vec<Node> {
     vec![
         nk::Row::new(
             "r/toggle/line",
@@ -3966,16 +3850,12 @@ fn reveal(m: &Model, t: &TypeScale) -> Vec<Node> {
                 nk::Column::new(
                     "r/col",
                     vec![
-                        nk::Label::new(
-                            "r/title",
-                            "Revealed",
-                            t.style(Type::Subtitle, Weight::Semibold),
-                        )
-                        .into(),
+                        nk::Label::new("r/title", "Revealed")
+                            .style((Type::Subtitle, Weight::Semibold))
+                            .into(),
                         nk::Label::new(
                             "r/body",
                             "It unrolls downward in place, and what is under it moves with it.",
-                            t.style(Type::Body, Weight::Regular),
                         )
                         .lines(2)
                         .into(),
@@ -3986,7 +3866,7 @@ fn reveal(m: &Model, t: &TypeScale) -> Vec<Node> {
             ),
         )
         .into(),
-        block("r/below", "Below the reveal", t),
+        block("r/below", "Below the reveal"),
     ]
 }
 
@@ -4018,7 +3898,6 @@ fn disclosures(m: &Model, t: &TypeScale) -> Vec<Node> {
                 nk::Label::new(
                     "d/explanation",
                     "The model owns expansion; the component reports its new value.",
-                    t.style(Type::Body, Weight::Regular),
                 )
                 .lines(2)
                 .into(),
@@ -4076,19 +3955,10 @@ fn entries(m: &Model, t: &TypeScale) -> Vec<Node> {
                 "e/live",
                 vec![
                     live.into(),
-                    nk::Label::new(
-                        "e/value",
-                        format!("Value: {}", m.entry),
-                        t.style(Type::Body, Weight::Regular),
-                    )
-                    .lines(2)
-                    .into(),
-                    nk::Label::new(
-                        "e/submitted",
-                        format!("Submitted: {}", m.submitted),
-                        t.style(Type::Body, Weight::Regular),
-                    )
-                    .into(),
+                    nk::Label::new("e/value", format!("Value: {}", m.entry))
+                        .lines(2)
+                        .into(),
+                    nk::Label::new("e/submitted", format!("Submitted: {}", m.submitted)).into(),
                 ],
             )
             .gap(Space::S3)
@@ -4175,13 +4045,9 @@ fn search_field(m: &Model, t: &TypeScale) -> Vec<Node> {
                 .placeholder("Search the catalogue")
                 .submit("search-submit")
                 .into(),
-                nk::Label::new(
-                    "q/value",
-                    format!("Query: {}", m.search),
-                    t.style(Type::Body, Weight::Regular),
-                )
-                .lines(2)
-                .into(),
+                nk::Label::new("q/value", format!("Query: {}", m.search))
+                    .lines(2)
+                    .into(),
             ],
         )
         .gap(Space::S3)
@@ -4217,7 +4083,6 @@ fn search_field(m: &Model, t: &TypeScale) -> Vec<Node> {
                 Some(i) => format!("Chosen: {} — {}", CITIES[i].0, CITIES[i].1),
                 None => "Chosen: none".into(),
             },
-            t.style(Type::Body, Weight::Regular),
         )
         .ink(Ink::Secondary)
         .into(),
@@ -4253,7 +4118,6 @@ fn search_field(m: &Model, t: &TypeScale) -> Vec<Node> {
 }
 
 fn time_field(m: &Model, t: &TypeScale) -> Vec<Node> {
-    let body = t.style(Type::Body, Weight::Regular);
     let specimen = |key: &str, name: &str, time: &str| nk::TimeField::new(key, name, "noop", time);
     vec![
         section(
@@ -4264,7 +4128,7 @@ fn time_field(m: &Model, t: &TypeScale) -> Vec<Node> {
                 "t/live",
                 vec![
                     nk::TimeField::new("t/time", "Turns on", "time-set", &m.time).into(),
-                    nk::Label::new("t/value", format!("Value: {}", m.time), body.clone()).into(),
+                    nk::Label::new("t/value", format!("Value: {}", m.time)).into(),
                 ],
             )
             .gap(Space::S3)
@@ -4307,8 +4171,7 @@ fn time_field(m: &Model, t: &TypeScale) -> Vec<Node> {
                     nk::Calendar::new("t/calendar", "date-set", m.date)
                         .today(nk::calendar::Date::new(2024, 2, 14).unwrap(), "Today")
                         .into(),
-                    nk::Label::new("t/selected", format!("Selected: {}", m.date), body.clone())
-                        .into(),
+                    nk::Label::new("t/selected", format!("Selected: {}", m.date)).into(),
                     nk::Calendar::new("t/calendar-off", "noop", m.date)
                         .enabled(false)
                         .into(),
@@ -4373,7 +4236,6 @@ fn long_list(m: &Model, t: &TypeScale, k: &Measures) -> Vec<Node> {
                             m.selected_row + 1,
                             m.list_opened
                         ),
-                        t.style(Type::Body, Weight::Regular),
                     )
                     .into(),
                     nk::ListView::new(
@@ -4652,7 +4514,6 @@ fn dialogs(m: &Model, t: &TypeScale) -> Vec<Node> {
                     nk::Label::new(
                         "dialogs/result",
                         format!("Dialog answers: {} · {}", m.modal_answers, m.modal_result),
-                        t.style(Type::Body, Weight::Regular),
                     )
                     .into(),
                 ],
@@ -4716,8 +4577,8 @@ fn system_dialogs(m: &Model, t: &TypeScale) -> Vec<Node> {
                 nk::Label::new(
                     "system-dialogs/result",
                     format!("Response: {}", m.modal_result),
-                    t.style(Type::Small, Weight::Regular),
                 )
+                .style(Type::Small)
                 .into(),
             ],
         )
@@ -4783,7 +4644,7 @@ mod tests {
     }
 
     /// The pictures' as `toolkit/tokens/picture.json` gives them, their colours any.
-    fn picture_style() -> nk::PictureStyle {
+    fn picture_style() -> nk::shell::PictureStyle {
         let file: serde_json::Value =
             serde_json::from_str(include_str!("../../tokens/picture.json")).unwrap();
         let grey = "#808080";
@@ -4792,11 +4653,11 @@ mod tests {
         let radii = nk::Radii::from_static(&serde_json::json!({"ts": {"RADIUS":
             {"xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 20}}}))
         .unwrap();
-        nk::PictureStyle::from_tokens(&file["default"], &set, &radii).unwrap()
+        nk::shell::PictureStyle::from_tokens(&file["default"], &set, &radii).unwrap()
     }
 
     /// The dropdown as `toolkit/tokens/dropdown.json` gives it, its colours any.
-    fn dropdown() -> nk::DropdownStyle {
+    fn dropdown() -> nk::shell::DropdownStyle {
         let file: serde_json::Value =
             serde_json::from_str(include_str!("../../tokens/dropdown.json")).unwrap();
         let grey = "#808080";
@@ -4819,7 +4680,7 @@ mod tests {
             "scss": {"space-1": "4px", "space-2": "8px", "space-3": "12px", "space-4": "16px",
                 "space-5": "20px", "space-6": "24px", "space-8": "32px", "space-10": "40px"},
             "ts": {"RADIUS": {"xs": 6, "sm": 10, "md": 16, "lg": 24, "xl": 32}}});
-        nk::DropdownStyle::from_tokens(
+        nk::shell::DropdownStyle::from_tokens(
             &file["default"],
             &set,
             &nk::Radii::from_static(&statics).unwrap(),
@@ -4876,21 +4737,21 @@ mod tests {
                 &Measures {
                     content_width: 800.,
                     dropdown: &dropdown(),
-                    tile: &nk::TileStyle::from_tokens(
+                    tile: &nk::shell::TileStyle::from_tokens(
                         &serde_json::from_str::<serde_json::Value>(include_str!(
                             "../../tokens/tile.json"
                         ))
                         .unwrap()["default"],
                     )
                     .unwrap(),
-                    icon_grid: &nk::IconGridStyle::from_tokens(
+                    icon_grid: &nk::shell::IconGridStyle::from_tokens(
                         &serde_json::from_str::<serde_json::Value>(include_str!(
                             "../../tokens/icon-grid.json"
                         ))
                         .unwrap()["default"],
                     )
                     .unwrap(),
-                    notification: &nk::NotificationStyle::from_tokens(
+                    notification: &nk::shell::NotificationStyle::from_tokens(
                         &serde_json::from_str::<serde_json::Value>(include_str!(
                             "../../tokens/notification.json"
                         ))
@@ -5075,6 +4936,8 @@ mod catalogue_tests {
 
     /// Public names of the kit that are not components a page can show, and why.
     const NOT_SHOWN: &[(&str, &str)] = &[
+        ("Children", "What `nk::column![]` and `nk::row![]` take."),
+        ("text", "`Label` in its short form."),
         ("Turned", "the result of a ShellSurface turn"),
         ("Widget", "the trait every component implements"),
         ("prelude", "the import that brings Widget in"),
@@ -5090,7 +4953,7 @@ mod catalogue_tests {
             "TooltipTiming",
             "when a surface that is no app window (the dock) shows the tooltip it opens",
         ),
-        ("assemblies::WindowEntry", "a window a WindowChooser offers"),
+        ("WindowEntry", "a window a WindowChooser offers"),
         (
             "TabCover",
             "what an assembly lays over a TabView's pages (the TabOverview)",
@@ -5166,13 +5029,22 @@ mod catalogue_tests {
             .collect()
     }
 
+    /// The names of `nk::shell`, as `nidara-kit` lists them.
+    fn desktop() -> BTreeSet<String> {
+        let kit = include_str!("../../crates/nidara-kit/src/lib.rs");
+        assemblies(kit, "shell")
+            .into_iter()
+            .map(|n| n.trim_start_matches("assemblies::").to_owned())
+            .collect()
+    }
+
     #[test]
     fn shared_features_name_their_implementations_on_the_right_page() {
         let cat = Catalogue::load().unwrap();
         for (name, page, types) in [
             ("Window", "window", &["nk::Window"][..]),
             ("Auxiliary window", "window", &["nk::AuxiliaryWindow"]),
-            ("Desktop layer", "window", &["nk::ShellSurface"]),
+            ("Desktop layer", "window", &["nk::shell::ShellSurface"]),
             ("Title bar", "window", &["nk::Window"]),
             ("Back and forward", "window", &["nk::Window"]),
             ("Scroll bar", "scroll", &["nk::Scroll"]),
@@ -5230,12 +5102,11 @@ mod catalogue_tests {
             );
         }
         let made = ["Library", "Shell"];
-        let library: BTreeSet<String> = exported(
-            include_str!("../../crates/nk-library/src/lib.rs"),
-            "widgets",
-        )
-        .into_iter()
-        .collect();
+        let lib = include_str!("../../crates/nk-library/src/lib.rs");
+        let library: BTreeSet<String> = exported(lib, "widgets")
+            .into_iter()
+            .chain(assemblies(lib, "assemblies"))
+            .collect();
         let cat = Catalogue::load().unwrap();
         for item in cat.groups.iter().flat_map(|g| &g.items) {
             // The overview is a tab view's other face, and is only seen on its page.
@@ -5247,7 +5118,10 @@ mod catalogue_tests {
             assert_eq!(
                 item.nk.iter().any(|n| {
                     let bare = n.trim_start_matches("nk::");
-                    bare.starts_with("assemblies::") || library.contains(bare)
+                    let made = bare.trim_start_matches("shell::");
+                    bare.starts_with("assemblies::")
+                        || library.contains(made)
+                        || library.contains(&format!("assemblies::{made}"))
                 }),
                 made.contains(&layer),
                 "{}: on the page {page:?} of {layer:?}",
@@ -5274,6 +5148,18 @@ mod catalogue_tests {
         public.insert("PopoverMenuBar".into());
         public.insert("AuxiliaryWindow".into());
         public.extend(exported(lib, "shell_surface"));
+        // What only the desktop uses is reached through `nk::shell`, and the catalogue says so.
+        let desktop = desktop();
+        let public: BTreeSet<String> = public
+            .into_iter()
+            .map(|n| {
+                let bare = n.trim_start_matches("assemblies::");
+                match desktop.contains(bare) {
+                    true => format!("shell::{bare}"),
+                    false => n,
+                }
+            })
+            .collect();
         let cat = Catalogue::load().unwrap();
         let pages: BTreeSet<&str> = PAGES.iter().map(|(id, _, _)| *id).collect();
         let items: Vec<&Item> = cat.groups.iter().flat_map(|g| &g.items).collect();
@@ -5317,7 +5203,11 @@ mod catalogue_tests {
         let missing: Vec<&String> = public
             .iter()
             .filter(|n| !shown.contains(n.as_str()))
-            .filter(|n| !NOT_SHOWN.iter().any(|(x, _)| x == n))
+            .filter(|n| {
+                !NOT_SHOWN
+                    .iter()
+                    .any(|(x, _)| *x == n.trim_start_matches("shell::"))
+            })
             .collect();
         assert!(
             missing.is_empty(),

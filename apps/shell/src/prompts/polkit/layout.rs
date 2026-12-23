@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Pure presentation shared with the isolated visual fixture. No conversation or ticket.
 use nk::assemblies::DialogButton;
-use nk::{Column, DropDown, Expander, Image, Label, Node, Row, Space, Type, Weight, Window};
+use nk::{Column, DropDown, Expander, Image, Label, Node, Row, Space, Window};
 const LOCK_ICON: &str = "nd-system-lock-screen";
 
 pub struct Form<'a> {
@@ -19,10 +19,7 @@ pub struct Form<'a> {
 }
 impl Form<'_> {
     pub fn content(self, host: &Window) -> Node {
-        let body = host.look().types.style(Type::Body, Weight::Regular);
-        let label = |key: &str, text: String| -> Node {
-            Label::new(key, text, body.clone()).lines(3).into()
-        };
+        let label = |key: &str, text: String| -> Node { Label::new(key, text).lines(3).into() };
         let icon = self.icon;
         let icon = if !icon.is_empty()
             && icon.len() <= 96

@@ -2,8 +2,8 @@
 //! Same-surface detail views. Row identities follow backend paths, never list positions.
 use super::*;
 use crate::menu::Label;
-use nk::HostView;
 use nk::prelude::*;
+use nk::shell::HostView;
 use serde_json::Value;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -353,10 +353,8 @@ impl Detail {
     }
 
     /// The view: one control per row, in a region that scrolls when the output is short.
-    fn tree(&self, types: &nk::TypeScale, labels: &[String], remove: &str) -> nk::Node {
-        use nk::{Corner, Ink, Node, Padding, Radius, Role, Space, Type, Weight};
-        let body = types.style(Type::Body, Weight::Regular);
-        let small = types.style(Type::Caption, Weight::Regular);
+    fn tree(&self, labels: &[String], remove: &str) -> nk::Node {
+        use nk::{Corner, Ink, Node, Padding, Radius, Role, Space, Type};
         let rows = self
             .rows
             .iter()
@@ -366,7 +364,7 @@ impl Detail {
                 let id = row.id;
                 let k = move |part: &str| format!("r{id}/{part}");
                 let enabled = row.action.is_some();
-                let title = nk::Label::new(k("label"), label.clone(), body.clone()).lines(1);
+                let title = nk::Label::new(k("label"), label.clone()).lines(1);
                 if let Some((min, max, current)) = row.value {
                     // A slider row: its name and value over its track; the track is the control.
                     let step = if matches!(
@@ -381,13 +379,10 @@ impl Detail {
                         k("head"),
                         vec![
                             title.grow().into(),
-                            nk::Label::new(
-                                k("value"),
-                                value_text(&row.action, current),
-                                small.clone(),
-                            )
-                            .ink(Ink::Secondary)
-                            .into(),
+                            nk::Label::new(k("value"), value_text(&row.action, current))
+                                .style(Type::Caption)
+                                .ink(Ink::Secondary)
+                                .into(),
                         ],
                     )
                     .gap(Space::S2);
@@ -422,7 +417,8 @@ impl Detail {
                 let mut text: Vec<Node> = vec![title.into()];
                 if !row.description.is_empty() {
                     text.push(
-                        nk::Label::new(k("sub"), row.description.clone(), small.clone())
+                        nk::Label::new(k("sub"), row.description.clone())
+                            .style(Type::Caption)
                             .lines(1)
                             .ink(Ink::Secondary)
                             .into(),
@@ -456,7 +452,7 @@ impl Detail {
                             k("remove"),
                             remove,
                             "remove",
-                            nk::Label::new(k("x"), "×", body.clone()),
+                            nk::Label::new(k("x"), "×"),
                         )
                         .corner(Corner::Pill)
                         .into(),
@@ -497,10 +493,10 @@ impl Detail {
         remove: &str,
         panel: [f64; 4],
     ) {
-        let Some(types) = view.types().cloned() else {
+        if view.types().is_none() {
             return;
-        };
-        let tree = self.tree(&types, labels, remove);
+        }
+        let tree = self.tree(labels, remove);
         let room = (self.max_height - panel[1]).max(ROW_MIN);
         let mut bounds = [panel[0], panel[1], panel[2], room];
         view.show(&tree, bounds, self.scale, text);
@@ -519,7 +515,7 @@ impl Detail {
         self.rows.iter().find(|r| r.id == id)
     }
     pub fn key(&mut self, view: &mut HostView, key: &nk_wayland::Key) -> Option<Action> {
-        use nk::KeyInput as K;
+        use nk::shell::KeyInput as K;
         let input = match key.sym {
             0xff09 if key.shift => K::ShiftTab,
             0xff09 | 0xff54 => K::Tab,
@@ -579,7 +575,7 @@ impl Detail {
         view.state_mut().tick(tokens.with_types(&types), text, now);
         true
     }
-    pub fn scroll(&mut self, view: &mut HostView, by: nk::ScrollBy) -> bool {
+    pub fn scroll(&mut self, view: &mut HostView, by: nk::shell::ScrollBy) -> bool {
         view.state_mut().scroll(by)
     }
     /// The list's offset into its rows.
@@ -592,7 +588,7 @@ impl Detail {
             .placed()
             .iter()
             .rev()
-            .filter(|pl| matches!(pl.what, nk::What::Control(_)) && pl.alpha > 0.)
+            .filter(|pl| matches!(pl.what, nk::shell::What::Control(_)) && pl.alpha > 0.)
             .find(|pl| pl.visible().is_some_and(|v| inside(v, p)))
             .and_then(|pl| row_of(&pl.key))
     }
@@ -1605,8 +1601,8 @@ fn write_to(
 }
 
 /// The control centre's view while a detail page shows: its region ids, under the grid's.
-pub fn view() -> nk::HostView {
-    nk::HostView::new(REGIONS)
+pub fn view() -> nk::shell::HostView {
+    nk::shell::HostView::new(REGIONS)
 }
 
 #[cfg(test)]
@@ -1617,8 +1613,8 @@ mod tests {
     /// A page on a host, its pointer routed as the bar routes it.
     struct Laid {
         m: Detail,
-        host: nk::Host,
-        id: nk::ViewId,
+        host: nk::shell::Host,
+        id: nk::shell::ViewId,
         /// Where the pointer last moved: where a press lands.
         at: (f64, f64),
     }
@@ -1635,8 +1631,8 @@ mod tests {
     }
     impl Laid {
         fn new(page: &'static str, generation: u64) -> Self {
-            let mut host = nk::Host::new();
-            let id = host.add(view(), nk::Takes::Bounds);
+            let mut host = nk::shell::Host::new();
+            let id = host.add(view(), nk::shell::Takes::Bounds);
             Self {
                 m: Detail::new(page, generation),
                 host,
@@ -1790,7 +1786,7 @@ mod tests {
                 assert!(d.m.focused(d.host.view(d.id)).is_some());
                 // The wheel scrolls the list under the pointer.
                 d.motion((100., 100.));
-                assert!(d.m.scroll(d.host.view_mut(d.id), nk::ScrollBy::Steps(1.)));
+                assert!(d.m.scroll(d.host.view_mut(d.id), nk::shell::ScrollBy::Steps(1.)));
                 assert!(d.m.offset(d.host.view(d.id)) > 0.);
             }
         }
@@ -1856,7 +1852,7 @@ mod tests {
                 .iter()
                 .find(|p| p.key == key)
             {
-                Some(p) if matches!(&p.what, nk::What::Drawing(part) if matches!(part.as_ref(),nk::Part::Switch(_))) => {
+                Some(p) if matches!(&p.what, nk::shell::What::Drawing(part) if matches!(part.as_ref(),nk::shell::Part::Switch(_))) => {
                     p.progress.unwrap()
                 }
                 w => panic!("no switch: {w:?}"),

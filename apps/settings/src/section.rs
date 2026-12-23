@@ -23,7 +23,10 @@ pub fn section(
 /// A note that stands on its own, as a section's: dim small text that wraps to the content's width. On one line, a long
 /// note sets the width of the whole column and pushes the page past the window's edge.
 pub fn note(key: impl Into<String>, text: &str, style: TextStyle) -> nk::Label {
-    nk::Label::new(key.into(), text, style).ink(Ink::Dim).wrap()
+    nk::Label::new(key.into(), text)
+        .style(style)
+        .ink(Ink::Dim)
+        .wrap()
 }
 
 #[cfg(test)]
@@ -37,7 +40,8 @@ mod tests {
         assert_eq!(
             Node::from(note("ai/0/footer", text, style.clone())),
             Node::from(
-                nk::Label::new("ai/0/footer", text, style)
+                nk::Label::new("ai/0/footer", text)
+                    .style(style)
                     .ink(Ink::Dim)
                     .lines(usize::MAX)
             )

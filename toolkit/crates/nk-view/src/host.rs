@@ -314,6 +314,12 @@ impl From<nk_text::TextStyle> for TypeStyle {
         Self::Given(Box::new(style))
     }
 }
+/// The step at its regular weight.
+impl From<Type> for TypeStyle {
+    fn from(t: Type) -> Self {
+        Self::Scale(t, Weight::Regular)
+    }
+}
 impl From<(Type, Weight)> for TypeStyle {
     fn from((t, w): (Type, Weight)) -> Self {
         Self::Scale(t, w)

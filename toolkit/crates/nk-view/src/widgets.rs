@@ -126,6 +126,53 @@ macro_rules! control_setters {
     };
 }
 
+/// What [`row!`](crate::row) and [`column!`](crate::column) take as a child: any piece, an
+/// `Option` of one (nothing when it is `None`), or a `Vec` of nodes in their place.
+pub trait Children {
+    fn add_to(self, children: &mut Vec<Node>);
+}
+impl<T: Into<Node>> Children for T {
+    fn add_to(self, children: &mut Vec<Node>) {
+        children.push(self.into());
+    }
+}
+impl<T: Into<Node>> Children for Option<T> {
+    fn add_to(self, children: &mut Vec<Node>) {
+        children.extend(self.map(Into::into));
+    }
+}
+impl Children for Vec<Node> {
+    fn add_to(self, children: &mut Vec<Node>) {
+        children.extend(self);
+    }
+}
+#[doc(hidden)]
+#[macro_export]
+macro_rules! children {
+    ($($child:expr),* $(,)?) => {{
+        #[allow(unused_mut)]
+        let mut children: Vec<$crate::Node> = Vec::new();
+        $($crate::Children::add_to($child, &mut children);)*
+        children
+    }};
+}
+/// Children one beside the other, keyed by their place: `nk::row![name, field]`. The same
+/// [`Row`] as `Row::new`, with the same setters.
+#[macro_export]
+macro_rules! row {
+    ($($child:expr),* $(,)?) => { $crate::Row::new("", $crate::children![$($child),*]) };
+}
+/// Children one under the other, keyed by their place: `nk::column![title, list]`. The same
+/// [`Column`] as `Column::new`, with the same setters.
+#[macro_export]
+macro_rules! column {
+    ($($child:expr),* $(,)?) => { $crate::Column::new("", $crate::children![$($child),*]) };
+}
+/// A [`Label`] keyed by its place: `nk::text("Nothing yet")`.
+pub fn text(text: impl Into<String>) -> Label {
+    Label::new("", text)
+}
+
 widget!(
     /// Children one beside the other (SwiftUI's `HStack`).
     Row
@@ -588,8 +635,17 @@ widget!(
     Label
 );
 impl Label {
-    pub fn new(key: impl Into<Key>, text: impl Into<String>, style: impl Into<TypeStyle>) -> Self {
-        Self(Node::text(key, text, style))
+    /// `text` in the window's body style.
+    pub fn new(key: impl Into<Key>, text: impl Into<String>) -> Self {
+        Self(Node::text(key, text, TypeStyle::BODY))
+    }
+    /// Another step of the type scale: `.style(Type::Small)`, `.style((Type::Title2,
+    /// Weight::Semibold))`.
+    pub fn style(mut self, style: impl Into<TypeStyle>) -> Self {
+        if let Kind::Text(t) = &mut self.0.kind {
+            t.style = style.into();
+        }
+        self
     }
     /// Wrap the whole label, including individual long words when needed.
     pub fn wrap(self) -> Self {
@@ -1517,8 +1573,8 @@ pub struct SearchEntry {
     width: Option<f64>,
 }
 impl SearchEntry {
-    /// `changed` is reported with the new text; `clear_label` is what a reader calls the clear
-    /// button.
+    /// `name` shows while it is empty. `changed` is reported with the new text; `clear_label` is
+    /// what a reader calls the clear button.
     pub fn new(
         key: impl Into<Key>,
         name: impl Into<String>,
@@ -1526,12 +1582,14 @@ impl SearchEntry {
         text: impl Into<String>,
         clear_label: impl Into<String>,
     ) -> Self {
-        let field = EditableField::new(text);
+        let name = name.into();
+        let mut field = EditableField::new(text);
+        field.placeholder.clone_from(&name);
         Self {
             key: key.into(),
             search: Search {
                 field,
-                name: name.into(),
+                name,
                 changed: changed.into(),
                 clear_label: clear_label.into(),
                 disabled: false,
@@ -1564,6 +1622,7 @@ impl SearchEntry {
         self
     }
     /// Gallery fixture: its part `index` (0 the entry, 1 the clear button) shown in `shown`.
+    #[doc(hidden)]
     pub fn sample_state(mut self, index: usize, shown: FixedState) -> Self {
         self.search.shown = Some((index, shown));
         self

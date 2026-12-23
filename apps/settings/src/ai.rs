@@ -7,7 +7,7 @@
 //! not drawn: the Assistant runs only under the TypeScript shell, and its settings come
 //! with it when it is ported.
 use crate::{exports::Exports, manifest::Group, session::Session};
-use nk::{Ink, Node, Type, TypeScale, Weight};
+use nk::{Ink, Node};
 
 pub const PAGE: &str = "ai";
 
@@ -36,7 +36,6 @@ pub fn fact(
     i18n: &str,
     id: &str,
     session: &Session,
-    types: &TypeScale,
     e: &Exports,
 ) -> Result<Option<Node>, String> {
     let value = match name {
@@ -49,11 +48,10 @@ pub fn fact(
         "stateRead" => e.text("settings.ai.state-read.value")?.to_owned(),
         _ => return Err(format!("ai: no row {name}")),
     };
-    let body = types.style(Type::Body, Weight::Regular);
     Ok(Some(
         nk::ListRow::new(id, e.text(i18n)?)
             .subtitle(e.text(&format!("{i18n}.desc"))?)
-            .trailing(nk::Label::new(format!("{id}/value"), value, body).ink(Ink::Dim))
+            .trailing(nk::Label::new(format!("{id}/value"), value).ink(Ink::Dim))
             .into(),
     ))
 }

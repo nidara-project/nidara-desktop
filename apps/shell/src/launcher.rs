@@ -5,7 +5,7 @@
 //! opens from that entry (D-Bus activation, `activation.rs`), from the dock or from the
 //! launcher shortcut (Shell1 `ToggleSurface("app-grid")`). Opening it again closes it.
 //!
-//! What it is (#1168): a glass panel of the kit's icon items (`nk::assemblies::IconItem` on `nk::Grid`,
+//! What it is (#1168): a glass panel of the kit's icon items (`nk::shell::IconItem` on `nk::Grid`,
 //! measures in `toolkit/tokens/icon-grid.json`), at most 7 × 5 in view and the same panel on
 //! any larger output, centred on the output, on an overlay layer that takes the keyboard. A
 //! glass search (`nk::SearchEntry`) floats over the grid on a layer of its own: the rows
@@ -21,7 +21,7 @@
 //! closes when the drag ends.
 //!
 //! Layout, hover, press, focus, Tab, scrolling, the search's editing and input methods and
-//! the reader are the kit's (`nk::ViewState`); Apps says what the view is, paints the app
+//! the reader are the kit's (`nk::shell::ViewState`); Apps says what the view is, paints the app
 //! icons in their slots, and acts on what is activated.
 use crate::apps::Icon;
 use crate::hub::{HubEvent, Request};
@@ -29,8 +29,8 @@ use crate::menu::Label;
 use crate::model::App;
 use crate::popup::Look;
 use nidara_shell_ipc::drag;
-use nk::assemblies::IconGridLayout;
-use nk::prelude::*;
+use nk::shell::IconGridLayout;
+use nk::shell::prelude::*;
 use nk::{Activated, Align, Cell, Corner, Node, Padding};
 use nk_render::{Canvas, ImageFit};
 use nk_text::{Rect, TextStyle};
@@ -160,7 +160,7 @@ pub struct Launcher {
     answered: Option<String>,
     /// The surface's kit (VIEW.md "The host"): the panel's view, its search lifted onto a
     /// layer, the reader, the paint kept from frame to frame.
-    surface: nk::ShellSurface,
+    surface: nk::shell::ShellSurface,
     kit: Option<Kit>,
     layout: Option<IconGridLayout>,
     blur_layer: Option<LayerId>,
@@ -214,10 +214,10 @@ impl Launcher {
         let shown = (0..all.len()).collect();
         // Its one view has the keyboard: typed text goes to the search. Apps publishes every
         // frame, so only a tree of another shape outdates a reader's request.
-        let surface = nk::ShellSurface::new(
+        let surface = nk::shell::ShellSurface::new(
             crate::i18n::text("settings.apps.section"),
             REGIONS,
-            nk::ReaderRevision::Shape,
+            nk::shell::ReaderRevision::Shape,
         );
         Self {
             locale_generation: crate::i18n::generation(),
@@ -326,7 +326,7 @@ impl Launcher {
         self.look = Some(look);
     }
 
-    fn style(&self) -> Option<std::sync::Arc<nk::IconGridStyle>> {
+    fn style(&self) -> Option<std::sync::Arc<nk::shell::IconGridStyle>> {
         Some(self.kit.as_ref()?.tokens.icon_grid())
     }
 
@@ -341,7 +341,8 @@ impl Launcher {
             nk::Column::new(
                 "empty",
                 vec![
-                    nk::Label::new("empty/text", text("app-grid.no-results"), base.clone())
+                    nk::Label::new("empty/text", text("app-grid.no-results"))
+                        .style(base.clone())
                         .ink(nk::Ink::Secondary)
                         .into(),
                 ],
@@ -358,7 +359,7 @@ impl Launcher {
                 .enumerate()
                 .map(|(n, &i)| {
                     let e = &self.all[i];
-                    let mut item = nk::assemblies::IconItem::new(
+                    let mut item = nk::shell::IconItem::new(
                         item_key(i),
                         e.name.clone(),
                         format!("{LAUNCH}{i}"),
@@ -440,8 +441,7 @@ impl Launcher {
         if self.size.0 == 0 {
             return;
         }
-        let l =
-            nk::assemblies::icon_grid_layout(&s, (f64::from(self.size.0), f64::from(self.size.1)));
+        let l = nk::shell::icon_grid_layout(&s, (f64::from(self.size.0), f64::from(self.size.1)));
         self.layout = Some(l);
         let Some(base) = self.look.as_ref().map(|look| look.base.clone()) else {
             return;
@@ -462,7 +462,7 @@ impl Launcher {
     fn scroll_home(&mut self) {
         self.surface
             .state_mut()
-            .scroll_region(&LIST.into(), nk::ScrollBy::Pixels(-1e9));
+            .scroll_region(&LIST.into(), nk::shell::ScrollBy::Pixels(-1e9));
     }
 
     /// The query changed: the A–Z list for an empty one, else ask Search (the shown list
@@ -528,7 +528,7 @@ impl Launcher {
     }
 
     /// The icon slots laid out: each with its app (its place in `all`).
-    fn slots(&self) -> Vec<(&nk::Placed, usize)> {
+    fn slots(&self) -> Vec<(&nk::shell::Placed, usize)> {
         self.surface
             .state()
             .placed()
@@ -824,7 +824,7 @@ impl Launcher {
             w.set_layer_blur(
                 blur_layer,
                 kit.blur,
-                &nk::graded_panes(&curve, f64::from(size.0), f64::from(size.1), self.scale),
+                &nk::shell::graded_panes(&curve, f64::from(size.0), f64::from(size.1), self.scale),
             )?;
             w.paint_layer(blur_layer, |frame| {
                 Ok(Canvas::new(frame.pixel_width, frame.pixel_height, frame.scale).finish())
@@ -898,7 +898,7 @@ fn glyph(
 }
 
 /// The panel glass for a frame's panes, each pane's tone and shadow for its size.
-fn glass(look: Option<&Look>, frame: &nk::Declaration) -> Option<Material> {
+fn glass(look: Option<&Look>, frame: &nk::shell::Declaration) -> Option<Material> {
     let panel = &look?.window.panel;
     let base = panel.at(0.).ok()?;
     let groups = frame

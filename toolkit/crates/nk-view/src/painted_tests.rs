@@ -34,7 +34,7 @@ fn page(slot: impl Into<Node>) -> Node {
     Column::new(
         "page",
         vec![
-            Label::new("title", "Downloads", crate::TypeStyle::BODY).into(),
+            Label::new("title", "Downloads").into(),
             slot.into(),
             Button::new("after", "After", "after").into(),
         ],

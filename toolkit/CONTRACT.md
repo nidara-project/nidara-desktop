@@ -667,7 +667,7 @@ Apps and shell surfaces share the view vocabulary, layout, interaction, semantic
 constructors are the kit's own and not public. `Window` hosts application views; the notification centre and Control Center
 host `ViewState` on shell surfaces. Built in `crates/nk-view` (its README).
 
-`nk::assemblies::WindowChooser::marking(chosen)` separates selection from
+`nk::shell::WindowChooser::marking(chosen)` separates selection from
 confirmation (VIEW.md §31). Each activation reports its local `Value::Index`.
 The owner supplies the selected index on rebuild and decides whether to enable
 confirmation. Focus and hover never select. Readers hear a list box of options

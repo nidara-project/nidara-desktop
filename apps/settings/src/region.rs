@@ -293,7 +293,8 @@ impl Region {
                     nk::ListRow::new("region/tz/active", e.text("settings.region.tz.active")?)
                         .subtitle(subtitle)
                         .trailing(
-                            nk::Label::new("region/tz/active/value", active, body())
+                            nk::Label::new("region/tz/active/value", active)
+                                .style(body())
                                 .ink(Ink::Secondary),
                         )
                         .into(),
@@ -346,13 +347,10 @@ impl Region {
             );
         } else if !self.query.trim().is_empty() {
             nodes.push(
-                nk::Label::new(
-                    "region/tz/none",
-                    e.text("settings.region.tz.none")?,
-                    small(),
-                )
-                .ink(Ink::Dim)
-                .into(),
+                nk::Label::new("region/tz/none", e.text("settings.region.tz.none")?)
+                    .style(small())
+                    .ink(Ink::Dim)
+                    .into(),
             );
         }
         // Under the section as its footer would be, inset like its heading.

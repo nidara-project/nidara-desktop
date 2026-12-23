@@ -336,23 +336,18 @@ impl Users {
         self.events(lent.kept);
     }
 
-    fn status(&self, types: &TypeScale, e: &Exports) -> Result<Option<Node>, String> {
+    fn status(&self, e: &Exports) -> Result<Option<Node>, String> {
         let key = match &self.facts {
             None => "settings.native.loading",
             Some(f) if !f.reachable => "settings.users.err.unreachable",
             Some(_) => return Ok(None),
         };
-        Ok(Some(label("users/status", key, types, e)?))
+        Ok(Some(label("users/status", key, e)?))
     }
 
-    fn error_row(
-        &self,
-        whose: Option<u32>,
-        types: &TypeScale,
-        e: &Exports,
-    ) -> Result<Option<Node>, String> {
+    fn error_row(&self, whose: Option<u32>, e: &Exports) -> Result<Option<Node>, String> {
         match self.error {
-            Some((w, key)) if w == whose => Ok(Some(label("users/error", key, types, e)?)),
+            Some((w, key)) if w == whose => Ok(Some(label("users/error", key, e)?)),
             _ => Ok(None),
         }
     }
@@ -360,7 +355,7 @@ impl Users {
     /// Users: you, then the others.
     pub fn rows(&self, types: &TypeScale, e: &Exports) -> Result<Vec<Node>, String> {
         let body = || types.style(Type::Body, Weight::Regular);
-        if let Some(status) = self.status(types, e)? {
+        if let Some(status) = self.status(e)? {
             return Ok(vec![status]);
         }
         let facts = self.facts.as_ref().expect("read");
@@ -426,14 +421,15 @@ impl Users {
                     name_row.into(),
                     nk::ListRow::new("users/you/user", e.text("settings.users.username")?)
                         .trailing(
-                            nk::Label::new("users/you/user/value", &you.user, body())
+                            nk::Label::new("users/you/user/value", &you.user)
+                                .style(body())
                                 .ink(nk::Ink::Dim),
                         )
                         .into(),
                 ],
                 e,
             )?;
-            if let Some(error) = self.error_row(None, types, e)? {
+            if let Some(error) = self.error_row(None, e)? {
                 rows.push(error);
             }
             group(
@@ -496,20 +492,14 @@ impl Users {
     }
 
     /// One other account's page.
-    pub fn person_rows(
-        &self,
-        page: &str,
-        types: &TypeScale,
-        e: &Exports,
-    ) -> Result<Vec<Node>, String> {
-        if let Some(status) = self.status(types, e)? {
+    pub fn person_rows(&self, page: &str, e: &Exports) -> Result<Vec<Node>, String> {
+        if let Some(status) = self.status(e)? {
             return Ok(vec![status]);
         }
         let Some(p) = person_of(page).and_then(|uid| self.person(uid)) else {
             return Ok(vec![label(
                 "users/person/gone",
                 "settings.users.other.gone",
-                types,
                 e,
             )?]);
         };
@@ -569,7 +559,7 @@ impl Users {
             )
             .into(),
         );
-        if let Some(error) = self.error_row(Some(p.uid), types, e)? {
+        if let Some(error) = self.error_row(Some(p.uid), e)? {
             rows.push(error);
         }
         rows.push(
@@ -600,8 +590,8 @@ fn avatar(key: &str, p: &Person, size: f64) -> Node {
         .into()
 }
 
-fn label(key: &str, text: &str, types: &TypeScale, e: &Exports) -> Result<Node, String> {
-    Ok(nk::Label::new(key, e.text(text)?, types.style(Type::Body, Weight::Regular)).into())
+fn label(key: &str, text: &str, e: &Exports) -> Result<Node, String> {
+    Ok(nk::Label::new(key, e.text(text)?).into())
 }
 
 fn group(

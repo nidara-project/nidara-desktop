@@ -128,7 +128,7 @@ impl NavigationStack {
                         k("back/content"),
                         vec![
                             Image::new(k("back/glyph"), "nd-pan-start", 16.).into(),
-                            Label::new(k("back/label"), under.clone(), TypeStyle::BODY).into(),
+                            Label::new(k("back/label"), under.clone()).into(),
                         ],
                     )
                     .gap(Space::S1)
@@ -139,7 +139,8 @@ impl NavigationStack {
         }
         if let Some(top) = titles.last() {
             header.push(
-                Label::new(k("title"), top.clone(), (Type::Title3, Weight::Medium))
+                Label::new(k("title"), top.clone())
+                    .style((Type::Title3, Weight::Medium))
                     .lines(1)
                     .into(),
             );
@@ -246,11 +247,8 @@ impl Section {
     /// `title` over `group`, in the section's own type; its text is keyed `{key}/heading`.
     pub fn new(key: impl Into<Key>, title: impl Into<String>, group: Group) -> Self {
         let key = key.into();
-        let title = Label::new(
-            format!("{}/heading", key.0),
-            title,
-            (Type::Body, Weight::Medium),
-        );
+        let title =
+            Label::new(format!("{}/heading", key.0), title).style((Type::Body, Weight::Medium));
         Self(Node::column(key, vec![section_text(title), group.into()]).gap(Self::INNER))
     }
     /// A note under the group (a footer), small and dim, keyed `{key}/note`. It wraps to the
@@ -262,7 +260,10 @@ impl Section {
     pub fn footer_ink(mut self, note: impl Into<String>, ink: Ink) -> Self {
         let key = format!("{}/note", self.0.key.0);
         if let Kind::Stack(stack) = &mut self.0.kind {
-            let note = Label::new(key, note, TypeStyle::SMALL).ink(ink).wrap();
+            let note = Label::new(key, note)
+                .style(TypeStyle::SMALL)
+                .ink(ink)
+                .wrap();
             stack.children.push(section_text(note));
         }
         self
@@ -678,6 +679,7 @@ impl ColorSwatches {
         self
     }
     /// Gallery fixture: sample `index` shown in `shown` for good.
+    #[doc(hidden)]
     pub fn sample_state(self, index: usize, shown: FixedState) -> Self {
         Self(self.0.sample_state(index, shown))
     }

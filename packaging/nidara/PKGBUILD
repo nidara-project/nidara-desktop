@@ -420,14 +420,10 @@ package_nidara-desktop() {
   install -Dm755 toolkit/target/release/nidara-settings-view "$pkgdir/usr/bin/nidara-settings"
   install -Dm644 config/dbus/org.nidara.Settings.service \
     "$pkgdir/usr/share/dbus-1/services/org.nidara.Settings.service"
-  # The native Settings' data (PHASE1.md D4), version file included.
-  install -dm755 "$pkgdir/usr/share/nidara/settings-data"
-  cp -r --no-preserve=mode build/settings-data/. "$pkgdir/usr/share/nidara/settings-data/"
-  # The icon theme and the brand mark: the repo's assets/ (ui/installer reaches it as ../../assets).
+  # The brand mark and the rest of the repo's assets/ (ui/installer reaches it as ../../assets).
+  # The icon theme and the kit's data (settings-data) are nidara-kit's: an app needs both.
   cp -r --no-preserve=mode assets "$pkgdir/usr/share/nidara/assets"
-  # The theme where themes are found (Settings, theme authors), without a second copy.
-  install -dm755 "$pkgdir/usr/share/icons"
-  ln -s /usr/share/nidara/assets/icons/nidara "$pkgdir/usr/share/icons/nidara"
+  rm -r "$pkgdir/usr/share/nidara/assets/icons/nidara"
   # The kit (kit.css + the modules the three bundles import) is NOT here: it is
   # its own package, `nidara-kit` — see package_nidara-kit below.
 
@@ -569,8 +565,9 @@ package_nidara-desktop() {
 # only moves when what an app imports does. The guide for app authors is the
 # kit's README (ui/lib/nidara-kit/README.md, installed under /usr/share/doc).
 package_nidara-kit() {
-  pkgdesc="Nidara's platform library: GTK4 widgets, application host, appearance engine and stylesheet for Nidara apps"
-  license=(LGPL-3.0-or-later)
+  pkgdesc="What Nidara apps need to run: the kit's tokens, strings and icons, and the GTK4 kit of the installer"
+  # The icons are Lucide's (ISC, with MIT for what came from Feather); their LICENSE is in the theme.
+  license=(LGPL-3.0-or-later ISC MIT)
   depends=(gjs gtk4)
 
   cd "$srcdir/nidara-desktop-$pkgver"
@@ -580,6 +577,15 @@ package_nidara-kit() {
   kitver="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' ui/lib/nidara-kit/package.json)"
   [ "$kitver" = "$_kitapi" ] || {
     echo "nidara-kit: _kitapi=$_kitapi but ui/lib/nidara-kit/package.json says '$kitver'" >&2; return 1; }
+
+  # What the Rust kit reads while an app runs (toolkit/STABILITY.md): the tokens and the system's
+  # own words (PHASE1.md D4), version file included, and the interface icons, linked where themes
+  # are found (Settings, theme authors) without a second copy.
+  install -dm755 "$pkgdir/usr/share/nidara/settings-data"
+  cp -r --no-preserve=mode build/settings-data/. "$pkgdir/usr/share/nidara/settings-data/"
+  install -dm755 "$pkgdir/usr/share/nidara/assets/icons" "$pkgdir/usr/share/icons"
+  cp -r --no-preserve=mode assets/icons/nidara "$pkgdir/usr/share/nidara/assets/icons/nidara"
+  ln -s /usr/share/nidara/assets/icons/nidara "$pkgdir/usr/share/icons/nidara"
 
   local d="$pkgdir/usr/share/nidara-kit"
   install -Dm644 ui/lib/nidara-kit/kit.css "$d/kit.css"

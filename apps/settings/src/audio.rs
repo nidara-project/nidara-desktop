@@ -180,7 +180,11 @@ impl Audio {
     pub fn rows(&self, types: &TypeScale, exports: &Exports) -> Result<Vec<Node>, String> {
         let body = || types.style(Type::Body, Weight::Regular);
         let status = |key| -> Result<Node, String> {
-            Ok(nk::Label::new(format!("audio/status/{key}"), exports.text(key)?, body()).into())
+            Ok(
+                nk::Label::new(format!("audio/status/{key}"), exports.text(key)?)
+                    .style(body())
+                    .into(),
+            )
         };
         let Some(graph) = self.graph.as_ref().filter(|graph| graph.available) else {
             return Ok(vec![status(if self.unavailable {

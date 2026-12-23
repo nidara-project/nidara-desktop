@@ -51,7 +51,7 @@ there is covered with no edit to the inspector. Combine the private reports with
 `python3 -B scripts/dev/visual-inspector/review.py --check-suite --out NEW_DIR KIT_RUN LISTS_RUN SURFACES_RUN SETTINGS_RUN SHELL_RUN`.
 `--shell` runs the Rust shell (`nidara-shell --bar`, built with `--features visual-inspector`) over the
 private run's own session daemon and reviews the bar, dock, CC, NC and app grid, each opened by IPC;
-a shell surface prints its views through `nk::Host::inspection_view` / `ShellSurface::inspection_geometry`.
+a shell surface prints its views through `nk::shell::Host::inspection_view` / `ShellSurface::inspection_geometry`.
 `--settings` does the same for the real Settings: every page of `apps/settings/pages.json`, over the
 private run's own Config1, so a new Settings page is inspected too.
 The suite runs pixel probes and writes coverage.json even for an incomplete
@@ -121,16 +121,16 @@ the owner model. Use `present` from `activate`, collect completion with `poll` a
 `WindowModel` runs on another thread and needs xdg-foreign-v2. See the gallery's
 Window page and `NK_GALLERY_AUXILIARY=1 toolkit/gallery/check-headless.sh`.
 
-For a desktop layer, use `nk::ShellSurface` as the host (VIEW.md §2b). For a model-driven
-panel, pass `nk::ShellSurfaceOptions` and a `nk::ShellSurfaceModel` to `nk::run_shell_surface`.
-Import `ShellSurfaceSpec`, placement, keyboard and output types from `nk::layer`.
+For a desktop layer, use `nk::shell::ShellSurface` as the host (VIEW.md §2b). For a model-driven
+panel, pass `nk::shell::ShellSurfaceOptions` and a `nk::shell::ShellSurfaceModel` to `nk::shell::run_shell_surface`.
+Import `ShellSurfaceSpec`, placement, keyboard and output types from `nk::shell::layer`.
 See `toolkit/gallery/src/layer_panel.rs` on the gallery's Window page.
 
 🔑 **Write `nk::`, never `Node::` (#1079, owner 2026-11-18).** Apps and the shell depend on the
 `nidara-kit` package (`toolkit/crates/nidara-kit`, lib name `nk`) and build with its types:
 `nk::Row`/`nk::Column` (not `Box`), `nk::Label`, `nk::Image`, `nk::Button` (§47: `new`, `icon`, `with_child` for any
 content; its text step is a token), `nk::Switch`, `nk::CheckButton`, `nk::DropDown`, `nk::SegmentedControl`, `nk::Slider`,
-`nk::Scroll`, `nk::Expander`, `nk::PageDeck` (§20), `nk::NavigationStack` (§21), `nk::Spinner` and `nk::EmptyState` (§22), `nk::Separator`, `nk::LevelBar` and `nk::Link` (§35), `nk::NumberField`, `nk::InlineFeedback` and `nk::assemblies::About` (§36), `nk::Paned`, `nk::ActionBar`, `nk::FlowBox` and `nk::ComboBox` (§37), `nk::ToastOverlay` (§23), `nk::Adaptive` (§24), `nk::Table` (§25), `nk::TabView` (§26) with `nk::assemblies::TabOverview` and `nk::TabButton` (§30), `.tooltip(text)` and `.pointing_tooltip(text)` (§27), `nk::PopoverButton` and `nk::Popover` (§28), `nk::ShortcutHint` and `nk::assemblies::ShortcutsDialog` (§29), `nk::assemblies::WindowChooser` (§31), `nk::DrawingArea::painted` (§12.3), `nk::CapacityBar` (§44), `nk::Avatar` (§45), `nk::Map` (§43, its countries in the opt-in crate `nk-world`), `nk::ListView`, `nk::ListRow`… (table in `VIEW.md`, "How an app
+`nk::Scroll`, `nk::Expander`, `nk::PageDeck` (§20), `nk::NavigationStack` (§21), `nk::Spinner` and `nk::EmptyState` (§22), `nk::Separator`, `nk::LevelBar` and `nk::Link` (§35), `nk::NumberField`, `nk::InlineFeedback` and `nk::assemblies::About` (§36), `nk::Paned`, `nk::ActionBar`, `nk::FlowBox` and `nk::ComboBox` (§37), `nk::ToastOverlay` (§23), `nk::Adaptive` (§24), `nk::Table` (§25), `nk::TabView` (§26) with `nk::assemblies::TabOverview` and `nk::TabButton` (§30), `.tooltip(text)` and `.pointing_tooltip(text)` (§27), `nk::PopoverButton` and `nk::shell::Popover` (§28), `nk::ShortcutHint` and `nk::assemblies::ShortcutsDialog` (§29), `nk::shell::WindowChooser` (§31), `nk::DrawingArea::painted` (§12.3), `nk::CapacityBar` (§44), `nk::Avatar` (§45), `nk::Map` (§43, its countries in the opt-in crate `nk-world`), `nk::ListView`, `nk::ListRow`… (table in `VIEW.md`, "How an app
 writes it"). One form: `new` + setters + `.into()` into a `Vec<Node>`; `use nk::prelude::*` for
 `grow`/`width`/`height`. `Node`'s constructors are crate-private. A new component is born as an
 `nk::` type, never as a `Node::` function: in `crates/nk-view/src/widgets.rs` when it is the
@@ -161,7 +161,7 @@ release, like every nk-view control (`apps/shell/CC.md`). The CC's grid is the t
 in the accent), a `surface` well, or `keys_only` (Tab and readers, no pointer; `pointer_only`
 is the opposite, a tab's close button); `Slider::fill`
 is the 1×2 tile slider. Edit mode is the fourth: `ccedit.rs` builds the panel and the size menu as two
-views of one `nk::Host` (the menu lifted onto a layer in Hyalo; the bar hands its `Event::Layer` to
+views of one `nk::shell::Host` (the menu lifted onto a layer in Hyalo; the bar hands its `Event::Layer` to
 `Editor::menu_event`) (`nk::Overlay::layer_at` places a badge or the menu at a point, `nk::Frame::opacity` dims a free cell)
 and keeps the model; the panel's scroll region places the grid, so the grid view calls
 `set_slides(false)`: a moved pane must not slide away from glass it does not move.
@@ -183,7 +183,7 @@ Settings builds every titled group with `section::section`
 page (a section, a card, a row of actions) stands `Section::SPACING` from the next.
 Display's arrangement is one too: the diagram and its presets in a card under the heading.
 `scripts/ci/kit-usage-check.mjs` holds the apps to the kit: no surface loop of their own
-(`nk::run_window`, `nk::run_shell_surface`), no reader role on a node they build (only the
+(`nk::run_window`, `nk::shell::run_shell_surface`), no reader role on a node they build (only the
 root's), no text sized by numbers (a label takes an `nk::TypeStyle`; every other piece brings its own), no empty `DrawingArea` as a spacer (a step of
 the spacing scale is `gap`, `padding` or `margin`; a surface's own measured room, such as the
 lock screen's `clock_top`, is `margin_resolved(top, right, bottom, left)` on the piece it keeps apart),
@@ -202,10 +202,10 @@ The kit draws the separator between two `nk::ListRow`s next to each other (a gro
 (not a hand-built `nk::Row` of labels) for anything shaped like a row, or it gets none.
 A row that starts with a glyph takes it from `.icon(name)`, one size everywhere; `.leading(..)` is
 for an application's icon or a person's picture.
-A tile on the tile grid is `nk::assemblies::Tile` (#1156 step 4; the CC's, any surface's): a glass pane,
-the whole of it one control, sized `nk::assemblies::TileSize` (1×1, 2×1, 2×2, 1×2, 4×1), its content an
+A tile on the tile grid is `nk::shell::Tile` (#1156 step 4; the CC's, any surface's): a glass pane,
+the whole of it one control, sized `nk::shell::TileSize` (1×1, 2×1, 2×2, 1×2, 4×1), its content an
 icon, a badge with its titles, a picture with up to three actions (a player, a download), or the
-surface's own; `nk::assemblies::SliderTile` is a 4×1 or 1×2 slider tile. Every measure is in
+surface's own; `nk::shell::SliderTile` is a 4×1 or 1×2 slider tile. Every measure is in
 `toolkit/tokens/tile.json` (`Tokens::tile`); pictures and values are slots its surface paints
 (`{id}/cover`, `{id}/value`). Never compose a tile by hand from buttons, rows and struts.
 A tile says itself to a reader: its control by `control(key, name)` and `.description(text)`,
@@ -217,15 +217,15 @@ are presentational. A tile with no control (a gauge, a readout) is `named(name)`
 service applies holds the value asked until the service says it (the CC's `held`), as its
 toggles do theirs. A surface splices the view's `HostView::semantics` and answers through
 `Host::answer`, as the CC's grid does (`Cc::grid_reader`); it never builds tile nodes by hand.
-A notification on its own glass is `nk::assemblies::NotificationCard` (#1156; the NC's, any surface's that
+A notification on its own glass is `nk::shell::NotificationCard` (#1156; the NC's, any surface's that
 lists notices): the app's icon, the title with its age (a chevron in its place on hover when it
-opens), the body, a thumbnail or a picture across the open card, `nk::assemblies::NotificationAction`s, and
+opens), the body, a thumbnail or a picture across the open card, `nk::shell::NotificationAction`s, and
 its close on hover; the whole card one control, a swipe its close. Measures in
 `toolkit/tokens/notification.json` (`Tokens::notification`); icons and pictures are slots its
 surface paints (`{id}/app`, `{id}/thumb`, `{id}/hero`).
-An icon with its name under it on a square cell is `nk::assemblies::IconItem` on `nk::Grid` (#1168; Apps',
+An icon with its name under it on a square cell is `nk::shell::IconItem` on `nk::Grid` (#1168; Apps',
 any icon view's): one control, a themed icon or a slot its surface paints (`{key}/icon`), a dot
-`{key}/new` when new. `nk::assemblies::icon_grid_layout` places a panel of them under a floating search: at most
+`{key}/new` when new. `nk::shell::icon_grid_layout` places a panel of them under a floating search: at most
 `grid.columns` × `grid.rows`, fewer on a smaller output, the same panel on any larger one; the
 grid sits inside the search's rounded ends. Measures in `toolkit/tokens/icon-grid.json`
 (`Tokens::icon_grid`). Apps lifts the search pane onto a layer of its own (`Host::lift_pane`, as a window's sidebar)
@@ -641,13 +641,18 @@ Both exporters take one folder or none (`build/settings-data`) and refuse an opt
 prints the usage. An option used to be taken for the folder: a stray `--help/` export was committed.
 
 **nk-view is the kit's one way to build, for apps too (#1079, `VIEW.md` §13).**
+An app uses `nk::` and never `nk::shell` (the desktop's own surfaces). A change to the public API
+is written in `toolkit/API.txt` with `node scripts/kit-api.mjs`, following `toolkit/STABILITY.md`.
+Write pages in the short form (`nk::column![]`, `nk::text`, `nk::actions!`: `toolkit/VIEW.md` →
+"The short form"); `toolkit/gallery/src/one_page.rs` and `plain_notes.rs` are written in it.
 For a single-page window or a wizard, use `nk::run_window` (#1265) with
 `WindowOptions` and a `WindowModel`. The Kit supplies the window loop,
 standard glyphs and fonts, appearance refresh and recovery, sizing and focus
 handoff. The Gallery shows a resizable page. About uses `fit_content` to size the
 same window from its content and `ActivationRequest` to launch Settings from an action.
-For a wizard, attach the layout in `configure_window`, build navigation in
-`decorate` and react to size and reduced motion in `update_window`. See
+For a window with a sidebar, attach the layout in `configure_window`, return the list from
+`sidebar` and the page's name from `title`; `shortcuts` holds the window's keys. A wizard can
+build navigation in `decorate` and react to size and reduced motion in `update_window`. See
 `toolkit/VIEW.md` §13.2 and `apps/installer/src/main.rs`.
 For unsaved edits, keep the `nk::CloseRequest` in `WindowModel::close_requested`
 until the decision is ready. Accept it to close or cancel it to continue editing.

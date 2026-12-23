@@ -322,6 +322,42 @@ fn a_margin_counts_once_when_a_row_shrinks() {
 }
 
 #[test]
+fn pieces_without_a_key_are_keyed_by_their_place_and_an_absent_one_leaves_no_room() {
+    let page = |note: Option<&str>| -> Node {
+        crate::column![
+            crate::text("Title"),
+            note.map(crate::text),
+            crate::row![crate::text("One"), Node::text("two", "Two", style(14.))],
+        ]
+        .into()
+    };
+    let with = laid(&page(Some("Note")), (300., 200.), 1.);
+    for key in ["view", "view/#0", "view/#1", "view/#2/#0", "two"] {
+        assert!(with.rect(&key.into()).is_some(), "{key}");
+    }
+    let without = laid(&page(None), (300., 200.), 1.);
+    assert_eq!(rect(&without, "two")[1], rect(&with, "view/#1")[1]);
+}
+
+#[test]
+fn an_apps_action_is_found_by_its_fixed_name_and_carries_its_value() {
+    crate::actions! { enum Do { New = "new", Open = "open" } }
+    let activated = |action: &str, value| crate::Activated {
+        key: "k".into(),
+        action: action.into(),
+        value,
+    };
+    let open = activated("open", Some(Value::Index(2)));
+    assert_eq!(
+        (open.of(), open.index(), open.text()),
+        (Some(Do::Open), Some(2), None)
+    );
+    assert_eq!(activated("new", None).of(), Some(Do::New));
+    assert_eq!(activated("other", None).of::<Do>(), None);
+    assert_eq!(String::from(Do::Open), "open");
+}
+
+#[test]
 fn a_forms_fields_keep_one_width_and_a_long_subtitle_wraps() {
     let row = |key: &str, subtitle: &str| -> Node {
         crate::ListRow::new(format!("{key}/row"), "Password")

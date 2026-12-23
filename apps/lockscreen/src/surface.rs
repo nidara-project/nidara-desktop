@@ -12,12 +12,12 @@
 //! row under the field, each a button that chooses them.
 //!
 //! Layout, hover, focus, Tab, the field's editing and input methods and the reader are the
-//! kit's (`nk::ViewState`); this says what the view is and acts on what is activated.
+//! kit's (`nk::shell::ViewState`); this says what the view is and acts on what is activated.
 use crate::power::Power;
 use crate::{Msg, World};
+use nk::shell::{MenuOutcome, OverlayRequest};
 use nk::{
-    Activated, Align, Corner, Ink, Key, MenuOutcome, Node, OverlayRequest, Padding, Space, Type,
-    Weight, Widget, WindowStyle,
+    Activated, Align, Corner, Ink, Key, Node, Padding, Space, Type, Weight, Widget, WindowStyle,
 };
 use nk_platform::clock::{self, Order, Region};
 use nk_platform::exports::Exports;
@@ -321,11 +321,11 @@ struct LockView {
     /// The interface glyphs and the people's pictures.
     glyphs: Option<nk::Glyphs>,
     /// The surface's view: the screen.
-    host: nk::Host,
+    host: nk::shell::Host,
     /// The last frame, kept so the next repaints only what changed.
     raster: nk_render::RetainedFrame,
-    screen: nk::ViewId,
-    last: nk::Declaration,
+    screen: nk::shell::ViewId,
+    last: nk::shell::Declaration,
     size: (u32, u32),
     scale: f64,
     /// The shared state's revision this view was built from.
@@ -366,10 +366,10 @@ impl LockView {
                 g.set_pictures(kit.pictures.clone());
                 g
             });
-        let mut host = nk::Host::new();
-        let mut screen = nk::HostView::new(1);
+        let mut host = nk::shell::Host::new();
+        let mut screen = nk::shell::HostView::new(1);
         screen.state_mut().set_reduced_motion(false);
-        let screen = host.add(screen, nk::Takes::Bounds);
+        let screen = host.add(screen, nk::shell::Takes::Bounds);
         host.focus(Some(screen));
         // A reader's request wakes the surface, so it is answered at once.
         host.wake_on_reader(waker);
@@ -382,7 +382,7 @@ impl LockView {
             host,
             raster: nk_render::RetainedFrame::default(),
             screen,
-            last: nk::Declaration::default(),
+            last: nk::shell::Declaration::default(),
             size: (0, 0),
             scale: 1.,
             seen: u64::MAX,
@@ -442,15 +442,14 @@ impl LockView {
         let above = |n: Node, px: f64| n.margin_resolved(px, 0., 0., 0.);
         let mut children: Vec<Node> = vec![
             above(
-                nk::Label::new(
-                    "lock/date",
-                    date,
-                    types.style(Type::Title3, Weight::Semibold),
-                )
-                .into(),
+                nk::Label::new("lock/date", date)
+                    .style((Type::Title3, Weight::Semibold))
+                    .into(),
                 m.clock_top,
             ),
-            nk::Label::new("lock/clock", time, types.display()).into(),
+            nk::Label::new("lock/clock", time)
+                .style(types.display())
+                .into(),
         ];
         // D5: what is playing, under the clock of the screen that has the field, with its
         // three buttons. No cover, no card: the text and the glyphs on the veil.
@@ -470,23 +469,16 @@ impl LockView {
                     .into(),
             );
             children.push(above(
-                nk::Label::new(
-                    "lock/name",
-                    user.name.clone(),
-                    types.style(Type::Title3, Weight::Semibold),
-                )
-                .into(),
+                nk::Label::new("lock/name", user.name.clone())
+                    .style((Type::Title3, Weight::Semibold))
+                    .into(),
                 m.name_gap,
             ));
             if open {
                 children.push(
-                    nk::Label::new(
-                        "lock/open",
-                        text("lock.session-open"),
-                        types.style(Type::Body, Weight::Regular),
-                    )
-                    .ink(Ink::Secondary)
-                    .into(),
+                    nk::Label::new("lock/open", text("lock.session-open"))
+                        .ink(Ink::Secondary)
+                        .into(),
                 );
             }
 
@@ -520,13 +512,14 @@ impl LockView {
             } else {
                 String::new()
             };
-            let mut said_label = nk::Label::new("lock/said", said.clone(), centred.clone())
+            let mut said_label = nk::Label::new("lock/said", said.clone())
+                .style(centred.clone())
                 .lines(4)
                 .reserve(2);
             if said.is_empty() {
                 said_label = said_label.presentational();
             }
-            let mut caps_label = nk::Label::new("lock/caps", caps.clone(), body.clone())
+            let mut caps_label = nk::Label::new("lock/caps", caps.clone())
                 .ink(Ink::Primary)
                 .reserve(1);
             if caps.is_empty() {
@@ -542,7 +535,7 @@ impl LockView {
             ));
             // L1: the other people under the field, each their picture and name, a press away.
             if shared.login && shared.users.len() > 1 {
-                children.push(above(others(&shared, &self.kit, types), m.others_gap));
+                children.push(above(others(&shared, &self.kit), m.others_gap));
             }
             children.push(nk::Spacer::new("lock/below").into());
             if !shared.login {
@@ -589,7 +582,7 @@ impl LockView {
                     Align::End,
                     Align::Start,
                     Padding::all(Space::S4),
-                    bar(&shared, types),
+                    bar(&shared),
                 )
                 .into()
         } else {
@@ -771,7 +764,7 @@ impl LockView {
                     }
                     let kit = self.kit.clone();
                     let surface = (f64::from(self.size.0), f64::from(self.size.1));
-                    let at = nk::ListOpening {
+                    let at = nk::shell::ListOpening {
                         grab: None,
                         keys: self.keys,
                         reduced: false,
@@ -829,9 +822,9 @@ impl LockView {
             MenuOutcome::Tab(back) => {
                 self.close_menu(w);
                 let key = if back {
-                    nk::KeyInput::ShiftTab
+                    nk::shell::KeyInput::ShiftTab
                 } else {
-                    nk::KeyInput::Tab
+                    nk::shell::KeyInput::Tab
                 };
                 if let Some(a) = self.host.view_mut(self.screen).state_mut().key(key) {
                     self.route(a);
@@ -853,7 +846,7 @@ impl LockView {
         let mut root = nk_a11y::Node::new(ROOT, nk_a11y::Role::Window, text("lock.title"));
         root.states.active = self.active;
         let tree = self.host.view_mut(self.screen).semantics(root, ROOT + 1);
-        self.host.publish(tree, nk::ReaderRevision::Shape);
+        self.host.publish(tree, nk::shell::ReaderRevision::Shape);
     }
 
     /// A screen reader's requests, answered by the screen's controls (the host keeps only
@@ -1123,7 +1116,7 @@ impl Application for LockView {
 /// The login screen's bar (#1195): the language it speaks, when there is a choice (L4); the
 /// battery, on a machine that has one; and power. One capsule, each a menu button of the kit,
 /// their menus on a layer of the surface.
-fn bar(shared: &crate::Shared, types: &nk::TypeScale) -> Node {
+fn bar(shared: &crate::Shared) -> Node {
     let mut items: Vec<Node> = Vec::new();
     if shared.languages.len() > 1 {
         items.push(
@@ -1192,12 +1185,9 @@ fn bar(shared: &crate::Shared, types: &nk::TypeScale) -> Node {
                 "lock/bar/battery",
                 vec![
                     nk::Image::new("lock/bar/battery/glyph", "nd-battery", 16.).into(),
-                    nk::Label::new(
-                        "lock/bar/battery/level",
-                        percent,
-                        types.style(Type::Small, Weight::Medium),
-                    )
-                    .into(),
+                    nk::Label::new("lock/bar/battery/level", percent)
+                        .style((Type::Small, Weight::Medium))
+                        .into(),
                 ],
             )
             .gap(Space::S1)
@@ -1231,7 +1221,7 @@ fn bar(shared: &crate::Shared, types: &nk::TypeScale) -> Node {
 /// The login screen's other people (L1): one button each, its picture over its name, in the
 /// order of their accounts. Its name to a reader is the person's, and that their session is
 /// open, when it is.
-fn others(shared: &crate::Shared, kit: &Kit, types: &nk::TypeScale) -> Node {
+fn others(shared: &crate::Shared, kit: &Kit) -> Node {
     let m = &kit.measures;
     let buttons = shared
         .users
@@ -1248,13 +1238,10 @@ fn others(shared: &crate::Shared, kit: &Kit, types: &nk::TypeScale) -> Node {
                         .picture(kit.picture(&u.login))
                         .mark(open)
                         .into(),
-                    nk::Label::new(
-                        format!("{key}/name"),
-                        u.name.clone(),
-                        types.style(Type::Small, Weight::Regular),
-                    )
-                    .lines(1)
-                    .into(),
+                    nk::Label::new(format!("{key}/name"), u.name.clone())
+                        .style(Type::Small)
+                        .lines(1)
+                        .into(),
                 ],
             )
             .gap(Space::S2)
@@ -1287,7 +1274,8 @@ fn others(shared: &crate::Shared, kit: &Kit, types: &nk::TypeScale) -> Node {
 /// icon buttons, each named for readers.
 fn media_view(now: &crate::media::Now, types: &nk::TypeScale, width: f64) -> Node {
     let line = |key: &str, text: &str, weight: Weight| -> Node {
-        nk::Label::new(key, text.to_owned(), types.style(Type::Body, weight))
+        nk::Label::new(key, text.to_owned())
+            .style(types.style(Type::Body, weight))
             .ink(Ink::Primary)
             .lines(1)
             .into()

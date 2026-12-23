@@ -41,12 +41,11 @@ const SIZES: [(f64, f64, f64); 4] = [
 /// Turns per kind, after one cold frame.
 const TURNS: usize = 40;
 
-struct Rows<'a> {
-    types: &'a TypeScale,
+struct Rows {
     built: Cell<usize>,
 }
 
-impl ListSource for Rows<'_> {
+impl ListSource for Rows {
     fn item(&self, index: usize) -> RowInfo {
         RowInfo {
             key: format!("record-{index}").into(),
@@ -55,12 +54,7 @@ impl ListSource for Rows<'_> {
     }
     fn build(&self, index: usize, key: &Key) -> Node {
         self.built.set(self.built.get() + 1);
-        Label::new(
-            format!("{}/label", key.0),
-            format!("Record {}", index + 1),
-            self.types.style(Type::Body, Weight::Regular),
-        )
-        .into()
+        Label::new(format!("{}/label", key.0), format!("Record {}", index + 1)).into()
     }
 }
 
@@ -205,7 +199,6 @@ fn main() -> Result<(), String> {
             state.set_slides(false);
             state.set_profile(true);
             let rows = Rows {
-                types: &look.types,
                 built: Cell::new(0),
             };
             let height = look.tokens.row_height;

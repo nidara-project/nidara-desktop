@@ -52,8 +52,8 @@ fn title_is_fitted_between_siblings_before_computing_vertical_dependencies() {
                 Label::new(
                     "title",
                     "The title wraps onto several lines when the available width changes",
-                    style(14.),
                 )
+                .style(style(14.))
                 .wrap(),
                 Between("left".into(), "right".into(), Space::S2),
                 Start,

@@ -2,7 +2,7 @@
 //! The popovers page (#1275): a button that opens a popup of controls the user acts on,
 //! pointing at it. A player's volume (a slider and a switch that stay open while used) and a
 //! playlist popover (buttons, one closing it with the choice). Fictional content.
-use nk::{FixedState, Ink, Node, Space, Type, TypeScale, Value, Weight, Widget};
+use nk::{FixedState, Ink, Node, Space, TypeScale, Value, Widget};
 
 /// The app's side: the volume, whether it is muted, and the playlist the song went to.
 pub struct Popovers {
@@ -88,12 +88,8 @@ fn states(key: &str, label: Option<&str>) -> nk::Row {
 }
 
 pub fn page(m: &Popovers, t: &TypeScale) -> Vec<Node> {
-    let body = t.style(Type::Body, Weight::Regular);
     let note = |key: &str, text: &str| -> Node {
-        nk::Label::new(key, text, body.clone())
-            .ink(Ink::Secondary)
-            .wrap()
-            .into()
+        nk::Label::new(key, text).ink(Ink::Secondary).wrap().into()
     };
     let volume = nk::Column::new(
         "pop/volume/content",
@@ -177,8 +173,7 @@ pub fn page(m: &Popovers, t: &TypeScale) -> Vec<Node> {
                             )
                             .tooltip("Add to playlist")
                             .into(),
-                            nk::Label::new("pop/state", format!("{state} · {added}"), body.clone())
-                                .into(),
+                            nk::Label::new("pop/state", format!("{state} · {added}")).into(),
                         ],
                     )
                     .gap(Space::S2)

@@ -219,12 +219,9 @@ pub fn view(
         Weight::Semibold,
     );
     let mut nodes = vec![
-        nk::Label::new(
-            "heading",
-            t("account.title"),
-            look.types.style(Type::Title3, Weight::Semibold),
-        )
-        .into(),
+        nk::Label::new("heading", t("account.title"))
+            .style((Type::Title3, Weight::Semibold))
+            .into(),
         avatar(p, if compact { 92. } else { room.scale(112., 144.) }),
         nk::Entry::new("name", t("account.name"), "name", &p.name)
             .placeholder(t("account.name"))
@@ -240,7 +237,6 @@ pub fn view(
             .width(width)
             .into(),
     ];
-    let small = look.types.style(Type::Small, Weight::Regular);
     if p.hash.is_some() {
         nodes.push(
             nk::Group::new(
@@ -279,14 +275,16 @@ pub fn view(
     nodes.push(match ink {
         Ink::Danger => nk::InlineFeedback::error("feedback", t(hint)).into(),
         Ink::Warning => nk::InlineFeedback::warning("feedback", t(hint)).into(),
-        _ => nk::Label::new("feedback", t(hint), small.clone())
+        _ => nk::Label::new("feedback", t(hint))
+            .style(Type::Small)
             .ink(ink)
             .wrap()
             .into(),
     });
     if encrypted {
         nodes.push(
-            nk::Label::new("encryption-note", t("account.crypt-note"), small)
+            nk::Label::new("encryption-note", t("account.crypt-note"))
+                .style(Type::Small)
                 .ink(Ink::Secondary)
                 .wrap()
                 .into(),

@@ -163,7 +163,12 @@ impl Browser {
                 .error
                 .as_deref()
                 .unwrap_or("Home folder is unavailable");
-            return vec![Label::new("files/error", text, body()).lines(2).into()];
+            return vec![
+                Label::new("files/error", text)
+                    .style(body())
+                    .lines(2)
+                    .into(),
+            ];
         };
         let entries = self.entries();
         let cursor = entries
@@ -212,7 +217,12 @@ impl Browser {
             .or_else(|| self.opened.clone())
             .or_else(|| entries.is_empty().then(|| "Folder is empty".into()));
         if let Some(text) = message {
-            content.push(Label::new("files/status", text, body()).lines(2).into());
+            content.push(
+                Label::new("files/status", text)
+                    .style(body())
+                    .lines(2)
+                    .into(),
+            );
         }
         vec![
             Row::new(

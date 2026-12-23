@@ -8,7 +8,7 @@
 //! then never again: Settings is often opened right after login, before the network is up.
 //! It stays quiet when it cannot be asked.
 use crate::{exports::Exports, system_info};
-use nk::{Ink, Node, Type, TypeScale, Weight};
+use nk::{Ink, Node};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 
 /// What a worker brings back.
@@ -100,7 +100,7 @@ impl About {
     }
 
     /// The page's groups.
-    pub fn content(&self, e: &Exports, types: &TypeScale) -> Result<Vec<Node>, String> {
+    pub fn content(&self, e: &Exports) -> Result<Vec<Node>, String> {
         let Some(f) = &self.facts else {
             return Ok(vec![]);
         };
@@ -116,14 +116,7 @@ impl About {
         let row = |id: &str, title: &str, subtitle: &str, value: String| -> Node {
             nk::ListRow::new(format!("about/{id}"), title)
                 .subtitle(subtitle)
-                .trailing(
-                    nk::Label::new(
-                        format!("about/{id}/value"),
-                        value,
-                        types.style(Type::Body, Weight::Regular),
-                    )
-                    .ink(Ink::Secondary),
-                )
+                .trailing(nk::Label::new(format!("about/{id}/value"), value).ink(Ink::Secondary))
                 .into()
         };
         let t = |k: &str| e.text(k);

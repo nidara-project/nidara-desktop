@@ -9,7 +9,7 @@ use crate::{
 };
 use ip::{Editor, Form, Target};
 use join::{Join, Profile};
-use nk::{Activated, Node, Space, Type, TypeScale, Value, Weight};
+use nk::{Activated, Node, Space, TypeScale, Value};
 use nk_platform::network::{self, IFACE, PATH, Snapshot, items, text as item_text};
 use serde_json::Value as Json;
 use std::{
@@ -647,7 +647,6 @@ impl Network {
                 } else {
                     "settings.native.loading"
                 },
-                types,
                 e,
             )?]);
         };
@@ -661,17 +660,17 @@ impl Network {
         }
         let mut rows = Vec::new();
         if let Some(error) = self.error {
-            rows.push(label("network/error", error, types, e)?);
+            rows.push(label("network/error", error, e)?);
         }
-        self.wifi_rows(&mut rows, &cx, types, e)?;
+        self.wifi_rows(&mut rows, &cx, e)?;
         self.wired_rows(&mut rows, &cx, e)?;
         self.vpn_rows(&mut rows, &cx, e)?;
         Ok(rows)
     }
 }
 
-fn label(key: &str, text: &str, types: &TypeScale, e: &Exports) -> Result<Node, String> {
-    Ok(nk::Label::new(key, e.text(text)?, types.style(Type::Body, Weight::Regular)).into())
+fn label(key: &str, text: &str, e: &Exports) -> Result<Node, String> {
+    Ok(nk::Label::new(key, e.text(text)?).into())
 }
 
 fn button(
@@ -752,7 +751,6 @@ impl Network {
         &self,
         rows: &mut Vec<Node>,
         cx: &ChoiceContext<'_>,
-        types: &TypeScale,
         e: &Exports,
     ) -> Result<(), String> {
         let data = &cx.0.data;
@@ -761,7 +759,6 @@ impl Network {
             rows.push(label(
                 "network/no-wifi",
                 "settings.network.error.no-wifi-hw",
-                types,
                 e,
             )?);
             return Ok(());
@@ -881,12 +878,7 @@ impl Network {
             nearby.push(row(&key, ssid, &detail, controls));
         }
         if nearby.is_empty() {
-            nearby.push(label(
-                "network/ap/empty",
-                "settings.network.ap.empty",
-                types,
-                e,
-            )?);
+            nearby.push(label("network/ap/empty", "settings.network.ap.empty", e)?);
         }
         group(
             rows,

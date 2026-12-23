@@ -30,14 +30,14 @@ fn a_separator_is_the_kits_one_line_across_or_down_and_a_reader_hears_it() {
     let view = Node::column(
         "page",
         vec![
-            Label::new("above", "Above", style(14.)).into(),
+            Label::new("above", "Above").style(style(14.)).into(),
             Separator::new("across").into(),
             Node::row(
                 "pair",
                 vec![
-                    Label::new("left", "Left", style(14.)).into(),
+                    Label::new("left", "Left").style(style(14.)).into(),
                     Separator::vertical("down").into(),
-                    Label::new("right", "Right", style(14.)).into(),
+                    Label::new("right", "Right").style(style(14.)).into(),
                 ],
             ),
         ],
@@ -173,7 +173,7 @@ fn a_piece_brings_its_type_and_follows_the_windows_scale() {
         "root",
         vec![
             Button::new("own", "Restart now", "noop").into(),
-            Label::new("body", "Restart now", TypeStyle::BODY).into(),
+            Label::new("body", "Restart now").into(),
         ],
     )
     .align(Align::Start)

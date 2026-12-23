@@ -135,12 +135,9 @@ fn cells(key: &str, labels: [&str; 3], types: &TypeScale, header: bool) -> Node 
         (Weight::Regular, Ink::Secondary)
     };
     let cell = |suffix: &str, text: &str| {
-        nk::Label::new(
-            format!("{key}/{suffix}"),
-            text,
-            types.style(Type::Body, weight),
-        )
-        .lines(1)
+        nk::Label::new(format!("{key}/{suffix}"), text)
+            .style(types.style(Type::Body, weight))
+            .lines(1)
     };
     nk::Row::new(
         key,
@@ -158,7 +155,6 @@ fn cells(key: &str, labels: [&str; 3], types: &TypeScale, header: bool) -> Node 
 impl WindowModel for Bookmarks {
     fn content(&self, look: &WindowStyle) -> Node {
         let types = &look.types;
-        let body = types.style(Type::Body, Weight::Regular);
         let visible = self.visible();
         let search = nk::SearchEntry::new(
             "bookmarks/search",
@@ -177,7 +173,7 @@ impl WindowModel for Bookmarks {
         );
         let mut children = vec![search.into(), sort.into()];
         if visible.is_empty() {
-            children.push(nk::Label::new("bookmarks/empty", "Sin resultados", body.clone()).into());
+            children.push(nk::Label::new("bookmarks/empty", "Sin resultados").into());
         } else {
             let count = visible.len();
             let row = look.tokens.row_height;
@@ -211,7 +207,6 @@ impl WindowModel for Bookmarks {
                 nk::Label::new(
                     "bookmarks/active",
                     format!("Marcador activo · {}", item.title),
-                    body,
                 )
                 .wrap()
                 .into(),

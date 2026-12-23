@@ -168,7 +168,8 @@ impl ListSource for FileRows<'_> {
                 format!("{}/tile", key.0),
                 vec![
                     icon.into(),
-                    Label::new(format!("{}/name", key.0), &entry.name, self.style.clone())
+                    Label::new(format!("{}/name", key.0), &entry.name)
+                        .style(self.style.clone())
                         .lines(1)
                         .into(),
                 ],
@@ -217,7 +218,8 @@ fn columns(
     let k = &key.0;
     let icon = icon.unwrap_or_else(|| Row::new(format!("{k}/icon"), vec![]).width(20.).into());
     let label = |part: &str, text: String| {
-        Label::new(format!("{k}/{part}"), text, style.clone())
+        Label::new(format!("{k}/{part}"), text)
+            .style(style.clone())
             .lines(1)
             .ink(ink)
     };

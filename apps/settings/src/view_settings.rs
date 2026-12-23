@@ -723,20 +723,16 @@ impl Model {
     }
     /// What the search field matches, among the pages this window draws: the pages first,
     /// then their rows, each with the page it is on. Choosing one opens that page.
-    fn results(&self, host: &Window, session: &Session, e: &Exports) -> Result<Vec<Node>, String> {
-        let types = &host.look().types;
+    fn results(&self, session: &Session, e: &Exports) -> Result<Vec<Node>, String> {
         let found: Vec<_> = crate::search::find(e, session.store(), &self.query)?
             .into_iter()
             .filter(|m| shown_here(&m.page, e, session))
             .collect();
         if found.is_empty() {
             // As the current Settings has it: centred under the band, dimmed.
-            let none = nk::Label::new(
-                "search/none",
-                e.text("settings.search.no-results")?,
-                types.style(Type::Subtitle, Weight::Regular),
-            )
-            .ink(Ink::Dim);
+            let none = nk::Label::new("search/none", e.text("settings.search.no-results")?)
+                .style(Type::Subtitle)
+                .ink(Ink::Dim);
             return Ok(vec![
                 nk::Row::new("search/none-row", vec![none.into()])
                     .justify(nk::Justify::Center)
@@ -804,7 +800,6 @@ impl Model {
             let notice = nk::Label::new(
                 "settings-page-unavailable",
                 e.optional_text("settings.about.unavailable", "Unavailable"),
-                host.look().types.style(Type::Body, Weight::Regular),
             );
             self.page_frame(
                 host,
@@ -882,10 +877,14 @@ impl Model {
         let sub = self.selected().filter(|id| undeclared_parent(id).is_some());
         let mut content: Vec<Node> = Vec::new();
         if let Some(status) = &self.status {
-            content.push(nk::Label::new("settings-status", status, body()).into());
+            content.push(
+                nk::Label::new("settings-status", status)
+                    .style(body())
+                    .into(),
+            );
         }
         if !self.query.trim().is_empty() {
-            content.extend(self.results(host, session, e)?);
+            content.extend(self.results(session, e)?);
             return Ok((
                 content,
                 e.text("settings.search.results")?.to_owned(),
@@ -911,7 +910,7 @@ impl Model {
         } else if page.is_some_and(|p| p.id == crate::network::PAGE) {
             content.extend(self.network.rows(types, e)?);
         } else if page.is_some_and(|p| p.id == crate::bluetooth::PAGE) {
-            content.extend(self.bluetooth.rows(types, e)?);
+            content.extend(self.bluetooth.rows(e)?);
         } else if page.is_some_and(|p| p.id == crate::applications::PAGE) {
             // A row for each of its subpages this window draws, in the manifest's order.
             let mut rows = Vec::new();
@@ -931,24 +930,23 @@ impl Model {
                 nk::Group::new("apps/hub/group", nk::Column::new("apps/hub/rows", rows)).into(),
             );
         } else if page.is_some_and(|p| p.id == crate::applications::STARTUP) {
-            content.extend(self.applications.startup_rows(types, e)?);
+            content.extend(self.applications.startup_rows(e)?);
         } else if page.is_some_and(|p| p.id == crate::applications::DEFAULTS) {
-            content.extend(self.applications.default_rows(types, e)?);
+            content.extend(self.applications.default_rows(e)?);
         } else if page.is_some_and(|p| p.id == crate::applications::ICONS) {
-            content.extend(self.applications.icons_rows(types, e)?);
+            content.extend(self.applications.icons_rows(e)?);
         } else if let Some(id) = sub.filter(|id| crate::applications::app_of(id).is_some()) {
-            content.extend(self.applications.app_rows(id, types, e)?);
+            content.extend(self.applications.app_rows(id, e)?);
         } else if sub == Some(crate::applications::ADD) {
-            content.extend(self.applications.picker_rows(types, e)?);
+            content.extend(self.applications.picker_rows(e)?);
         } else if page.is_some_and(|p| p.id == crate::users::PAGE) {
             content.extend(self.users.rows(types, e)?);
         } else if let Some(id) = sub.filter(|id| crate::users::person_of(id).is_some()) {
-            content.extend(self.users.person_rows(id, types, e)?);
+            content.extend(self.users.person_rows(id, e)?);
         } else if sub == Some(crate::bar::CLOCK_PAGE) {
             let r = crate::bar::region(session);
             content.push(crate::bar::preview_rows(
                 &crate::bar::preview(&r, crate::bar::now()),
-                types,
                 e,
             )?);
             let key = |k: &str| Item::Key {
@@ -969,7 +967,7 @@ impl Model {
                 ),
             ] {
                 let items: Vec<Item> = keys.iter().map(|k| key(k)).collect();
-                let rows = self.items(&items, id, types, session, e)?;
+                let rows = self.items(&items, id, session, e)?;
                 if !rows.is_empty() {
                     group(&mut content, id, e.text(title)?, rows, None);
                 }
@@ -1018,7 +1016,7 @@ impl Model {
                 visible_when: None,
                 sensitive_when: None,
             });
-            let rows = self.items(&items, &format!("{}/locale", p.id), types, session, e)?;
+            let rows = self.items(&items, &format!("{}/locale", p.id), session, e)?;
             group(
                 &mut content,
                 "region/locale",
@@ -1067,7 +1065,6 @@ impl Model {
                         _ => rows.extend(self.items(
                             std::slice::from_ref(item),
                             &format!("{id}/{n}"),
-                            types,
                             session,
                             e,
                         )?),
@@ -1106,7 +1103,6 @@ impl Model {
             picture.extend(self.items(
                 &[key("wallpaper.transition")],
                 "wallpaper/transition",
-                types,
                 session,
                 e,
             )?);
@@ -1123,7 +1119,6 @@ impl Model {
                 let screens = self.items(
                     &[key("wallpaper.perMonitor")],
                     "wallpaper/screens",
-                    types,
                     session,
                     e,
                 )?;
@@ -1137,13 +1132,8 @@ impl Model {
                     );
                 }
             }
-            let mut rotation = self.items(
-                &[key("wallpaper.rotate")],
-                "wallpaper/rotation",
-                types,
-                session,
-                e,
-            )?;
+            let mut rotation =
+                self.items(&[key("wallpaper.rotate")], "wallpaper/rotation", session, e)?;
             rotation.extend(rows.rotation()?);
             if !rotation.is_empty() {
                 group(
@@ -1174,16 +1164,11 @@ impl Model {
                             i18n.as_deref().unwrap_or_default(),
                             &at,
                             session,
-                            types,
                             e,
                         )?),
-                        _ => rows.extend(self.items(
-                            std::slice::from_ref(item),
-                            &at,
-                            types,
-                            session,
-                            e,
-                        )?),
+                        _ => {
+                            rows.extend(self.items(std::slice::from_ref(item), &at, session, e)?)
+                        }
                     }
                 }
                 if rows.is_empty() {
@@ -1213,11 +1198,11 @@ impl Model {
                 }
             }
         } else if page.is_some_and(own) {
-            content.extend(self.about.content(e, types)?);
+            content.extend(self.about.content(e)?);
         } else if let Some(p) = page {
             for (i, g) in p.groups.iter().enumerate() {
                 let id = format!("{}/{i}", p.id);
-                let rows = self.items(&g.items, &id, types, session, e)?;
+                let rows = self.items(&g.items, &id, session, e)?;
                 let footer = g
                     .footer
                     .as_ref()
@@ -1250,8 +1235,8 @@ impl Model {
                     } else {
                         config_unavailable(e)
                     },
-                    body(),
                 )
+                .style(body())
                 .into(),
             );
         }
@@ -1276,7 +1261,6 @@ impl Model {
         &self,
         items: &[Item],
         prefix: &str,
-        types: &nk::TypeScale,
         s: &Session,
         e: &Exports,
     ) -> Result<Vec<Node>, String> {
@@ -1293,7 +1277,7 @@ impl Model {
                     )
                     .child(nk::Column::new(
                         format!("{id}/items"),
-                        self.items(items, &id, types, s, e)?,
+                        self.items(items, &id, s, e)?,
                     ))
                     .into(),
                 ),
@@ -1363,13 +1347,10 @@ impl Model {
                             );
                             if let Some(subtitle) = subtitle {
                                 nodes.push(
-                                    nk::Label::new(
-                                        format!("{id}/subtitle"),
-                                        subtitle,
-                                        types.style(Type::Small, Weight::Regular),
-                                    )
-                                    .ink(Ink::Dim)
-                                    .into(),
+                                    nk::Label::new(format!("{id}/subtitle"), subtitle)
+                                        .style(Type::Small)
+                                        .ink(Ink::Dim)
+                                        .into(),
                                 );
                             }
                             return Ok(());
@@ -1534,19 +1515,6 @@ mod tests {
     #[test]
     fn invalid_config_metadata_disables_only_its_row() {
         let exports = Exports::load(&Exports::root()).unwrap();
-        let types = nk::TypeScale::load(
-            &exports,
-            &nk_platform::portal::Appearance {
-                accent: [0., 136. / 255., 1.],
-                dark: true,
-                reduce_transparency: false,
-                window_background: "tinted".into(),
-                reduced_motion: true,
-                font: "Inter 11".into(),
-                text_scale: 1.,
-            },
-        )
-        .unwrap();
         let (mut session, _) = Session::start();
         let snapshot = serde_json::json!({
             "schemaVersion": 1,
@@ -1574,7 +1542,7 @@ mod tests {
             sensitive_when: None,
         });
         let rows = Model::default()
-            .items(&items, "test", &types, &session, &exports)
+            .items(&items, "test", &session, &exports)
             .unwrap();
         let disabled = nk::ListRow::new("test/0", "Test slider")
             .subtitle(exports.optional_text("settings.about.unavailable", "Unavailable"))

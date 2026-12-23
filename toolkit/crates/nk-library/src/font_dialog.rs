@@ -293,16 +293,13 @@ impl ListSource for Families<'_> {
     }
     fn build(&self, index: usize, key: &Key) -> Node {
         let font = &self.all[self.filtered[index]];
-        Label::new(
-            format!("{}/name", key.0),
-            font,
-            TextStyle {
+        Label::new(format!("{}/name", key.0), font)
+            .style(TextStyle {
                 family: font.clone(),
                 ..self.style.clone()
-            },
-        )
-        .lines(1)
-        .into()
+            })
+            .lines(1)
+            .into()
     }
 }
 
@@ -335,8 +332,7 @@ impl<U: FnMut() -> Result<DialogUpdate, String>> DialogContent for Draft<U> {
         .placeholder(&self.labels.search);
         let mut content = vec![search.into()];
         if rows.filtered.is_empty() {
-            content
-                .push(Label::new("font/no-matches", &self.labels.no_matches, body.clone()).into());
+            content.push(Label::new("font/no-matches", &self.labels.no_matches).into());
         } else {
             let list = Node::from(
                 ListView::new(
@@ -377,7 +373,8 @@ impl<U: FnMut() -> Result<DialogUpdate, String>> DialogContent for Draft<U> {
         );
         if let Some(font) = self.choice() {
             content.push(
-                Label::new("font/preview", &self.labels.sample, font.text_style(body))
+                Label::new("font/preview", &self.labels.sample)
+                    .style(font.text_style(body))
                     .lines(1)
                     .into(),
             );

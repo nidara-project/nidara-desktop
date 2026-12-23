@@ -31,7 +31,8 @@ Every node takes a `Key`, unique in the window. Derive it from the GTK `id` when
 model's id, not the index: `ListBox::with_keys` and `ListView::with_keys` (#1269) keep the
 selection on the item while the list is filtered or sorted. A key that changes between frames
 loses focus, the text editor and the scroll position, so never put a counter or a translated
-string in one.
+string in one. What keeps nothing (text, rows, columns) needs no key: `nk::text`, `nk::row![]`
+and `nk::column![]` are named by their place.
 
 ## Components
 
@@ -116,7 +117,11 @@ own (`toolkit/VIEW.md` → "Every piece brings its type"): drop the classes a po
 | `changed` on an entry | The entry's `changed` action; the text arrives in `a.value` |
 | `notify::selected` on a dropdown | The dropdown's action; the choice arrives in `a.value` |
 | `entry-activated` | `Entry::submit(action)` |
-| Accelerators (`accelerator`, `Gtk.Shortcut`) | No app shortcut table yet: list them in the port's notes |
+| Accelerators (`accelerator`, `Gtk.Shortcut`) | `WindowModel::shortcuts`: `nk::WindowShortcut::new("<Control>s", Do::Save)`, GTK's syntax |
+| `gtk_widget_grab_focus` after an action | `ActivationRequest::focus(key)` |
+
+Declare the actions once with `nk::actions!` and match `action.of()` rather than strings
+(`toolkit/VIEW.md` → "The short form").
 
 The value comes back typed (`nk::Value::Bool`, `Number`, `Index`, `Text`…). Keyed lists send the item's key
 as `Text`.

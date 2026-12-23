@@ -65,13 +65,9 @@ impl Arrangement {
             // Keep the painted controls inside the arrangement even while the pointer
             // moves beyond its edges. The app still receives the full displacement.
             let [x, y, width, height] = item.bounds;
-            let label: Node = Label::new(
-                format!("{}/label", item.key.0),
-                item.label,
-                crate::TypeStyle::BODY,
-            )
-            .lines(1)
-            .into();
+            let label: Node = Label::new(format!("{}/label", item.key.0), item.label)
+                .lines(1)
+                .into();
             let width = (width * projection.scale).clamp(1., size.0.max(1.));
             let height = (height * projection.scale).clamp(1., size.1.max(1.));
             let mut node = Node::control(item.key, item.name, item.action, label)

@@ -214,17 +214,15 @@ impl Tile<'_> {
         let (s, id) = (self.style, &self.id);
         let lines = if sub.is_empty() { 2 } else { 1 };
         let mut col: Vec<Node> = vec![
-            Label::new(
-                format!("{id}/title"),
-                title,
-                sized(self.base, s.title, s.title_weight),
-            )
-            .lines(lines)
-            .into(),
+            Label::new(format!("{id}/title"), title)
+                .style(sized(self.base, s.title, s.title_weight))
+                .lines(lines)
+                .into(),
         ];
         if !sub.is_empty() {
             col.push(
-                Label::new(format!("{id}/sub"), sub, sized(self.base, s.subtitle, 400.))
+                Label::new(format!("{id}/sub"), sub)
+                    .style(sized(self.base, s.subtitle, 400.))
                     .lines(1)
                     .ink(Ink::Secondary)
                     .into(),
@@ -298,11 +296,12 @@ impl Tile<'_> {
                     strut(k("under-art"), s.picture_between),
                     line(
                         "title-line",
-                        Label::new(k("title"), title, centre).lines(2).into(),
+                        Label::new(k("title"), title).style(centre).lines(2).into(),
                     ),
                     line(
                         "artist-line",
-                        Label::new(k("artist"), subtitle, second)
+                        Label::new(k("artist"), subtitle)
+                            .style(second)
                             .lines(1)
                             .ink(Ink::Secondary)
                             .into(),

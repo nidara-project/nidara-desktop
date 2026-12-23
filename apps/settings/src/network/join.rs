@@ -182,7 +182,7 @@ impl Join {
     pub(super) fn rows(
         &self,
         cx: &ChoiceContext<'_>,
-        types: &TypeScale,
+        _types: &TypeScale,
         e: &Exports,
         error: Option<&str>,
     ) -> Result<Vec<Node>, String> {
@@ -286,7 +286,7 @@ impl Join {
         let mut rows = Vec::new();
         group(&mut rows, &key, "settings.network.ap.other", fields, e)?;
         if let Some(error) = error {
-            rows.push(super::label(&format!("{key}/error"), error, types, e)?);
+            rows.push(super::label(&format!("{key}/error"), error, e)?);
         }
         rows.push(
             nk::Row::new(

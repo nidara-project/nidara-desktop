@@ -1,0 +1,1604 @@
+# The public API of nidara-kit: written by scripts/kit-api.mjs (toolkit/STABILITY.md).
+nk::ActionBar (struct)
+nk::ActionBar: From<ActionBar>
+nk::ActionBar: Widget
+nk::ActionBar::fn center(self, impl Into<Node>) -> Self
+nk::ActionBar::fn end(self, impl Into<Node>) -> Self
+nk::ActionBar::fn new(impl Into<Key>, impl Into<String>) -> Self
+nk::ActionBar::fn start(self, impl Into<Node>) -> Self
+nk::ActionBar::fn top(self) -> Self
+nk::Activated (struct)
+nk::Activated.action: String
+nk::Activated.key: Key
+nk::Activated.value: Option<Value>
+nk::Activated::fn index(&self) -> Option<usize>
+nk::Activated::fn of<A: AppAction>(&self) -> Option<A>
+nk::Activated::fn text(&self) -> Option<&str>
+nk::ActivationRequest (struct)<'a>
+nk::ActivationRequest::fn focus(&mut self, impl Into<Key>)
+nk::ActivationRequest::fn request(&mut self, &str, impl FnOnce(Option<String>) + 'static)
+nk::ActivationRequest::fn try_copy(&mut self, String) -> Result<()>
+nk::Adaptive (struct)
+nk::Adaptive: From<Adaptive>
+nk::Adaptive: Widget
+nk::Adaptive::fn expanded(self, impl Into<Node>) -> Self
+nk::Adaptive::fn medium(self, impl Into<Node>) -> Self
+nk::Adaptive::fn new(impl Into<Key>, impl Into<Node>) -> Self
+nk::Align (enum)
+nk::Align::Center
+nk::Align::End
+nk::Align::FirstLine
+nk::Align::Start
+nk::Align::Stretch
+nk::AppAction (trait)
+nk::AppAction::ALL
+nk::AppAction::fn name(self) -> &'static str (required)
+nk::AppearanceRefresh (struct)
+nk::AppearanceRefresh::fn poll<T>(&mut self, impl FnOnce(Appearance) -> Result<T, String>) -> Option<T>
+nk::AppearanceRefresh::fn start(&Connection) -> Result<(Self, Appearance), String>
+nk::Arrangement (struct)
+nk::Arrangement::fn view(impl Into<Key>, (f64, f64), ArrangementProjection, Vec<ArrangementItem>) -> Node
+nk::ArrangementItem (struct)
+nk::ArrangementItem.action: String
+nk::ArrangementItem.bounds: Rect
+nk::ArrangementItem.key: Key
+nk::ArrangementItem.label: String
+nk::ArrangementItem.movable: bool
+nk::ArrangementItem.name: String
+nk::ArrangementItem.selected: bool
+nk::ArrangementProjection (struct)
+nk::ArrangementProjection::fn fit(&[ArrangementItem], (f64, f64), f64) -> Self
+nk::AuxiliaryWindow (struct)
+nk::AuxiliaryWindow: Drop
+nk::AuxiliaryWindow::fn activate(&self, String) -> Result<()>
+nk::AuxiliaryWindow::fn is_open(&self) -> bool
+nk::AuxiliaryWindow::fn open<M: WindowModel + 'static>(&mut self, &mut Surface, impl Into<String>, (u32, u32), impl FnOnce() -> M + Send + 'static) -> Result<bool>
+nk::AuxiliaryWindow::fn poll(&mut self) -> Option<Result<()>>
+nk::AuxiliaryWindow::fn present<M: WindowModel + 'static>(&mut self, &mut ActivationRequest<'_>, impl Into<String>, (u32, u32), impl FnOnce() -> M + Send + 'static) -> Result<()>
+nk::AuxiliaryWindow::fn request_close(&self) -> Result<()>
+nk::Avatar (struct)
+nk::Avatar: From<Avatar>
+nk::Avatar: Widget
+nk::Avatar::fn mark(self, bool) -> Self
+nk::Avatar::fn new(impl Into<Key>, impl Into<String>, f64) -> Self
+nk::Avatar::fn picture(self, Option<impl Into<String>>) -> Self
+nk::Axis (enum)
+nk::Axis::Horizontal
+nk::Axis::Vertical
+nk::Badge (struct)
+nk::Badge: From<Badge>
+nk::Badge: Widget
+nk::Badge::fn icon(self, impl Into<String>) -> Self
+nk::Badge::fn new(impl Into<Key>, impl Into<String>) -> Self
+nk::Bezier (struct)
+nk::Bezier.0: [f64; 4]
+nk::Bezier::fn at(self, f64) -> f64
+nk::Bezier::fn parse(&str) -> Result<Self, String>
+nk::Button (struct)
+nk::Button: From<Button>
+nk::Button: Widget
+nk::Button::fn appearance(self, ButtonAppearance) -> Self
+nk::Button::fn corner(self, Corner) -> Self
+nk::Button::fn description(self, impl Into<String>) -> Self
+nk::Button::fn enabled(self, bool) -> Self
+nk::Button::fn icon(impl Into<Key>, impl Into<String>, impl Into<String>, impl Into<String>) -> Self
+nk::Button::fn keys_only(self) -> Self
+nk::Button::fn marked(self, bool) -> Self
+nk::Button::fn new(impl Into<Key>, impl Into<String>, impl Into<String>) -> Self
+nk::Button::fn on(self, bool) -> Self
+nk::Button::fn revealed_with(self, impl Into<Key>) -> Self
+nk::Button::fn role(self, Role) -> Self
+nk::Button::fn shown(self, FixedState) -> Self
+nk::Button::fn surface(self) -> Self
+nk::Button::fn swipe(self, impl Into<String>) -> Self
+nk::Button::fn value(self, Value) -> Self
+nk::Button::fn wash(self, Wash) -> Self
+nk::Button::fn with_child(impl Into<Key>, impl Into<String>, impl Into<String>, impl Into<Node>) -> Self
+nk::ButtonAppearance (enum)
+nk::ButtonAppearance::Default
+nk::ButtonAppearance::Destructive
+nk::ButtonAppearance::Normal
+nk::Calendar (struct)
+nk::Calendar: From<Calendar>
+nk::Calendar::fn enabled(self, bool) -> Self
+nk::Calendar::fn heading(self, impl Into<String>, impl Into<String>, impl Into<String>) -> Self
+nk::Calendar::fn new(impl Into<Key>, impl Into<String>, Date) -> Self
+nk::Calendar::fn today(self, Date, impl Into<String>) -> Self
+nk::Calendar::fn weekdays(self, Weekday, [String; 7]) -> Self
+nk::CapacityBar (struct)
+nk::CapacityBar: From<CapacityBar>
+nk::CapacityBar: Widget
+nk::CapacityBar::fn dot(impl Into<Key>, CapacityInk) -> Node
+nk::CapacityBar::fn legend(self) -> Self
+nk::CapacityBar::fn new(impl Into<Key>, impl Into<String>, Vec<CapacityPart>) -> Self
+nk::CapacityBar::fn thickness(self, f64) -> Self
+nk::CapacityInk (enum)
+nk::CapacityInk::Accent
+nk::CapacityInk::Danger
+nk::CapacityInk::Free
+nk::CapacityInk::Neutral
+nk::CapacityInk::Success
+nk::CapacityInk::Warning
+nk::CapacityPart (struct)
+nk::CapacityPart.amount: f64
+nk::CapacityPart.detail: String
+nk::CapacityPart.ink: CapacityInk
+nk::CapacityPart.name: String
+nk::CapacityPart.unlisted: bool
+nk::CapacityPart::fn detail(self, impl Into<String>) -> Self
+nk::CapacityPart::fn new(impl Into<String>, f64, CapacityInk) -> Self
+nk::CapacityPart::fn unlisted(self) -> Self
+nk::Cell (struct)
+nk::Cell.at: (usize, usize)
+nk::Cell.child: Node
+nk::Cell.span: (usize, usize)
+nk::CheckButton (struct)
+nk::CheckButton: From<CheckButton>
+nk::CheckButton: Widget
+nk::CheckButton::fn corner(self, Corner) -> Self
+nk::CheckButton::fn description(self, impl Into<String>) -> Self
+nk::CheckButton::fn drawn(impl Into<Key>, bool) -> Self
+nk::CheckButton::fn enabled(self, bool) -> Self
+nk::CheckButton::fn keys_only(self) -> Self
+nk::CheckButton::fn mark_only(self) -> Self
+nk::CheckButton::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, bool) -> Self
+nk::CheckButton::fn radio(impl Into<Key>, impl Into<String>, impl Into<String>, bool) -> Self
+nk::CheckButton::fn radio_drawn(impl Into<Key>, bool) -> Self
+nk::CheckButton::fn revealed_with(self, impl Into<Key>) -> Self
+nk::CheckButton::fn shown(self, FixedState) -> Self
+nk::CheckButton::fn value(self, Value) -> Self
+nk::CheckButton::fn wash(self, Wash) -> Self
+nk::Children (trait)
+nk::Children::fn add_to(self, &mut Vec<Node>) (required)
+nk::CloseRequest (struct)
+nk::CloseRequest::fn accept(self)
+nk::CloseRequest::fn cancel(self)
+nk::ColorEditor (struct)
+nk::ColorEditor: From<ColorEditor>
+nk::ColorEditor::fn apply(Hsv, Option<&Value>) -> Option<Hsv>
+nk::ColorEditor::fn enabled(self, bool) -> Self
+nk::ColorEditor::fn labels(self, ColorEditorLabels) -> Self
+nk::ColorEditor::fn new(impl Into<Key>, impl Into<String>, Hsv) -> Self
+nk::ColorEditorLabels (struct)
+nk::ColorEditorLabels.area: String
+nk::ColorEditorLabels.brightness: String
+nk::ColorEditorLabels.hue: String
+nk::ColorEditorLabels.saturation: String
+nk::ColorEditorLabels: Default
+nk::ColorSwatches (struct)
+nk::ColorSwatches: From<ColorSwatches>
+nk::ColorSwatches: Widget
+nk::ColorSwatches::fn enabled(self, bool) -> Self
+nk::ColorSwatches::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, Vec<(String, Color)>, usize) -> Self
+nk::Column (struct)
+nk::Column: From<Column>
+nk::Column: Widget
+nk::Column::fn align(self, Align) -> Self
+nk::Column::fn centered_width(self, f64) -> Self
+nk::Column::fn gap(self, Space) -> Self
+nk::Column::fn justify(self, Justify) -> Self
+nk::Column::fn new(impl Into<Key>, Vec<Node>) -> Self
+nk::Column::fn padding(self, Padding) -> Self
+nk::ComboBox (struct)
+nk::ComboBox: From<ComboBox>
+nk::ComboBox::fn enabled(self, bool) -> Self
+nk::ComboBox::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, impl Into<String>, Vec<String>) -> Self
+nk::ComboBox::fn open_name(self, impl Into<String>) -> Self
+nk::ComboBox::fn placeholder(self, impl Into<String>) -> Self
+nk::ComboBox::fn width(self, f64) -> Self
+nk::ConstraintLayout (struct)
+nk::ConstraintLayout: From<ConstraintLayout>
+nk::ConstraintLayout: Widget
+nk::ConstraintLayout::fn new(impl Into<Key>, Vec<Item>) -> Result<Self, String>
+nk::ControlArea (struct)
+nk::ControlArea.description: String
+nk::ControlArea.enabled: bool
+nk::ControlArea.name: String
+nk::ControlArea.range: Option<ControlRange>
+nk::ControlArea: Component
+nk::ControlArea::fn node(self, impl Into<Key>, impl Into<String>) -> Node
+nk::ControlRange (struct)
+nk::ControlRange.current: f64
+nk::ControlRange.max: f64
+nk::ControlRange.min: f64
+nk::ControlRange.step: f64
+nk::ControlRange.text: String
+nk::Corner (enum)
+nk::Corner::Fixed(u32)
+nk::Corner::Pill
+nk::Corner::Token(Radius)
+nk::Corner::fn of(self, f64, f64, &Radii) -> f64
+nk::Crop (struct)
+nk::Crop.side: f64
+nk::Crop.x: f64
+nk::Crop.y: f64
+nk::Crop::MAX_ZOOM: f64
+nk::Crop::fn kept(self, (u32, u32)) -> Self
+nk::Crop::fn moved(self, (u32, u32), f64, f64) -> Self
+nk::Crop::fn pixels(&self, (u32, u32)) -> [u32; 3]
+nk::Crop::fn whole((u32, u32)) -> Self
+nk::Crop::fn zoom(&self, (u32, u32)) -> f64
+nk::Crop::fn zoomed(self, (u32, u32), f64) -> Self
+nk::CursorShape = nk_view::CursorShape
+nk::DeckPage (struct)
+nk::DeckPage::fn lazy(impl Into<Key>) -> Self
+nk::DeckPage::fn new(impl Into<Key>, impl Into<Node>) -> Self
+nk::DrawingArea (struct)
+nk::DrawingArea: From<DrawingArea>
+nk::DrawingArea: Widget
+nk::DrawingArea::fn cursors(self, CursorShape, CursorShape) -> Self
+nk::DrawingArea::fn description(self, impl Into<String>) -> Self
+nk::DrawingArea::fn new(impl Into<Key>, f64) -> Self
+nk::DrawingArea::fn on_input(self, impl Fn(DrawingInput) + 'static) -> Self
+nk::DrawingArea::fn painted(impl Into<Key>, impl Into<String>, (f64, f64), impl Fn(&mut Canvas, &DrawingAreaFrame) + 'static) -> Self
+nk::DrawingAreaFrame (struct)
+nk::DrawingAreaFrame.clip: Rect
+nk::DrawingAreaFrame.ink: InkStyle
+nk::DrawingAreaFrame.opacity: f64
+nk::DrawingAreaFrame.origin: (f64, f64)
+nk::DrawingAreaFrame.scale: f64
+nk::DrawingAreaFrame.size: (f64, f64)
+nk::DrawingAreaFrame::fn rect(&self) -> Rect
+nk::DrawingInput (enum)
+nk::DrawingInput::Drag(f64, f64)
+nk::DrawingInput::Hover(f64, f64)
+nk::DrawingInput::Leave
+nk::DrawingInput::Press(f64, f64)
+nk::DrawingInput::Release(f64, f64)
+nk::DrawingInput::Scroll(f64)
+nk::DropDown (struct)
+nk::DropDown: From<DropDown>
+nk::DropDown: Widget
+nk::DropDown::fn corner(self, Corner) -> Self
+nk::DropDown::fn description(self, impl Into<String>) -> Self
+nk::DropDown::fn enabled(self, bool) -> Self
+nk::DropDown::fn keys_only(self) -> Self
+nk::DropDown::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, Vec<String>, usize) -> Self
+nk::DropDown::fn reserve_widest(self) -> Self
+nk::DropDown::fn revealed_with(self, impl Into<Key>) -> Self
+nk::DropDown::fn shown(self, FixedState) -> Self
+nk::DropDown::fn value(self, Value) -> Self
+nk::DropDown::fn wash(self, Wash) -> Self
+nk::EmptyState (struct)
+nk::EmptyState: From<EmptyState>
+nk::EmptyState: Widget
+nk::EmptyState::fn child(self, impl Into<Node>) -> Self
+nk::EmptyState::fn compact(self) -> Self
+nk::EmptyState::fn description(self, impl Into<String>) -> Self
+nk::EmptyState::fn loading(self) -> Self
+nk::EmptyState::fn new(impl Into<Key>, impl Into<String>, impl Into<String>) -> Self
+nk::EmptyState::fn no_icon(self) -> Self
+nk::Entry (struct)
+nk::Entry: From<Entry>
+nk::Entry: Widget
+nk::Entry::fn bare(self) -> Self
+nk::Entry::fn centered(self, TextStyle) -> Self
+nk::Entry::fn corner(self, Corner) -> Self
+nk::Entry::fn description(self, impl Into<String>) -> Self
+nk::Entry::fn enabled(self, bool) -> Self
+nk::Entry::fn escape_clears(self) -> Self
+nk::Entry::fn keys_only(self) -> Self
+nk::Entry::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, impl Into<String>) -> Self
+nk::Entry::fn placeholder(self, impl Into<String>) -> Self
+nk::Entry::fn revealed_with(self, impl Into<Key>) -> Self
+nk::Entry::fn shown(self, FixedState) -> Self
+nk::Entry::fn submit(self, impl Into<String>) -> Self
+nk::Entry::fn value(self, Value) -> Self
+nk::Entry::fn wash(self, Wash) -> Self
+nk::Expander (struct)
+nk::Expander: From<Expander>
+nk::Expander::fn child(self, impl Into<Node>) -> Self
+nk::Expander::fn enabled(self, bool) -> Self
+nk::Expander::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, bool) -> Self
+nk::Expander::fn shown(self, FixedState) -> Self
+nk::FixedState (enum)
+nk::FixedState::Focus
+nk::FixedState::Hover
+nk::FixedState::Press
+nk::FlowBox (struct)
+nk::FlowBox: From<FlowBox>
+nk::FlowBox: Widget
+nk::FlowBox::fn gap(self, Space) -> Self
+nk::FlowBox::fn line_gap(self, Space) -> Self
+nk::FlowBox::fn name(self, impl Into<String>) -> Self
+nk::FlowBox::fn new(impl Into<Key>, Vec<Node>) -> Self
+nk::FontButton (struct)
+nk::FontButton: From<FontButton>
+nk::FontButton: Widget
+nk::FontButton::fn corner(self, Corner) -> Self
+nk::FontButton::fn description(self, impl Into<String>) -> Self
+nk::FontButton::fn enabled(self, bool) -> Self
+nk::FontButton::fn keys_only(self) -> Self
+nk::FontButton::fn new(impl Into<Key>, &FontChoice, impl Into<String>) -> Self
+nk::FontButton::fn revealed_with(self, impl Into<Key>) -> Self
+nk::FontButton::fn shown(self, FixedState) -> Self
+nk::FontButton::fn value(self, Value) -> Self
+nk::FontButton::fn wash(self, Wash) -> Self
+nk::FontFace (struct)
+nk::FontFace.name: String
+nk::FontFace.slant: Slant
+nk::FontFace.weight: f32
+nk::FontFace.width: f32
+nk::FontFace: Default
+nk::Frame (struct)
+nk::Frame: From<Frame>
+nk::Frame: Widget
+nk::Frame::BUDGET: usize
+nk::Frame::fn corner(self, Corner) -> Self
+nk::Frame::fn glass(self) -> Self
+nk::Frame::fn glass_kind(self, GlassKind) -> Self
+nk::Frame::fn new(impl Into<Key>, Corner, impl Into<Node>) -> Self
+nk::Frame::fn notice(self, impl Into<String>, impl Into<String>, bool) -> Self
+nk::Frame::fn opacity(self, f64) -> Self
+nk::Frame::fn over_content(self) -> Self
+nk::GlassKind (enum)
+nk::GlassKind::ControlCenter
+nk::GlassKind::Panel
+nk::Glyphs (struct)
+nk::Glyphs::fn add(&mut self, &str, &[u8]) -> Result<(), String>
+nk::Glyphs::fn get(&mut self, &str, f64) -> Option<Arc<Icon>>
+nk::Glyphs::fn new(Icons) -> Self
+nk::Glyphs::fn set_app_icon_theme(&mut self, &str)
+nk::Glyphs::fn set_pictures(&mut self, HashMap<String, Arc<Raster>>)
+nk::Grid (struct)
+nk::Grid: From<Grid>
+nk::Grid: Widget
+nk::Grid::fn new(impl Into<Key>, usize, f64, f64, Vec<Cell>) -> Self
+nk::Group (struct)
+nk::Group: From<Group>
+nk::Group: Widget
+nk::Group::CORNER: Corner
+nk::Group::fn new(impl Into<Key>, impl Into<Node>) -> Self
+nk::HostRequest (enum)
+nk::HostRequest::Copy { text: String }
+nk::HostRequest::Cut { text: String, target: ReplyTarget }
+nk::HostRequest::Focus { owner: Key }
+nk::HostRequest::OpenList { owner: Key, list: Box<ListSpec> }
+nk::HostRequest::OpenPopover { owner: Key }
+nk::HostRequest::OpenUri { uri: String }
+nk::HostRequest::Paste { target: ReplyTarget }
+nk::HostRequest::Rebuild { target: ReplyTarget }
+nk::HostRequest::Respond { owner: Key, request: Request }
+nk::HostRequest::TextInput { input: TextInput }
+nk::Hsv (struct)
+nk::Hsv.h: f32
+nk::Hsv.s: f32
+nk::Hsv.v: f32
+nk::Hsv::fn color(self) -> Color
+nk::Hsv::fn from_hex(&str, f32) -> Option<Self>
+nk::Hsv::fn from_rgb([u8; 3]) -> Self
+nk::Hsv::fn from_rgb_keeping([u8; 3], f32) -> Self
+nk::Hsv::fn hex(self) -> String
+nk::Hsv::fn new(f32, f32, f32) -> Self
+nk::Hsv::fn rgb(self) -> [u8; 3]
+nk::Image (struct)
+nk::Image: From<Image>
+nk::Image: Widget
+nk::Image::fn alpha(self, f64) -> Self
+nk::Image::fn app_theme(self, impl Into<String>) -> Self
+nk::Image::fn ink(self, Ink) -> Self
+nk::Image::fn new(impl Into<Key>, impl Into<String>, f64) -> Self
+nk::Image::fn picture(self) -> Self
+nk::ImageCropper (struct)
+nk::ImageCropper: From<ImageCropper>
+nk::ImageCropper::fn apply(Crop, (u32, u32), Option<&Value>) -> Option<Crop>
+nk::ImageCropper::fn description(self, impl Into<String>) -> Self
+nk::ImageCropper::fn enabled(self, bool) -> Self
+nk::ImageCropper::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, impl Into<String>, impl Into<String>, (u32, u32), Crop) -> Self
+nk::Ink (enum)
+nk::Ink::Danger
+nk::Ink::Dim
+nk::Ink::Disabled
+nk::Ink::OnColor
+nk::Ink::Primary
+nk::Ink::Secondary
+nk::Ink::Success
+nk::Ink::Warning
+nk::InlineFeedback (struct)
+nk::InlineFeedback: From<InlineFeedback>
+nk::InlineFeedback: Widget
+nk::InlineFeedback::fn error(impl Into<Key>, impl Into<String>) -> Self
+nk::InlineFeedback::fn for_field(self, impl Into<Key>) -> Self
+nk::InlineFeedback::fn info(impl Into<Key>, impl Into<String>) -> Self
+nk::InlineFeedback::fn style(self, impl Into<TypeStyle>) -> Self
+nk::InlineFeedback::fn warning(impl Into<Key>, impl Into<String>) -> Self
+nk::Justify (enum)
+nk::Justify::Center
+nk::Justify::End
+nk::Justify::Start
+nk::Key (struct)
+nk::Key.0: String
+nk::Key: From<T>
+nk::Label (struct)
+nk::Label: From<Label>
+nk::Label: Widget
+nk::Label::fn hidden_with(self, impl Into<Key>) -> Self
+nk::Label::fn ink(self, Ink) -> Self
+nk::Label::fn lines(self, usize) -> Self
+nk::Label::fn new(impl Into<Key>, impl Into<String>) -> Self
+nk::Label::fn reserve(self, usize) -> Self
+nk::Label::fn room(self, Vec<String>) -> Self
+nk::Label::fn style(self, impl Into<TypeStyle>) -> Self
+nk::Label::fn wrap(self) -> Self
+nk::LevelBar (struct)
+nk::LevelBar: From<LevelBar>
+nk::LevelBar: Widget
+nk::LevelBar::fn high(self, f64, f64) -> Self
+nk::LevelBar::fn low(self, f64, f64) -> Self
+nk::LevelBar::fn name(self, impl Into<String>) -> Self
+nk::LevelBar::fn new(impl Into<Key>, f64) -> Self
+nk::LevelBar::fn range(self, f64, f64) -> Self
+nk::LevelBar::fn value_text(self, impl Into<String>) -> Self
+nk::Link (struct)
+nk::Link: From<Link>
+nk::Link: Widget
+nk::Link::fn action(self, impl Into<String>) -> Self
+nk::Link::fn description(self, impl Into<String>) -> Self
+nk::Link::fn enabled(self, bool) -> Self
+nk::Link::fn new(impl Into<Key>, impl Into<String>, impl Into<String>) -> Self
+nk::Link::fn shown(self, FixedState) -> Self
+nk::ListBox (struct)
+nk::ListBox: From<ListBox>
+nk::ListBox::fn enabled(self, bool) -> Self
+nk::ListBox::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, Vec<ListBoxOption>) -> Self
+nk::ListBox::fn selected(self, Option<usize>) -> Self
+nk::ListBox::fn with_keys(impl Into<Key>, impl Into<String>, impl Into<String>, Vec<(Key, ListBoxOption)>, Option<&Key>) -> Self
+nk::ListBoxOption (struct)
+nk::ListBoxOption::fn enabled(self, bool) -> Self
+nk::ListBoxOption::fn icon(self, impl Into<String>) -> Self
+nk::ListBoxOption::fn new(impl Into<String>) -> Self
+nk::ListBoxOption::fn subtitle(self, impl Into<String>) -> Self
+nk::ListRow (struct)
+nk::ListRow: From<ListRow>
+nk::ListRow::INSET: Space
+nk::ListRow::fn action(self, impl Into<String>) -> Self
+nk::ListRow::fn chevron(self) -> Self
+nk::ListRow::fn enabled(self, bool) -> Self
+nk::ListRow::fn icon(self, impl Into<String>) -> Self
+nk::ListRow::fn leading(self, impl Into<Node>) -> Self
+nk::ListRow::fn marked(self, bool) -> Self
+nk::ListRow::fn new(impl Into<Key>, impl Into<String>) -> Self
+nk::ListRow::fn role(self, Role) -> Self
+nk::ListRow::fn shown(self, FixedState) -> Self
+nk::ListRow::fn subtitle(self, impl Into<String>) -> Self
+nk::ListRow::fn title_style(self, impl Into<TypeStyle>) -> Self
+nk::ListRow::fn trailing(self, impl Into<Node>) -> Self
+nk::ListSource (trait)
+nk::ListSource::fn build(&self, usize, &Key) -> Node (required)
+nk::ListSource::fn item(&self, usize) -> RowInfo (required)
+nk::ListView (struct)<'a, S: ListSource + ?Sized>
+nk::ListView: From<ListView<'_, S>>
+nk::ListView::fn activate(self, impl Into<String>) -> Self
+nk::ListView::fn columns(self, usize) -> Self
+nk::ListView::fn enabled(self, bool) -> Self
+nk::ListView::fn header(self, impl Into<Node>) -> Self
+nk::ListView::fn height(self, f64) -> Self
+nk::ListView::fn multiple(self, BTreeSet<usize>, Option<usize>, impl Into<String>) -> Self
+nk::ListView::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, &'a S, usize, usize, f64) -> Self
+nk::ListView::fn scroll_key(&Key) -> Key
+nk::ListView::fn selected(self, Option<usize>) -> Self
+nk::ListView::fn shown(self, FixedState) -> Self
+nk::ListView::fn tile_width(self, f64) -> Self
+nk::ListView::fn width(self, f64) -> Self
+nk::ListView::fn window(self, Option<(f64, f64)>) -> Self
+nk::ListView::fn with_keys(impl Into<Key>, impl Into<String>, impl Into<String>, &'a S, Vec<Key>, f64, Option<&Key>) -> Self
+nk::Map (struct)
+nk::Map: From<Map>
+nk::Map: Widget
+nk::Map::fn back(self, impl Into<String>, impl Into<String>) -> Self
+nk::Map::fn description(self, impl Into<String>) -> Self
+nk::Map::fn enabled(self, bool) -> Self
+nk::Map::fn look_at(self, MapView, u64) -> Self
+nk::Map::fn markers(self, Vec<MapMarker>) -> Self
+nk::Map::fn names<I: Into<String>, N: Into<String>>(self, impl IntoIterator<Item = (I, N)>) -> Self
+nk::Map::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, MapShapes, MapLabels) -> Self
+nk::Map::fn selected(self, Option<impl Into<String>>) -> Self
+nk::MapLabels (struct)
+nk::MapLabels.world: String
+nk::MapLabels.zoom_in: String
+nk::MapLabels.zoom_out: String
+nk::MapMarker (struct)
+nk::MapMarker.label: String
+nk::MapMarker.latitude: f64
+nk::MapMarker.longitude: f64
+nk::MapPlace (struct)
+nk::MapPlace.area: String
+nk::MapPlace.latitude: f64
+nk::MapPlace.longitude: f64
+nk::MapShape (struct)
+nk::MapShape.area: Option<String>
+nk::MapShape.rings: Vec<Vec<(f64, f64)>>
+nk::MapShapes (struct)
+nk::MapShapes: Debug
+nk::MapShapes: PartialEq
+nk::MapShapes::fn areas(&self) -> impl Iterator<Item = &str>
+nk::MapShapes::fn at(&self, f64, f64) -> Option<&str>
+nk::MapShapes::fn center(&self, &str) -> Option<(f64, f64)>
+nk::MapShapes::fn mainland(&self, f64, f64) -> bool
+nk::MapShapes::fn new(impl IntoIterator<Item = MapShape>) -> Self
+nk::MapView (struct)
+nk::MapView.latitude: f64
+nk::MapView.longitude: f64
+nk::MapView.zoom: f64
+nk::MapView::WORLD: Self
+nk::Margin (enum)
+nk::Margin: Default
+nk::Margin::Resolved([f64; 4])
+nk::Margin::Spacing(Padding)
+nk::Margin::fn is_none(&self) -> bool
+nk::MenuButton (struct)
+nk::MenuButton: From<MenuButton>
+nk::MenuButton: Widget
+nk::MenuButton::fn checks(self, Vec<usize>) -> Self
+nk::MenuButton::fn corner(self, Corner) -> Self
+nk::MenuButton::fn description(self, impl Into<String>) -> Self
+nk::MenuButton::fn enabled(self, bool) -> Self
+nk::MenuButton::fn keys_only(self) -> Self
+nk::MenuButton::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, impl Into<String>, Vec<String>) -> Self
+nk::MenuButton::fn revealed_with(self, impl Into<Key>) -> Self
+nk::MenuButton::fn shown(self, FixedState) -> Self
+nk::MenuButton::fn ticked(self, Option<usize>) -> Self
+nk::MenuButton::fn value(self, Value) -> Self
+nk::MenuButton::fn wash(self, Wash) -> Self
+nk::MenuItem (struct)
+nk::MenuItem: From<MenuItem>
+nk::MenuItem: Widget
+nk::MenuItem::fn action(impl Into<Key>, impl Into<String>, impl Into<String>) -> Self
+nk::MenuItem::fn check(impl Into<Key>, impl Into<String>, impl Into<String>, bool) -> Self
+nk::MenuItem::fn corner(self, Corner) -> Self
+nk::MenuItem::fn description(self, impl Into<String>) -> Self
+nk::MenuItem::fn enabled(self, bool) -> Self
+nk::MenuItem::fn keys_only(self) -> Self
+nk::MenuItem::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, bool) -> Self
+nk::MenuItem::fn radio(impl Into<Key>, impl Into<String>, impl Into<String>, bool) -> Self
+nk::MenuItem::fn revealed_with(self, impl Into<Key>) -> Self
+nk::MenuItem::fn shown(self, FixedState) -> Self
+nk::MenuItem::fn value(self, Value) -> Self
+nk::MenuItem::fn wash(self, Wash) -> Self
+nk::MenuSeparator (struct)
+nk::MenuSeparator: From<MenuSeparator>
+nk::MenuSeparator: Widget
+nk::MenuSeparator::fn new(impl Into<Key>) -> Self
+nk::Motion (struct)
+nk::Motion.base: Duration
+nk::Motion.ease: Bezier
+nk::Motion.emphasized: Bezier
+nk::Motion.slow: Duration
+nk::Motion::fn from_static(&Value) -> Result<Self, String>
+nk::NavigationPage (struct)
+nk::NavigationPage::fn lazy(impl Into<Key>, impl Into<String>) -> Self
+nk::NavigationPage::fn new(impl Into<Key>, impl Into<String>, impl Into<Node>) -> Self
+nk::NavigationStack (struct)
+nk::NavigationStack: From<NavigationStack>
+nk::NavigationStack: Widget
+nk::NavigationStack::fn new(impl Into<Key>, Vec<NavigationPage>) -> Self
+nk::NavigationStack::fn with_header(impl Into<Key>, Vec<NavigationPage>, impl Into<String>) -> Self
+nk::Node (struct)
+nk::Node.glass: bool
+nk::Node.grow: bool
+nk::Node.height: Option<f64>
+nk::Node.height_floor: Option<f64>
+nk::Node.key: Key
+nk::Node.kind: Kind
+nk::Node.list_row: bool
+nk::Node.max_width: Option<f64>
+nk::Node.place: Place
+nk::Node.presentation: bool
+nk::Node.row_floor: bool
+nk::Node.rule: bool
+nk::Node.tooltip: Option<String>
+nk::Node.tooltip_points: bool
+nk::Node.width: Option<f64>
+nk::Node: From<ActionBar>
+nk::Node: From<Adaptive>
+nk::Node: From<Button>
+nk::Node: From<Calendar>
+nk::Node: From<CheckButton>
+nk::Node: From<ColorEditor>
+nk::Node: From<Column>
+nk::Node: From<ComboBox>
+nk::Node: From<ConstraintLayout>
+nk::Node: From<DrawingArea>
+nk::Node: From<DropDown>
+nk::Node: From<Entry>
+nk::Node: From<Expander>
+nk::Node: From<FlowBox>
+nk::Node: From<Frame>
+nk::Node: From<Grid>
+nk::Node: From<Group>
+nk::Node: From<Image>
+nk::Node: From<Label>
+nk::Node: From<LevelBar>
+nk::Node: From<Link>
+nk::Node: From<ListBox>
+nk::Node: From<ListRow>
+nk::Node: From<ListView<'_, S>>
+nk::Node: From<MenuButton>
+nk::Node: From<MenuItem>
+nk::Node: From<MenuSeparator>
+nk::Node: From<NumberField>
+nk::Node: From<Overlay>
+nk::Node: From<PageDeck>
+nk::Node: From<Paned>
+nk::Node: From<PasswordEntry>
+nk::Node: From<Picture>
+nk::Node: From<PictureGrid>
+nk::Node: From<Placeholder>
+nk::Node: From<PopoverButton>
+nk::Node: From<ProgressBar>
+nk::Node: From<Revealer>
+nk::Node: From<Row>
+nk::Node: From<Scroll>
+nk::Node: From<SearchEntry>
+nk::Node: From<SegmentedControl>
+nk::Node: From<Separator>
+nk::Node: From<ShortcutHint>
+nk::Node: From<Slider>
+nk::Node: From<SliderEnd>
+nk::Node: From<Spacer>
+nk::Node: From<Spinner>
+nk::Node: From<Switch>
+nk::Node: From<TabView>
+nk::Node: From<Table<'_, S>>
+nk::Node: From<TextView>
+nk::Node: From<TimeField>
+nk::Node: Make
+nk::Node::fn across(self, Align) -> Self
+nk::Node::fn down(self, Align) -> Self
+nk::Node::fn glass(self) -> Self
+nk::Node::fn grow(self) -> Self
+nk::Node::fn height(self, f64) -> Self
+nk::Node::fn holds_control(&self) -> bool
+nk::Node::fn margin(self, Padding) -> Self
+nk::Node::fn margin_resolved(self, f64, f64, f64, f64) -> Self
+nk::Node::fn max_width(self, f64) -> Self
+nk::Node::fn pointing_tooltip(self, impl Into<String>) -> Self
+nk::Node::fn presentational(self) -> Self
+nk::Node::fn row_floor(self) -> Self
+nk::Node::fn shrinkable_height(self, f64, f64) -> Self
+nk::Node::fn tooltip(self, impl Into<String>) -> Self
+nk::Node::fn width(self, f64) -> Self
+nk::Notice (struct)
+nk::Notice.alert: bool
+nk::Notice.description: String
+nk::Notice.name: String
+nk::NumberField (struct)
+nk::NumberField: From<NumberField>
+nk::NumberField::fn digits(self, u8) -> Self
+nk::NumberField::fn enabled(self, bool) -> Self
+nk::NumberField::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, f64) -> Self
+nk::NumberField::fn range(self, f64, f64) -> Self
+nk::NumberField::fn step(self, f64) -> Self
+nk::NumberField::fn step_names(self, impl Into<String>, impl Into<String>) -> Self
+nk::NumberField::fn width(self, f64) -> Self
+nk::Overlay (struct)
+nk::Overlay: From<Overlay>
+nk::Overlay: Widget
+nk::Overlay::fn layer(self, Align, Align, Padding, impl Into<Node>) -> Self
+nk::Overlay::fn layer_at(self, f64, f64, impl Into<Node>) -> Self
+nk::Overlay::fn layer_in(self, Rect, impl Into<Node>) -> Self
+nk::Overlay::fn new(impl Into<Key>, impl Into<Node>) -> Self
+nk::OverlayChild (struct)
+nk::OverlayChild.across: Align
+nk::OverlayChild.at: Option<(f64, f64)>
+nk::OverlayChild.child: Node
+nk::OverlayChild.down: Align
+nk::OverlayChild.frame: Option<Rect>
+nk::OverlayChild.inset: Padding
+nk::Padding (struct)
+nk::Padding.bottom: Option<Space>
+nk::Padding.left: Option<Space>
+nk::Padding.right: Option<Space>
+nk::Padding.top: Option<Space>
+nk::Padding::fn all(Space) -> Self
+nk::Padding::fn is_none(&self) -> bool
+nk::Padding::fn symmetric(Space, Space) -> Self
+nk::PageDeck (struct)
+nk::PageDeck: From<PageDeck>
+nk::PageDeck: Widget
+nk::PageDeck::fn fade(self, bool) -> Self
+nk::PageDeck::fn new(impl Into<Key>, impl Into<Key>, Vec<DeckPage>) -> Self
+nk::PageDeck::fn slide(self, bool) -> Self
+nk::Painter (struct)
+nk::Painter: Debug
+nk::Painter: Default
+nk::Painter: PartialEq
+nk::Painter::fn new(impl Fn(&mut Canvas, &DrawingAreaFrame) + 'static) -> Self
+nk::Paned (struct)
+nk::Paned: From<Paned>
+nk::Paned: Widget
+nk::Paned::fn min(self, f64, f64) -> Self
+nk::Paned::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, impl Into<Node>, impl Into<Node>) -> Self
+nk::Paned::fn position(self, f64) -> Self
+nk::Paned::fn vertical(self) -> Self
+nk::PasswordEntry (struct)
+nk::PasswordEntry: From<PasswordEntry>
+nk::PasswordEntry: Widget
+nk::PasswordEntry::fn corner(self, Corner) -> Self
+nk::PasswordEntry::fn description(self, impl Into<String>) -> Self
+nk::PasswordEntry::fn enabled(self, bool) -> Self
+nk::PasswordEntry::fn keys_only(self) -> Self
+nk::PasswordEntry::fn new(impl Into<Key>, impl Into<String>, impl Into<String>) -> Self
+nk::PasswordEntry::fn peek(self, impl Into<String>, impl Into<String>, impl Into<String>) -> Self
+nk::PasswordEntry::fn placeholder(self, impl Into<String>) -> Self
+nk::PasswordEntry::fn revealed(self, bool) -> Self
+nk::PasswordEntry::fn revealed_with(self, impl Into<Key>) -> Self
+nk::PasswordEntry::fn shown(self, FixedState) -> Self
+nk::PasswordEntry::fn submit(self, impl Into<String>, impl Into<String>) -> Self
+nk::PasswordEntry::fn value(self, Value) -> Self
+nk::PasswordEntry::fn wash(self, Wash) -> Self
+nk::Picture (struct)
+nk::Picture: From<Picture>
+nk::Picture: Widget
+nk::Picture::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, (f64, f64)) -> Self
+nk::PictureGrid (struct)
+nk::PictureGrid: From<PictureGrid>
+nk::PictureGrid: Widget
+nk::PictureGrid::fn enabled(self, bool) -> Self
+nk::PictureGrid::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, Vec<(String, String)>, Option<usize>, usize) -> Self
+nk::PictureGrid::fn sample_state(self, usize, FixedState) -> Self
+nk::Place (struct)
+nk::Place.across: Option<Align>
+nk::Place.down: Option<Align>
+nk::Place.margin: Margin
+nk::Place::fn is_default(&self) -> bool
+nk::Placeholder (struct)
+nk::Placeholder: From<Placeholder>
+nk::Placeholder: Widget
+nk::Placeholder::fn new(impl Into<Key>, f64) -> Self
+nk::PopoverButton (struct)
+nk::PopoverButton: From<PopoverButton>
+nk::PopoverButton: Widget
+nk::PopoverButton::fn corner(self, Corner) -> Self
+nk::PopoverButton::fn description(self, impl Into<String>) -> Self
+nk::PopoverButton::fn enabled(self, bool) -> Self
+nk::PopoverButton::fn keys_only(self) -> Self
+nk::PopoverButton::fn label(self, impl Into<String>) -> Self
+nk::PopoverButton::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, impl Into<Node>) -> Self
+nk::PopoverButton::fn revealed_with(self, impl Into<Key>) -> Self
+nk::PopoverButton::fn shown(self, FixedState) -> Self
+nk::PopoverButton::fn value(self, Value) -> Self
+nk::PopoverButton::fn wash(self, Wash) -> Self
+nk::PopoverMenuBar (struct)
+nk::PopoverMenuBar.menus: Vec<Heading>
+nk::PopoverMenuBar.name: String
+nk::PopoverMenuBar::fn menu(self, impl Into<Key>, &str, Vec<Item>) -> Self
+nk::PopoverMenuBar::fn new(impl Into<String>) -> Self
+nk::PopoverMenuBar::fn valid(&self) -> bool
+nk::ProgressBar (struct)
+nk::ProgressBar: From<ProgressBar>
+nk::ProgressBar: Widget
+nk::ProgressBar::fn name(self, impl Into<String>) -> Self
+nk::ProgressBar::fn new(impl Into<Key>, f64) -> Self
+nk::ProgressBar::fn over_picture(self, [u8; 4]) -> Self
+nk::ProgressBar::fn value_text(self, impl Into<String>) -> Self
+nk::Radii (struct)
+nk::Radii::fn from_static(&Value) -> Result<Self, String>
+nk::Radii::fn px(&self, Radius) -> f64
+nk::Radius (enum)
+nk::Radius::ALL: [Radius; 5]
+nk::Radius::Lg
+nk::Radius::Md
+nk::Radius::Sm
+nk::Radius::Xl
+nk::Radius::Xs
+nk::Radius::fn token(self) -> &'static str
+nk::Rect = [f64; 4]
+nk::RequestSink (trait)
+nk::RequestSink::fn request(&mut self, HostRequest) (required)
+nk::Revealer (struct)
+nk::Revealer: From<Revealer>
+nk::Revealer: Widget
+nk::Revealer::fn new(impl Into<Key>, bool, impl Into<Node>) -> Self
+nk::Role (enum)
+nk::Role::Button
+nk::Role::Check
+nk::Role::Dropdown
+nk::Role::Field
+nk::Role::Link
+nk::Role::Menu
+nk::Role::Option
+nk::Role::Radio
+nk::Role::Slider
+nk::Role::Toggle
+nk::Row (struct)
+nk::Row: From<Row>
+nk::Row: Widget
+nk::Row::fn align(self, Align) -> Self
+nk::Row::fn gap(self, Space) -> Self
+nk::Row::fn justify(self, Justify) -> Self
+nk::Row::fn new(impl Into<Key>, Vec<Node>) -> Self
+nk::Row::fn padding(self, Padding) -> Self
+nk::RowInfo (struct)
+nk::RowInfo.key: Key
+nk::RowInfo.name: String
+nk::Scroll (struct)
+nk::Scroll: From<Scroll>
+nk::Scroll: Widget
+nk::Scroll::fn fill(self) -> Self
+nk::Scroll::fn floating_top(self, f64) -> Self
+nk::Scroll::fn new(impl Into<Key>, impl Into<Node>) -> Self
+nk::SearchEntry (struct)
+nk::SearchEntry: From<SearchEntry>
+nk::SearchEntry::fn enabled(self, bool) -> Self
+nk::SearchEntry::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, impl Into<String>, impl Into<String>) -> Self
+nk::SearchEntry::fn placeholder(self, impl Into<String>) -> Self
+nk::SearchEntry::fn submit(self, impl Into<String>) -> Self
+nk::SearchEntry::fn suggestions(self, impl Into<Key>) -> Self
+nk::SearchEntry::fn width(self, f64) -> Self
+nk::Secret (struct)
+nk::Secret: Debug
+nk::Secret: Drop
+nk::Secret: From<String>
+nk::Secret::fn as_str(&self) -> &str
+nk::Secret::fn with_c_str(&self, impl FnOnce(&CStr))
+nk::Section (struct)
+nk::Section: From<Section>
+nk::Section: Widget
+nk::Section::SPACING: Space
+nk::Section::fn footer(self, impl Into<String>) -> Self
+nk::Section::fn footer_ink(self, impl Into<String>, Ink) -> Self
+nk::Section::fn new(impl Into<Key>, impl Into<String>, Group) -> Self
+nk::SegmentedControl (struct)
+nk::SegmentedControl: From<SegmentedControl>
+nk::SegmentedControl: Widget
+nk::SegmentedControl::fn enabled(self, bool) -> Self
+nk::SegmentedControl::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, Vec<String>, usize) -> Self
+nk::SegmentedControl::fn sample_state(self, usize, FixedState) -> Self
+nk::Separator (struct)
+nk::Separator: From<Separator>
+nk::Separator: Widget
+nk::Separator::fn new(impl Into<Key>) -> Self
+nk::Separator::fn vertical(impl Into<Key>) -> Self
+nk::Shape (enum)
+nk::Shape: Component
+nk::Shape::Fill { radius: f64, ink: [u8; 4] }
+nk::Shape::Line { at: f64, horizontal: bool, ink: [u8; 4] }
+nk::Shape::Ring { radius: f64, width: f64, ink: [u8; 4] }
+nk::Shape::fn node(self, impl Into<Key>) -> Node
+nk::ShortcutHint (struct)
+nk::ShortcutHint: From<ShortcutHint>
+nk::ShortcutHint: Widget
+nk::ShortcutHint::fn new(impl Into<Key>, &str) -> Self
+nk::SidebarEntry (struct)
+nk::SidebarEntry: From<SidebarEntry>
+nk::SidebarEntry::fn enabled(self, bool) -> Self
+nk::SidebarEntry::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, impl Into<String>) -> Self
+nk::SidebarEntry::fn selected(self, bool) -> Self
+nk::SidebarEntry::fn shown(self, FixedState) -> Self
+nk::SidebarEntry::fn value(self, Value) -> Self
+nk::SidebarEntry::fn width(self, f64) -> Self
+nk::SidebarLabels (struct)
+nk::SidebarLabels.back: String
+nk::SidebarLabels.forward: String
+nk::SidebarLabels.hide_sidebar: String
+nk::SidebarLabels.show_sidebar: String
+nk::SidebarLabels::fn system() -> Self
+nk::SidebarList (struct)
+nk::SidebarList: From<SidebarList>
+nk::SidebarList::fn entries(self, impl IntoIterator<Item = SidebarEntry>) -> Self
+nk::SidebarList::fn new(impl Into<Key>) -> Self
+nk::SidebarList::fn search(self, SearchEntry) -> Self
+nk::SidebarList::fn section(self, impl Into<String>, impl IntoIterator<Item = SidebarEntry>) -> Self
+nk::SidebarWindow (trait)
+nk::SidebarWindow::fn set_sidebar_labels(&mut self, SidebarLabels) (required)
+nk::SidebarWindow::fn with_sidebar(self, SidebarLabels) -> Self (required)
+nk::Slider (struct)
+nk::Slider: From<Slider>
+nk::Slider: Widget
+nk::Slider::fn child(self, impl Into<Node>) -> Self
+nk::Slider::fn corner(self, Corner) -> Self
+nk::Slider::fn description(self, impl Into<String>) -> Self
+nk::Slider::fn enabled(self, bool) -> Self
+nk::Slider::fn keys_only(self) -> Self
+nk::Slider::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, SliderRange) -> Self
+nk::Slider::fn revealed_with(self, impl Into<Key>) -> Self
+nk::Slider::fn shown(self, FixedState) -> Self
+nk::Slider::fn value(self, Value) -> Self
+nk::Slider::fn wash(self, Wash) -> Self
+nk::SliderEnd (struct)
+nk::SliderEnd: From<SliderEnd>
+nk::SliderEnd::fn enabled(self, bool) -> Self
+nk::SliderEnd::fn icons(self, [String; 2]) -> Self
+nk::SliderEnd::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, SliderRange) -> Self
+nk::SliderRange (struct)
+nk::SliderRange.decimals: usize
+nk::SliderRange.fill: bool
+nk::SliderRange.hue: bool
+nk::SliderRange.live: bool
+nk::SliderRange.max: f64
+nk::SliderRange.min: f64
+nk::SliderRange.step: f64
+nk::SliderRange.unit: String
+nk::SliderRange.value: f64
+nk::SliderRange::fn fill(self) -> Self
+nk::SliderRange::fn hue(f64) -> Self
+nk::SliderRange::fn live(self) -> Self
+nk::SliderRange::fn new(f64, f64, f64, f64) -> Self
+nk::SliderRange::fn shown(&self, f64) -> f64
+nk::SliderRange::fn unit(self, impl Into<String>) -> Self
+nk::SortOrder (enum)
+nk::SortOrder::Ascending
+nk::SortOrder::Descending
+nk::SortOrder::fn reversed(self) -> Self
+nk::Space (enum)
+nk::Space::ALL: [Space; 8]
+nk::Space::S1
+nk::Space::S10
+nk::Space::S2
+nk::Space::S3
+nk::Space::S4
+nk::Space::S5
+nk::Space::S6
+nk::Space::S8
+nk::Space::fn token(self) -> &'static str
+nk::Spacer (struct)
+nk::Spacer: From<Spacer>
+nk::Spacer: Widget
+nk::Spacer::fn new(impl Into<Key>) -> Self
+nk::Spacing (struct)
+nk::Spacing::fn from_static(&Value) -> Result<Self, String>
+nk::Spacing::fn of(&self, Option<Space>) -> f64
+nk::Spacing::fn px(&self, Space) -> f64
+nk::Spinner (struct)
+nk::Spinner: From<Spinner>
+nk::Spinner: Widget
+nk::Spinner::fn new(impl Into<Key>, f64) -> Self
+nk::Switch (struct)
+nk::Switch: From<Switch>
+nk::Switch: Widget
+nk::Switch::fn corner(self, Corner) -> Self
+nk::Switch::fn description(self, impl Into<String>) -> Self
+nk::Switch::fn drawn(impl Into<Key>, bool) -> Self
+nk::Switch::fn enabled(self, bool) -> Self
+nk::Switch::fn keys_only(self) -> Self
+nk::Switch::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, bool) -> Self
+nk::Switch::fn revealed_with(self, impl Into<Key>) -> Self
+nk::Switch::fn shown(self, FixedState) -> Self
+nk::Switch::fn value(self, Value) -> Self
+nk::Switch::fn wash(self, Wash) -> Self
+nk::Tab (struct)
+nk::Tab::fn fixed(self) -> Self
+nk::Tab::fn icon(self, impl Into<String>) -> Self
+nk::Tab::fn lazy(impl Into<Key>, impl Into<String>) -> Self
+nk::Tab::fn new(impl Into<Key>, impl Into<String>, impl Into<Node>) -> Self
+nk::TabButton (struct)
+nk::TabButton: From<TabButton>
+nk::TabButton: Widget
+nk::TabButton::fn corner(self, Corner) -> Self
+nk::TabButton::fn description(self, impl Into<String>) -> Self
+nk::TabButton::fn enabled(self, bool) -> Self
+nk::TabButton::fn keys_only(self) -> Self
+nk::TabButton::fn new(impl Into<Key>, impl Into<String>, usize, impl Into<String>) -> Self
+nk::TabButton::fn revealed_with(self, impl Into<Key>) -> Self
+nk::TabButton::fn shown(self, FixedState) -> Self
+nk::TabButton::fn value(self, Value) -> Self
+nk::TabButton::fn wash(self, Wash) -> Self
+nk::TabView (struct)
+nk::TabView: From<TabView>
+nk::TabView::fn close(self, impl Into<String>, impl Into<String>) -> Self
+nk::TabView::fn cover(self, TabCover) -> Self
+nk::TabView::fn cover_key(&Key) -> Key
+nk::TabView::fn enabled(self, bool) -> Self
+nk::TabView::fn key(&self) -> &Key
+nk::TabView::fn new(impl Into<Key>, impl Into<String>, Vec<Tab>, impl Into<Key>, impl Into<String>) -> Self
+nk::TabView::fn strip(&self) -> TabStrip
+nk::TabView::fn strip_key(&Key) -> Key
+nk::Table (struct)<'a, S: TableSource + ?Sized>
+nk::Table: From<Table<'_, S>>
+nk::Table::fn activate(self, impl Into<String>) -> Self
+nk::Table::fn columns(self, Vec<TableColumn>) -> Self
+nk::Table::fn enabled(self, bool) -> Self
+nk::Table::fn height(self, f64) -> Self
+nk::Table::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, &'a S, Vec<Key>, f64, Option<&Key>) -> Self
+nk::Table::fn opens(self, impl Into<String>) -> Self
+nk::Table::fn scroll_key(&Key) -> Key
+nk::Table::fn sort(self, Option<TableSort>, impl Into<String>) -> Self
+nk::Table::fn width(self, f64) -> Self
+nk::Table::fn window(self, Option<(f64, f64)>) -> Self
+nk::TableColumn (struct)
+nk::TableColumn.key: Key
+nk::TableColumn.secondary: bool
+nk::TableColumn.sortable: bool
+nk::TableColumn.title: String
+nk::TableColumn.width: Option<f64>
+nk::TableColumn::fn new(impl Into<Key>, impl Into<String>) -> Self
+nk::TableColumn::fn secondary(self) -> Self
+nk::TableColumn::fn sortable(self) -> Self
+nk::TableColumn::fn width(self, f64) -> Self
+nk::TableRow (struct)
+nk::TableRow.cells: Vec<String>
+nk::TableRow.key: Key
+nk::TableRow.level: usize
+nk::TableRow.opens: Option<bool>
+nk::TableRow::fn level(self, usize) -> Self
+nk::TableRow::fn new(impl Into<Key>, Vec<String>) -> Self
+nk::TableRow::fn opens(self, bool) -> Self
+nk::TableSort (struct)
+nk::TableSort.column: Key
+nk::TableSort.order: SortOrder
+nk::TableSort::fn ascending(impl Into<Key>) -> Self
+nk::TableSort::fn clicked(Option<&TableSort>, &str) -> Self
+nk::TableSource (trait)
+nk::TableSource::fn cell(&self, usize, usize, &Key) -> Option<Node>
+nk::TableSource::fn row(&self, usize) -> TableRow (required)
+nk::TextStyle (struct)
+nk::TextStyle.alignment: Alignment
+nk::TextStyle.direction: Direction
+nk::TextStyle.family: String
+nk::TextStyle.line_height: f32
+nk::TextStyle.size: f32
+nk::TextStyle.slant: Slant
+nk::TextStyle.variations: Vec<AxisSetting>
+nk::TextStyle.weight: f32
+nk::TextStyle.width: f32
+nk::TextStyle: Default
+nk::TextStyle::fn validate(&self, f32) -> Result<()>
+nk::TextView (struct)
+nk::TextView: From<TextView>
+nk::TextView: Widget
+nk::TextView::fn enabled(self, bool) -> Self
+nk::TextView::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, impl Into<String>) -> Self
+nk::TimeField (struct)
+nk::TimeField: From<TimeField>
+nk::TimeField: Widget
+nk::TimeField::fn corner(self, Corner) -> Self
+nk::TimeField::fn description(self, impl Into<String>) -> Self
+nk::TimeField::fn enabled(self, bool) -> Self
+nk::TimeField::fn keys_only(self) -> Self
+nk::TimeField::fn new(impl Into<Key>, impl Into<String>, impl Into<String>, &str) -> Self
+nk::TimeField::fn revealed_with(self, impl Into<Key>) -> Self
+nk::TimeField::fn shown(self, FixedState) -> Self
+nk::TimeField::fn value(self, Value) -> Self
+nk::TimeField::fn wash(self, Wash) -> Self
+nk::Toast (struct)
+nk::Toast::fn button(self, impl Into<String>, impl Into<String>) -> Self
+nk::Toast::fn new(impl Into<String>, impl Into<String>, impl Into<String>, impl Into<String>) -> Self
+nk::Toast::fn stays(self) -> Self
+nk::Toast::fn timeout(self, Duration) -> Self
+nk::ToastOverlay (struct)
+nk::ToastOverlay: From<ToastOverlay>
+nk::ToastOverlay: Widget
+nk::ToastOverlay::fn new(impl Into<Key>, impl Into<Node>, Option<Toast>) -> Self
+nk::Tokens (struct)
+nk::Tokens.adaptive: AdaptiveStyle
+nk::Tokens.button: ButtonStyle
+nk::Tokens.card: CardStyle
+nk::Tokens.check: CheckStyle
+nk::Tokens.color: ColorStyle
+nk::Tokens.dark: Option<Arc<Tokens>>
+nk::Tokens.disclosure: DisclosureStyle
+nk::Tokens.double_click: Duration
+nk::Tokens.dropdown: DropdownStyle
+nk::Tokens.entry: EntryStyle
+nk::Tokens.focus: FocusStyle
+nk::Tokens.frame: FrameStyle
+nk::Tokens.list: ListStyle
+nk::Tokens.look: InkStyle
+nk::Tokens.motion: Motion
+nk::Tokens.picture: PictureStyle
+nk::Tokens.popover: PopoverStyle
+nk::Tokens.radii: Radii
+nk::Tokens.row_height: f64
+nk::Tokens.scrollbar: ScrollbarStyle
+nk::Tokens.segmented: SegmentStyle
+nk::Tokens.sheet: Sheet
+nk::Tokens.shortcut: ShortcutStyle
+nk::Tokens.slider: SliderStyle
+nk::Tokens.spacing: Spacing
+nk::Tokens.status: StatusStyle
+nk::Tokens.structure: StructureStyle
+nk::Tokens.switch: SwitchStyle
+nk::Tokens.table: TableStyle
+nk::Tokens.tabs: TabsStyle
+nk::Tokens.tooltip: TooltipStyle
+nk::Tokens.washes: Washes
+nk::Tokens::fn load(&Exports, &Appearance) -> Result<Self, String>
+nk::Tokens::fn on(&self, GlassKind) -> &Tokens
+nk::Tokens::fn with_types<'a>(self: &'a Self, &'a TypeScale) -> ComponentContext<'a>
+nk::Transition (struct)
+nk::Transition::fn frame(&mut self, Instant) -> TransitionState
+nk::Transition::fn look(&self, Instant) -> TransitionState
+nk::Transition::fn moving(&self, Instant) -> bool
+nk::Transition::fn new(TransitionStyle, bool) -> Self
+nk::Transition::fn open(&self) -> bool
+nk::Transition::fn set(&mut self, bool, Instant, bool)
+nk::Transition::fn visible(&self, Instant) -> bool
+nk::TransitionState (struct)
+nk::TransitionState.content: f64
+nk::TransitionState.formed: f64
+nk::TransitionState.scale: f64
+nk::TransitionState::SHOWN: TransitionState
+nk::TransitionState::fn material(&self, (f64, f64), &mut [Group], &mut [StateRegion], &mut [Veil])
+nk::TransitionState::fn place(&self, (f64, f64), (f64, f64)) -> (f64, f64)
+nk::TransitionStyle (struct)
+nk::TransitionStyle.duration_in: Duration
+nk::TransitionStyle.duration_out: Duration
+nk::TransitionStyle.scale_from: f64
+nk::TransitionStyle::POP: TransitionStyle
+nk::Type (enum)
+nk::Type: From<Type>
+nk::Type::ALL: [Type; 8]
+nk::Type::Body
+nk::Type::Caption
+nk::Type::Mini
+nk::Type::Small
+nk::Type::Subtitle
+nk::Type::Title1
+nk::Type::Title2
+nk::Type::Title3
+nk::Type::fn token(self) -> &'static str
+nk::TypeScale (struct)
+nk::TypeScale::fn display(&self) -> TextStyle
+nk::TypeScale::fn from_static(&Value, TextStyle) -> Result<Self, String>
+nk::TypeScale::fn load(&Exports, &Appearance) -> Result<Self, String>
+nk::TypeScale::fn style(&self, Type, Weight) -> TextStyle
+nk::TypeStyle (enum)
+nk::TypeStyle: From<(Type, Weight)>
+nk::TypeStyle: From<TextStyle>
+nk::TypeStyle: From<Type>
+nk::TypeStyle::BODY: Self
+nk::TypeStyle::CAPTION: Self
+nk::TypeStyle::Given(Box<TextStyle>)
+nk::TypeStyle::SMALL: Self
+nk::TypeStyle::Scale(Type, Weight)
+nk::TypeStyle::fn of<'a>(self: &'a Self, &'a TypeScale) -> &'a TextStyle
+nk::Value (enum)
+nk::Value::Bool(bool)
+nk::Value::Color(Hsv)
+nk::Value::Column(usize)
+nk::Value::Custom(CustomValue)
+nk::Value::Displacement(f64, f64)
+nk::Value::Index(usize)
+nk::Value::Number(f64)
+nk::Value::Secret(Secret)
+nk::Value::Selection { cursor: usize, anchor: usize, indices: BTreeSet<usize> }
+nk::Value::Text(String)
+nk::Value::fn as_custom<T: Any>(&self) -> Option<&T>
+nk::Value::fn custom<T: Any + Clone + PartialEq + Debug + Serialize>(T) -> Self
+nk::Value::fn number(&self) -> Option<f64>
+nk::Wash (enum)
+nk::Wash::Destructive
+nk::Wash::Glass
+nk::Wash::None
+nk::Weight (enum)
+nk::Weight::ALL: [Weight; 4]
+nk::Weight::Bold
+nk::Weight::Medium
+nk::Weight::Regular
+nk::Weight::Semibold
+nk::Weight::fn token(self) -> &'static str
+nk::Widget (trait)
+nk::Widget::fn glass(self) -> Self
+nk::Widget::fn grow(self) -> Self
+nk::Widget::fn height(self, f64) -> Self
+nk::Widget::fn margin_resolved(self, f64, f64, f64, f64) -> Self
+nk::Widget::fn pointing_tooltip(self, impl Into<String>) -> Self
+nk::Widget::fn presentational(self) -> Self
+nk::Widget::fn row_floor(self) -> Self
+nk::Widget::fn tooltip(self, impl Into<String>) -> Self
+nk::Widget::fn width(self, f64) -> Self
+nk::Window (struct)
+nk::Window: RequestSink
+nk::Window::CONTENT: &str
+nk::Window::fn cancel_menu(&mut self)
+nk::Window::fn captured(&self) -> Option<&Key>
+nk::Window::fn commit(&mut self, &mut Surface, impl FnMut(&Self) -> WindowContent) -> Result<()>
+nk::Window::fn dialog_enter(&mut self, &Key) -> Option<(bool, Vec<Activated>)>
+nk::Window::fn dismiss_popover(&mut self)
+nk::Window::fn edit_layout<L: WindowLayout>(&mut self, impl FnOnce(&mut L))
+nk::Window::fn event(&mut self, Event, &mut Surface) -> Result<(bool, Vec<Activated>)>
+nk::Window::fn fit_height(&mut self, u32, f64, &Node) -> u32
+nk::Window::fn fit_size(&mut self, &Node, u32, Space, (u32, u32), f64) -> (u32, u32)
+nk::Window::fn focus_first_under(&mut self, impl Into<Key>) -> bool
+nk::Window::fn font_catalogue(&self) -> Option<Box<dyn FontCatalogue>>
+nk::Window::fn idle(&mut self) -> Result<Vec<Activated>>
+nk::Window::fn layout_animating(&self, Instant) -> bool
+nk::Window::fn look(&self) -> &WindowStyle
+nk::Window::fn material(&self) -> Option<Material>
+nk::Window::fn menu_snapshot(&self) -> Option<Snapshot>
+nk::Window::fn new(WindowStyle, impl Into<String>, Box<dyn TextBackend>, Glyphs, bool) -> Self
+nk::Window::fn paint(&mut self, Frame) -> Result<Painted>
+nk::Window::fn poll_interval_ms(&self) -> u32
+nk::Window::fn resolve_menu_command(&self, &Snapshot, &Key, &Key) -> Option<Activated>
+nk::Window::fn run_alert(&mut self, &mut Surface, &Key, Alert, impl FnMut() -> Result<DialogUpdate>, impl FnMut(&Window) -> WindowContent) -> Result<DialogAnswer>
+nk::Window::fn run_dialog(&mut self, &mut Surface, &Key, Dialog, &mut dyn DialogContent, impl FnMut(&Window) -> WindowContent) -> Result<DialogAnswer>
+nk::Window::fn scroll_window(&self, &Key) -> Option<(f64, f64)>
+nk::Window::fn set_app_icon_theme(&mut self, &str)
+nk::Window::fn set_look(&mut self, WindowStyle, bool)
+nk::Window::fn set_menu_bar(&mut self, Option<Model>)
+nk::Window::fn set_navigation_visible(&mut self, bool)
+nk::Window::fn set_page_fills_window(&mut self, bool)
+nk::Window::fn set_pictures(&mut self, HashMap<String, Arc<Raster>>)
+nk::Window::fn show(&mut self, WindowContent)
+nk::Window::fn sidebar_open(&self) -> bool
+nk::Window::fn to_top(&mut self)
+nk::Window::fn value(&self, &Key) -> Option<f64>
+nk::Window::fn window_background(&self) -> Option<WindowBackground>
+nk::Window::fn with_full_page(self) -> Self
+nk::Window::fn with_layout(self, impl WindowLayout) -> Self
+nk::WindowAppearance (struct)
+nk::WindowAppearance::fn poll(&mut self, &Exports) -> Option<(WindowStyle, bool)>
+nk::WindowAppearance::fn start(&Connection, &Exports) -> Result<(Self, WindowStyle, bool), String>
+nk::WindowAppearance::fn start_dark(&Connection, &Exports) -> Result<(Self, WindowStyle, bool), String>
+nk::WindowChromeStyle (struct)
+nk::WindowChromeStyle.alert: f64
+nk::WindowChromeStyle.background_opacity: f64
+nk::WindowChromeStyle.band: f64
+nk::WindowChromeStyle.blur: Blur
+nk::WindowChromeStyle.button: f64
+nk::WindowChromeStyle.content: f64
+nk::WindowChromeStyle.content_gap: f64
+nk::WindowChromeStyle.controls_inset: f64
+nk::WindowChromeStyle.curve: Vec<f64>
+nk::WindowChromeStyle.dialog: f64
+nk::WindowChromeStyle.double_click_ms: u32
+nk::WindowChromeStyle.gap: f64
+nk::WindowChromeStyle.icon: f64
+nk::WindowChromeStyle.inset: f64
+nk::WindowChromeStyle.nav_button: f64
+nk::WindowChromeStyle.nav_edge: f64
+nk::WindowChromeStyle.nav_gap: f64
+nk::WindowChromeStyle.nav_height: f64
+nk::WindowChromeStyle.nav_icon: f64
+nk::WindowChromeStyle.nav_pad: f64
+nk::WindowChromeStyle.opaque: bool
+nk::WindowChromeStyle.sidebar: f64
+nk::WindowChromeStyle.sidebar_radius: f64
+nk::WindowChromeStyle.title_gap: f64
+nk::WindowChromeStyle.titlebar: f64
+nk::WindowChromeStyle::fn band_base(&self, f64) -> Node
+nk::WindowChromeStyle::fn band_span(&self, (f64, f64), Option<ControlsLayout>) -> (f64, f64)
+nk::WindowChromeStyle::fn controls_at(&self, (f64, f64), ControlsLayout) -> (f64, f64)
+nk::WindowChromeStyle::fn fade(&self) -> (f64, f64)
+nk::WindowChromeStyle::fn graded(&self, f64, f64, f64) -> Vec<GradedPane>
+nk::WindowChromeStyle::fn header_rect(&self, (f64, f64), f64) -> [f64; 4]
+nk::WindowChromeStyle::fn load(&Exports, &Appearance) -> Result<Self, String>
+nk::WindowChromeStyle::fn page_view(&self, f64, Node, Option<Node>) -> Node
+nk::WindowChromeStyle::fn paint_fade(&self, &mut Canvas, [f64; 4], [f64; 3])
+nk::WindowChromeStyle::fn title_band(&self, (f64, f64), Option<ControlsLayout>, Node) -> Node
+nk::WindowChromeStyle::fn title_row(&self, Node, f64, f64) -> Node
+nk::WindowContent (struct)
+nk::WindowContent.can_back: bool
+nk::WindowContent.can_forward: bool
+nk::WindowContent.content: Node
+nk::WindowContent.sidebar: Node
+nk::WindowContent.title: String
+nk::WindowModel (trait)
+nk::WindowModel::fn activate(&mut self, Activated, &mut ActivationRequest<'_>) -> bool (required)
+nk::WindowModel::fn alert(&self) -> Option<(Key, Alert)>
+nk::WindowModel::fn answered(&mut self, DialogAnswer)
+nk::WindowModel::fn close_requested(&mut self, CloseRequest)
+nk::WindowModel::fn configure_window(&self, Window) -> Window
+nk::WindowModel::fn content(&self, &WindowStyle) -> Node (required)
+nk::WindowModel::fn decorate(&self, &WindowStyle, &mut WindowContent)
+nk::WindowModel::fn menu_bar(&self) -> Option<Model>
+nk::WindowModel::fn poll(&mut self) -> bool
+nk::WindowModel::fn poll_interval_ms(&self) -> u32
+nk::WindowModel::fn shortcuts(&self) -> Vec<WindowShortcut>
+nk::WindowModel::fn sidebar(&self, &WindowStyle) -> Option<Node>
+nk::WindowModel::fn title(&self) -> Option<String>
+nk::WindowModel::fn update_window(&mut self, &mut Window, (u32, u32), bool) -> bool
+nk::WindowOptions (struct)<'a>
+nk::WindowOptions::fn band_title(self, &'a str) -> Self
+nk::WindowOptions::fn fit_content(&'static str, &'a str, u32, Space) -> Self
+nk::WindowOptions::fn glyph(self, &'a str, &'a [u8]) -> Self
+nk::WindowOptions::fn new(&'static str, &'a str, (u32, u32)) -> Self
+nk::WindowOptions::fn session_bus(self, &'a Connection) -> Self
+nk::WindowOptions::fn startup_activation(self, Option<String>) -> Self
+nk::WindowShortcut (struct)
+nk::WindowShortcut::fn new(impl Into<String>, impl Into<String>) -> Self
+nk::WindowStyle (struct)
+nk::WindowStyle.background: [f64; 3]
+nk::WindowStyle.control_center: PanelMaterial
+nk::WindowStyle.dark: bool
+nk::WindowStyle.frame: WindowChromeStyle
+nk::WindowStyle.panel: PanelMaterial
+nk::WindowStyle.tokens: Tokens
+nk::WindowStyle.types: TypeScale
+nk::WindowStyle::fn glass(&self, &Declaration) -> Option<Material>
+nk::WindowStyle::fn load(&Exports, &Appearance) -> Result<Self, String>
+nk::actions!
+nk::assemblies::About (struct)
+nk::assemblies::About::fn action(self, impl Into<String>, impl Into<String>) -> Self
+nk::assemblies::About::fn content(&self, &WindowStyle) -> Node
+nk::assemblies::About::fn copyright(self, impl Into<String>) -> Self
+nk::assemblies::About::fn description(self, impl Into<String>) -> Self
+nk::assemblies::About::fn details(self, Vec<(String, String)>) -> Self
+nk::assemblies::About::fn icon(self, impl Into<String>) -> Self
+nk::assemblies::About::fn labels(self, AboutLabels) -> Self
+nk::assemblies::About::fn license(self, impl Into<String>) -> Self
+nk::assemblies::About::fn new(impl Into<String>) -> Self
+nk::assemblies::About::fn show(self, &mut Window, &mut Surface, &Key, impl FnMut() -> Result<DialogUpdate, String>, impl FnMut(&Window) -> WindowContent) -> Result<DialogAnswer, String>
+nk::assemblies::About::fn version(self, impl Into<String>) -> Self
+nk::assemblies::About::fn website(self, impl Into<String>, impl Into<String>) -> Self
+nk::assemblies::AboutLabels (struct)
+nk::assemblies::AboutLabels.close: String
+nk::assemblies::AboutLabels.title: String
+nk::assemblies::AboutLabels.unknown: String
+nk::assemblies::AboutLabels: Default
+nk::assemblies::Alert (struct)
+nk::assemblies::Alert.buttons: Vec<DialogButton>
+nk::assemblies::Alert.countdown: Option<AlertCountdown>
+nk::assemblies::Alert.detail: Option<String>
+nk::assemblies::Alert.message: String
+nk::assemblies::Alert.title: String
+nk::assemblies::Alert::fn run_parentless(self, Window, Options<'_>, Option<String>, &mut dyn DialogContent) -> Result<DialogAnswer>
+nk::assemblies::AlertCountdown (struct)
+nk::assemblies::AlertCountdown.deadline: Instant
+nk::assemblies::AlertCountdown.response: Option<String>
+nk::assemblies::AlertCountdown.text: String
+nk::assemblies::ColorDialog (struct)
+nk::assemblies::ColorDialog::fn choose(self, &mut Window, &mut Surface, &Key, impl FnMut() -> Result<DialogUpdate, String>, impl FnMut(&Window) -> WindowContent, impl FnMut(Hsv)) -> Result<Option<Hsv>, String>
+nk::assemblies::ColorDialog::fn labels(self, ColorDialogLabels) -> Self
+nk::assemblies::ColorDialog::fn new(Hsv) -> Self
+nk::assemblies::ColorDialogLabels (struct)
+nk::assemblies::ColorDialogLabels.cancel: String
+nk::assemblies::ColorDialogLabels.choose: String
+nk::assemblies::ColorDialogLabels.close: String
+nk::assemblies::ColorDialogLabels.editor: ColorEditorLabels
+nk::assemblies::ColorDialogLabels.hex: String
+nk::assemblies::ColorDialogLabels.title: String
+nk::assemblies::ColorDialogLabels: Default
+nk::assemblies::Dialog (struct)
+nk::assemblies::Dialog.buttons: Vec<DialogButton>
+nk::assemblies::Dialog.close_label: String
+nk::assemblies::Dialog.title: String
+nk::assemblies::Dialog::fn run_parentless(self, Window, Options<'_>, Option<String>, &mut dyn DialogContent) -> Result<DialogAnswer>
+nk::assemblies::Dialog::fn validate(&self) -> Result<()>
+nk::assemblies::DialogAnswer (enum)
+nk::assemblies::DialogAnswer::Button(String)
+nk::assemblies::DialogAnswer::Cancel
+nk::assemblies::DialogButton (struct)
+nk::assemblies::DialogButton.cancel: bool
+nk::assemblies::DialogButton.default: bool
+nk::assemblies::DialogButton.destructive: bool
+nk::assemblies::DialogButton.enabled: bool
+nk::assemblies::DialogButton.id: String
+nk::assemblies::DialogButton.label: String
+nk::assemblies::DialogButton::fn accept(impl Into<String>, impl Into<String>) -> Self
+nk::assemblies::DialogButton::fn cancel(impl Into<String>, impl Into<String>) -> Self
+nk::assemblies::DialogButton::fn destructive(impl Into<String>, impl Into<String>) -> Self
+nk::assemblies::DialogButton::fn enabled(self, bool) -> Self
+nk::assemblies::DialogButton::fn new(impl Into<String>, impl Into<String>) -> Self
+nk::assemblies::DialogContent (trait)
+nk::assemblies::DialogContent::fn activated(&mut self, Activated) -> Result<()> (required)
+nk::assemblies::DialogContent::fn body_has_scroll(&self) -> bool
+nk::assemblies::DialogContent::fn buttons(&self) -> Option<Vec<DialogButton>>
+nk::assemblies::DialogContent::fn content(&mut self, &Window) -> Node (required)
+nk::assemblies::DialogContent::fn opened(&mut self) -> Result<()>
+nk::assemblies::DialogContent::fn poll(&mut self) -> Result<DialogUpdate>
+nk::assemblies::DialogContent::fn respond(&mut self, &DialogAnswer, Option<&str>) -> Result<bool>
+nk::assemblies::DialogContent::fn wide(&self) -> bool
+nk::assemblies::DialogContent::fn withdrawn(&self) -> bool
+nk::assemblies::DialogUpdate (struct)
+nk::assemblies::DialogUpdate.announcement: Option<String>
+nk::assemblies::DialogUpdate.appearance: Option<(WindowStyle, bool)>
+nk::assemblies::DialogUpdate.close_label: Option<String>
+nk::assemblies::DialogUpdate.content_changed: bool
+nk::assemblies::DialogUpdate.countdown_text: Option<String>
+nk::assemblies::DialogUpdate.focus: Option<Key>
+nk::assemblies::DialogUpdate.message: Option<String>
+nk::assemblies::DialogUpdate.parent_changed: bool
+nk::assemblies::DialogUpdate.title: Option<String>
+nk::assemblies::FileList (struct)<'a>
+nk::assemblies::FileList: From<FileList<'_>>
+nk::assemblies::FileList::fn cursor(self, Option<usize>) -> Self
+nk::assemblies::FileList::fn fill_height(self) -> Self
+nk::assemblies::FileList::fn grid(self, usize, f64, &'a HashMap<PathBuf, String>) -> Self
+nk::assemblies::FileList::fn headers(self, &str, &str, &str) -> Self
+nk::assemblies::FileList::fn height(self, f64) -> Self
+nk::assemblies::FileList::fn multiple(self, BTreeSet<usize>, Option<usize>, impl Into<String>) -> Self
+nk::assemblies::FileList::fn new(impl Into<Key>, impl Into<String>, &'a [Entry], impl Into<String>, impl Into<String>, &TypeScale, f64) -> Self
+nk::assemblies::FileList::fn scroll_key(&Key) -> Key
+nk::assemblies::FileList::fn window(self, Option<(f64, f64)>) -> Self
+nk::assemblies::FontChoice (struct)
+nk::assemblies::FontChoice.face: FontFace
+nk::assemblies::FontChoice.family: String
+nk::assemblies::FontChoice.size: FontSize
+nk::assemblies::FontChoice::fn caption(&self) -> String
+nk::assemblies::FontChoice::fn face(self, FontFace) -> Self
+nk::assemblies::FontChoice::fn new(impl Into<String>, FontSize) -> Self
+nk::assemblies::FontDialog (struct)
+nk::assemblies::FontDialog::fn choose(self, &mut Window, &mut Surface, &Key, impl FnMut() -> Result<DialogUpdate, String>, impl FnMut(&Window) -> WindowContent) -> Result<Option<FontChoice>, String>
+nk::assemblies::FontDialog::fn labels(self, FontDialogLabels) -> Self
+nk::assemblies::FontDialog::fn monospace_only(self, bool) -> Self
+nk::assemblies::FontDialog::fn new(FontChoice) -> Self
+nk::assemblies::FontDialogLabels (struct)
+nk::assemblies::FontDialogLabels.cancel: String
+nk::assemblies::FontDialogLabels.choose: String
+nk::assemblies::FontDialogLabels.clear_search: String
+nk::assemblies::FontDialogLabels.close: String
+nk::assemblies::FontDialogLabels.family: String
+nk::assemblies::FontDialogLabels.no_matches: String
+nk::assemblies::FontDialogLabels.sample: String
+nk::assemblies::FontDialogLabels.search: String
+nk::assemblies::FontDialogLabels.size: String
+nk::assemblies::FontDialogLabels.style: String
+nk::assemblies::FontDialogLabels.title: String
+nk::assemblies::FontDialogLabels: Default
+nk::assemblies::FontSize (enum)
+nk::assemblies::FontSize::Pixels(f32)
+nk::assemblies::FontSize::Points(f32)
+nk::assemblies::FontSize::fn logical_pixels(self) -> f32
+nk::assemblies::PathBar (struct)<'a>
+nk::assemblies::PathBar: From<PathBar<'_>>
+nk::assemblies::PathBar::fn locations(&Path) -> Vec<PathBuf>
+nk::assemblies::PathBar::fn new(impl Into<Key>, &'a Path, impl Into<String>) -> Self
+nk::assemblies::PlacesSidebar (struct)<'a>
+nk::assemblies::PlacesSidebar: From<PlacesSidebar<'_>>
+nk::assemblies::PlacesSidebar::fn current(self, &'a Path) -> Self
+nk::assemblies::PlacesSidebar::fn headings(self, [&'a str; 3]) -> Self
+nk::assemblies::PlacesSidebar::fn new(impl Into<Key>, &'a [Place], impl Into<String>) -> Self
+nk::assemblies::Shortcut (struct)
+nk::assemblies::Shortcut.accelerator: String
+nk::assemblies::Shortcut.subtitle: Option<String>
+nk::assemblies::Shortcut.title: String
+nk::assemblies::Shortcut::fn new(impl Into<String>, impl Into<String>) -> Self
+nk::assemblies::Shortcut::fn subtitle(self, impl Into<String>) -> Self
+nk::assemblies::ShortcutsDialog (struct)
+nk::assemblies::ShortcutsDialog::fn labels(self, ShortcutsDialogLabels) -> Self
+nk::assemblies::ShortcutsDialog::fn new(Vec<ShortcutsSection>) -> Self
+nk::assemblies::ShortcutsDialog::fn show(self, &mut Window, &mut Surface, &Key, impl FnMut() -> Result<DialogUpdate, String>, impl FnMut(&Window) -> WindowContent) -> Result<(), String>
+nk::assemblies::ShortcutsDialogLabels (struct)
+nk::assemblies::ShortcutsDialogLabels.clear_search: String
+nk::assemblies::ShortcutsDialogLabels.close: String
+nk::assemblies::ShortcutsDialogLabels.no_matches: String
+nk::assemblies::ShortcutsDialogLabels.search: String
+nk::assemblies::ShortcutsDialogLabels.title: String
+nk::assemblies::ShortcutsDialogLabels: Default
+nk::assemblies::ShortcutsSection (struct)
+nk::assemblies::ShortcutsSection.shortcuts: Vec<Shortcut>
+nk::assemblies::ShortcutsSection.title: String
+nk::assemblies::ShortcutsSection::fn new(impl Into<String>, Vec<Shortcut>) -> Self
+nk::assemblies::SidebarLayout (struct)
+nk::assemblies::SidebarLayout: WindowLayout
+nk::assemblies::SidebarLayout::BACK: &str
+nk::assemblies::SidebarLayout::FORWARD: &str
+nk::assemblies::SidebarLayout::SIDEBAR: &str
+nk::assemblies::SidebarLayout::fn new(SidebarLabels) -> Self
+nk::assemblies::SidebarLayout::fn page_width(self, f64) -> Self
+nk::assemblies::SidebarLayout::fn without_history_buttons(self) -> Self
+nk::assemblies::TabOverview (struct)
+nk::assemblies::TabOverview::fn new(bool, impl Into<String>, impl Into<String>) -> Self
+nk::assemblies::TabOverview::fn new_tab(self, impl Into<String>, impl Into<String>) -> Self
+nk::assemblies::TabOverview::fn no_matches(self, impl Into<String>) -> Self
+nk::assemblies::TabOverview::fn over(self, TabView) -> TabView
+nk::assemblies::TabOverview::fn search(self, impl Into<String>, impl Into<String>, impl Into<String>, impl Into<String>) -> Self
+nk::calendar::Date = jiff::civil::Date
+nk::calendar::Weekday = jiff::civil::Weekday
+nk::column!
+nk::constraint::Item (struct)
+nk::constraint::Item.across: Rule
+nk::constraint::Item.child: Node
+nk::constraint::Item.down: Rule
+nk::constraint::Item::fn new(impl Into<Node>, Rule, Rule) -> Self
+nk::constraint::Layout (struct)
+nk::constraint::Layout: Deserialize<'de>
+nk::constraint::Layout: TryFrom<Vec<Item>>
+nk::constraint::Rule (enum)
+nk::constraint::Rule::After(Key, Space)
+nk::constraint::Rule::AlignEnd(Key)
+nk::constraint::Rule::AlignStart(Key)
+nk::constraint::Rule::Before(Key, Space)
+nk::constraint::Rule::Between(Key, Key, Space)
+nk::constraint::Rule::Center
+nk::constraint::Rule::CenterOn(Key)
+nk::constraint::Rule::End
+nk::constraint::Rule::Fill
+nk::constraint::Rule::Match(Key)
+nk::constraint::Rule::Start
+nk::diagnostics::critical = fn critical(String)
+nk::diagnostics::warning = fn warning(String)
+nk::files::Entry (struct)
+nk::files::Entry.icon: String
+nk::files::Entry.is_dir: bool
+nk::files::Entry.mime: String
+nk::files::Entry.modified: Option<SystemTime>
+nk::files::Entry.name: String
+nk::files::Entry.path: PathBuf
+nk::files::Entry.size: u64
+nk::files::Filter (struct)
+nk::files::Filter.name: String
+nk::files::Filter::fn new(impl Into<String>, &[(u32, String)]) -> Result<Self, String>
+nk::files::Listing (struct)
+nk::files::Listing: Drop
+nk::files::Listing::fn entries(&self) -> &[Entry]
+nk::files::Listing::fn error(&self) -> Option<&Error>
+nk::files::Listing::fn loading(&self) -> bool
+nk::files::Listing::fn poll(&mut self) -> bool
+nk::files::Listing::fn start(PathBuf, Options, Arc<MimeDb>) -> Result<Self>
+nk::files::Location (enum)
+nk::files::Location::Local(PathBuf)
+nk::files::Location::Remote(String)
+nk::files::MimeDb (struct)
+nk::files::MimeDb::fn load(impl IntoIterator<Item = impl AsRef<Path>>) -> Self
+nk::files::Options (struct)
+nk::files::Options.descending: bool
+nk::files::Options.directories_only: bool
+nk::files::Options.filter: Option<Filter>
+nk::files::Options.show_hidden: bool
+nk::files::Options.sort: Sort
+nk::files::Place (struct)
+nk::files::Place.kind: PlaceKind
+nk::files::Place.location: Location
+nk::files::Place.name: String
+nk::files::Place::fn path(&self) -> Option<&Path>
+nk::files::PlaceKind (enum)
+nk::files::PlaceKind::Bookmark
+nk::files::PlaceKind::Drive
+nk::files::PlaceKind::Home
+nk::files::PlaceKind::UserDir
+nk::files::Preview (struct)
+nk::files::Preview.height: u16
+nk::files::Preview.rgba: Vec<u8>
+nk::files::Preview.width: u16
+nk::files::Recent (struct)
+nk::files::Recent.modified: Option<String>
+nk::files::Recent.title: Option<String>
+nk::files::Recent.uri: String
+nk::files::Sort (enum)
+nk::files::Sort::Modified
+nk::files::Sort::Name
+nk::files::Sort::Size
+nk::files::Sources (struct)
+nk::files::Sources.cache: PathBuf
+nk::files::Sources.config: PathBuf
+nk::files::Sources.data: PathBuf
+nk::files::Sources.home: PathBuf
+nk::files::Sources.media: Option<PathBuf>
+nk::files::Sources.mountinfo: PathBuf
+nk::files::Sources::fn mime_db(&self) -> MimeDb
+nk::files::Sources::fn places(&self) -> Vec<Place>
+nk::files::Sources::fn preview(&self, &Path, bool) -> Option<Preview>
+nk::files::Sources::fn recents(&self) -> Result<Vec<Recent>>
+nk::files::Sources::fn thumbnail(&self, &Path, bool) -> Option<PathBuf>
+nk::files::Sources::fn thumbnail_uri(&self, &str, bool) -> Option<PathBuf>
+nk::files::Sources::fn user() -> Result<Self>
+nk::files::file_uri = fn file_uri(&Path) -> Option<String>
+nk::menu::Heading (struct)
+nk::menu::Heading.key: Key
+nk::menu::Heading.label: String
+nk::menu::Heading.mnemonic: Option<char>
+nk::menu::Heading.rows: Vec<Item>
+nk::menu::Item (struct)
+nk::menu::Item.enabled: bool
+nk::menu::Item.key: Key
+nk::menu::Item.kind: Kind
+nk::menu::Item.label: String
+nk::menu::Item::fn action(impl Into<Key>, impl Into<String>, impl Into<String>) -> Self
+nk::menu::Item::fn check(impl Into<Key>, impl Into<String>, impl Into<String>, bool) -> Self
+nk::menu::Item::fn enabled(self, bool) -> Self
+nk::menu::Item::fn radio(impl Into<Key>, impl Into<String>, impl Into<String>, bool) -> Self
+nk::menu::Item::fn separator(impl Into<Key>) -> Self
+nk::menu::Kind (enum)
+nk::menu::Kind::Action
+nk::menu::Kind::Check { checked: bool }
+nk::menu::Kind::Radio { selected: bool }
+nk::menu::Kind::Separator
+nk::menu::Model (struct)
+nk::menu::Model.menus: Vec<Heading>
+nk::menu::Model.name: String
+nk::menu::Model::fn menu(self, impl Into<Key>, &str, Vec<Item>) -> Self
+nk::menu::Model::fn new(impl Into<String>) -> Self
+nk::menu::Model::fn valid(&self) -> bool
+nk::menu::Snapshot (struct)
+nk::menu::Snapshot::fn model(&self) -> &Model
+nk::menu::Snapshot::fn same_revision(&self, &Self) -> bool
+nk::parse_color = fn parse_color(&str) -> Result<Color, String>
+nk::prelude::SidebarWindow (trait)
+nk::prelude::SidebarWindow::fn set_sidebar_labels(&mut self, SidebarLabels) (required)
+nk::prelude::SidebarWindow::fn with_sidebar(self, SidebarLabels) -> Self (required)
+nk::prelude::Widget (trait)
+nk::prelude::Widget::fn glass(self) -> Self
+nk::prelude::Widget::fn grow(self) -> Self
+nk::prelude::Widget::fn height(self, f64) -> Self
+nk::prelude::Widget::fn margin_resolved(self, f64, f64, f64, f64) -> Self
+nk::prelude::Widget::fn pointing_tooltip(self, impl Into<String>) -> Self
+nk::prelude::Widget::fn presentational(self) -> Self
+nk::prelude::Widget::fn row_floor(self) -> Self
+nk::prelude::Widget::fn tooltip(self, impl Into<String>) -> Self
+nk::prelude::Widget::fn width(self, f64) -> Self
+nk::row!
+nk::run_window = fn run_window<Model: WindowModel>(WindowOptions<'_>, impl FnOnce(&Exports) -> Result<Model>) -> Result<()>
+nk::text = fn text(impl Into<String>) -> Label

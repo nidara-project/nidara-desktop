@@ -3,7 +3,7 @@
 //! app's shortcuts in a dialog of their own with a search (`nk::assemblies::ShortcutsDialog`). The
 //! shortcuts are a fictional text editor's.
 use nk::assemblies::{Shortcut, ShortcutsSection};
-use nk::{Ink, Node, Space, Type, TypeScale, Weight};
+use nk::{Ink, Node, Space, TypeScale};
 
 /// The editor's shortcuts, as an app hands them to its dialog.
 pub fn sections() -> Vec<ShortcutsSection> {
@@ -46,12 +46,8 @@ pub fn sections() -> Vec<ShortcutsSection> {
 
 /// The keys of a shortcut on keycaps: the text page's.
 pub fn hints(t: &TypeScale) -> Node {
-    let body = t.style(Type::Body, Weight::Regular);
     let note = |key: &str, text: &str| -> Node {
-        nk::Label::new(key, text, body.clone())
-            .ink(Ink::Secondary)
-            .wrap()
-            .into()
+        nk::Label::new(key, text).ink(Ink::Secondary).wrap().into()
     };
     let hint = |key: &str, title: &str, accel: &str| -> Node {
         nk::ListRow::new(format!("sc/{key}"), title)
@@ -94,12 +90,8 @@ pub fn hints(t: &TypeScale) -> Node {
 }
 
 pub fn page(t: &TypeScale, closed: usize) -> Vec<Node> {
-    let body = t.style(Type::Body, Weight::Regular);
     let note = |key: &str, text: &str| -> Node {
-        nk::Label::new(key, text, body.clone())
-            .ink(Ink::Secondary)
-            .wrap()
-            .into()
+        nk::Label::new(key, text).ink(Ink::Secondary).wrap().into()
     };
     let opened = match closed {
         0 => "Not opened yet".to_owned(),
@@ -117,7 +109,7 @@ pub fn page(t: &TypeScale, closed: usize) -> Vec<Node> {
                     "sc/dialog/row",
                     vec![
                         nk::Button::new("sc/open", "Keyboard shortcuts", "shortcuts-open").into(),
-                        nk::Label::new("sc/opened", opened, body.clone()).into(),
+                        nk::Label::new("sc/opened", opened).into(),
                     ],
                 )
                 .gap(Space::S3)
