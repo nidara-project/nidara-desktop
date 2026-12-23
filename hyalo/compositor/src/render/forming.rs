@@ -14,7 +14,10 @@
 //! picture and its glass are kept when its app destroys it (`take_closing`) and drawn by its
 //! root surface — the window or the layer it hangs from — where it was (`push_closing`).
 
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 use std::time::{Duration, Instant};
 
 use smithay::{
@@ -57,8 +60,13 @@ pub fn lens(coming: bool, c: f64) -> f32 {
 /// (unlocking.rs). Read by `Hyalo::step_motions`; a
 /// menu's motion lives on its surface, which the motion loop does not walk.
 static UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
+/// The last frame drawn left a motion short of its end: one more is owed whatever the clock
+/// says, or a frame that took longer than the motion (a shader's first use) would leave the
+/// menu half formed until something else drew.
+static SHORT: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn want_frames_until(until: Instant) {
+    SHORT.store(true, Ordering::Relaxed);
     let mut u = UNTIL.lock().unwrap();
     if u.is_none_or(|x| x < until) {
         *u = Some(until);
@@ -67,7 +75,7 @@ pub(crate) fn want_frames_until(until: Instant) {
 
 /// A menu still coming or going at `now`.
 pub fn moving(now: Instant) -> bool {
-    UNTIL.lock().unwrap().is_some_and(|u| now < u + Duration::from_millis(50))
+    SHORT.swap(false, Ordering::Relaxed) || UNTIL.lock().unwrap().is_some_and(|u| now < u + Duration::from_millis(50))
 }
 
 /// A menu that moves (none with reduce motion): its clock, from its first frame with something
@@ -217,6 +225,7 @@ pub fn push_closing<R: HyaloRenderer>(
         let mut goings = goings.0.lock().unwrap();
         goings.retain(|g| when.saturating_duration_since(g.start) < MENU_OUT);
         for g in goings.iter() {
+            want_frames_until(g.start + MENU_OUT);
             let x = when.saturating_duration_since(g.start).as_secs_f64() / MENU_OUT.as_secs_f64();
             let formed = 1.0 - x.powi(3);
             let c = content(false, x);
@@ -243,6 +252,15 @@ mod tests {
         assert_eq!(content(true, 1.0), 1.0);
         assert_eq!(content(false, 0.0), 1.0);
         assert_eq!(content(false, 0.5), 0.0);
+    }
+
+    #[test]
+    fn a_frame_slower_than_the_motion_is_followed_by_its_last_one() {
+        let start = Instant::now();
+        want_frames_until(start + MENU_IN);
+        let late = start + MENU_IN + Duration::from_secs(1);
+        assert!(moving(late), "the frame drawn left it short of its end");
+        assert!(!moving(late), "and the one after it did not");
     }
 
     #[test]

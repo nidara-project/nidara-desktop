@@ -20,6 +20,9 @@ pub struct MenuRow {
     pub selected: bool,
     #[serde(default)]
     pub mark: RowMark,
+    /// A glyph before the label (an `nd-` name).
+    #[serde(default)]
+    pub icon: Option<String>,
 }
 impl MenuRow {
     fn lit(&self, cx: &Read<'_>) -> bool {
@@ -61,22 +64,27 @@ impl Component for MenuRow {
     fn body(&self, cx: &Build<'_>) -> Node {
         let m = &cx.look.tokens.dropdown.menu;
         let (x, y, _) = m.row_inset();
-        Node::row(
-            cx.key("inside"),
-            vec![
-                Node::text(
-                    cx.key("label"),
-                    self.label.clone(),
-                    cx.look.types.style(m.font.0, m.font.1),
-                )
-                .grow(),
-                Node::spacer(cx.key("gap")).width(m.check_gap),
-                Node::slot(cx.key("tick"), m.check_size),
-            ],
-        )
-        .align(crate::Align::Center)
-        .down(crate::Align::Center)
-        .margin_px(y, x)
+        let mut inside = Vec::new();
+        if let Some(icon) = &self.icon {
+            inside.push(
+                Node::icon(cx.key("icon"), icon.clone(), m.icon_size)
+                    .margin_resolved(0., m.icon_gap, 0., 0.),
+            );
+        }
+        inside.extend([
+            Node::text(
+                cx.key("label"),
+                self.label.clone(),
+                cx.look.types.style(m.font.0, m.font.1),
+            )
+            .grow(),
+            Node::spacer(cx.key("gap")).width(m.check_gap),
+            Node::slot(cx.key("tick"), m.check_size),
+        ]);
+        Node::row(cx.key("inside"), inside)
+            .align(crate::Align::Center)
+            .down(crate::Align::Center)
+            .margin_px(y, x)
     }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
         FrameSpec {

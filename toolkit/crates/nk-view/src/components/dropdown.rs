@@ -6,6 +6,13 @@ pub struct Dropdown {
     pub chosen: usize,
     #[serde(default)]
     pub reserve_widest: bool,
+    /// Each option's glyph (an `nd-` name), before its name in the list; empty for none.
+    #[serde(default)]
+    pub icons: Vec<String>,
+    /// The form that lies over content (`nk::DropDown::floating`): a glass capsule, and the
+    /// chosen option's glyph on a disc at its end in place of the arrow.
+    #[serde(default)]
+    pub floating: bool,
 }
 #[derive(Default)]
 struct State {
@@ -48,9 +55,10 @@ impl Component for Dropdown {
         available / 2.
     }
     fn focus_outline(&self, cx: &Read<'_>) -> Option<FocusOutline> {
+        let r = self.silhouette(cx);
         Some(FocusOutline::rounded(
-            self.silhouette(cx),
-            cx.look.tokens.dropdown.trigger.radius,
+            r,
+            self.corner().of(r[2], r[3], &cx.look.tokens.radii),
         ))
     }
     fn body(&self, cx: &Build<'_>) -> Node {
@@ -61,9 +69,19 @@ impl Component for Dropdown {
         } else {
             Vec::new()
         };
-        trigger(cx, label, room)
+        if self.floating {
+            let arrow = &cx.look.tokens.dropdown.trigger.arrow;
+            capsule(cx, label, room, self.icons.get(chosen).unwrap_or(arrow))
+        } else {
+            trigger(cx, label, room)
+        }
     }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
+        if self.floating {
+            return FrameSpec {
+                least: (0., look.tokens.dropdown.floating.height()),
+            };
+        }
         let (_, _, height) = look.tokens.dropdown.trigger.inset();
         FrameSpec {
             least: (0., height),
@@ -71,7 +89,11 @@ impl Component for Dropdown {
     }
     fn ink(&self, look: ComponentContext<'_>, _i: Interaction, glyph: bool) -> Option<Color> {
         let t = &look.tokens.dropdown.trigger;
-        Some(if glyph { t.arrow_color } else { t.text })
+        Some(if glyph && !self.floating {
+            t.arrow_color
+        } else {
+            t.text
+        })
     }
     fn state(&self) -> Option<Box<dyn Any>> {
         Some(Box::<State>::default())
@@ -131,12 +153,19 @@ impl Component for Dropdown {
         if self.options.is_empty() {
             return None;
         }
-        Some(options_list(
+        let list = options_list(
             cx.look,
             &self.options,
+            &self.icons,
             Some(self.current(cx.state)),
             |n| n == self.current(cx.state),
-        ))
+        );
+        let gap = if self.floating {
+            crate::popup_menu::GAP
+        } else {
+            0.
+        };
+        Some(ListSpec { gap, ..list })
     }
     fn semantics(&self, cx: &Read<'_>, n: &mut nk_a11y::Node, children: &mut Vec<SemanticChild>) {
         n.states.expandable = true;
@@ -157,14 +186,26 @@ impl Component for Dropdown {
         }
     }
     fn corner(&self) -> Corner {
-        TRIGGER_CORNER
+        if self.floating {
+            Corner::Pill
+        } else {
+            TRIGGER_CORNER
+        }
     }
     fn glass(&self, cx: &Read<'_>) -> Glass {
+        if self.floating && cx.is_glass() {
+            let washes = &cx.look.tokens.washes;
+            return super::button::answer(cx, washes.hover, washes.press);
+        }
         trigger_glass(cx)
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
-        if phase == PaintPhase::Under {
-            trigger_fill(cx);
+        if phase != PaintPhase::Under {
+            return;
+        }
+        trigger_fill(cx);
+        if self.floating {
+            disc(cx);
         }
     }
 }
@@ -193,6 +234,58 @@ pub(super) fn trigger(cx: &Build<'_>, label: String, room: Vec<String>) -> Node 
     .align(crate::Align::Center)
     .down(crate::Align::Center)
     .margin_px(vertical, horizontal)
+}
+
+/// The floating form closed: the chosen option, then its glyph in the middle of the disc.
+fn capsule(cx: &Build<'_>, label: String, room: Vec<String>, glyph: &str) -> Node {
+    let t = &cx.look.tokens.dropdown.trigger;
+    let f = &cx.look.tokens.dropdown.floating;
+    let around = ((f.disc - f.icon_size) / 2.).max(0.);
+    Node::row(
+        cx.key("inside"),
+        vec![
+            Node::text(
+                cx.key("label"),
+                label,
+                cx.look.types.style(t.font.0, t.font.1),
+            )
+            .room(room)
+            .lines(1)
+            .grow(),
+            Node::icon(cx.key("glyph"), glyph, f.icon_size).margin_resolved(
+                0.,
+                0.,
+                0.,
+                f.gap + around,
+            ),
+        ],
+    )
+    .align(crate::Align::Center)
+    // As tall as the capsule: the glyph is centred in it, not in the label's line.
+    .height(f.height())
+    .margin_resolved(0., f.inset + around, 0., f.label_margin)
+}
+/// The disc behind that glyph.
+fn disc(cx: &mut Paint<'_>) {
+    let f = &cx.look.tokens.dropdown.floating;
+    let key = cx.read.key("glyph");
+    let Some(g) = cx.read.placed.iter().find(|p| p.key == key).map(|p| p.rect) else {
+        return;
+    };
+    let share = if cx.interaction.enabled {
+        1.
+    } else {
+        cx.look.tokens.dropdown.trigger.disabled_opacity as f32
+    };
+    let fill = cx.ink(f.disc_color.with_alpha(f.disc_color.components[3] * share));
+    let (x, y) = (g[0] + g[2] / 2., g[1] + g[3] / 2.);
+    cx.canvas.clip(rect(&cx.visible));
+    cx.canvas.rounded_rect(
+        rect(&[x - f.disc / 2., y - f.disc / 2., f.disc, f.disc]),
+        f.disc / 2.,
+        fill,
+    );
+    cx.canvas.pop_clip();
 }
 
 /// The corner of a trigger's field: `dropdown.trigger`'s `radius`.
@@ -229,21 +322,22 @@ pub(super) fn trigger_fill(cx: &mut Paint<'_>) {
     if cx.read.over_glass() {
         return;
     }
-    let t = &cx.look.tokens.dropdown.trigger;
     let fill = cx.ink(trigger_colour(&cx.read));
     // To its edges, as tall as the button beside it.
     let r = cx.rect;
     cx.canvas.clip(rect(&cx.visible));
-    cx.canvas.rounded_rect(rect(&r), t.radius, fill);
+    let radius = cx.corner.of(r[2], r[3], &cx.look.tokens.radii);
+    cx.canvas.rounded_rect(rect(&r), radius, fill);
     cx.canvas.pop_clip();
 }
 
-/// The list a drop-down, a combo box or a menu button opens: a row for each of `options`, the
-/// `ticked` ones marked; `selected` is the one lit first from the keyboard.
+/// The list a drop-down, a combo box or a menu button opens: a row for each of `options`,
+/// after its glyph in `icons` when it has one, the `ticked` ones marked; `selected` is the one lit first from the keyboard.
 /// The host puts it under its owner and answers with `Request::Set(Value::Index(n))`.
 pub(crate) fn options_list(
     look: ComponentContext<'_>,
     options: &[String],
+    icons: &[String],
     selected: Option<usize>,
     ticked: impl Fn(usize) -> bool,
 ) -> ListSpec {
@@ -260,13 +354,20 @@ pub(crate) fn options_list(
     let rows = options
         .iter()
         .enumerate()
-        .map(|(n, name)| Node::menu_row(format!("menu/row/{n}"), name.clone(), "choose", ticked(n)))
+        .map(|(n, name)| {
+            let row = Node::menu_row(format!("menu/row/{n}"), name.clone(), "choose", ticked(n));
+            match icons.get(n) {
+                Some(icon) => row.row_icon(icon),
+                None => row,
+            }
+        })
         .collect();
     ListSpec {
         node: Node::scroll("menu/scroll", Node::column("menu/rows", rows)),
         items,
         selected: selected.unwrap_or(0),
         scroll: "menu/scroll".into(),
+        gap: 0.,
         edge: m.edge(),
         radius: m.radius,
         border: m.border,

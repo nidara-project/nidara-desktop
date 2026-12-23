@@ -452,6 +452,24 @@ pub fn apply(
     .map_err(|e| format!("Config1 Apply {key}: {e}"))
 }
 
+/// How `desktop` places its windows, chosen on the overview: the setting Settings shows, for
+/// the desktops that have one, so it is kept. Any other has it for as long as it is there, and so
+/// does one whose setting could not be written (the user's own configuration fixes it).
+pub fn set_desktop_mode(desktop: i32, mode: nidara_hyalo_ipc::WorkspaceMode) -> Result<(), String> {
+    let mode = mode.as_str();
+    if (1..=crate::barmodel::WORKSPACES).contains(&desktop) {
+        let key = format!("workspaces.workspace{desktop}Mode");
+        let kept = zbus::blocking::Connection::session()
+            .map_err(|e| e.to_string())
+            .and_then(|conn| apply(&conn, &key, &crate::menu::PrefValue::Text(mode)));
+        match kept {
+            Ok(()) => return Ok(()),
+            Err(e) => eprintln!("nidara-shell: the desktop's mode is not kept: {e}"),
+        }
+    }
+    crate::hyalo::run(format!("set-workspace-mode {desktop} {mode}"))
+}
+
 /// One committed edit. GSettings delay/apply is per schema, not across schemas.
 /// Removal membership precedes geometry; addition membership follows geometry.
 /// All interim grids remain valid. Echo or write acknowledgement releases editing.

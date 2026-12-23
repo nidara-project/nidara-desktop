@@ -237,6 +237,7 @@ impl Hyalo {
                 return;
             }
         }
+        let menu = self.menu_holds_input();
         let action = keyboard.input::<KeyAction, _>(self, code, state, serial, time, |data, mods, handle| {
             let sym = handle.raw_latin_sym_or_raw_current_sym().unwrap_or_else(|| handle.modified_sym());
             if state == KeyState::Released {
@@ -281,11 +282,12 @@ impl Hyalo {
                 return FilterResult::Forward;
             }
             // The overview open (wm/overview.rs): its keys, then the bindings (Super+W closes
-            // it); nothing else reaches the apps. Modifiers go on, for the bindings' sake.
+            // it); nothing else reaches the apps. Modifiers go on, for the bindings' sake. A menu
+            // open over it (the bar's, of the desktop's mode) has the keys the bindings leave.
             if data.overview_open() {
                 use crate::wm::overview::Key;
                 let key = Key::of(handle.modified_sym());
-                if key != Key::Nothing && !mods.logo && !mods.ctrl && !mods.alt {
+                if key != Key::Nothing && !menu && !mods.logo && !mods.ctrl && !mods.alt {
                     data.keys.swallowed.push(raw);
                     return FilterResult::Intercept(KeyAction::Overview(key));
                 }
@@ -294,7 +296,7 @@ impl Hyalo {
                     return FilterResult::Intercept(KeyAction::Run { action: b.action.clone(), repeat: b.repeat });
                 }
                 let modifier = (keysyms::KEY_Shift_L..=keysyms::KEY_Hyper_R).contains(&handle.modified_sym().raw());
-                if !modifier {
+                if !modifier && !menu {
                     data.keys.swallowed.push(raw);
                     return FilterResult::Intercept(KeyAction::Swallow);
                 }
@@ -609,7 +611,7 @@ impl Hyalo {
             pointer.frame(self);
             return;
         }
-        if button_state == ButtonState::Pressed && self.overview_open() {
+        if button_state == ButtonState::Pressed && self.overview_open() && !self.menu_holds_input() {
             let pos = pointer.current_location();
             if self.overview_under(pos) && self.layer_under(&[Layer::Overlay, Layer::Top], pos).is_none() {
                 self.keys.release_candidate = None;

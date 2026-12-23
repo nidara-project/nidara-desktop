@@ -1555,6 +1555,45 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
             t,
             nk::Row::new("dd/list/row", vec![list.into()]).into(),
         ),
+        section(
+            "dd-floating",
+            "Floating over content, a glyph for each option",
+            t,
+            over_picture(
+                "dd/floating",
+                (760., 120.),
+                nk::Row::new(
+                    "dd/floating/row",
+                    [
+                        ("rest", None, true),
+                        ("hover", Some(FixedState::Hover), true),
+                        ("press", Some(FixedState::Press), true),
+                        ("focus", Some(FixedState::Focus), true),
+                        ("disabled", None, false),
+                    ]
+                    .map(|(id, shown, enabled)| {
+                        let d = nk::DropDown::new(
+                            format!("dd/floating/{id}"),
+                            "Windows",
+                            "noop",
+                            vec!["Floating".into(), "Tiling".into()],
+                            0,
+                        )
+                        .icons(vec!["nd-window-floating".into(), "nd-window-tiling".into()])
+                        .reserve_widest()
+                        .enabled(enabled)
+                        .floating();
+                        match shown {
+                            Some(s) => d.shown(s).into(),
+                            None => d.into(),
+                        }
+                    })
+                    .to_vec(),
+                )
+                .gap(Space::S4)
+                .into(),
+            ),
+        ),
         section("dd-live", "Try it", t, live.into()),
         section(
             "dd-combo",

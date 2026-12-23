@@ -8,7 +8,9 @@
 //!   `DesktopChooser`. It tells Hyalo where each miniature goes before it is ever opened
 //!   (`Request::OverviewStrip`), so the zoom never waits for the bar;
 //! - each window's title and icon, on its bottom edge, and the button that closes the one
-//!   pointed at.
+//!   pointed at;
+//! - under the reduced desktop, how it places its windows, and the list that changes it: the
+//!   kit's floating `DropDown`. Hyalo leaves room for it (`OverviewStrip`'s `under`).
 use crate::barmodel as m;
 use crate::hyalo::Workspace;
 use crate::popup::Look;
@@ -24,9 +26,13 @@ use std::time::{Duration, Instant};
 pub const STRIP_REGIONS: u32 = 600_000;
 pub const TITLES_REGIONS: u32 = 610_000;
 pub const CLOSE_REGIONS: u32 = 620_000;
+pub const MODE_REGIONS: u32 = 630_000;
 /// Their roots for a reader; their controls take the ids after each.
 pub const STRIP: nk_a11y::NodeId = 1 << 52;
 pub const TITLES: nk_a11y::NodeId = 1 << 53;
+pub const MODE: nk_a11y::NodeId = 3 << 52;
+/// The rows of its list.
+pub const MODE_LIST: nk_a11y::NodeId = MODE + (1 << 20);
 /// Hyalo's own, so the capsule grows with the zoom (wm/overview.rs, `DURATION`; its curve is
 /// wm/motion.rs's `curve::DEFAULT`).
 const DURATION: Duration = Duration::from_millis(350);
@@ -44,6 +50,20 @@ const CHOOSER: &str = "overview/desktops";
 const GO: &str = "overview/go";
 const FOCUS: &str = "overview/focus/";
 const CLOSE_WINDOW: &str = "overview/close/";
+const SET_MODE: &str = "overview/mode";
+/// The modes a desktop has, in the list's order: each with its name and its glyph.
+const MODES: [(WorkspaceMode, &str, &str); 2] = [
+    (
+        WorkspaceMode::Floating,
+        "workspace.mode.floating",
+        "nd-window-floating",
+    ),
+    (
+        WorkspaceMode::Tiling,
+        "workspace.mode.tiling",
+        "nd-window-tiling",
+    ),
+];
 
 /// What Hyalo shows, and what the shell knows of its windows.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -67,6 +87,8 @@ pub enum Act {
     Go(i32),
     Focus(u64),
     Close(u64),
+    /// This desktop places its windows so; the overview stays.
+    Mode(i32, WorkspaceMode),
 }
 
 /// The output's desktops as Hyalo lays them (`wm::overview::desktops`), before it says so.
@@ -227,7 +249,7 @@ impl Panel {
         }
     }
 
-    fn style(&mut self, views: [&mut nk::shell::HostView; 3], look: &Look) {
+    fn style(&mut self, views: [&mut nk::shell::HostView; 4], look: &Look) {
         if self.appearance.as_ref() == Some(&look.appearance) {
             return;
         }
@@ -246,12 +268,12 @@ impl Panel {
     }
 
     /// Lays the strip under the bar's top edge, and the titles over their windows; asks Hyalo
-    /// for the miniatures' places when they changed. `views` are the strip's, the titles' and
-    /// the close button's.
+    /// for the miniatures' places when they changed. `views` are the strip's, the titles',
+    /// the close button's and the mode's.
     #[allow(clippy::too_many_arguments)]
     pub fn lay(
         &mut self,
-        views: [&mut nk::shell::HostView; 3],
+        views: [&mut nk::shell::HostView; 4],
         look: &mut Look,
         workspaces: &[Workspace],
         output: (&str, (f64, f64)),
@@ -259,8 +281,11 @@ impl Panel {
         dots: &[m::Dot],
         scale: f64,
     ) -> Option<Request> {
-        let [strip, titles, close] = views;
-        self.style([&mut *strip, &mut *titles, &mut *close], look);
+        let [strip, titles, close, mode_view] = views;
+        self.style(
+            [&mut *strip, &mut *titles, &mut *close, &mut *mode_view],
+            look,
+        );
         self.capsule = capsule;
         self.corner = look.window.tokens.dropdown.menu.radius;
         let (name, size) = output;
@@ -317,7 +342,10 @@ impl Panel {
         let sides = (m::MARGIN, size.0 - m::MARGIN);
         strip.show_under(&tree, middle, sides, scale, &mut look.text);
         self.lay_titles(titles, close, look, size, scale);
-        self.places(strip, name, dots, corner)
+        self.lay_mode(mode_view, look, sides, scale);
+        let gap = mode_gap(strip)?;
+        let under = strip.tokens()?.dropdown.floating.height() + gap;
+        self.places(strip, name, dots, corner, under)
     }
 
     /// What Hyalo is told, when it is not what it was told last.
@@ -327,6 +355,7 @@ impl Panel {
         output: &str,
         dots: &[m::Dot],
         corner: f64,
+        under: f64,
     ) -> Option<Request> {
         let dots = m::dot_rects(self.capsule, dots);
         let c = self.capsule;
@@ -342,6 +371,7 @@ impl Panel {
             output: output.into(),
             namespace: crate::bar::NAMESPACE.into(),
             panel: strip.bounds(),
+            under,
             corner,
             slots,
         };
@@ -350,6 +380,38 @@ impl Panel {
         }
         self.told = Some(request.clone());
         Some(request)
+    }
+
+    /// The current desktop's mode under it, from the moment the overview opens: every desktop
+    /// is reduced to the same place, so it stays put from one to the next.
+    fn lay_mode(
+        &self,
+        view: &mut nk::shell::HostView,
+        look: &mut Look,
+        sides: (f64, f64),
+        scale: f64,
+    ) {
+        let Some(open) = self.shown.as_ref().filter(|_| self.open) else {
+            return;
+        };
+        let (Some(mode), Some(gap)) = (mode(open.told.desktop, Some(open), &[]), mode_gap(view))
+        else {
+            return;
+        };
+        let tree = nk::DropDown::new(
+            "overview/mode",
+            crate::i18n::text("settings.desktop.group.workspaces"),
+            SET_MODE,
+            MODES.map(|(_, name, _)| crate::i18n::text(name)).to_vec(),
+            MODES.iter().position(|(m, ..)| *m == mode).unwrap_or(0),
+        )
+        .icons(MODES.map(|(.., icon)| icon.into()).to_vec())
+        .reserve_widest()
+        .floating();
+        let c = open.told.card;
+        let y = ((c[1] + c[3] + gap) * scale).round() / scale;
+        let middle = (c[0] + c[2] / 2., y);
+        view.show_under(&tree.into(), middle, sides, scale, &mut look.text);
     }
 
     fn lay_titles(
@@ -474,6 +536,15 @@ impl Panel {
             };
             return self.desktops.get(n).copied().map(Act::Go);
         }
+        if a.action == SET_MODE {
+            let Some(nk::Value::Index(n)) = a.value else {
+                return None;
+            };
+            let told = &self.shown.as_ref().filter(|_| self.open)?.told;
+            return MODES
+                .get(n)
+                .map(|(mode, ..)| Act::Mode(told.desktop, *mode));
+        }
         let id = |prefix| a.action.strip_prefix(prefix)?.parse().ok();
         id(FOCUS)
             .map(Act::Focus)
@@ -492,12 +563,15 @@ fn mode(desktop: i32, open: Option<&Open>, workspaces: &[Workspace]) -> Option<W
 fn entry(desktop: i32, mode: Option<WorkspaceMode>) -> nk::shell::DesktopEntry {
     let name = format!("{} {desktop}", crate::i18n::text("overview.workspace"));
     let entry = nk::shell::DesktopEntry::new(name);
-    let detail = match mode {
-        Some(WorkspaceMode::Tiling) => "workspace.mode.tiling",
-        Some(WorkspaceMode::Floating) => "workspace.mode.floating",
-        None => return entry,
-    };
-    entry.detail(crate::i18n::text(detail))
+    match MODES.iter().find(|(m, ..)| Some(*m) == mode) {
+        Some((_, name, _)) => entry.detail(crate::i18n::text(name)),
+        None => entry,
+    }
+}
+
+/// From the reduced desktop to its mode.
+fn mode_gap(view: &nk::shell::HostView) -> Option<f64> {
+    Some(view.tokens()?.spacing.px(nk::Space::S3))
 }
 
 fn icon_id(window: u64) -> String {
@@ -644,5 +718,22 @@ mod tests {
         assert_eq!(act("overview/focus/12", None), Some(Act::Focus(12)));
         assert_eq!(act("overview/close/12", None), Some(Act::Close(12)));
         assert_eq!(act("row", None), None);
+        assert_eq!(act(SET_MODE, Some(nk::Value::Index(1))), None, "closed");
+        let mut p = p;
+        let told = nidara_hyalo_ipc::Overview {
+            desktop: 7,
+            ..Default::default()
+        };
+        let open = Open {
+            told,
+            ..Default::default()
+        };
+        p.follow(Some(&Arc::new(open)), Instant::now(), true);
+        let tiled = p.act(&nk::Activated {
+            key: "k".into(),
+            action: SET_MODE.into(),
+            value: Some(nk::Value::Index(1)),
+        });
+        assert_eq!(tiled, Some(Act::Mode(7, WorkspaceMode::Tiling)));
     }
 }

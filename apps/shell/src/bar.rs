@@ -216,11 +216,13 @@ pub struct Bar {
     /// Alt+Tab's panel (switcher.rs), on a layer of its own; it paints next.
     switcher: crate::switcher::Panel,
     switcher_due: bool,
-    /// The overview's strip, its windows' titles and the button that closes one (overview.rs).
+    /// The overview's strip, its windows' titles, the button that closes one and the desktop's
+    /// mode (overview.rs).
     overview: crate::overview::Panel,
     strip_id: nk::shell::ViewId,
     titles_id: nk::shell::ViewId,
     close_id: nk::shell::ViewId,
+    mode_id: nk::shell::ViewId,
     widget_panel: Option<crate::bar_panel::Panel>,
     /// It appearing and going, as the Control Center (`nk::Transition`).
     panel_appear: nk::Transition,
@@ -358,10 +360,11 @@ impl Bar {
         let row_id = host.add(crate::bar_row::view(), nk::shell::Takes::Panes);
         // Under every panel, over the row.
         use crate::overview as o;
-        let [strip_id, titles_id, close_id] = [
+        let [strip_id, titles_id, close_id, mode_id] = [
             (o::STRIP_REGIONS, nk::shell::Takes::Bounds),
             (o::TITLES_REGIONS, nk::shell::Takes::Nothing),
             (o::CLOSE_REGIONS, nk::shell::Takes::Bounds),
+            (o::MODE_REGIONS, nk::shell::Takes::Bounds),
         ]
         .map(|(regions, takes)| {
             let id = host.add(nk::shell::HostView::new(regions), takes);
@@ -412,6 +415,7 @@ impl Bar {
             strip_id,
             titles_id,
             close_id,
+            mode_id,
             widget_panel: None,
             panel_appear: nk::Transition::new(nk::TransitionStyle::POP, false),
             panel_moved: false,
@@ -688,13 +692,13 @@ impl Bar {
             return;
         };
         let size = (self.width, f64::from(self.output_height));
-        let ids = [self.strip_id, self.titles_id, self.close_id];
+        let ids = [self.strip_id, self.titles_id, self.close_id, self.mode_id];
         // Each out of the host while they are laid out together.
         let mut views =
             ids.map(|id| std::mem::replace(self.host.view_mut(id), nk::shell::HostView::new(0)));
-        let [strip, titles, close] = &mut views;
+        let [strip, titles, close, mode] = &mut views;
         let asked = self.overview.lay(
-            [strip, titles, close],
+            [strip, titles, close, mode],
             look,
             &self.frame.workspaces,
             (&self.name, size),
@@ -723,6 +727,8 @@ impl Bar {
         }
         if self.overview.is_open() {
             self.dismiss_active_panel(w);
+        } else {
+            self.host.close_list(w, false);
         }
         true
     }
@@ -739,11 +745,67 @@ impl Bar {
                     Act::Go(desktop) => crate::hyalo::go_to_desktop(desktop),
                     Act::Focus(id) => crate::hyalo::act("focus-window", id),
                     Act::Close(id) => crate::hyalo::act("close-window", id),
+                    Act::Mode(desktop, mode) => crate::prefs::set_desktop_mode(desktop, mode),
                 };
                 if let Err(e) = done {
                     eprintln!("nidara-shell: overview: {e}");
                 }
             });
+    }
+
+    /// What the desktop's mode was asked for: its list, opened with `serial` (the press) or by
+    /// a reader, or a choice of one.
+    fn mode_act(&mut self, a: Option<nk::Activated>, serial: Option<u32>, w: &mut Surface) {
+        let asked = self.host.view_mut(self.mode_id).state_mut();
+        let list = asked
+            .take_host_requests()
+            .into_iter()
+            .find_map(|r| match r {
+                nk::HostRequest::OpenList { owner, list } => Some((owner, list)),
+                _ => None,
+            });
+        let Some((owner, list)) = list else {
+            self.overview_act(a);
+            return;
+        };
+        if self.host.close_list(w, false).is_some() {
+            return;
+        }
+        let Some(look) = self.look.as_mut() else {
+            return;
+        };
+        let at = nk::shell::ListOpening {
+            grab: serial,
+            keys: serial.is_none(),
+            reduced: look.appearance.reduced_motion,
+            surface: (self.width, f64::from(self.output_height)),
+            first_id: crate::overview::MODE_LIST,
+            look: &look.window,
+        };
+        let text = &mut look.text;
+        if let Err(e) = self.host.open_list(w, self.mode_id, owner, &list, at, text) {
+            eprintln!("nidara-shell: the desktop's modes did not open: {e}");
+        }
+        w.redraw();
+        self.publish_semantics(w);
+    }
+
+    /// The list of the bar's view that has one open, configured, pointed at or done.
+    fn list_event(&mut self, event: nk_wayland::PopupEvent, w: &mut Surface) {
+        use nk::shell::MenuOutcome;
+        let Some(outcome) = self.host.list_mut().map(|m| m.event(event)) else {
+            return;
+        };
+        let chosen = match outcome {
+            MenuOutcome::None => return,
+            MenuOutcome::Chosen(row, _) => self.host.choose(&row),
+            MenuOutcome::Closed | MenuOutcome::Tab(_) => None,
+        };
+        // The overview has the keys again, not its button: no ring stays on it.
+        self.host.close_list(w, false);
+        self.overview_act(chosen.map(|(_, a)| a));
+        w.redraw();
+        self.publish_semantics(w);
     }
 
     /// The item of the row under the pointer, as the kit hit-tests it: the control it hovers.
@@ -1185,6 +1247,16 @@ impl Bar {
 
     /// Draw the open menu for what Hyalo configured, when anything changed.
     fn sync_popup(&mut self, w: &mut Surface) {
+        if let (Some(list), Some(look)) = (self.host.list_mut(), self.look.as_mut()) {
+            match list.paint(w, &look.window, &mut look.text, Some(&mut look.glyphs)) {
+                Ok(true) => self.publish_semantics(w),
+                Ok(false) => {}
+                Err(e) => {
+                    eprintln!("nidara-shell: the bar's list cannot be drawn: {e}");
+                    self.host.close_list(w, false);
+                }
+            }
+        }
         let (Some(menu), Some(look)) = (held_menu(&mut self.host), self.look.as_mut()) else {
             return;
         };
@@ -1229,6 +1301,7 @@ impl Bar {
             .show(self.titles_id, overview && self.overview.titles.open());
         self.host
             .show(self.close_id, overview && self.overview.closes());
+        self.host.show(self.mode_id, overview);
         // Open, the host's grab is held for them; the lock closes what was open.
         let open = !self.frame.locked;
         self.host.set_transient(self.cc_id, open && self.cc_open());
@@ -2361,10 +2434,14 @@ impl Bar {
             tree.nodes.extend(own.nodes);
         }
         if self.overview.is_open() {
-            use crate::overview::{STRIP, TITLES};
+            use crate::overview::{MODE, STRIP, TITLES};
             let name = crate::i18n::text("shell.bar.desktops");
             let mut own = vec![];
-            for (id, root) in [(self.strip_id, STRIP), (self.titles_id, TITLES)] {
+            for (id, root) in [
+                (self.strip_id, STRIP),
+                (self.titles_id, TITLES),
+                (self.mode_id, MODE),
+            ] {
                 let node = Node::new(root, Role::Panel, name.clone());
                 own.push(self.host.view_mut(id).semantics(node, root + 1));
             }
@@ -2374,6 +2451,7 @@ impl Bar {
                 }
                 tree.nodes.extend(own.nodes);
             }
+            self.host.place_options(&mut tree, w);
         }
         if self.nc_open() {
             let centre = self
@@ -2525,6 +2603,11 @@ impl Bar {
             {
                 let answer = self.host.answer(request).and_then(|(_, a)| a);
                 self.overview_act(answer);
+                continue;
+            }
+            if self.overview.is_open() && self.host.view(self.mode_id).knows(request_id(&request)) {
+                let answer = self.host.answer(request).and_then(|(_, a)| a);
+                self.mode_act(answer, None, w);
                 continue;
             }
             if self.switcher.shown.is_some()
@@ -2752,7 +2835,8 @@ impl Application for Bar {
             || self.frame.switcher.is_some() && self.switcher.shown.is_none()
             || self.host.view(self.switcher_id).animating()
             || self.overview.moving(Instant::now())
-            || [self.strip_id, self.titles_id, self.close_id]
+            || self.host.list().is_some_and(|(_, m)| m.animating())
+            || [self.strip_id, self.titles_id, self.close_id, self.mode_id]
                 .iter()
                 .any(|id| self.host.shown(*id) && self.host.view(*id).animating())
             || self.cc_appear.moving(std::time::Instant::now())
@@ -3095,6 +3179,8 @@ impl Application for Bar {
                         self.publish_semantics(w);
                     } else if id == self.strip_id || id == self.close_id {
                         self.overview_act(activated);
+                    } else if id == self.mode_id {
+                        self.mode_act(activated, Some(serial), w);
                     } else if id == self.switcher_id {
                         self.switcher_act(activated);
                     } else {
@@ -3229,6 +3315,11 @@ impl Application for Bar {
                 // One transient thing at a time: the panel open is what the grab covered.
                 self.host.grab_cleared();
                 self.dismiss_active_panel(w);
+            }
+            Event::PopupOverlay { id, event }
+                if self.host.list().and_then(|(_, m)| m.id()) == Some(id) =>
+            {
+                self.list_event(event, w);
             }
             Event::PopupOverlay { id, event } => {
                 if let (Some(commands), Some(menu)) =
@@ -3365,7 +3456,7 @@ impl Application for Bar {
         if self.follow_switcher(w) || self.switcher.waiting || self.overview.waiting {
             self.refresh(w);
         }
-        for id in [self.strip_id, self.titles_id, self.close_id] {
+        for id in [self.strip_id, self.titles_id, self.close_id, self.mode_id] {
             if self.host.view(id).animating()
                 && let Some(look) = self.look.as_mut()
                 && self.host.view_mut(id).tick(&mut look.text).is_some()
@@ -3396,7 +3487,8 @@ impl Application for Bar {
         if self.menu.is_none() && self.look.as_mut().is_some_and(Look::refresh) {
             self.refresh(w);
         }
-        if self.host.held().is_some_and(nk::shell::Held::animating) {
+        let list = self.host.list().is_some_and(|(_, m)| m.animating());
+        if list || self.host.held().is_some_and(nk::shell::Held::animating) {
             self.sync_popup(w);
         }
         if self.cc_appear.moving(std::time::Instant::now()) {
@@ -3535,6 +3627,7 @@ impl Application for Bar {
             .pane(self.host.view(self.strip_id).bounds(), now);
         let content = strip.then(|| (self.overview.content(now), (0., 0.)));
         self.host.set_appear(self.strip_id, content);
+        self.host.set_appear(self.mode_id, content);
         let titles = &mut self.overview.titles;
         let titles = (strip && titles.visible(now)).then(|| (titles.frame(now), (0., 0.)));
         self.host.set_appear(self.titles_id, titles);
@@ -3551,6 +3644,7 @@ impl Application for Bar {
         let (row_id, cc_id, panel_id, nc_id) = (self.row_id, self.cc_id, self.panel_id, self.nc_id);
         let (switcher_id, switcher) = (self.switcher_id, &mut self.switcher);
         let (strip_id, titles_id, close_id) = (self.strip_id, self.titles_id, self.close_id);
+        let mode_id = self.mode_id;
         let overview = &mut self.overview;
         let look = self.look.as_mut().unwrap();
         // No compositor glass: each piece on an opaque base of its own (D5).
@@ -3609,7 +3703,7 @@ impl Application for Bar {
                             Ok(())
                         } else if id == strip_id {
                             overview.paint(view, c, Some(strip_pane), fallback)
-                        } else if id == titles_id || id == close_id {
+                        } else if [titles_id, close_id, mode_id].contains(&id) {
                             overview.paint(view, c, None, fallback)
                         } else if id == switcher_id {
                             switcher.paint(view, c, fallback)
@@ -3653,6 +3747,7 @@ impl Application for Bar {
                 ("switcher", self.host.inspection_view(self.switcher_id)),
                 ("overview", self.host.inspection_view(self.strip_id)),
                 ("titles", self.host.inspection_view(self.titles_id)),
+                ("mode", self.host.inspection_view(self.mode_id)),
             ],
         );
     }
@@ -3768,7 +3863,7 @@ impl Application for Bar {
                 let states = view.frame().states.clone();
                 return Some(nk::shell::ViewGlass::new(vec![], states));
             }
-            if id == self.titles_id || id == self.close_id {
+            if [self.titles_id, self.close_id, self.mode_id].contains(&id) {
                 let piece = nc_piece.as_ref()?;
                 let (groups, states) = view.glass(piece.tone, piece.shadow);
                 return Some(nk::shell::ViewGlass::new(groups, states));

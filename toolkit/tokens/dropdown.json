@@ -2,7 +2,8 @@
   "$comment": [
     "Native Dropdown trigger, from ui/lib/nidara-kit/styles/_components.scss dropdown > button and _base-layer.scss dropdown > button > box/arrow. Settings uses fse-small instead of fixed fs-small. RADIUS.sm is the same nidara-radius-sm. Final native values still need owner live review.",
     "The arrow size 16 is the GTK default documented in _base-layer.scss, not a new native visual choice. Default applies to every component mode variant.",
-    "Menu list from _components.scss dropdown popover > contents/listview/.nidara-dropdown-item and scrolled.ts NidaraDropDown factory. Chosen check uses check.ts path with 2.2/24 stroke, requested at14, always reserving its slot. Hover/focus is accent; it never changes the chosen check."
+    "Menu list from _components.scss dropdown popover > contents/listview/.nidara-dropdown-item and scrolled.ts NidaraDropDown factory. Chosen check uses check.ts path with 2.2/24 stroke, requested at14, always reserving its slot. Hover/focus is accent; it never changes the chosen check.",
+    "floating: the form over content, a glass capsule as tall as its disc and an inset round it, the glyph in the middle of the disc. menu.iconSize and iconGap: an option's glyph before its name."
   ],
   "default": {
     "trigger": {
@@ -24,6 +25,14 @@
       "arrowColor": "--nidara-text-dim",
       "disabledOpacity": 0.45
     },
+    "floating": {
+      "disc": 28,
+      "inset": 4,
+      "iconSize": 16,
+      "gap": 8,
+      "labelMargin": 16,
+      "discColor": "--nidara-surface-hover"
+    },
     "menu": {
       "border": 1,
       "radius": "md",
@@ -36,6 +45,8 @@
       "checkSize": 14,
       "checkGap": 8,
       "checkStroke": 2.2,
+      "iconSize": 16,
+      "iconGap": 8,
       "background": "--nidara-popover-bg",
       "borderColor": "--nidara-popover-border",
       "text": "--nidara-text",

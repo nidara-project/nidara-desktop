@@ -62,6 +62,9 @@ pub struct Overview {
     pub desktops: Vec<OverviewDesktop>,
     #[serde(default)]
     pub desktop: i32,
+    /// That desktop whole, reduced: where it comes to rest, `[x, y, width, height]`.
+    #[serde(default)]
+    pub card: [f64; 4],
     /// The windows of that desktop, where they come to rest: `[x, y, width, height]`. Not the
     /// one being carried.
     #[serde(default)]
@@ -626,6 +629,9 @@ pub enum Request {
         namespace: String,
         /// The strip whole, open: the desktops are laid out under it.
         panel: [f64; 4],
+        /// The room it wants under the reduced desktop, for what it draws there.
+        #[serde(default)]
+        under: f64,
         /// The miniatures' corner radius.
         corner: f64,
         /// By desktop, as a string (`MinimizeTargets`): where its miniature comes from — its

@@ -4469,6 +4469,9 @@ fn the_dropdown_tokens_are_read_whole_or_refused() {
         ("menu", "accent"),
         ("menu", "checkSize"),
         ("menu", "fontWeight"),
+        ("menu", "iconSize"),
+        ("floating", "disc"),
+        ("floating", "discColor"),
     ] {
         let mut c = dropdown();
         c[part].as_object_mut().unwrap().remove(k);
@@ -4527,6 +4530,66 @@ fn dropdown_measures_the_selection_unless_asked_to_reserve_the_widest_label() {
     assert_eq!(label[0] - slow[0], 16. + 8.);
     assert_eq!(slow[0] + slow[2] - (arrow[0] + arrow[2]), 16.);
     assert_eq!(arrow[2], 16.);
+}
+
+#[test]
+fn a_floating_dropdown_is_a_glass_capsule_with_its_options_glyph_on_a_disc() {
+    let modes = || vec!["Floating".to_string(), "Tiling".to_string()];
+    let glyphs = || vec!["nd-window-floating".to_string(), "nd-window-tiling".into()];
+    let one = |chosen: usize| {
+        DropDown::new("d", "Mode", "mode", modes(), chosen)
+            .icons(glyphs())
+            .reserve_widest()
+            .floating()
+    };
+    let mut s = laid(
+        &Node::row("r", vec![one(1).into()]).align(Align::Center),
+        (400., 80.),
+        1.,
+    );
+    let tk = tokens();
+    let t = tk.dropdown.floating.clone();
+    let (r, label, glyph) = (rect(&s, "d"), rect(&s, "d/label"), rect(&s, "d/glyph"));
+    assert_eq!(r[3], t.height());
+    assert_eq!(label[0] - r[0], t.label_margin);
+    // The glyph in the middle of the disc, the disc as far from the end as from top and bottom.
+    let middle = (glyph[0] + glyph[2] / 2., glyph[1] + glyph[3] / 2.);
+    assert_eq!(r[0] + r[2] - middle.0, t.inset + t.disc / 2.);
+    assert_eq!(middle.1, r[1] + r[3] / 2.);
+    assert!(label[0] + label[2] + t.gap <= middle.0 - t.disc / 2. + 0.5);
+    // The glass is the capsule, whole, and its states are Hyalo's.
+    let f = s.frame(&tk, Instant::now());
+    assert_eq!(f.panes.len(), 1);
+    let p = &f.panes[0].pane;
+    assert_eq!([p.x, p.y, p.width, p.height], r);
+    assert_eq!(p.radius, r[3] / 2.);
+    s.pointer_motion(label[0] + 2., middle.1);
+    let f = s.frame(&tk, Instant::now());
+    assert_eq!(f.states[0].wash, tk.washes.hover);
+    // As wide whichever is chosen.
+    let other = laid(
+        &Node::row("r", vec![one(0).into()]).align(Align::Center),
+        (400., 80.),
+        1.,
+    );
+    assert_eq!(rect(&other, "d")[2], r[2]);
+    // Its list has each option's glyph before its name; without glyphs, the name starts there.
+    let list = |d: DropDown| {
+        let s = laid(&Node::row("r", vec![d.into()]), (400., 80.), 1.);
+        let node = s.list(&"d".into()).unwrap().node;
+        laid(&node, (300., 200.), 1.)
+    };
+    let with = list(one(1));
+    let without = list(DropDown::new("d", "Mode", "mode", modes(), 1));
+    let m = &tk.dropdown.menu;
+    assert_eq!(
+        rect(&with, "menu/row/0/icon")[0],
+        rect(&without, "menu/row/0/label")[0]
+    );
+    assert_eq!(
+        rect(&with, "menu/row/0/label")[0] - rect(&without, "menu/row/0/label")[0],
+        m.icon_size + m.icon_gap
+    );
 }
 
 #[test]
@@ -7323,6 +7386,7 @@ fn on_glass_a_fill_is_asked_of_hyalo_and_never_painted() {
                 label: String::new(),
                 selected: false,
                 mark: crate::components::RowMark::Action,
+                icon: None,
             })));
             n
         }),
