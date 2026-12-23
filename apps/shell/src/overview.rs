@@ -33,12 +33,14 @@ pub const TITLES: nk_a11y::NodeId = 1 << 53;
 pub const MODE: nk_a11y::NodeId = 3 << 52;
 /// The rows of its list.
 pub const MODE_LIST: nk_a11y::NodeId = MODE + (1 << 20);
-/// Hyalo's own, so the capsule grows with the zoom (wm/overview.rs, `DURATION`; its curve is
-/// wm/motion.rs's `curve::DEFAULT`).
-const DURATION: Duration = Duration::from_millis(350);
-const CURVE: nk::Bezier = nk::Bezier([0., 0.75, 0.15, 1.]);
-/// How far in the strip's content starts to show: its glass is nearly whole by then.
-const CONTENT_FROM: f64 = 0.6;
+/// Hyalo moves the miniatures by the same two, so they lie on the glass all the way.
+const DURATION: Duration = Duration::from_millis(nidara_hyalo_ipc::OVERVIEW_MS);
+const CURVE: nk::Bezier = nk::Bezier(nidara_hyalo_ipc::OVERVIEW_STRIP_CURVE);
+/// How far in the strip's names and marks start to show. They are laid out where they rest, so
+/// any sooner they are seen away from the miniatures, which are still on their way.
+const CONTENT_FROM: f64 = 0.9;
+/// How far in a group of the bar the strip covers is gone.
+const GROUP_GONE: f64 = 0.6;
 /// From the strip to a group of the bar it does not cover.
 const CLEAR: f64 = 8.;
 const TITLE_H: f64 = 32.;
@@ -117,7 +119,7 @@ const TITLES_FADE: nk::TransitionStyle = nk::TransitionStyle {
 pub struct Panel {
     shown: Option<Arc<Open>>,
     open: bool,
-    /// Where the motion started, 0 the capsule and 1 the strip.
+    /// Where the motion started, 0 the capsule and 1 the strip, before its curve.
     from: f64,
     start: Option<Instant>,
     moved: bool,
@@ -165,7 +167,7 @@ impl Panel {
             return false;
         }
         if self.open != now.is_some() {
-            self.from = self.progress(turned);
+            self.from = self.linear(turned);
             self.open = now.is_some();
             self.start = (!reduced).then_some(turned);
         }
@@ -186,15 +188,26 @@ impl Panel {
         self.open
     }
 
-    /// How far the capsule is from being the strip, 0..1, in step with Hyalo's zoom.
-    pub fn progress(&self, now: Instant) -> f64 {
+    /// The share of the time gone, 0..1, toward the strip or back. Turned half-way, it goes
+    /// back from there in the time it took to get there, as Hyalo's does.
+    fn linear(&self, now: Instant) -> f64 {
         let to = if self.open { 1. } else { 0. };
         let Some(start) = self.start else { return to };
-        let x = now.saturating_duration_since(start).as_secs_f64() / DURATION.as_secs_f64();
-        if x >= 1. {
-            return to;
+        let gone = now.saturating_duration_since(start).as_secs_f64() / DURATION.as_secs_f64();
+        if self.open {
+            (self.from + gone).min(1.)
+        } else {
+            (self.from - gone).max(0.)
         }
-        self.from + (to - self.from) * CURVE.at(x)
+    }
+
+    /// How far the capsule is from being the strip, 0..1.
+    pub fn progress(&self, now: Instant) -> f64 {
+        match self.linear(now) {
+            x if x <= 0. => 0.,
+            x if x >= 1. => 1.,
+            x => CURVE.at(x),
+        }
     }
 
     /// Something of it is to be drawn, so the capsule's dots are not.
@@ -243,7 +256,7 @@ impl Panel {
     pub fn group(&self, strip: [f64; 4], g: [f64; 4], now: Instant) -> f64 {
         let covered = g[0] < strip[0] + strip[2] + CLEAR && strip[0] < g[0] + g[2] + CLEAR;
         if covered {
-            (1. - self.progress(now) / CONTENT_FROM).max(0.)
+            (1. - self.progress(now) / GROUP_GONE).max(0.)
         } else {
             1.
         }
@@ -667,6 +680,18 @@ mod tests {
         assert_eq!((last.x, last.height, last.radius), (400., 160., 20.));
         let half = start + DURATION / 4;
         assert!((0.1..1.).contains(&p.progress(half)));
+        // It sets off gently: the capsule is still seen two frames in.
+        assert!(p.progress(start + Duration::from_millis(33)) < 0.1);
+        // Turned back half-way, it is as far from the capsule as Hyalo's miniatures.
+        let back = Panel {
+            open: false,
+            from: 0.5,
+            start: Some(start),
+            ..Default::default()
+        };
+        assert_eq!(back.progress(start), CURVE.at(0.5));
+        assert!((back.progress(half) - CURVE.at(0.25)).abs() < 1e-9);
+        assert_eq!(back.progress(start + DURATION / 2), 0.);
         // The left group is under it, the clock's is not.
         assert_eq!(p.group(strip, [4., 4., 420., 32.], start + DURATION), 0.);
         assert_eq!(p.group(strip, [1500., 4., 300., 32.], start + DURATION), 1.);

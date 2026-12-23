@@ -774,7 +774,7 @@ fn push_overview_front<R: HyaloRenderer>(
         };
         let frame = Rectangle::new(now.loc - output_geo.loc.to_f64(), now.size).to_physical(scale);
         // Round as its dot when it leaves it, with its own corner when it gets there.
-        let radius = ov.corner.max((1.0 - ov.progress) * now.size.h / 2.0) * scale.x;
+        let radius = ov.corner.max((1.0 - ov.grown) * now.size.h / 2.0) * scale.x;
         out.push(OutputElement::Snapshot(
             snapshot::SnapshotElement::still(&picture, frame, 1.0, 1.0).with_corners(program.clone(), frame, radius, state.windows.rounding_power),
         ));

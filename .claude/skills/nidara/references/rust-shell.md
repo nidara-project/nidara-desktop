@@ -277,8 +277,10 @@ says what it shows (`references/hyalo.md`, "The overview"); the hub adds each wi
 (`BarFrame.overview`, only for that output's bar) and the bar draws four views:
 
 - **The strip** is the middle capsule grown: `Panel::pane` is that capsule's glass on its way to the
-  strip's box, on Hyalo's duration and curve from the event's `time_us` (`hyalo.rs` `happened`), so the panel
-  and the miniatures move as one. ⚠️ In a debug build the bar paints a frame in 50 to 120 ms and trails
+  strip's box: one glass, never two. Its time and curve are the protocol's (`OVERVIEW_MS`,
+  `OVERVIEW_STRIP_CURVE` in `nidara-hyalo-ipc`), from the event's `time_us` (`hyalo.rs` `happened`), and
+  Hyalo moves the miniatures by the same two, closing by the opening backwards: change the motion there,
+  never on one side. The names and marks lie where they rest, so they show only at the end of it. ⚠️ In a debug build the bar paints a frame in 50 to 120 ms and trails
   them; release takes 1 to 2 ms, so judge the motion only there. The row
   drops its middle item meanwhile, and a side group the strip lies over fades (`Panel::group`,
   `bar_row::Content::shown`): never glass on glass. The desktops are the kit's `DesktopChooser`;

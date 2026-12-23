@@ -35,7 +35,7 @@ use super::{Wm, WindowId};
 type RectF = Rectangle<f64, Logical>;
 
 /// How long it takes to open, to close, or to go to another desktop.
-pub const DURATION: Duration = Duration::from_millis(350);
+pub const DURATION: Duration = Duration::from_millis(nidara_hyalo_ipc::OVERVIEW_MS);
 /// How long a window takes to a new place in it.
 const GLIDE: Duration = Duration::from_millis(200);
 /// How much of the free area the card takes at most, each way.
@@ -146,6 +146,13 @@ impl Overview {
     pub fn progress(&self, now: Instant) -> f64 {
         let x = self.linear(now);
         ease(x.clamp(0.0, 1.0))
+    }
+
+    /// How far the bar's capsule has grown into the strip: the shell draws its glass by the
+    /// same rule, so the miniatures lie on it all the way.
+    fn grown(&self, now: Instant) -> f64 {
+        let [x1, y1, x2, y2] = nidara_hyalo_ipc::OVERVIEW_STRIP_CURVE;
+        super::motion::bezier((x1, y1), (x2, y2), self.linear(now).clamp(0.0, 1.0))
     }
 
     /// Opened (or opening): it takes the clicks and the keys.
@@ -333,6 +340,8 @@ pub struct Card {
 pub struct Frame {
     /// How far it is open, eased.
     pub progress: f64,
+    /// How far the strip has grown out of the bar's capsule, eased.
+    pub grown: f64,
     /// The desktops on the screen, the current one first.
     pub cards: Vec<Card>,
     /// The window being carried, and its dialogs, over everything.
@@ -411,6 +420,7 @@ pub fn frame(wm: &Wm, space: &Space<Window>, output: &Output, now: Instant) -> O
     let moved = |r: RectF, dx: f64| RectF::new((r.loc.x + dx, r.loc.y).into(), r.size);
     let mut f = Frame {
         progress: e,
+        grown: ov.grown(now),
         cards: Vec::new(),
         carried: Vec::new(),
         strip: Vec::new(),
@@ -424,7 +434,7 @@ pub fn frame(wm: &Wm, space: &Space<Window>, output: &Output, now: Instant) -> O
         let on = |r: RectF| RectF::new(r.loc + at, r.size);
         f.corner = s.corner;
         f.slots = s.slots.iter().filter(|(d, _, _)| row.contains(d)).map(|(d, _, to)| (*d, on(*to))).collect();
-        f.strip = s.slots.iter().filter(|(d, _, _)| row.contains(d)).map(|(d, from, to)| (*d, lerp(on(*from), on(*to), e))).collect();
+        f.strip = s.slots.iter().filter(|(d, _, _)| row.contains(d)).map(|(d, from, to)| (*d, lerp(on(*from), on(*to), f.grown))).collect();
     }
     let carried = ov.carried();
     for (n, desktop) in row.iter().enumerate() {
@@ -953,6 +963,9 @@ mod tests {
         let at = o.linear(half);
         o.retarget(0.0, half, true);
         assert!((o.linear(half) - at).abs() < 1e-9);
+        // The strip closes by its opening backwards: the shell's glass counts on it.
+        let quarter = o.grown(half + DURATION / 4);
+        assert!((quarter - Overview::opening("A".into(), None, t0, true).grown(t0 + DURATION / 4)).abs() < 1e-9);
         assert!(!o.open());
         assert!(o.gone(half + DURATION));
         // Without animations it is there at once, and gone at once.
