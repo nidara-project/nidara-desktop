@@ -291,7 +291,7 @@ says what it shows (`references/hyalo.md`, "The overview"); the hub adds each wi
   Every desktop is reduced to the same place, so it stays put from one to the next. Its list is the
   only one the bar opens through the kit (`Bar::mode_act`, `list_event`, `Host::open_list`). A choice
   leaves the overview open, and is written as Settings writes it (`prefs::set_desktop_mode`,
-  `workspaces.workspaceNMode`), so it is kept; a desktop past the fifth, or one whose setting
+  `workspaces.workspaceNMode`, one of `registry::shell_key`), so it is kept; a desktop past the fifth, or one whose setting
   could not be written, has it for the session (`set-workspace-mode`).
 - A desktop chosen in the strip is gone to and the overview closes. A panel of the bar's opened
   meanwhile closes it. Over a fullscreen window the bar and the dock come back for as long as it is
