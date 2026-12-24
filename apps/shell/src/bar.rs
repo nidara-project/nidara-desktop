@@ -2200,6 +2200,7 @@ impl Bar {
             self.clear_cc_layers(w);
             return Ok(());
         }
+        let washes = self.look.as_ref().unwrap().window.tokens.washes;
         let tiles = self.cc.edit_tiles();
         let viewport = self.cc.editor.viewport;
         let dead: Vec<_> = self
@@ -2314,7 +2315,7 @@ impl Bar {
                         height: r[3],
                     },
                     radius,
-                    wash: [1., 1., 1., 0.12],
+                    wash: washes.hover,
                     levels: None,
                     fade_ms: 150,
                 });

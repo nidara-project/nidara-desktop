@@ -1008,11 +1008,6 @@ fn grid_tree(
     .into()
 }
 
-/// Room of `px`, for a measure of the tiles' own the spacing scale has no step for.
-fn strut(key: String, px: f64) -> nk::DrawingArea {
-    nk::DrawingArea::new(key, px)
-}
-
 /// `child` laid in the middle of the tile, both ways.
 fn centred_in(key: String, child: nk::Node) -> nk::Node {
     use nk::{Align, Justify};
@@ -1032,7 +1027,7 @@ fn tile_view(
     style: &nk::shell::TileStyle,
 ) -> nk::Node {
     use nk::shell::{TileContent, TileSize};
-    use nk::{Align, Ink, Justify, Node};
+    use nk::{Align, Ink, Justify, Node, Space};
     let id = p.tile.id;
     let size = match p.tile.size {
         Size::Single => TileSize::Single,
@@ -1044,9 +1039,7 @@ fn tile_view(
     let k = |part: &str| format!("{id}/{part}");
     let on = active(id, status);
     let (title, sub) = look.map_or((id.to_string(), String::new()), |l| texts(id, status, l));
-    let text = |part: &str, t: String, size: f32, weight: f32| {
-        nk::Label::new(k(part), t).style(sized(base, size, weight))
-    };
+    let text = |part: &str, t: String, size: nk::Type| nk::Label::new(k(part), t).style(size);
     let detail = has_detail(id).then(|| key_of(Target::OpenDetail(id)).unwrap());
     let said =
         |k: &'static str| look.map_or(k.to_string(), |l| l.text_of(&crate::menu::Label::Key(k)));
@@ -1071,34 +1064,33 @@ fn tile_view(
             let values = [cpu, ram];
             let mut row: Vec<Node> = vec![];
             for (n, name) in names.iter().enumerate() {
-                if n > 0 {
-                    row.push(strut(k("between"), 96. - ring).into());
-                }
-                row.push(
-                    nk::Column::new(
-                        k(&format!("gauge{n}")),
-                        vec![
-                            nk::LevelRing::new(k(&format!("ring{n}")), values[n], ring)
-                                .label(match status.aux.resources {
-                                    Some(_) => format!("{:.0}", values[n] * 100.),
-                                    None => "—".into(),
-                                })
-                                .presentational()
-                                .into(),
-                            strut(k(&format!("under{n}")), 3.).into(),
-                            text(
-                                &format!("name{n}"),
-                                crate::i18n::text(name),
-                                style.small,
-                                400.,
-                            )
-                            .ink(Ink::Secondary)
+                let gauge = nk::Column::new(
+                    k(&format!("gauge{n}")),
+                    vec![
+                        nk::LevelRing::new(k(&format!("ring{n}")), values[n], ring)
+                            .label(match status.aux.resources {
+                                Some(_) => format!("{:.0}", values[n] * 100.),
+                                None => "—".into(),
+                            })
+                            .presentational()
                             .into(),
-                        ],
-                    )
-                    .align(Align::Center)
-                    .into(),
-                );
+                        text(
+                            &format!("name{n}"),
+                            crate::i18n::text(name),
+                            nk::Type::Caption,
+                        )
+                        .ink(Ink::Secondary)
+                        .into(),
+                    ],
+                )
+                .align(Align::Center)
+                .gap(Space::S1);
+                // One cell of the grid each, so a ring stands where a tile would.
+                row.push(if names.len() > 1 {
+                    gauge.width(layout::UNIT + layout::GAP).into()
+                } else {
+                    gauge.into()
+                });
             }
             // The tile is heard as one group, its values said.
             tile(TileContent::Custom(Box::new(centred_in(
@@ -1119,72 +1111,57 @@ fn tile_view(
                     .into()
             };
             let state = battery_text(status, look);
+            let percent = text("percent", percent, nk::Type::Body);
+            // Under the glyph its lines are centred too, not only its box.
+            let centred = look.map(|l| {
+                let mut style = l
+                    .window
+                    .types
+                    .style(nk::Type::Caption, nk::Weight::Regular)
+                    .clone();
+                style.alignment = nk_text::Alignment::Center;
+                style
+            });
+            let state = text("state", state, nk::Type::Caption)
+                .lines(2)
+                .ink(Ink::Dim);
             let body = match sz {
                 Size::Single => centred_in(
                     k("centre"),
-                    nk::Column::new(
-                        k("stack"),
-                        vec![
-                            battery(style.icon),
-                            strut(k("under"), 3.).into(),
-                            text("percent", percent, style.title, 400.).into(),
-                        ],
-                    )
-                    .align(Align::Center)
-                    .into(),
+                    nk::Column::new(k("stack"), vec![battery(style.icon), percent.into()])
+                        .align(Align::Center)
+                        .gap(Space::S1)
+                        .into(),
                 ),
-                Size::Square => {
-                    let mut centre = sized(base, style.small, 400.);
-                    centre.alignment = nk_text::Alignment::Center;
-                    nk::Column::new(
-                        k("stack"),
-                        vec![
-                            battery(56.),
-                            strut(k("under"), 3.).into(),
-                            text("percent", percent, style.title, 400.).into(),
-                            nk::Row::new(
-                                k("state-row"),
-                                vec![
-                                    strut(k("state-l"), 12.).into(),
-                                    nk::Label::new(k("state"), state)
-                                        .style(centre)
-                                        .lines(2)
-                                        .ink(Ink::Dim)
-                                        .grow()
-                                        .into(),
-                                    strut(k("state-r"), 12.).into(),
-                                ],
-                            )
-                            .into(),
-                        ],
-                    )
-                    .justify(Justify::Center)
-                    .align(Align::Center)
-                    .into()
-                }
+                Size::Square => nk::Column::new(
+                    k("stack"),
+                    vec![
+                        battery(56.),
+                        percent.into(),
+                        match centred {
+                            Some(style) => state.style(style).into(),
+                            None => state.into(),
+                        },
+                    ],
+                )
+                .justify(Justify::Center)
+                .align(Align::Center)
+                .gap(Space::S1)
+                .padding(nk::Padding::symmetric(Space::S1, Space::S3))
+                .into(),
                 _ => nk::Row::new(
                     k("row"),
                     vec![
-                        strut(k("lead"), 18.).into(),
                         battery(style.icon),
-                        strut(k("gap"), 16.).into(),
-                        nk::Column::new(
-                            k("texts"),
-                            vec![
-                                text("percent", percent, style.title, 400.).into(),
-                                text("state", state, style.small, 400.)
-                                    .lines(2)
-                                    .ink(Ink::Dim)
-                                    .into(),
-                            ],
-                        )
-                        .justify(Justify::Center)
-                        .grow()
-                        .into(),
-                        strut(k("end"), 14.).into(),
+                        nk::Column::new(k("texts"), vec![percent.into(), state.into()])
+                            .justify(Justify::Center)
+                            .grow()
+                            .into(),
                     ],
                 )
                 .align(Align::Center)
+                .gap(Space::S4)
+                .padding(nk::Padding::symmetric(Space::S1, Space::S4))
                 .into(),
             };
             tile(TileContent::Custom(Box::new(body)))
@@ -1708,13 +1685,6 @@ fn texts(id: &str, s: &Status, look: &Look) -> (String, String) {
     }
 }
 
-fn sized(base: &TextStyle, size: f32, weight: f32) -> TextStyle {
-    let mut s = base.clone();
-    s.size = size;
-    s.weight = weight;
-    s
-}
-
 fn resource_values(cpu: f64, ram: f64) -> String {
     crate::i18n::format(
         "shell.cc.resources",
@@ -2235,6 +2205,61 @@ mod tests {
                 .unwrap();
         cc.m.lay_tree(cc.host.view_mut(cc.id), &tree, &mut text);
         Some(tokens)
+    }
+    /// The battery's and the gauges' own contents stay inside their tile at every size, the
+    /// single ones in its middle.
+    #[test]
+    fn the_battery_and_the_gauges_stand_inside_their_tile() {
+        let mut s = status();
+        s.battery = Some(crate::status::Battery {
+            fraction: 0.8,
+            charging: true,
+        });
+        s.battery_state = 2;
+        s.battery_time = Some(9000);
+        s.aux.resources = Some((0.2, 0.3));
+        for id in ["battery", "cpu_memory"] {
+            for size in ["1x1", "2x1", "2x2"] {
+                let mut stored = layout::Stored::default();
+                stored.placement.insert(id.into(), (false, true));
+                stored.sizes.insert(id.into(), size.into());
+                // A size counts once the grid has cells of its own.
+                stored.positions.insert(id.into(), (0, 0));
+                let Some((mut cc, _)) = laid(&s, &stored) else {
+                    return;
+                };
+                let tile = placed(&cc, id).rect;
+                let parts: Vec<_> = cc
+                    .host
+                    .view_mut(cc.id)
+                    .state()
+                    .placed()
+                    .iter()
+                    .filter(|n| {
+                        n.key.0.split_once('/').is_some_and(|(of, part)| {
+                            of == id
+                                && ["glyph", "percent", "state", "ring0", "name0", "ring1"]
+                                    .contains(&part)
+                        })
+                    })
+                    .map(|n| (n.key.0.clone(), n.rect))
+                    .collect();
+                assert!(parts.len() >= 2, "{id} {size}: {parts:?}");
+                for (key, r) in &parts {
+                    assert!(
+                        r[0] >= tile[0]
+                            && r[1] >= tile[1]
+                            && r[0] + r[2] <= tile[0] + tile[2]
+                            && r[1] + r[3] <= tile[1] + tile[3],
+                        "{size} {key} {r:?} in {tile:?}"
+                    );
+                    if size == "1x1" {
+                        let off = r[0] + r[2] / 2. - tile[0] - tile[2] / 2.;
+                        assert!(off.abs() <= 1., "{key} is {off} off the middle");
+                    }
+                }
+            }
+        }
     }
     /// The panel as the bar tells a reader: the kit's nodes for the tiles on the grid, the
     /// hand-made ones of a detail or edit mode. None without exported tokens.

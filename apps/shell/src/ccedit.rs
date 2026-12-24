@@ -115,7 +115,7 @@ impl Default for Editor {
             viewport: [0.; 4],
             origin: (0., 0.),
             tiles: vec![],
-            accent: [1., 1., 1., 0.2],
+            accent: [0.; 4],
             offset: 0.,
             host,
             panel_view,
@@ -1170,7 +1170,9 @@ pub(super) fn badge(id: &str, pending: bool, bare: bool, look: Option<&Look>) ->
         translate(look, name_key(id))
     );
     let badge = if bare {
-        let room = nk::DrawingArea::new(format!("{key}/room"), BADGE);
+        let room = nk::Column::new(format!("{key}/room"), vec![])
+            .width(BADGE)
+            .height(BADGE);
         nk::Button::with_child(key, name, "remove", room)
     } else {
         nk::Button::small_icon(key, name, "nd-window-close", "remove")
