@@ -493,7 +493,7 @@ impl Detail {
         let words: Vec<_> = self.rows.iter().map(|r| r.words(Some(look))).collect();
         let named = Named {
             page: look.text_of(&Label::Key(name_key(self.page))),
-            remove: super::edit::Editor::action_label("Remove", Some(look)),
+            remove: crate::i18n::text_for(&look.exports, "cc.menu.remove"),
         };
         self.lay(view, &mut look.text, &words, &named, panel);
     }

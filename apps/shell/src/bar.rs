@@ -2522,9 +2522,11 @@ impl Bar {
                 }
                 tree.nodes.extend(tiles.nodes);
             }
-            for (node, _) in self.cc.nodes(CC_TILES, self.look.as_ref()) {
-                group.children.push(node.id);
-                tree.nodes.insert(node.id, node);
+            for mut own in self.cc.edit_semantics() {
+                if let Some(root) = own.nodes.remove(&own.root) {
+                    group.children.extend(root.children);
+                }
+                tree.nodes.extend(own.nodes);
             }
             if let Some(root) = tree.nodes.get_mut(&tree.root) {
                 root.children.push(CC_PANEL);
@@ -2593,14 +2595,7 @@ impl Bar {
 
     /// The Control Center's target a semantic node stands for.
     fn cc_target(&self, id: NodeId) -> Option<crate::cc::Target> {
-        if !self.cc_open() || id < CC_TILES {
-            return None;
-        }
-        self.cc
-            .nodes(CC_TILES, None)
-            .into_iter()
-            .find(|(n, _)| n.id == id)
-            .map(|(_, t)| t)
+        self.cc_open().then(|| self.cc.edit_target(id)).flatten()
     }
 
     /// Requests made against an older tree are dropped.
@@ -2680,9 +2675,9 @@ impl Bar {
                 self.refresh(w);
                 continue;
             }
-            if let nk_a11y::Request::Named(id, ref name) = request {
-                if let Some(target) = self.cc_target(id)
-                    && let Some(act) = self.cc.named(target, name, &self.frame.status)
+            if matches!(request, nk_a11y::Request::Named(..)) {
+                if self.cc_open()
+                    && let Some(act) = self.cc.reader_named(request, &self.frame.status)
                 {
                     self.act(act, w);
                 }
@@ -2761,9 +2756,8 @@ impl Bar {
 }
 
 const ROOT: NodeId = 1;
-/// The Control Center's panel, and its tiles from here on, in reading order.
+/// The Control Center's panel.
 const CC_PANEL: NodeId = 900;
-const CC_TILES: NodeId = 901;
 
 /// The node a reader's request names.
 fn request_id(request: &nk_a11y::Request) -> NodeId {

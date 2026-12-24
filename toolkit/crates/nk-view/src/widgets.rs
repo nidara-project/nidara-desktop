@@ -122,6 +122,9 @@ macro_rules! control_setters {
             wash(w: Wash);
             /// An application payload carried with its activation.
             value(value: Value);
+            /// Something more a reader can do with it than press it:
+            /// `name` is fixed, and arrives as `Activated::action`; `label` is what is said.
+            reader_action(name: &'static str, label: impl Into<String>);
         }
     };
 }

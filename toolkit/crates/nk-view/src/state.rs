@@ -3148,6 +3148,12 @@ impl ViewState {
                         part.component()
                             .semantics(&self.context(i), &mut n, &mut children);
                     }
+                    if c.enabled {
+                        for (name, label) in &c.reader_actions {
+                            n.actions.push(Action::Named(name));
+                            n.action_labels.insert((*name).into(), label.clone());
+                        }
+                    }
                     n
                 }
                 What::Text { full, .. } if p.control.is_none() => {
@@ -3358,6 +3364,19 @@ impl ViewState {
             .filter(|(_, (key, kind))| live.get(key) == Some(kind))
             .map(|(id, (key, _))| (*id, key.clone()))
             .collect()
+    }
+
+    /// A reader asked the control `key` for one of its own actions by name; None when it does
+    /// not offer it now.
+    pub(crate) fn named(&self, key: &Key, name: &str) -> Option<Activated> {
+        let What::Control(c) = &self.placed[self.index(key)?].what else {
+            return None;
+        };
+        (c.enabled && c.reader_actions.iter().any(|(n, _)| *n == name)).then(|| Activated {
+            key: key.clone(),
+            action: name.into(),
+            value: None,
+        })
     }
 
     /// Focus leaves the view: the surface moved it to something of its own.

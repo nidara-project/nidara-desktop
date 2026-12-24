@@ -303,6 +303,16 @@ impl Cc {
             self.editor.reveal(edit::Target::Tile(id));
         }
     }
+    /// Where Tab stops on the grid: Edit, then each tile's controls as they are laid.
+    fn stops(&self, view: &HostView) -> Vec<Target> {
+        let tiles = view.state().placed().iter().filter_map(|n| match &n.what {
+            nk::shell::What::Control(c) if c.enabled && c.keys => target_of(&n.key),
+            _ => None,
+        });
+        std::iter::once(Target::Edit(edit::Target::Toggle))
+            .chain(tiles)
+            .collect()
+    }
     /// The grid's focus, as a target.
     fn focused(&self, view: &HostView) -> Option<Target> {
         view.state().focus().and_then(target_of)
@@ -322,12 +332,7 @@ impl Cc {
         use nk::shell::KeyInput as K;
         if [0xff09, 0xfe20].contains(&key.sym) {
             // The Tab order is the readers': the editor's button, then the tiles.
-            let choices: Vec<_> = self
-                .nodes(0, None)
-                .into_iter()
-                .filter(|(n, _)| !n.actions.is_empty())
-                .map(|(_, t)| t)
-                .collect();
+            let choices = self.stops(view);
             if choices.is_empty() {
                 return None;
             }
@@ -606,12 +611,9 @@ impl Cc {
     pub fn release_edit(&mut self, status: &Status) -> Option<Act> {
         self.editor.release(status)
     }
-    pub fn named(&mut self, target: Target, name: &str, status: &Status) -> Option<Act> {
-        if let Target::Edit(edit::Target::Tile(id)) = target {
-            self.editor.named(id, name, status)
-        } else {
-            None
-        }
+    /// A reader asked for one of an edit tile's own actions by name.
+    pub fn reader_named(&mut self, request: nk_a11y::Request, status: &Status) -> Option<Act> {
+        self.editor.reader_named(request, status)
     }
     pub fn context(&mut self, p: (f64, f64), _status: &Status) -> Option<Act> {
         if self.editor.active {
@@ -877,18 +879,20 @@ impl Cc {
         Ok(())
     }
 
-    /// What a reader is told by hand, ids from `first` on: edit mode's own controls (on the
-    /// grid, its Edit button). The tiles and a detail's rows are the view's and the kit says
-    /// them (`view_reader`, `HostView::semantics`).
-    pub fn nodes(
-        &self,
-        first: nk_a11y::NodeId,
-        look: Option<&Look>,
-    ) -> Vec<(nk_a11y::Node, Target)> {
+    /// What a reader is told of edit mode's own controls (on the grid, its Edit button), as the
+    /// kit describes its views. Nothing on a detail, which has none.
+    pub fn edit_semantics(&mut self) -> Vec<nk_a11y::Tree> {
         if self.detail.is_some() {
             return vec![];
         }
-        self.editor.controls_nodes(first, look)
+        self.editor.semantics()
+    }
+    /// The control of edit mode a reader's id names.
+    pub fn edit_target(&self, id: nk_a11y::NodeId) -> Option<Target> {
+        if self.detail.is_some() {
+            return None;
+        }
+        self.editor.reader_target(id).map(Target::Edit)
     }
 
     /// Whether what is on screen is the view's, the tiles or a detail: the kit describes it to
@@ -2204,7 +2208,20 @@ mod tests {
             nk_text::ParleyBackend::new(Arc::new(nk_text::FontSet::discover_required().unwrap()))
                 .unwrap();
         cc.m.lay_tree(cc.host.view_mut(cc.id), &tree, &mut text);
+        lay_editor(cc, s)?;
         Some(tokens)
+    }
+    /// The editor's own views laid out, as the bar's frame does.
+    fn lay_editor(cc: &mut Laid, s: &Status) -> Option<()> {
+        let tokens = crate::nc_view::exported_tokens()?;
+        let mut text =
+            nk_text::ParleyBackend::new(Arc::new(nk_text::FontSet::discover_required().unwrap()))
+                .unwrap();
+        let views = cc.editor.build(s, None, &tokens);
+        let types = crate::nc_view::exported_types()?;
+        cc.editor
+            .lay_out(views, tokens.with_types(&types), &mut text, 1.);
+        Some(())
     }
     /// The battery's and the gauges' own contents stay inside their tile at every size, the
     /// single ones in its middle.
@@ -2279,9 +2296,11 @@ mod tests {
             }
             nodes.extend(tiles.nodes);
         }
-        for (node, _) in cc.m.nodes(100, None) {
-            root.children.push(node.id);
-            nodes.insert(node.id, node);
+        lay_editor(cc, s)?;
+        for mut tree in cc.m.edit_semantics() {
+            let own = tree.nodes.remove(&tree.root).unwrap();
+            root.children.extend(own.children);
+            nodes.extend(tree.nodes);
         }
         nodes.insert(1, root);
         Some(Tree { root: 1, nodes })
@@ -2581,12 +2600,22 @@ mod tests {
             ctrl: false,
             alt: false,
         };
-        let order: Vec<_> =
-            cc.m.nodes(0, None)
-                .into_iter()
-                .filter(|(n, _)| !n.actions.is_empty())
-                .map(|(_, t)| t)
-                .collect();
+        let said = |cc: &mut Laid, which: fn(&nk_a11y::Node) -> bool| -> Vec<Target> {
+            let nodes: Vec<_> =
+                cc.m.edit_semantics()
+                    .into_iter()
+                    .flat_map(|t| t.nodes.into_values())
+                    .filter(which)
+                    .collect();
+            nodes
+                .iter()
+                .filter_map(|n| cc.m.edit_target(n.id))
+                .collect()
+        };
+        let order = cc.m.stops(cc.host.view(cc.id));
+        for tile in [Target::Slider("volume"), Target::OpenDetail("media")] {
+            assert!(order.contains(&tile), "Tab reaches {tile:?}: {order:?}");
+        }
         for t in &order {
             cc.m.key(cc.host.view_mut(cc.id), &key(0xff09), &s);
             assert_eq!(
@@ -2596,14 +2625,11 @@ mod tests {
                     .or_else(|| cc.m.focused(cc.host.view(cc.id))),
                 Some(*t)
             );
-            let focused: Vec<_> =
-                cc.m.nodes(0, None)
-                    .into_iter()
-                    .filter(|(n, _)| n.states.focused)
-                    .map(|(_, t)| t)
-                    .collect();
-            if !matches!(t, Target::Edit(_)) {
-                assert_eq!(focused, vec![*t]);
+            let focused = said(&mut cc, |n| n.states.focused);
+            // One focus in the panel: Edit's node has it, or the tiles' view does.
+            match t {
+                Target::Edit(_) => assert_eq!(focused, vec![*t]),
+                _ => assert!(focused.is_empty(), "{t:?}: {focused:?}"),
             }
         }
         // Focus on the volume: the arrows move it by its step from what the service says.

@@ -91,6 +91,7 @@ nk::Button::fn keys_only(self) -> Self
 nk::Button::fn marked(self, on: bool) -> Self
 nk::Button::fn new(key: impl Into<Key>, label: impl Into<String>, action: impl Into<String>) -> Self
 nk::Button::fn on(self, on: bool) -> Self
+nk::Button::fn reader_action(self, name: &'static str, label: impl Into<String>) -> Self
 nk::Button::fn revealed_with(self, pane: impl Into<Key>) -> Self
 nk::Button::fn role(self, r: Role) -> Self
 nk::Button::fn shown(self, state: FixedState) -> Self
@@ -153,6 +154,7 @@ nk::CheckButton::fn mark_only(self) -> Self
 nk::CheckButton::fn new(key: impl Into<Key>, label: impl Into<String>, action: impl Into<String>, on: bool) -> Self
 nk::CheckButton::fn radio(key: impl Into<Key>, label: impl Into<String>, action: impl Into<String>, chosen: bool) -> Self
 nk::CheckButton::fn radio_drawn(key: impl Into<Key>, chosen: bool) -> Self
+nk::CheckButton::fn reader_action(self, name: &'static str, label: impl Into<String>) -> Self
 nk::CheckButton::fn revealed_with(self, pane: impl Into<Key>) -> Self
 nk::CheckButton::fn shown(self, state: FixedState) -> Self
 nk::CheckButton::fn value(self, value: Value) -> Self
@@ -266,6 +268,7 @@ nk::DropDown::fn floating(self) -> Self
 nk::DropDown::fn icons(self, icons: Vec<String>) -> Self
 nk::DropDown::fn keys_only(self) -> Self
 nk::DropDown::fn new(key: impl Into<Key>, name: impl Into<String>, action: impl Into<String>, options: Vec<String>, chosen: usize) -> Self
+nk::DropDown::fn reader_action(self, name: &'static str, label: impl Into<String>) -> Self
 nk::DropDown::fn reserve_widest(self) -> Self
 nk::DropDown::fn revealed_with(self, pane: impl Into<Key>) -> Self
 nk::DropDown::fn shown(self, state: FixedState) -> Self
@@ -292,6 +295,7 @@ nk::Entry::fn escape_clears(self) -> Self
 nk::Entry::fn keys_only(self) -> Self
 nk::Entry::fn new(key: impl Into<Key>, name: impl Into<String>, changed: impl Into<String>, text: impl Into<String>) -> Self
 nk::Entry::fn placeholder(self, text: impl Into<String>) -> Self
+nk::Entry::fn reader_action(self, name: &'static str, label: impl Into<String>) -> Self
 nk::Entry::fn revealed_with(self, pane: impl Into<Key>) -> Self
 nk::Entry::fn shown(self, state: FixedState) -> Self
 nk::Entry::fn submit(self, action: impl Into<String>) -> Self
@@ -569,6 +573,7 @@ nk::MenuButton::fn description(self, text: impl Into<String>) -> Self
 nk::MenuButton::fn enabled(self, on: bool) -> Self
 nk::MenuButton::fn keys_only(self) -> Self
 nk::MenuButton::fn new(key: impl Into<Key>, name: impl Into<String>, action: impl Into<String>, glyph: impl Into<String>, options: Vec<String>) -> Self
+nk::MenuButton::fn reader_action(self, name: &'static str, label: impl Into<String>) -> Self
 nk::MenuButton::fn revealed_with(self, pane: impl Into<Key>) -> Self
 nk::MenuButton::fn shown(self, state: FixedState) -> Self
 nk::MenuButton::fn ticked(self, n: Option<usize>) -> Self
@@ -585,6 +590,7 @@ nk::MenuItem::fn enabled(self, on: bool) -> Self
 nk::MenuItem::fn keys_only(self) -> Self
 nk::MenuItem::fn new(key: impl Into<Key>, label: impl Into<String>, action: impl Into<String>, chosen: bool) -> Self
 nk::MenuItem::fn radio(key: impl Into<Key>, label: impl Into<String>, action: impl Into<String>, on: bool) -> Self
+nk::MenuItem::fn reader_action(self, name: &'static str, label: impl Into<String>) -> Self
 nk::MenuItem::fn revealed_with(self, pane: impl Into<Key>) -> Self
 nk::MenuItem::fn shown(self, state: FixedState) -> Self
 nk::MenuItem::fn value(self, value: Value) -> Self
@@ -762,6 +768,7 @@ nk::PasswordEntry::fn keys_only(self) -> Self
 nk::PasswordEntry::fn new(key: impl Into<Key>, name: impl Into<String>, changed: impl Into<String>) -> Self
 nk::PasswordEntry::fn peek(self, show: impl Into<String>, hide: impl Into<String>, action: impl Into<String>) -> Self
 nk::PasswordEntry::fn placeholder(self, text: impl Into<String>) -> Self
+nk::PasswordEntry::fn reader_action(self, name: &'static str, label: impl Into<String>) -> Self
 nk::PasswordEntry::fn revealed(self, on: bool) -> Self
 nk::PasswordEntry::fn revealed_with(self, pane: impl Into<Key>) -> Self
 nk::PasswordEntry::fn shown(self, state: FixedState) -> Self
@@ -798,6 +805,7 @@ nk::PopoverButton::fn enabled(self, on: bool) -> Self
 nk::PopoverButton::fn keys_only(self) -> Self
 nk::PopoverButton::fn label(self, label: impl Into<String>) -> Self
 nk::PopoverButton::fn new(key: impl Into<Key>, name: impl Into<String>, glyph: impl Into<String>, content: impl Into<Node>) -> Self
+nk::PopoverButton::fn reader_action(self, name: &'static str, label: impl Into<String>) -> Self
 nk::PopoverButton::fn revealed_with(self, pane: impl Into<Key>) -> Self
 nk::PopoverButton::fn shown(self, state: FixedState) -> Self
 nk::PopoverButton::fn value(self, value: Value) -> Self
@@ -935,6 +943,7 @@ nk::Slider::fn description(self, text: impl Into<String>) -> Self
 nk::Slider::fn enabled(self, on: bool) -> Self
 nk::Slider::fn keys_only(self) -> Self
 nk::Slider::fn new(key: impl Into<Key>, name: impl Into<String>, action: impl Into<String>, range: SliderRange) -> Self
+nk::Slider::fn reader_action(self, name: &'static str, label: impl Into<String>) -> Self
 nk::Slider::fn revealed_with(self, pane: impl Into<Key>) -> Self
 nk::Slider::fn shown(self, state: FixedState) -> Self
 nk::Slider::fn value(self, value: Value) -> Self
@@ -998,6 +1007,7 @@ nk::Switch::fn drawn(key: impl Into<Key>, on: bool) -> Self
 nk::Switch::fn enabled(self, on: bool) -> Self
 nk::Switch::fn keys_only(self) -> Self
 nk::Switch::fn new(key: impl Into<Key>, name: impl Into<String>, action: impl Into<String>, on: bool) -> Self
+nk::Switch::fn reader_action(self, name: &'static str, label: impl Into<String>) -> Self
 nk::Switch::fn revealed_with(self, pane: impl Into<Key>) -> Self
 nk::Switch::fn shown(self, state: FixedState) -> Self
 nk::Switch::fn value(self, value: Value) -> Self
@@ -1092,6 +1102,7 @@ nk::TimeField::fn description(self, text: impl Into<String>) -> Self
 nk::TimeField::fn enabled(self, on: bool) -> Self
 nk::TimeField::fn keys_only(self) -> Self
 nk::TimeField::fn new(key: impl Into<Key>, name: impl Into<String>, changed: impl Into<String>, time: &str) -> Self
+nk::TimeField::fn reader_action(self, name: &'static str, label: impl Into<String>) -> Self
 nk::TimeField::fn revealed_with(self, pane: impl Into<Key>) -> Self
 nk::TimeField::fn shown(self, state: FixedState) -> Self
 nk::TimeField::fn value(self, value: Value) -> Self
