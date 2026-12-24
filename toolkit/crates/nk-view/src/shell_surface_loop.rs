@@ -171,11 +171,19 @@ impl<Model: ShellSurfaceModel> Application for LayerLoop<Model> {
         let changed = turned.changed;
         self.actions(turned.answered);
         self.actions(turned.ticked);
-        self.commit(w, changed)
+        self.commit(w, changed)?;
+        if !w.is_closed() {
+            self.surface
+                .sync_tooltip(w, true, &self.look, self.text.as_mut());
+        }
+        Ok(())
     }
 
     fn event(&mut self, event: Event, w: &mut Surface) -> Result<()> {
         if w.is_closed() {
+            return Ok(());
+        }
+        if self.surface.tooltip_event(&event) {
             return Ok(());
         }
         let changed = match &event {

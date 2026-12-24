@@ -468,8 +468,23 @@ fn scene_elements<R: HyaloRenderer>(
     // it reads the map too, and the map's lock is not reentrant.
     let overview = crate::wm::overview::frame(state.wm, state.space, output, state.when);
     let map = layer_map_for_output(output);
+    // The dock's layer here: Top, or Overlay over a fullscreen window and with the app grid.
+    let dock = state
+        .wm
+        .minimize_targets
+        .get(&output.name())
+        .and_then(|t| map.layers().find(|l| l.namespace() == t.namespace))
+        .cloned();
     let layer_loc = |l: &smithay::desktop::LayerSurface| {
-        crate::shell::layer::layer_geometry(&map, l).unwrap_or_default().loc.to_f64().to_physical_precise_round(scale)
+        let geo = crate::shell::layer::layer_geometry(&map, l).unwrap_or_default().to_f64();
+        // Zoomed out, the dock goes past the edge it lies along.
+        let way = match &overview {
+            Some(ov) if dock.as_ref() == Some(l) => {
+                crate::wm::overview::past_its_edge(l.cached_state().anchor, geo, output_geo.size.to_f64()).upscale(ov.progress)
+            }
+            _ => Point::default(),
+        };
+        (geo.loc + way).to_physical_precise_round(scale)
     };
     // Locked (lock.rs): the lock surface over the wallpaper, and nothing of the session — its
     // windows and the shell's layers are not drawn at all, not even under an opaque sheet. A new
@@ -656,13 +671,6 @@ fn scene_elements<R: HyaloRenderer>(
         }
         None => (above, below),
     };
-    // The dock's layer here: Top, or Overlay over a fullscreen window and with the app grid.
-    let dock = state
-        .wm
-        .minimize_targets
-        .get(&output.name())
-        .and_then(|t| map.layers().find(|l| l.namespace() == t.namespace))
-        .cloned();
     // A layer: the dock's with the moving windows between its glass and its icons.
     let push_layer = |out: &mut Vec<OutputElement<R>>, renderer: &mut R, l: &smithay::desktop::LayerSurface| {
         if dock.as_ref() == Some(l) && !moving.is_empty() {
@@ -774,7 +782,7 @@ fn push_overview_front<R: HyaloRenderer>(
         };
         let frame = Rectangle::new(now.loc - output_geo.loc.to_f64(), now.size).to_physical(scale);
         // Round as its dot when it leaves it, with its own corner when it gets there.
-        let radius = ov.corner.max((1.0 - ov.progress) * now.size.h / 2.0) * scale.x;
+        let radius = ov.corner.max((1.0 - ov.grown) * now.size.h / 2.0) * scale.x;
         out.push(OutputElement::Snapshot(
             snapshot::SnapshotElement::still(&picture, frame, 1.0, 1.0).with_corners(program.clone(), frame, radius, state.windows.rounding_power),
         ));

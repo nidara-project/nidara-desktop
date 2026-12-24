@@ -1592,9 +1592,14 @@ toggleOverview` reach it through the shell. Over IPC, `overview` is `Operation::
 anyone may open it, as the display selector.
 
 - **What it shows.** The output's desktops in a row of cards (`desktops`: 1 to 5 and any higher
-  one there is, none another output holds), the current one whole in what the strip and the dock
-  leave free, its neighbours' edges at the sides. Behind them the wallpaper, small, out of focus
+  one there is, none another output holds), the current one whole in what the strip leaves
+  free, its neighbours' edges at the sides. Behind them the wallpaper, small, out of focus
   and dimmed. Both small pictures are made once, with the decode (`wallpaper.rs` `Small`).
+- **The dock goes away meanwhile**, and Hyalo moves it, not the dock itself: a margin of its own
+  would change the room it keeps and re-tile the windows. `render/mod.rs` `layer_loc` draws it past
+  its edge by the zoom's progress (`past_its_edge`), `layer_under` leaves it out, `ground` gives its
+  room to the desktops. Hyalo knows which layer it is from `MinimizeTargets`, which the dock sends
+  at start even with nothing minimized.
 - **The two sides talk over IPC.** The shell sends `Request::OverviewStrip` when it lays its bar
   out, not when the overview opens: the strip's box and, for each desktop, the rect its miniature
   comes from (its dot) and goes to, in the bar's layer surface, and the room it wants under the
@@ -1605,7 +1610,8 @@ anyone may open it, as the display selector.
   `MinimizeTargets`.
 - **The miniatures are drawn over the shell** (`render/mod.rs` `push_overview_front`), as a
   carried window is: the shell's panel is one opaque surface to Hyalo. Each is a picture of its
-  desktop kept until a window in it commits or moves (`snapshot.rs` `desktop`). A minimized window
+  desktop kept until a window in it commits or moves, or the wallpaper changes (`snapshot.rs`
+  `desktop`; each step of a wallpaper's transition counts, `wallpaper::shown_as`). A minimized window
   is in its card and not in its miniature.
 - **Where windows go** (`layout`, pure, unit-tested): scaled in place with the card when no two
   overlap; spread in a grid when some do or one is minimized (minimized windows are shown like
@@ -1632,7 +1638,7 @@ anyone may open it, as the display selector.
 - **A menu open over it has the input** (`menu_holds_input`: an xdg popup's grab, the bar's list of
   modes): the overview takes no key, press or hover until it closes. Bindings still run.
 - **Motion**: one progress 0→1, `retarget` from where it is, `DURATION` 350 ms on the default
-  curve; reduce motion → no movement. Closed and finished → `None` (`step_overview`, in
+  curve, the miniatures on the strip's own (`Overview::grown`, shared with the shell); reduce motion → no movement. Closed and finished → `None` (`step_overview`, in
   `step_motions`), which owes one more frame after the last step: without it the zoom stopped just
   short of its end. A lock drops it.
 - ⚠️ `overview::frame` locks the output's layer map: `scene_elements` reads it BEFORE taking

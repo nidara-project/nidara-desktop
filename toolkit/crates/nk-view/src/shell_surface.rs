@@ -229,21 +229,51 @@ impl ShellSurface {
         out
     }
 
+    /// An event before the view has it: a press, a key or a scroll quiets the tooltip. True
+    /// when it was the tooltip's own popup's, and nobody else's.
+    pub fn tooltip_event(&mut self, event: &Event) -> bool {
+        let Some(style) = self.host.view(self.view).tokens().map(|t| t.tooltip) else {
+            return false;
+        };
+        self.host.tooltip_turn(event, &style)
+    }
+
+    /// The tooltip of what the pointer rests on, or the keyboard reached, opened, moved or
+    /// closed (VIEW.md §27): once a turn, and not while the surface says it may not show.
+    pub fn sync_tooltip(
+        &mut self,
+        w: &mut Surface,
+        allowed: bool,
+        look: &crate::WindowStyle,
+        text: &mut dyn nk_text::TextBackend,
+    ) {
+        self.host.sync_tooltip(w, self.view, allowed, look, text);
+    }
+
     /// Whether anything of the view still moves.
     pub fn animating(&self) -> bool {
         self.host.animating()
     }
 
     /// How long the surface's loop may sleep: a frame while the view moves, else until its
-    /// text cursor next shows or hides.
+    /// text cursor next shows or hides or a tooltip falls due.
     pub fn poll_interval_ms(&self) -> u32 {
         if self.animating() {
             return 16;
         }
         let now = Instant::now();
-        self.host.caret_deadline(now).map_or(1000, |at| {
-            at.saturating_duration_since(now).as_millis().clamp(1, 1000) as u32
-        })
+        let tip = self
+            .host
+            .view(self.view)
+            .tokens()
+            .and_then(|t| self.host.tooltip_wait(now, &t.tooltip));
+        let caret = self.host.caret_deadline(now);
+        caret
+            .map(|at| at.saturating_duration_since(now))
+            .into_iter()
+            .chain(tip)
+            .map(|d| d.as_millis().clamp(1, 1000) as u32)
+            .fold(1000, u32::min)
     }
 
     /// Hands the reader the view's tree, under a window node with the surface's name.

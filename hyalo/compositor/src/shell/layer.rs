@@ -164,12 +164,15 @@ impl Hyalo {
         let output = self.space.output_under(pos).next()?;
         let output_loc = self.space.output_geometry(output)?.loc;
         let map = layer_map_for_output(output);
+        // Zoomed out, the dock is off the screen (wm/overview.rs).
+        let away = self.wm.overview.as_ref().filter(|o| o.open() && o.output == output.name());
+        let away = away.and_then(|o| self.wm.minimize_targets.get(&o.output)).map(|t| t.namespace.as_str());
         // Every layer surface of a kind, topmost first, asked through its INPUT region.
         // `LayerMap::layer_under` stops at the first bounding box, and the shell's bar and
         // dock are both monitor-sized: the bar would swallow every click meant for the dock
         // beneath it.
         for layer in layers {
-            for l in map.layers_on(*layer).rev() {
+            for l in map.layers_on(*layer).rev().filter(|l| Some(l.namespace()) != away) {
                 let Some(geo) = layer_geometry(&map, l) else { continue };
                 let origin = geo.loc + output_loc;
                 // Layers a client handed Hyalo to animate are hit where they are shown

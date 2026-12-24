@@ -52,6 +52,13 @@ pub enum Fullscreen {
     Fullscreen,
 }
 
+/// How long the overview takes to open or close, in milliseconds.
+pub const OVERVIEW_MS: u64 = 350;
+/// How the bar's capsule grows into the overview's strip, a cubic Bézier over that time, the same
+/// one backwards when it closes. Hyalo moves the miniatures and the shell the glass under them.
+/// It sets off gently: a fast start is over before the eye sees a capsule growing.
+pub const OVERVIEW_STRIP_CURVE: [f64; 4] = [0.37, 0., 0.63, 1.];
+
 /// The overview open on an output: what the shell needs to draw each window's title and icon
 /// and the strip of desktops. Logical px, from the output's top left corner.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]

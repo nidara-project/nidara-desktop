@@ -1792,6 +1792,26 @@ impl Host {
         self.tip_timing.wait(now, style)
     }
 
+    /// A surface's event as the tooltip sees it: a press, a key or a scroll quiets it. True
+    /// when it was its popup's.
+    pub fn tooltip_turn(&mut self, event: &nk_wayland::Event, style: &crate::TooltipStyle) -> bool {
+        use nk_wayland::{Event, LayerEvent};
+        match event {
+            Event::Button { pressed: true, .. }
+            | Event::Key(_)
+            | Event::Scroll(_)
+            | Event::Layer {
+                event: LayerEvent::Button { pressed: true, .. } | LayerEvent::Scroll(_),
+                ..
+            } => self.quiet_tooltip(),
+            Event::PopupOverlay { id, event } => {
+                return self.tooltip_event(*id, event.clone(), style);
+            }
+            _ => {}
+        }
+        false
+    }
+
     /// An event of the tooltip's popup, handled; false when the popup is not the tooltip's.
     pub fn tooltip_event(
         &mut self,
@@ -1854,12 +1874,7 @@ impl Host {
         else {
             return;
         };
-        // One that points stands centred on what it names, as a popover does.
-        let side = if pointing {
-            nk_wayland::PopupSide::BelowCentered
-        } else {
-            nk_wayland::PopupSide::Below
-        };
+        let side = nk_wayland::PopupSide::BelowCentered;
         if self.tip.is_none() && due.as_ref() == Some(&key) {
             match crate::Tooltip::open(w, look, text, &words, anchor_of(rect), side, pointing) {
                 Ok(tip) => {

@@ -669,18 +669,14 @@ impl Bar {
     }
 
     /// How shown the bar's three capsules are: the overview's strip takes the middle one's
-    /// place and lies over the others.
+    /// place, and the others go.
     fn shown_groups(&self) -> [f64; 3] {
         let now = Instant::now();
         if !self.overview.visible(now) {
             return [1.; 3];
         }
-        let strip = self.host.view(self.strip_id).bounds();
-        std::array::from_fn(|n| match self.layout.glass.get(n) {
-            _ if n == 1 => 0.,
-            Some(g) => self.overview.group(strip, *g, now),
-            None => 1.,
-        })
+        let sides = self.overview.groups(now);
+        [sides, 0., sides]
     }
 
     /// The strip where it opens, laid out before it does: Hyalo has to know.
@@ -1246,6 +1242,17 @@ impl Bar {
     }
 
     /// Draw the open menu for what Hyalo configured, when anything changed.
+    /// The whole title of the window the pointer is on, in the overview, when its own is cut.
+    fn sync_tooltip(&mut self, w: &mut Surface) {
+        let Some(look) = self.look.as_mut() else {
+            return;
+        };
+        let allowed = self.overview.settled() && !self.frame.hidden;
+        let titles = self.titles_id;
+        self.host
+            .sync_tooltip(w, titles, allowed, &look.window, &mut look.text);
+    }
+
     fn sync_popup(&mut self, w: &mut Surface) {
         if let (Some(list), Some(look)) = (self.host.list_mut(), self.look.as_mut()) {
             match list.paint(w, &look.window, &mut look.text, Some(&mut look.glyphs)) {
@@ -2847,10 +2854,21 @@ impl Application for Bar {
         } else if self.switcher.waiting || self.overview.waiting {
             50
         } else {
-            1000
+            self.look
+                .as_ref()
+                .and_then(|l| {
+                    self.host
+                        .tooltip_wait(Instant::now(), &l.window.tokens.tooltip)
+                })
+                .map_or(1000, |d| d.as_millis().clamp(1, 1000) as u32)
         }
     }
     fn event(&mut self, event: Event, w: &mut Surface) -> nk_wayland::Result<()> {
+        if let Some(style) = self.look.as_ref().map(|l| l.window.tokens.tooltip)
+            && self.host.tooltip_turn(&event, &style)
+        {
+            return Ok(());
+        }
         match event {
             Event::Configure => {
                 w.keep_last_frame_on_paint_error();
@@ -3518,6 +3536,7 @@ impl Application for Bar {
             self.nc_view_tick(w);
         }
         self.banners_tick(w);
+        self.sync_tooltip(w);
         if let Some(look) = self.look.as_mut()
             && self
                 .host

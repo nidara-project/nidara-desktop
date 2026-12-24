@@ -155,3 +155,50 @@ fn a_pointing_tooltip_says_so_and_a_later_plain_one_does_not() {
     let n: Node = Button::new("b", "B", "b").pointing_tooltip("").into();
     assert!(!n.tooltip_points);
 }
+
+/// A row whose name shows cut, one whose name fits, and one that is cut with a tooltip of its own.
+fn names() -> ViewState {
+    let long = "A name much too long for the little room there is";
+    let row = |k: &str, name: &str| {
+        let label = Label::new(format!("{k}/name"), name).lines(1);
+        Button::with_child(k, name, k, Row::new(format!("{k}/row"), vec![label.into()]))
+    };
+    let own: Node = row("own", long).into();
+    lay(&Node::column(
+        "page",
+        vec![
+            Node::from(row("cut", long)).width(120.),
+            Node::from(row("fits", "Files")).width(120.),
+            own.tooltip("Its own").width(120.),
+        ],
+    ))
+}
+
+#[test]
+fn a_text_that_shows_cut_says_the_whole_of_itself() {
+    let mut s = names();
+    let long = "A name much too long for the little room there is";
+    let r = s.rect(&"cut".into()).unwrap();
+    for x in [r[0] + 1., r[0] + r[2] / 2.] {
+        s.pointer_motion(x, r[1] + r[3] / 2.);
+        assert_eq!(due(&s), Some(("cut/name".into(), long.into())), "at {x}");
+    }
+    let (x, y) = centre(&s, "fits");
+    s.pointer_motion(x, y);
+    assert_eq!(due(&s), None, "a name that fits says it already");
+    let (x, y) = centre(&s, "own");
+    s.pointer_motion(x, y);
+    assert_eq!(due(&s), Some(("own".into(), "Its own".into())));
+}
+
+#[test]
+fn a_view_told_what_the_pointer_is_on_speaks_of_it() {
+    let mut s = names();
+    s.rest_on(Some("cut".into()));
+    assert_eq!(due(&s).unwrap().0, "cut/name");
+    s.rest_on(Some("fits".into()));
+    assert_eq!(due(&s), None);
+    s.rest_on(None);
+    s.request(&"cut".into(), false);
+    assert_eq!(due(&s).unwrap().0, "cut/name", "the keyboard's focus too");
+}

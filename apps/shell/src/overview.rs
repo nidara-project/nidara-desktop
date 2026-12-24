@@ -33,18 +33,20 @@ pub const TITLES: nk_a11y::NodeId = 1 << 53;
 pub const MODE: nk_a11y::NodeId = 3 << 52;
 /// The rows of its list.
 pub const MODE_LIST: nk_a11y::NodeId = MODE + (1 << 20);
-/// Hyalo's own, so the capsule grows with the zoom (wm/overview.rs, `DURATION`; its curve is
-/// wm/motion.rs's `curve::DEFAULT`).
-const DURATION: Duration = Duration::from_millis(350);
-const CURVE: nk::Bezier = nk::Bezier([0., 0.75, 0.15, 1.]);
-/// How far in the strip's content starts to show: its glass is nearly whole by then.
-const CONTENT_FROM: f64 = 0.6;
-/// From the strip to a group of the bar it does not cover.
-const CLEAR: f64 = 8.;
+/// Hyalo moves the miniatures by the same two, so they lie on the glass all the way.
+const DURATION: Duration = Duration::from_millis(nidara_hyalo_ipc::OVERVIEW_MS);
+const CURVE: nk::Bezier = nk::Bezier(nidara_hyalo_ipc::OVERVIEW_STRIP_CURVE);
+/// How far in the strip's names and marks start to show. They are laid out where they rest, so
+/// any sooner they are seen away from the miniatures, which are still on their way.
+const CONTENT_FROM: f64 = 0.9;
+/// How far in the bar's side groups are gone.
+const GROUP_GONE: f64 = 0.6;
 const TITLE_H: f64 = 32.;
 const ICON: f64 = 20.;
 /// A window's title never comes closer to its sides than this.
 const TITLE_MARGIN: f64 = 12.;
+/// The least room a title is written in: under it, only the icon.
+const NAMED: f64 = 96.;
 const CLOSE: f64 = 32.;
 const CHOOSER: &str = "overview/desktops";
 const GO: &str = "overview/go";
@@ -117,7 +119,7 @@ const TITLES_FADE: nk::TransitionStyle = nk::TransitionStyle {
 pub struct Panel {
     shown: Option<Arc<Open>>,
     open: bool,
-    /// Where the motion started, 0 the capsule and 1 the strip.
+    /// Where the motion started, 0 the capsule and 1 the strip, before its curve.
     from: f64,
     start: Option<Instant>,
     moved: bool,
@@ -165,7 +167,7 @@ impl Panel {
             return false;
         }
         if self.open != now.is_some() {
-            self.from = self.progress(turned);
+            self.from = self.linear(turned);
             self.open = now.is_some();
             self.start = (!reduced).then_some(turned);
         }
@@ -186,15 +188,31 @@ impl Panel {
         self.open
     }
 
-    /// How far the capsule is from being the strip, 0..1, in step with Hyalo's zoom.
-    pub fn progress(&self, now: Instant) -> f64 {
+    /// Open and at rest: the titles are where their windows are.
+    pub fn settled(&self) -> bool {
+        self.open && self.shown.as_ref().is_some_and(|o| o.told.settled)
+    }
+
+    /// The share of the time gone, 0..1, toward the strip or back. Turned half-way, it goes
+    /// back from there in the time it took to get there, as Hyalo's does.
+    fn linear(&self, now: Instant) -> f64 {
         let to = if self.open { 1. } else { 0. };
         let Some(start) = self.start else { return to };
-        let x = now.saturating_duration_since(start).as_secs_f64() / DURATION.as_secs_f64();
-        if x >= 1. {
-            return to;
+        let gone = now.saturating_duration_since(start).as_secs_f64() / DURATION.as_secs_f64();
+        if self.open {
+            (self.from + gone).min(1.)
+        } else {
+            (self.from - gone).max(0.)
         }
-        self.from + (to - self.from) * CURVE.at(x)
+    }
+
+    /// How far the capsule is from being the strip, 0..1.
+    pub fn progress(&self, now: Instant) -> f64 {
+        match self.linear(now) {
+            x if x <= 0. => 0.,
+            x if x >= 1. => 1.,
+            x => CURVE.at(x),
+        }
     }
 
     /// Something of it is to be drawn, so the capsule's dots are not.
@@ -239,14 +257,10 @@ impl Panel {
         }
     }
 
-    /// How shown a group of the bar at `g` is: gone while the strip lies over it.
-    pub fn group(&self, strip: [f64; 4], g: [f64; 4], now: Instant) -> f64 {
-        let covered = g[0] < strip[0] + strip[2] + CLEAR && strip[0] < g[0] + g[2] + CLEAR;
-        if covered {
-            (1. - self.progress(now) / CONTENT_FROM).max(0.)
-        } else {
-            1.
-        }
+    /// How shown the bar's side groups are: they speak of the desktop as it is, and on a narrow
+    /// output the strip lies over them.
+    pub fn groups(&self, now: Instant) -> f64 {
+        (1. - self.progress(now) / GROUP_GONE).max(0.)
     }
 
     fn style(&mut self, views: [&mut nk::shell::HostView; 4], look: &Look) {
@@ -406,7 +420,6 @@ impl Panel {
             MODES.iter().position(|(m, ..)| *m == mode).unwrap_or(0),
         )
         .icons(MODES.map(|(.., icon)| icon.into()).to_vec())
-        .reserve_widest()
         .floating();
         let c = open.told.card;
         let y = ((c[1] + c[3] + gap) * scale).round() / scale;
@@ -436,16 +449,19 @@ impl Panel {
                 continue;
             };
             let room = w.at[2] - 2. * TITLE_MARGIN;
-            if room < TITLE_H * 2. {
+            if room < TITLE_H * 1.5 {
                 continue;
             }
             let y = w.at[1] + w.at[3] - TITLE_H / 2.;
             over = over.layer_at(
                 w.at[0] + TITLE_MARGIN,
                 y.min(size.1 - TITLE_H),
-                nk::Row::new(format!("overview/{}/place", w.id), vec![title(titled)])
-                    .justify(nk::Justify::Center)
-                    .width(room),
+                nk::Row::new(
+                    format!("overview/{}/place", w.id),
+                    vec![title(titled, room >= NAMED)],
+                )
+                .justify(nk::Justify::Center)
+                .width(room),
             );
         }
         titles.show(
@@ -454,6 +470,12 @@ impl Panel {
             scale,
             &mut look.text,
         );
+        // The pointer is on the window, and the window is Hyalo's: it says which.
+        let rests = open
+            .told
+            .selected
+            .map(|id| format!("overview/{id}/go").into());
+        titles.state_mut().rest_on(rests);
         let on = open
             .told
             .selected
@@ -579,19 +601,19 @@ fn icon_id(window: u64) -> String {
 }
 
 /// A window's icon and title on a piece of glass, for a reader a button that goes to it.
-fn title(w: &Titled) -> nk::Node {
+fn title(w: &Titled, named: bool) -> nk::Node {
     let key = format!("overview/{}", w.id);
+    let name = nk::Label::new(format!("{key}/title"), w.title.clone())
+        .style(nk::Type::Small)
+        .lines(1);
     let content = nk::Row::new(
         format!("{key}/content"),
-        vec![
-            nk::Image::new(format!("{key}/icon"), icon_id(w.id), ICON)
-                .picture()
-                .into(),
-            nk::Label::new(format!("{key}/title"), w.title.clone())
-                .style(nk::Type::Small)
-                .lines(1)
-                .into(),
-        ],
+        [nk::Image::new(format!("{key}/icon"), icon_id(w.id), ICON)
+            .picture()
+            .into()]
+        .into_iter()
+        .chain(named.then(|| name.into()))
+        .collect(),
     )
     .gap(nk::Space::S2)
     .align(nk::Align::Center)
@@ -604,6 +626,12 @@ fn title(w: &Titled) -> nk::Node {
         content,
     )
     .wash(nk::Wash::None);
+    // A title cut says itself whole (VIEW.md §27); one left out has to be told.
+    let button = if named {
+        button.into()
+    } else {
+        nk::Node::from(button).tooltip(w.title.clone())
+    };
     nk::Frame::new(key, nk::Corner::Pill, button).glass().into()
 }
 
@@ -667,9 +695,19 @@ mod tests {
         assert_eq!((last.x, last.height, last.radius), (400., 160., 20.));
         let half = start + DURATION / 4;
         assert!((0.1..1.).contains(&p.progress(half)));
-        // The left group is under it, the clock's is not.
-        assert_eq!(p.group(strip, [4., 4., 420., 32.], start + DURATION), 0.);
-        assert_eq!(p.group(strip, [1500., 4., 300., 32.], start + DURATION), 1.);
+        // It sets off gently: the capsule is still seen two frames in.
+        assert!(p.progress(start + Duration::from_millis(33)) < 0.1);
+        // Turned back half-way, it is as far from the capsule as Hyalo's miniatures.
+        let back = Panel {
+            open: false,
+            from: 0.5,
+            start: Some(start),
+            ..Default::default()
+        };
+        assert_eq!(back.progress(start), CURVE.at(0.5));
+        assert!((back.progress(half) - CURVE.at(0.25)).abs() < 1e-9);
+        assert_eq!(back.progress(start + DURATION / 2), 0.);
+        assert_eq!((p.groups(start), p.groups(start + DURATION)), (1., 0.));
         assert!(p.follow(None, Instant::now(), true));
         assert!(!p.visible(Instant::now()), "at once with reduced motion");
     }

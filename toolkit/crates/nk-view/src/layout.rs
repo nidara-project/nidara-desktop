@@ -25,6 +25,8 @@ pub struct Fitted {
     /// What is drawn: the text, or its cut ending in an ellipsis.
     pub shown: String,
     pub layout: Layout,
+    /// It did not fit: `shown` is its cut.
+    pub cut: bool,
 }
 struct CachedFit {
     text: String,
@@ -271,7 +273,12 @@ fn fit_as(
     let Some(n) = lines else {
         let s = one_line(text);
         let layout = backend.layout(&s, style, UNBOUNDED).ok()?;
-        return Some((Fitted { shown: s, layout }, 1));
+        let whole = Fitted {
+            shown: s,
+            layout,
+            cut: false,
+        };
+        return Some((whole, 1));
     };
     if n == usize::MAX {
         let layout = backend.layout_wrapped(text, style, width).ok()?;
@@ -279,6 +286,7 @@ fn fit_as(
             Fitted {
                 shown: text.to_owned(),
                 layout,
+                cut: false,
             },
             1,
         ));
@@ -291,7 +299,12 @@ fn fit_as(
     let mut shaped = 1;
     let layout = backend.layout(&s, style, width).ok()?;
     if layout.lines().len() <= n && natural_width(&layout) <= width as f64 + 0.5 {
-        return Some((Fitted { shown: s, layout }, shaped));
+        let whole = Fitted {
+            shown: s,
+            layout,
+            cut: false,
+        };
+        return Some((whole, shaped));
     }
     let cuts: Vec<usize> = s
         .grapheme_indices(true)
@@ -315,7 +328,12 @@ fn fit_as(
     let shown = candidate(lo);
     shaped += 1;
     let layout = backend.layout(&shown, style, width).ok()?;
-    Some((Fitted { shown, layout }, shaped))
+    let cut = Fitted {
+        shown,
+        layout,
+        cut: true,
+    };
+    Some((cut, shaped))
 }
 
 /// A measured node: its size, the smallest width it can take, where its first text line's

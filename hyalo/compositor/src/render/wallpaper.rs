@@ -701,10 +701,11 @@ fn drawn_as<R: HyaloRenderer>(
     out
 }
 
-/// Which picture `output` shows, for what keeps a copy of it.
-pub fn shown_as(output: &Output) -> Option<Id> {
+/// Which picture `output` shows, for what keeps a copy of it: another one at each step of a
+/// change, so a copy made half way through is not kept once it ends.
+pub fn shown_as(output: &Output) -> Option<(Id, Option<CommitCounter>)> {
     let shown = output.user_data().get::<ShownData>()?.0.lock().unwrap();
-    shown.now.as_ref().map(|l| l.id.clone())
+    shown.now.as_ref().map(|l| (l.id.clone(), shown.running.as_ref().map(|r| r.commit)))
 }
 
 /// Is `output`'s wallpaper changing from one picture to another (a frame until it settles)?
