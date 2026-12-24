@@ -15,7 +15,9 @@ uses to work on their computer, and the one that comes to improve Nidara itself.
 | Seeing and acting in other apps | `bin/nidara-a11y`, `bin/nidara-act`, `bin/nidara-type`, `bin/nidara-click` |
 | The built-in Assistant | `bin/nidara-agent` |
 | Who may do what | `crates/nidara-access/`, the switches in `session/daemon/src/config/ai.rs` |
+| What each action asks for and risks | `crates/nidara-actions/` |
 | Containing one task | `session/agent-broker/` |
+| How the new Assistant will be | `session/design/ASSISTANT.md` |
 | What an agent reads to work here | `AGENTS.md`, `.claude/skills/nidara/`, `.claude/skills/nidara-app/` |
 
 Contributing: `.claude/skills/nidara/references/agent-contribution.md`.
@@ -26,6 +28,7 @@ Contributing: `.claude/skills/nidara/references/agent-contribution.md`.
 |---|---|---|
 | Everything starts turned off, and only the person turns it on, in Settings → AI | 2026-11-29 | A file, a skill or a message is never a permission |
 | An agent is contained, not trusted | 2026-11-11 | It must hold even when the agent is wrong or deceived by what it reads |
+| A harmless action runs without a question, and the conversation shows it; a delicate one asks once, always or never; a dangerous one asks every time | 2026-12-24 | An action that does not declare its risk is not offered to the Assistant |
 | One skill, the same for every agent | 2026-10-12 | `AGENTS.md` is the entry; nothing is copied |
 | An agent proposes, a person sends | 2026-12-23 | `nidara-propose` never sends anything |
 
@@ -48,6 +51,8 @@ Contributing: `.claude/skills/nidara/references/agent-contribution.md`.
 ## If you touch this, also look at
 
 - **An action or a setting:** which switch it needs, and what an agent could do with it if deceived.
+  A new action goes in `crates/nidara-actions/`: declared, or kept from the Assistant with the
+  reason. A test fails until it is in one of the two lists.
 - **A tool:** its description costs every agent words in every conversation. Add few.
 - **A door to the system:** whether a program that does not ask can use it all the same.
 

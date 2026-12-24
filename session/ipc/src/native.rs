@@ -735,5 +735,35 @@ fn catalogue() -> Value {
     ] {
         c[name]["desc"] = json!(description);
     }
+    for a in nidara_actions::ACTIONS {
+        c[a.name]["risk"] = json!(a.risk.name());
+    }
     Value::Object(c)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    /// A new action is given to the Assistant, or kept from it, on purpose.
+    #[test]
+    fn every_served_action_says_whether_the_assistant_gets_it() {
+        let catalogue = catalogue();
+        let served: BTreeSet<&str> = catalogue
+            .as_object()
+            .unwrap()
+            .iter()
+            .filter(|(_, a)| a["available"] != false)
+            .map(|(name, _)| name.as_str())
+            .collect();
+        let decided: BTreeSet<&str> = nidara_actions::ACTIONS
+            .iter()
+            .map(|a| a.name)
+            .chain(nidara_actions::NOT_OFFERED.iter().map(|(name, _)| *name))
+            .collect();
+        assert_eq!(served, decided);
+        assert_eq!(catalogue["closeWindow"]["risk"], "destructive");
+        assert!(catalogue["captureArea"].get("risk").is_none());
+    }
 }

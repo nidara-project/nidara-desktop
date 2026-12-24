@@ -24,8 +24,14 @@ client using MCP, stays outside this guarantee.
    information. The worker receives only one-use slot numbers. A worker request
    can contain only `{"call":1}` with a slot chosen from that list. Unknown and
    repeated slots fail. Malformed input or extra fields end the task.
+   A task may also declare **proposals**: actions the worker asks for by name with
+   values it chooses while it works, `{"propose":"focusWorkspace","values":["3"]}`.
+   The broker passes on only a declared name. The host checks the values and answers
+   with one exact offer, or none. That offer must have the declared application,
+   action, risk, undo and kind (it reads or it changes), or the task ends. From there
+   it is an offer like any other. The values are the worker's words: untrusted.
 3. The broker subscribes to Config1 before reading policy. Sight is required
-   for every task. A task offering replacement or delivery also needs control.
+   for every task. A task offering or declaring any change also needs control.
    Missing, unreadable and false policy deny the task. These are upper limits.
    They grant none of the concrete operations by themselves.
 4. A prompt travels **only** on the host channel. It carries the precise offer,
@@ -38,6 +44,10 @@ client using MCP, stays outside this guarantee.
    The broker remembers the same offer the host displays. There is no separate
    scope for the host to widen. Always takes effect only after a successful
    application. No choice or live reference is persisted across launches.
+   **The risk decides the question.** Low runs without one and the host shows what was
+   done; the audit says `low-risk`, not a person's choice. An offer is refused as low if
+   it delivers something outside, or changes something that cannot be undone. Destructive
+   is asked every time: "always" ends the task.
 5. The broker rechecks Config1, the uninterrupted Hyalo session and the host
    before issuing an apply. **The application must compare and apply atomically**.
    An apply request may already be queued when the task ends. Cancel pending
@@ -93,7 +103,7 @@ The second command requires the target Linux profile above and `dbus-daemon`.
 It runs the real broker and Bubblewrap with private H1 and Config1 fixtures.
 It checks reads, changes and delivery separately, including rejection of an
 alternate note and sink, forged choices, stale answers, missing policy and
-replay. It pins the live descendants with pidfds before revocation, then
+replay, and proposals: undeclared, refused, or answered with another action. It pins the live descendants with pidfds before revocation, then
 checks that the worker, a child in a new session and a grandchild have exited.
 It also covers worker exit, broker crash and a full audit pipe. A missing
 isolation primitive fails this check.

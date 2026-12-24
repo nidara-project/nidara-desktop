@@ -1,0 +1,9 @@
+[package]
+name = "nidara-actions"
+description = "What each desktop action declares before an agent may be given it"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "GPL-3.0-or-later"
+publish = false
+workspace = "../../session"

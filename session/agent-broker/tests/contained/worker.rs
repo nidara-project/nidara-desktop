@@ -22,6 +22,43 @@ fn call(slot: u32) -> Value {
     message()
 }
 
+fn propose(action: &str, value: &str) -> Value {
+    write(json!({"propose":action, "values":[value]}));
+    message()
+}
+
+fn proposing(action: &str) {
+    let done = json!({"outcome":"done"});
+    let failed = json!({"outcome":"failed"});
+    match action {
+        "open" => {
+            assert_eq!(propose("open", "PRIVATE_A"), done);
+            assert_eq!(propose("erase", "PRIVATE_A"), failed); // Not declared.
+            assert_eq!(propose("open", "PRIVATE_NOWHERE"), failed); // No such object.
+            assert_eq!(call(1), failed); // The slot of an offer it was never given.
+        }
+        "edit" => {
+            assert_eq!(propose("edit", "PRIVATE_A"), done);
+            assert_eq!(propose("edit", "PRIVATE_A"), done);
+            assert_eq!(propose("edit", "PRIVATE_B"), failed);
+        }
+        "erase" => {
+            assert_eq!(propose("erase", "PRIVATE_A"), done);
+            let _ = propose("erase", "PRIVATE_A");
+        }
+        "swap" => {
+            let _ = propose("swap", "PRIVATE_A");
+        }
+        "flood" => {
+            write(json!({"propose":"flood", "values":["x".repeat(17 * 1024)]}));
+            loop {
+                std::thread::park();
+            }
+        }
+        _ => unreachable!(),
+    }
+}
+
 fn isolated() {
     for name in [
         "HOME",
@@ -81,6 +118,9 @@ pub fn run() {
     let done = json!({"outcome":"done"});
     let note = json!({"outcome":"done", "text":"PRIVATE_NOTE_A"});
     let failed = json!({"outcome":"failed"});
+    if let Some(action) = slots["proposals"][0].as_str() {
+        return proposing(action);
+    }
     match slots["slots"][0].as_u64().unwrap() {
         1 => {
             assert_eq!(slots, json!({"slots":[1]}));

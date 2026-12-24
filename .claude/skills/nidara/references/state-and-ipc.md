@@ -988,6 +988,11 @@ At commit the app must verify the live channel, session and policy and atomicall
 compare the object, revision and instance. Never pass through a session bus,
 Wayland socket, home, credentials, or unrestricted network connection to solve
 a missing action.
+A worker may also propose a declared action with its own values; the host answers with one exact
+offer or none. Low risk runs unasked, destructive asks every time.
+🔑 **A new `nidara-ipc` action is declared in `crates/nidara-actions/`** (values, risk, whether it
+is undone at once) or listed there in `NOT_OFFERED` with the reason; a test in `session/ipc`
+fails otherwise. Low risk means it only reads or the person puts it back at once.
 See `session/agent-broker/README.md` for the private fixture, resource limits,
 opt-in OS check and remaining integration work. Launching an MCP client elsewhere
 gives it none of this containment.

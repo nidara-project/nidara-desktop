@@ -24,6 +24,87 @@ fn offer(slot: u32, kind: &str) -> Value {
     })
 }
 
+/// An action declared to the broker, and the offer a host makes of it for one value.
+fn declared(action: &str, risk: &str) -> Value {
+    json!({"app":"org.nidara.Desktop", "action":action, "changes":true, "risk":risk,
+        "undoable":risk != "destructive"})
+}
+
+fn made(action: &str, risk: &str, value: &str) -> Value {
+    json!({
+        "slot":1, "app":"org.nidara.Desktop", "action":action, "label":value,
+        "target":{"instance":3, "object":11, "revision":7},
+        "effect":{"kind":"act"}, "risk":risk, "undoable":risk != "destructive"
+    })
+}
+
+async fn proposals() {
+    let open = made("open", "low", "PRIVATE_A");
+    let mut f = Fixture::proposing(&declared("open", "low"), 2).await;
+    f.offered("open", "PRIVATE_A", &open).await;
+    f.apply(&open, "done", None).await; // `next` fails if a question comes first.
+    f.offered("open", "PRIVATE_NOWHERE", &Value::Null).await;
+    let log = f.finish(true).await;
+    assert!(log.contains("action=open decision=low-risk result=done"));
+    assert_eq!(log.matches("action=unlisted decision=denied").count(), 2);
+    assert_eq!(log.matches("action=open decision=denied").count(), 1);
+    println!("ok - low risk runs unasked, an undeclared or refused proposal does not");
+
+    let edit = made("edit", "sensitive", "PRIVATE_A");
+    let other = made("edit", "sensitive", "PRIVATE_B");
+    let mut f = Fixture::proposing(&declared("edit", "sensitive"), 2).await;
+    f.offered("edit", "PRIVATE_A", &edit).await;
+    f.choose(&edit, "always").await;
+    f.apply(&edit, "done", None).await;
+    f.offered("edit", "PRIVATE_A", &edit).await;
+    f.apply(&edit, "done", None).await;
+    f.offered("edit", "PRIVATE_B", &other).await;
+    f.choose(&other, "never").await;
+    f.finish(true).await;
+    println!("ok - always covers the same values only");
+
+    let erase = made("erase", "destructive", "PRIVATE_A");
+    for decision in ["never", "always"] {
+        let mut f = Fixture::proposing(&declared("erase", "destructive"), 2).await;
+        f.offered("erase", "PRIVATE_A", &erase).await;
+        f.choose(&erase, "once").await;
+        f.apply(&erase, "done", None).await;
+        f.offered("erase", "PRIVATE_A", &erase).await;
+        f.choose(&erase, decision).await;
+        // "always" is not an answer here: the task ends with nothing applied.
+        let log = f.finish(decision == "never").await;
+        assert_eq!(log.matches("decision=once result=done").count(), 1);
+    }
+    println!("ok - destructive asks every time and cannot be always");
+
+    for (field, value) in [
+        ("/risk", json!("low")),
+        ("/app", json!("org.example.Notes")),
+        ("/action", json!("open")),
+        ("/undoable", json!(false)),
+        ("/effect", json!({"kind":"read"})),
+        ("/label", json!("PRIVATE\u{202e}")),
+    ] {
+        let mut offer = made("swap", "sensitive", "PRIVATE_A");
+        *offer.pointer_mut(field).unwrap() = value;
+        let mut f = Fixture::proposing(&declared("swap", "sensitive"), 2).await;
+        f.offered("swap", "PRIVATE_A", &offer).await;
+        assert!(!f.finish(false).await.contains("result=done"));
+    }
+    println!("ok - an offer that is not the declared action ends the task");
+
+    let mut f = Fixture::proposing(&declared("swap", "sensitive"), 2).await;
+    f.message("propose").await;
+    f.revoke("policy").await;
+    f.finish(false).await;
+    let f = Fixture::proposing(&declared("flood", "sensitive"), 2).await;
+    f.finish(false).await;
+    // Seeing the screen is allowed, changing it is not: even low risk needs that.
+    let f = Fixture::proposing(&declared("open", "low"), 1).await;
+    assert_eq!(f.finish(false).await.lines().count(), 1);
+    println!("ok - revocation, size and the global policy bound a proposal");
+}
+
 fn main() {
     if std::env::args_os().next().unwrap() == "/worker" {
         return worker::run();
@@ -40,6 +121,7 @@ fn main() {
 }
 
 async fn checks() {
+    proposals().await;
     let a = offer(1, "read");
     let mut f = Fixture::start(vec![a.clone()], 1, 15000).await;
     f.choose(&a, "once").await;
