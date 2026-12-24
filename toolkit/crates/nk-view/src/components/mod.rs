@@ -409,6 +409,10 @@ pub trait Component: Any {
     ) -> Option<Color> {
         None
     }
+    /// Whether `Node::glass` makes it a piece of glass; what draws nothing at rest refuses.
+    fn takes_glass(&self) -> bool {
+        true
+    }
     fn glass(&self, _cx: &Read<'_>) -> Glass {
         Glass::default()
     }
@@ -862,7 +866,7 @@ impl StateStore {
             live: &mut Live,
             text: &mut dyn nk_text::TextBackend,
         ) {
-            if n.glass {
+            if n.glass && part(n).is_none_or(|p| p.component().takes_glass()) {
                 // Its own glass: a pane in its shape, holding it, where it stood in its stack.
                 // The pane takes its sizing and its place, margin included: room left inside would
                 // be glass around the component. The component fills the pane, so the glass,

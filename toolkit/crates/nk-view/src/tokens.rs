@@ -509,10 +509,25 @@ impl ButtonPaintStyle {
         }
     }
 }
+/// The measures a small labelled button has instead of the usual ones.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SmallButtonStyle {
+    pub padding_x: f64,
+    pub padding_y: f64,
+    pub min_content_height: f64,
+    pub font: (Type, Weight),
+}
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ButtonStyle {
     pub primary: ButtonPaintStyle,
+    /// A toggle that is on: its text is the normal one, `text` is unused by it.
+    pub on: ButtonPaintStyle,
+    /// Offers to delete; under the pointer it is `confirm_destructive`, its text included.
     pub destructive: ButtonPaintStyle,
+    /// Deletes: the last step.
+    pub confirm_destructive: ButtonPaintStyle,
+    /// The labelled button 24 px tall.
+    pub small: SmallButtonStyle,
     pub padding_x: f64,
     pub padding_y: f64,
     pub border: f64,
@@ -533,6 +548,10 @@ impl ButtonStyle {
     /// Its height at the least: the content's floor, the padding and the border.
     pub fn min_height(&self) -> f64 {
         self.min_content_height + 2. * (self.padding_y + self.border)
+    }
+    /// The small one's.
+    pub fn small_height(&self) -> f64 {
+        self.small.min_content_height + 2. * (self.small.padding_y + self.border)
     }
 }
 
@@ -559,6 +578,9 @@ pub(crate) fn button_from(component: &Value, set: &Value) -> Result<ButtonStyle,
         let name = v[key]
             .as_str()
             .ok_or_else(|| format!("button appearance: no {key}"))?;
+        if !name.starts_with("--") {
+            return parse_color(name);
+        }
         set["tokens"][name]
             .as_str()
             .ok_or_else(|| format!("colour tokens: no {name}"))
@@ -571,20 +593,27 @@ pub(crate) fn button_from(component: &Value, set: &Value) -> Result<ButtonStyle,
             .map(|n| n as f32)
             .ok_or_else(|| format!("button appearance: invalid {key}"))
     };
-    let primary = &component["primary"];
-    let accent = colour_at(primary, "color")?;
-    let white = fraction(primary, "hoverWhite")?;
-    let black = fraction(primary, "pressedBlack")?;
-    let mix = |amount: f32, endpoint: f32| {
-        Color::new([
-            accent.components[0] * (1. - amount) + endpoint * amount,
-            accent.components[1] * (1. - amount) + endpoint * amount,
-            accent.components[2] * (1. - amount) + endpoint * amount,
-            accent.components[3],
-        ])
+    // One full colour, lighter under the pointer and darker pressed.
+    let filled = |v: &Value| -> Result<ButtonPaintStyle, String> {
+        let base = colour_at(v, "color")?;
+        let mix = |amount: f32, endpoint: f32| {
+            let [r, g, b, a] = base.components;
+            let c = |x: f32| x * (1. - amount) + endpoint * amount;
+            Color::new([c(r), c(g), c(b), a])
+        };
+        Ok(ButtonPaintStyle {
+            background: base,
+            border: base.with_alpha(fraction(v, "borderAlpha")?),
+            hover: mix(fraction(v, "hoverWhite")?, 1.),
+            pressed: mix(fraction(v, "pressedBlack")?, 0.),
+            text: colour_at(v, "text")?,
+        })
     };
+    let confirm_destructive = filled(&component["confirmDestructive"])?;
     let destructive = &component["destructive"];
     let red = colour_at(destructive, "color")?;
+    let on = &component["on"];
+    let lit = colour_at(on, "color")?;
     let link = |k: &str| {
         component["link"][k]
             .as_f64()
@@ -596,32 +625,54 @@ pub(crate) fn button_from(component: &Value, set: &Value) -> Result<ButtonStyle,
             .as_str()
             .ok_or_else(|| format!("button: no {k}"))
     };
-    let (size, weight) = (step("fontSize")?, step("fontWeight")?);
-    let font = (
-        Type::ALL
-            .into_iter()
-            .find(|x| x.token() == size)
-            .ok_or_else(|| format!("button: {size:?} is not a type step"))?,
-        Weight::ALL
-            .into_iter()
-            .find(|x| x.token() == weight)
-            .ok_or_else(|| format!("button: {weight:?} is not a weight"))?,
-    );
+    let font_of = |size: &str, weight: &str| -> Result<(Type, Weight), String> {
+        Ok((
+            Type::ALL
+                .into_iter()
+                .find(|x| x.token() == size)
+                .ok_or_else(|| format!("button: {size:?} is not a type step"))?,
+            Weight::ALL
+                .into_iter()
+                .find(|x| x.token() == weight)
+                .ok_or_else(|| format!("button: {weight:?} is not a weight"))?,
+        ))
+    };
+    let font = font_of(step("fontSize")?, step("fontWeight")?)?;
+    let small = &component["small"];
+    let small_px = |k: &str| {
+        small[k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v >= 0.)
+            .ok_or_else(|| format!("button: no small.{k}"))
+    };
+    let small_step = |k: &str| {
+        small[k]
+            .as_str()
+            .ok_or_else(|| format!("button: no small.{k}"))
+    };
     Ok(ButtonStyle {
         font,
-        primary: ButtonPaintStyle {
-            background: accent,
-            border: accent.with_alpha(fraction(primary, "borderAlpha")?),
-            hover: mix(white, 1.),
-            pressed: mix(black, 0.),
-            text: colour_at(primary, "text")?,
+        primary: filled(&component["primary"])?,
+        on: ButtonPaintStyle {
+            background: lit.with_alpha(fraction(on, "restAlpha")?),
+            border: lit.with_alpha(fraction(on, "borderAlpha")?),
+            hover: lit.with_alpha(fraction(on, "hoverAlpha")?),
+            pressed: lit.with_alpha(fraction(on, "pressedAlpha")?),
+            text: colour("text")?,
         },
         destructive: ButtonPaintStyle {
             background: red.with_alpha(fraction(destructive, "restAlpha")?),
             border: red.with_alpha(fraction(destructive, "borderAlpha")?),
-            hover: red.with_alpha(fraction(destructive, "hoverAlpha")?),
-            pressed: red.with_alpha(fraction(destructive, "pressedAlpha")?),
+            hover: confirm_destructive.background,
+            pressed: confirm_destructive.pressed,
             text: colour_at(destructive, "text")?,
+        },
+        confirm_destructive,
+        small: SmallButtonStyle {
+            padding_x: small_px("paddingX")?,
+            padding_y: small_px("paddingY")?,
+            min_content_height: small_px("minContentHeight")?,
+            font: font_of(small_step("fontSize")?, small_step("fontWeight")?)?,
         },
         padding_x: n("paddingX")?,
         padding_y: n("paddingY")?,

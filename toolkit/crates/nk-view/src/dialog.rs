@@ -10,7 +10,7 @@ use std::{
 };
 
 /// One answer of a dialog or an alert. Made by what it does, which also places and colours
-/// it: `cancel` first, `accept` last in the accent, `destructive` in red.
+/// it: `cancel` first, `accept` last in the accent, `destructive` in solid red.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DialogButton {
@@ -459,7 +459,7 @@ impl ModalFrame {
                 )
                 .enabled(b.enabled)
                 .appearance(if b.destructive {
-                    crate::components::ButtonAppearance::Destructive
+                    crate::components::ButtonAppearance::ConfirmDestructive
                 } else if b.default {
                     crate::components::ButtonAppearance::Default
                 } else {

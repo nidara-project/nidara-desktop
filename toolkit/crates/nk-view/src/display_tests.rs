@@ -256,3 +256,73 @@ fn buttons_share_one_type_and_one_height() {
         .collect();
     assert_eq!(names, ["Restart", "Restart", "Restart", "Search"]);
 }
+
+/// The small one is as tall as the small icon it stands beside, whatever its appearance.
+#[test]
+fn a_small_button_is_as_tall_as_a_small_icon() {
+    let s = lay(&crate::Row::new(
+        "root",
+        vec![
+            Button::new("small", "Change", "go").small().into(),
+            Button::new("red", "Delete", "go")
+                .small()
+                .appearance(crate::ButtonAppearance::Destructive)
+                .into(),
+            Button::small_icon("icon", "Close", "nd-window-close", "go").into(),
+        ],
+    )
+    .align(Align::Start)
+    .into());
+    let height = |key: &str| s.placed().iter().find(|p| p.key.0 == key).unwrap().rect[3];
+    assert_eq!(height("small"), height("icon"));
+    assert_eq!(height("red"), height("icon"));
+}
+
+/// The red words of a button read on what they stand on, in both modes: 4.5:1 or more.
+#[test]
+fn a_destructive_button_can_be_read() {
+    let file: serde_json::Value =
+        serde_json::from_str(include_str!("../../../tokens/button.json")).unwrap();
+    // The lightest dark page and the darkest light one that a group of rows makes.
+    for (dark, page) in [(true, 0x2b as f32 / 255.), (false, 0xe5 as f32 / 255.)] {
+        let mut component = file["default"].clone();
+        for v in file["variants"].as_array().unwrap() {
+            if v["dark"] == dark {
+                for (key, value) in v.as_object().unwrap() {
+                    component[key] = value.clone();
+                }
+            }
+        }
+        let b = crate::testing::button_style(&component);
+        let over = |c: nk_render::Color| {
+            let [r, g, b, a] = c.components;
+            [r, g, b].map(|x| x * a + page * (1. - a))
+        };
+        let luminance = |c: [f32; 3]| {
+            let l = c.map(|x| {
+                if x <= 0.04045 {
+                    x / 12.92
+                } else {
+                    ((x + 0.055) / 1.055).powf(2.4)
+                }
+            });
+            0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]
+        };
+        let contrast = |text: nk_render::Color, under: nk_render::Color| {
+            let (a, b) = (luminance(over(text)), luminance(over(under)));
+            (a.max(b) + 0.05) / (a.min(b) + 0.05)
+        };
+        let solid = b.confirm_destructive;
+        for (what, text, under) in [
+            ("offered", b.destructive.text, b.destructive.background),
+            ("offered, hover", solid.text, b.destructive.hover),
+            ("offered, pressed", solid.text, b.destructive.pressed),
+            ("confirmed", solid.text, solid.background),
+            ("confirmed, hover", solid.text, solid.hover),
+            ("confirmed, pressed", solid.text, solid.pressed),
+        ] {
+            let c = contrast(text, under);
+            assert!(c >= 4.5, "{what}, dark {dark}: {c:.2}");
+        }
+    }
+}
