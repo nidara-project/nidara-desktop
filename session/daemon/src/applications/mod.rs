@@ -360,7 +360,17 @@ impl Applications {
                 };
                 let nonce = request.nonce.clone();
                 let mode = request.mode.clone();
-                let plan = launch::prepare(&app, request, &s.apps, &s.default)?;
+                let plan = launch::prepare(&app, request, &s.apps, &s.default)
+                    // Its program or its entry is gone and no folder said so: read them again,
+                    // so that an app that cannot open stops being offered.
+                    .inspect_err(|e| {
+                        if matches!(
+                            e,
+                            Error::NotFound(_) | Error::Stale(_) | Error::Unavailable(_)
+                        ) {
+                            s.dirty.mark(refresh::CATALOGUE);
+                        }
+                    })?;
                 let id =
                     s.launches
                         .insert(owner, nonce, fingerprint, &app, &mode, plan.token_hash())?;

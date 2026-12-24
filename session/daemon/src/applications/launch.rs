@@ -348,11 +348,15 @@ enum Backend {
         method: String,
         action: String,
         uris: Vec<String>,
+        /// Its command, for an entry that says D-Bus with no service installed to answer.
+        exec: Option<Command>,
     },
-    Exec {
-        argv: Vec<Vec<String>>,
-        cwd: String,
-    },
+    Exec(Command),
+}
+#[derive(Clone)]
+struct Command {
+    argv: Vec<Vec<String>>,
+    cwd: String,
 }
 pub struct Plan {
     pub app: App,
@@ -409,7 +413,31 @@ pub fn prepare(
         }
         _ => None,
     };
-    let backend = if d.flag("DBusActivatable") {
+    let command = || -> Result<Command, Error> {
+        let mut argv = d.argv(action.as_deref(), &request.uris)?;
+        if d.flag("Terminal") {
+            let terminal = desktop::terminal(apps)?;
+            for a in &mut argv {
+                let mut t = terminal.clone();
+                t.append(a);
+                *a = t;
+            }
+        }
+        Ok(Command {
+            argv,
+            cwd: d
+                .cwd()
+                .to_str()
+                .ok_or_else(|| Error::Unsupported("non-UTF-8 working directory".into()))?
+                .to_owned(),
+        })
+    };
+    // An ID that no service can have was never activated by anyone.
+    let on_the_bus = d.flag("DBusActivatable")
+        && d.id
+            .strip_suffix(".desktop")
+            .is_some_and(|bus| zbus::names::WellKnownName::try_from(bus).is_ok());
+    let backend = if on_the_bus {
         if d.flag("Terminal") {
             return Err(Error::Unsupported(
                 "D-Bus activation cannot request a terminal wrapper".into(),
@@ -419,8 +447,6 @@ pub fn prepare(
             d.id.strip_suffix(".desktop")
                 .ok_or_else(|| Error::Invalid("desktop identity".into()))?
                 .to_string();
-        zbus::names::WellKnownName::try_from(bus.as_str())
-            .map_err(|_| Error::Invalid("DBusActivatable desktop ID is not a bus name".into()))?;
         let path = format!("/{}", bus.replace('.', "/"));
         let path = path.replace('-', "_");
         zbus::zvariant::ObjectPath::try_from(path.as_str())
@@ -439,6 +465,7 @@ pub fn prepare(
             }
         }
         Backend::Dbus {
+            exec: command().ok(),
             bus,
             path,
             method: if action.is_some() {
@@ -449,27 +476,11 @@ pub fn prepare(
                 "Activate"
             }
             .into(),
-            action: action.unwrap_or_default(),
-            uris: request.uris,
+            action: action.clone().unwrap_or_default(),
+            uris: request.uris.clone(),
         }
     } else {
-        let mut argv = d.argv(action.as_deref(), &request.uris)?;
-        if d.flag("Terminal") {
-            let terminal = desktop::terminal(apps)?;
-            for a in &mut argv {
-                let mut t = terminal.clone();
-                t.append(a);
-                *a = t;
-            }
-        }
-        Backend::Exec {
-            argv,
-            cwd: d
-                .cwd()?
-                .to_str()
-                .ok_or_else(|| Error::Unsupported("non-UTF-8 working directory".into()))?
-                .to_owned(),
-        }
+        Backend::Exec(command()?)
     };
     Ok(Plan {
         app: app.clone(),
@@ -643,6 +654,74 @@ fn remote_error(e: zbus::Error) -> Error {
         _ => Error::Timeout("launch result unknown".into()),
     }
 }
+/// Starts the app's command, once per file where it takes one at a time.
+async fn start(
+    plan: &Plan,
+    command: &Command,
+    id: &str,
+    peer: &Arc<Peer>,
+    store: &Handle,
+) -> Result<Option<String>, Error> {
+    let Command { argv, cwd } = command;
+    // Subscribe is connection-scoped. A private connection keeps concurrent launches
+    // from unsubscribing each other; dropping it also releases the subscription.
+    let manager_conn = Connection::session().await?;
+    let name = owner(&manager_conn, "org.freedesktop.systemd1").await?;
+    let p = zbus::Proxy::new(
+        &manager_conn,
+        name,
+        "/org/freedesktop/systemd1",
+        "org.freedesktop.systemd1.Manager",
+    )
+    .await?;
+    let mut jobs = p.receive_signal("JobRemoved").await?;
+    p.call::<_, _, ()>("Subscribe", &())
+        .await
+        .map_err(remote_error)?;
+    for (i, a) in argv.iter().enumerate() {
+        let unit = unit_name(&plan.app.id, id, i)?;
+        let props = properties(plan, a.clone(), cwd, if i == 0 { &plan.token } else { "" });
+        permit(store, peer, id, &plan.app).await?;
+        let job: OwnedObjectPath = p
+            .call(
+                "StartTransientUnit",
+                &(
+                    &unit,
+                    "fail",
+                    props,
+                    Vec::<(String, Vec<(String, OwnedValue)>)>::new(),
+                ),
+            )
+            .await
+            .map_err(remote_error)?;
+        let launch_id = id.to_owned();
+        let executable = a.first().cloned().unwrap_or_default();
+        store
+            .call(move |s| {
+                s.record_identity_unit(unit.clone(), executable);
+                s.launches
+                    .update(&launch_id, "accepted", "", false, Some(unit));
+                s.mark("launches");
+                Ok(())
+            })
+            .await?;
+        loop {
+            let message = jobs.next().await.ok_or_else(|| {
+                Error::Timeout("systemd observation ended; result unknown".into())
+            })?;
+            let (_, removed, _, result): (u32, OwnedObjectPath, String, String) =
+                message.body().deserialize()?;
+            if removed != job {
+                continue;
+            }
+            if result != "done" {
+                return Err(Error::Failed("systemd application start job failed".into()));
+            }
+            break;
+        }
+    }
+    Ok(None)
+}
 async fn dispatch(
     plan: &Plan,
     id: &str,
@@ -651,67 +730,9 @@ async fn dispatch(
     conn: &Connection,
 ) -> Result<Option<String>, Error> {
     match &plan.backend {
-        Backend::Exec { argv, cwd } => {
-            // Subscribe is connection-scoped. A private connection keeps concurrent launches
-            // from unsubscribing each other; dropping it also releases the subscription.
-            let manager_conn = Connection::session().await?;
-            let name = owner(&manager_conn, "org.freedesktop.systemd1").await?;
-            let p = zbus::Proxy::new(
-                &manager_conn,
-                name,
-                "/org/freedesktop/systemd1",
-                "org.freedesktop.systemd1.Manager",
-            )
-            .await?;
-            let mut jobs = p.receive_signal("JobRemoved").await?;
-            p.call::<_, _, ()>("Subscribe", &())
-                .await
-                .map_err(remote_error)?;
-            for (i, a) in argv.iter().enumerate() {
-                let unit = unit_name(&plan.app.id, id, i)?;
-                let props = properties(plan, a.clone(), cwd, if i == 0 { &plan.token } else { "" });
-                permit(store, peer, id, &plan.app).await?;
-                let job: OwnedObjectPath = p
-                    .call(
-                        "StartTransientUnit",
-                        &(
-                            &unit,
-                            "fail",
-                            props,
-                            Vec::<(String, Vec<(String, OwnedValue)>)>::new(),
-                        ),
-                    )
-                    .await
-                    .map_err(remote_error)?;
-                let launch_id = id.to_owned();
-                let executable = a.first().cloned().unwrap_or_default();
-                store
-                    .call(move |s| {
-                        s.record_identity_unit(unit.clone(), executable);
-                        s.launches
-                            .update(&launch_id, "accepted", "", false, Some(unit));
-                        s.mark("launches");
-                        Ok(())
-                    })
-                    .await?;
-                loop {
-                    let message = jobs.next().await.ok_or_else(|| {
-                        Error::Timeout("systemd observation ended; result unknown".into())
-                    })?;
-                    let (_, removed, _, result): (u32, OwnedObjectPath, String, String) =
-                        message.body().deserialize()?;
-                    if removed != job {
-                        continue;
-                    }
-                    if result != "done" {
-                        return Err(Error::Failed("systemd application start job failed".into()));
-                    }
-                    break;
-                }
-            }
-            Ok(None)
-        }
+        Backend::Exec(command) => start(plan, command, id, peer, store).await,
         Backend::Dbus {
+            exec,
             bus,
             path,
             method,
@@ -723,17 +744,29 @@ async fn dispatch(
                 Ok(n) => n,
                 Err(_) => {
                     permit(store, peer, id, &plan.app).await?;
-                    dbus.start_service_by_name(
-                        bus.as_str()
-                            .try_into()
-                            .map_err(|_| Error::Invalid("bus name".into()))?,
-                        0,
-                    )
-                    .await
-                    .map_err(|e| match e {
+                    let started = dbus
+                        .start_service_by_name(
+                            bus.as_str()
+                                .try_into()
+                                .map_err(|_| Error::Invalid("bus name".into()))?,
+                            0,
+                        )
+                        .await;
+                    // Nobody provides it, so nothing was started and its command is no second try.
+                    if let (
+                        Err(
+                            zbus::fdo::Error::ServiceUnknown(_)
+                            | zbus::fdo::Error::NameHasNoOwner(_),
+                        ),
+                        Some(command),
+                    ) = (&started, exec)
+                    {
+                        return start(plan, command, id, peer, store).await;
+                    }
+                    started.map_err(|e| match e {
                         zbus::fdo::Error::ServiceUnknown(_)
                         | zbus::fdo::Error::NameHasNoOwner(_) => Error::Unavailable(
-                            "application has no activatable D-Bus service (no Exec retry)".into(),
+                            "application has no activatable D-Bus service and no Exec".into(),
                         ),
                         zbus::fdo::Error::AccessDenied(_) => {
                             Error::AccessDenied("bus refused application activation".into())
@@ -999,10 +1032,10 @@ mod tests {
         );
         let plan = Plan {
             app: a,
-            backend: Backend::Exec {
+            backend: Backend::Exec(Command {
                 argv: vec![],
                 cwd: "/".into(),
-            },
+            }),
             token: "private".into(),
         };
         let props = properties(

@@ -107,7 +107,8 @@ def setup(out,env):
     desktop('OnlyOne.desktop',basic+'SingleMainWindow=true\n')
     desktop(APP+'.desktop','DBusActivatable=true\nExec=/usr/bin/false %U\nMimeType=x-scheme-handler/https;inode/directory;\nActions=new-window;\n[Desktop Action new-window]\nName=New Window\n')
     desktop('org.example.NoExec.desktop','DBusActivatable=true\nName=D-Bus Only\n')
-    desktop('org.example.Missing.desktop','DBusActivatable=true\nExec=/usr/bin/false\n')
+    desktop('org.example.Missing.desktop','DBusActivatable=true\nExec=/usr/bin/python3 '+str(probe)+' no-service\n')
+    desktop('org.example.Nowhere.desktop','DBusActivatable=true\n')
     desktop('org.example.Auto.desktop','DBusActivatable=true\nExec=/usr/bin/false\n')
     desktop('Flatpak.desktop',basic+'X-Flatpak=org.example.Flat\n')
     desktop('Terminal.desktop','Exec=/usr/bin/python3 '+str(probe)+' terminal-payload\nTerminal=true\n')
@@ -227,7 +228,10 @@ def inside(binary,out):
             assert not st['FocusConfirmed'] and not st['WindowConfirmed'] and not st['PortalIdentityVerified']
             assert 'private' not in json.dumps(st)
             lid=launch(APP+'.desktop',request('new-window'));assert done(lid)['State']=='dispatched';assert services.app_calls[-1][0]=='ActivateAction'
-            before=len(services.calls);lid=launch('org.example.Missing.desktop');assert done(lid)['State']=='failed';assert len(services.calls)==before
+            before=len(services.calls);lid=launch('org.example.Nowhere.desktop');assert done(lid)['State']=='failed';assert len(services.calls)==before
+            # No service provides it, so nothing was started: its command opens it, once.
+            lid=launch('org.example.Missing.desktop');assert done(lid)['State']=='dispatched'
+            wait(lambda:len([p for p in probes() if p['argv']==['no-service']])==1,'command of an app without its service')
             lid=launch('org.example.Auto.desktop',request(ActivationToken='activation-private'));assert done(lid)['State']=='dispatched'
             wait(lambda:(out/'auto-activated.json').exists(),'real private D-Bus activation')
             assert json.loads((out/'auto-activated.json').read_text())==[{'activation-token':'activation-private'}]
@@ -323,7 +327,7 @@ def inside(binary,out):
             before=len(services.calls);lid=launch('Timeout.desktop',request(RequestId='timeout'));st=done(lid);assert st['State']=='timed-out-unknown' and st['OutcomeUnknown'];assert len(services.calls)==before+1
             assert launch('Timeout.desktop',request(RequestId='timeout'))==lid and len(services.calls)==before+1
             assert all('XDG_ACTIVATION_TOKEN' not in json.dumps(a) for a in snap()[2]['ActiveLaunches'])
-            print('PASS A2: native ExecStartEx argv/env/identity, single-file multiplicity+token once, actions/new-window, private real bus activation/Open/action+unit observation, no fallback, default directories, typed autostart gating/preservation, queued revocation, nonce/generation and timeout outcome unknown. Fake systemd does not prove real cgroups/portal identity.')
+            print('PASS A2: native ExecStartEx argv/env/identity, single-file multiplicity+token once, actions/new-window, private real bus activation/Open/action+unit observation, command only when no service exists, default directories, typed autostart gating/preservation, queued revocation, nonce/generation and timeout outcome unknown. Fake systemd does not prove real cgroups/portal identity.')
     finally:
         if daemon:daemon.terminate();daemon.wait(timeout=5)
         services.close()
