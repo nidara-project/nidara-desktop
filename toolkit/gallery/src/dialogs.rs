@@ -193,6 +193,23 @@ impl Gallery {
                 || appearance(&self.portal, &self.exports),
                 parent,
             ),
+            "alert-save" => self.window.run_alert(
+                window,
+                &launcher,
+                Alert {
+                    title: "Save the changes?".into(),
+                    message: "Your changes are lost if you do not save them.".into(),
+                    detail: None,
+                    countdown: None,
+                    buttons: vec![
+                        DialogButton::cancel("cancel", "Cancel"),
+                        DialogButton::destructive("discard", "Don’t save"),
+                        DialogButton::accept("save", "Save"),
+                    ],
+                },
+                || appearance(&self.portal, &self.exports),
+                parent,
+            ),
             "shortcuts-open" => {
                 nk::assemblies::ShortcutsDialog::new(crate::shortcut_page::sections()).show(
                     &mut self.window,

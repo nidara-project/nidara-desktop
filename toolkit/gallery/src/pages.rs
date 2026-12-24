@@ -4672,10 +4672,11 @@ fn dialogs(m: &Model, t: &TypeScale) -> Vec<Node> {
                     nk::Row::new(
                         "dialogs/kinds",
                         vec![
-                            open("open", "Open dialog", "dialog-open"),
-                            open("alert", "Open alert", "alert-open"),
-                            open("timed", "Open timed alert", "alert-timed"),
-                            open("destructive", "Open destructive alert", "alert-delete"),
+                            open("open", "Dialog", "dialog-open"),
+                            open("alert", "Alert", "alert-open"),
+                            open("timed", "Timed alert", "alert-timed"),
+                            open("destructive", "Destructive alert", "alert-delete"),
+                            open("three", "Three answers", "alert-save"),
                         ],
                     )
                     .gap(Space::S2)

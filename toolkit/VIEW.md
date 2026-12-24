@@ -3603,7 +3603,8 @@ menu, which takes the pointer itself, does not. The private inspector
 | `ConfirmDestructive` | The last step, the one that deletes | Solid red with white words |
 | `Flat` | One among other things of a row | Nothing until the pointer is on it |
 
-A dialog's destructive response is a `ConfirmDestructive` already. Red words read at 4.5:1 or
+A dialog's destructive response is a `ConfirmDestructive` already, or a `Destructive` when it
+stands beside a default one. Red words read at 4.5:1 or
 more on a page of either mode (`a_destructive_button_can_be_read`).
 
 `.glass()` makes it glass over content, and its states are then Hyalo's (§13.2). There a

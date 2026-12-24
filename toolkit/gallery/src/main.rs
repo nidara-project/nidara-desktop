@@ -323,8 +323,8 @@ impl Gallery {
                 );
                 return;
             }
-            "dialog-open" | "alert-open" | "alert-timed" | "alert-delete" | "font-open"
-            | "color-open" | "shortcuts-open" | "about-open" => {
+            "dialog-open" | "alert-open" | "alert-timed" | "alert-delete" | "alert-save"
+            | "font-open" | "color-open" | "shortcuts-open" | "about-open" => {
                 self.dialog_request = Some((a.key, action.to_owned()));
                 return;
             }

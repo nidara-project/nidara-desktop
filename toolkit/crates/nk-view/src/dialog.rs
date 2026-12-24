@@ -416,6 +416,7 @@ impl ModalFrame {
         page: &WindowContent,
         look: &WindowStyle,
         controls: Option<ControlsLayout>,
+        side_by_side: Option<f64>,
     ) -> Node {
         use crate::{Corner, Padding, Space};
         let mut header = vec![
@@ -447,27 +448,7 @@ impl ModalFrame {
                 header.reverse();
             }
         }
-        let responses = self
-            .spec
-            .ordered()
-            .into_iter()
-            .map(|b| {
-                crate::Button::new(
-                    format!("dialog/response/{}", b.id),
-                    b.label.clone(),
-                    format!("dialog:response:{}", b.id),
-                )
-                .enabled(b.enabled)
-                .appearance(if b.destructive {
-                    crate::components::ButtonAppearance::ConfirmDestructive
-                } else if b.default {
-                    crate::components::ButtonAppearance::Default
-                } else {
-                    crate::components::ButtonAppearance::Normal
-                })
-                .into()
-            })
-            .collect();
+        let responses = self.responses(side_by_side);
         let body = Node::column("dialog/content", vec![page.content.clone()]);
         // The viewport reaches a step past the title and the responses, so the rings of the
         // controls at its edges fit in it and what it holds still lines up with both.
@@ -481,8 +462,18 @@ impl ModalFrame {
         } else {
             Node::scroll("dialog/scroll", body.padding(Padding::all(Space::S1)))
         };
+        let (room, gap) = if self.alert {
+            let room = Padding {
+                top: Some(Space::S5),
+                ..Padding::all(ALERT_SIDE)
+            };
+            (room, ALERT_SIDE)
+        } else {
+            (Padding::symmetric(Space::S3, Space::S2), Space::S3)
+        };
         Node::pane(
             "dialog/pane",
+            // The corner Hyalo gives every window: another one shows two edges.
             Corner::Token(crate::Radius::Md),
             Node::column(
                 "dialog/layout",
@@ -494,17 +485,110 @@ impl ModalFrame {
                     // Keep the footer at the bottom, including when the body
                     // supplies its own viewport. Natural and minimum sizes stay intact.
                     body.grow(),
-                    Node::row("dialog/responses", responses)
-                        .gap(Space::S2)
-                        .justify(crate::Justify::End)
-                        .margin(edge),
+                    responses,
                 ],
             )
-            .gap(Space::S3)
-            .padding(Padding::symmetric(Space::S3, Space::S2)),
+            .gap(gap)
+            .padding(room),
         )
     }
+    /// The answers. A dialog's stand at its end, as wide as their words. An alert's are capsules
+    /// that fill its width: each `side_by_side` wide in one row, or without it stacked, the one
+    /// Enter gives on top and the way out at the bottom.
+    fn responses(&self, side_by_side: Option<f64>) -> Node {
+        use crate::{Padding, Space};
+        let mut order = self.spec.ordered();
+        let stacked = self.alert && side_by_side.is_none();
+        if stacked {
+            order.reverse();
+        }
+        let answers = order.into_iter().map(|b| {
+            let button = self.response(b);
+            match side_by_side.filter(|_| self.alert) {
+                Some(width) => button.width(width),
+                None if stacked => button.across(crate::Align::Stretch),
+                None => button,
+            }
+        });
+        let answers = answers.collect();
+        if stacked {
+            Node::column("dialog/responses", answers).gap(Space::S2)
+        } else if self.alert {
+            Node::row("dialog/responses", answers).gap(Space::S2)
+        } else {
+            Node::row("dialog/responses", answers)
+                .gap(Space::S2)
+                .justify(crate::Justify::End)
+                .margin(Padding {
+                    left: Some(Space::S1),
+                    right: Some(Space::S1),
+                    ..Padding::default()
+                })
+        }
+    }
+    fn response(&self, b: &DialogButton) -> Node {
+        use crate::components::ButtonAppearance;
+        // Beside an answer in the accent a red one stays faint: one alone asks to be pressed.
+        let accented = self.spec.buttons.iter().any(|b| b.default);
+        let button = crate::Button::new(
+            format!("dialog/response/{}", b.id),
+            b.label.clone(),
+            format!("dialog:response:{}", b.id),
+        )
+        .enabled(b.enabled)
+        .appearance(match (b.destructive, b.default) {
+            (true, _) if accented => ButtonAppearance::Destructive,
+            (true, _) => ButtonAppearance::ConfirmDestructive,
+            (_, true) => ButtonAppearance::Default,
+            _ => ButtonAppearance::Normal,
+        });
+        if self.alert {
+            button.corner(crate::Corner::Pill).into()
+        } else {
+            button.into()
+        }
+    }
+    /// How wide the widest answer is in its own words.
+    fn widest_answer(
+        &self,
+        look: &WindowStyle,
+        scale: f64,
+        text: &mut dyn nk_text::TextBackend,
+    ) -> f64 {
+        let answers = self.spec.buttons.iter().map(|b| self.response(b)).collect();
+        let probe = Node::row("dialog/probe", answers).align(crate::Align::Start);
+        let mut state = ViewState::new(0);
+        let tokens = look.tokens.with_types(&look.types);
+        let room = (f64::from(u16::MAX), f64::from(u16::MAX));
+        state.layout(&probe, room, scale, tokens, text, Instant::now());
+        self.spec
+            .buttons
+            .iter()
+            .filter_map(|b| state.rect(&format!("dialog/response/{}", b.id).into()))
+            .fold(0., |widest, r| widest.max(r[2]))
+    }
+    /// How wide each answer of an alert `width` wide is when they stand in one row, in equal
+    /// parts; none when they stack: three or more, or two whose words do not fit so.
+    pub(super) fn side_by_side(
+        &self,
+        width: f64,
+        look: &WindowStyle,
+        scale: f64,
+        text: &mut dyn nk_text::TextBackend,
+    ) -> Option<f64> {
+        let n = self.spec.buttons.len();
+        if !self.alert || n == 0 || n > 2 {
+            return None;
+        }
+        let px = |s| look.tokens.spacing.px(s);
+        let gaps = (n - 1) as f64 * px(crate::Space::S2);
+        let each = (width - 2. * px(ALERT_SIDE) - gaps) / n as f64;
+        (self.widest_answer(look, scale, text) <= each).then_some(each)
+    }
 }
+
+/// The room at an alert's sides and between its parts.
+const ALERT_SIDE: crate::Space = crate::Space::S4;
 
 struct SuspendedParent<'a> {
     host: &'a mut Window,
@@ -1175,26 +1259,34 @@ fn prepare(
         can_forward: false,
         foot: None,
     };
-    let root = modal.content(&chrome, &child.look, None);
+    let root = modal.content(&chrome, &child.look, None, None);
     let mut measured = ViewState::new(0);
     let look = child.look.tokens.with_types(&child.look.types);
     let now = Instant::now();
     // Long answers, as some languages have, widen it: their row, laid with room to spare,
     // between the pane's own insets.
     measured.layout(&root, room, child.scale, look, child.text.as_mut(), now);
-    let inset = measured
-        .rect(&"dialog/responses".into())
-        .map_or(0., |r| r[0]);
-    let answers = modal
-        .spec
-        .buttons
-        .iter()
-        .filter_map(|b| measured.rect(&format!("dialog/response/{}", b.id).into()));
-    let (left, right) = answers.fold((f64::MAX, 0_f64), |(l, r), b| {
-        (l.min(b[0]), r.max(b[0] + b[2]))
-    });
-    let needed = (right - left + 2. * inset).ceil();
+    let needed = if modal.alert {
+        let widest = modal.widest_answer(&child.look, child.scale, child.text.as_mut());
+        widest + 2. * child.look.tokens.spacing.px(ALERT_SIDE)
+    } else {
+        let inset = measured
+            .rect(&"dialog/responses".into())
+            .map_or(0., |r| r[0]);
+        let answers = modal
+            .spec
+            .buttons
+            .iter()
+            .filter_map(|b| measured.rect(&format!("dialog/response/{}", b.id).into()));
+        let (left, right) = answers.fold((f64::MAX, 0_f64), |(l, r), b| {
+            (l.min(b[0]), r.max(b[0] + b[2]))
+        });
+        right - left + 2. * inset
+    }
+    .ceil();
     let maximum = (preferred.max(needed).min(room.0), room.1);
+    let side_by_side = modal.side_by_side(maximum.0, &child.look, child.scale, child.text.as_mut());
+    let root = modal.content(&chrome, &child.look, None, side_by_side);
     measured.layout(&root, maximum, child.scale, look, child.text.as_mut(), now);
     let mut minimum = measured.natural_size(child.text.as_mut());
     child.size = maximum;
@@ -1600,7 +1692,7 @@ mod tests {
                 can_forward: false,
                 foot: None,
             };
-            let root = frame.content(&page, host.look(), None);
+            let root = frame.content(&page, host.look(), None, None);
             for h in [400., 180.] {
                 state.layout(
                     &root,
@@ -1612,7 +1704,8 @@ mod tests {
                 );
                 let header = state.rect(&"dialog/header".into()).unwrap();
                 let row = state.rect(&"dialog/responses".into()).unwrap();
-                assert_eq!(row[1] + row[3], h - header[1]);
+                let below = if own { 16. } else { header[1] };
+                assert_eq!(row[1] + row[3], h - below);
                 assert_eq!(state.rect(&"dialog/scroll".into()).is_none(), own);
             }
         }
@@ -1651,6 +1744,80 @@ mod tests {
         assert_eq!(width(ModalKind::Dialog, true, "OK"), frame.content);
         let long = width(alert(), false, &"answer ".repeat(12));
         assert!(long > frame.alert && long <= frame.content, "{long}");
+    }
+    /// Two short answers share an alert's width in halves; three, or two long ones, stack with
+    /// the default on top and the way out at the bottom. A dialog keeps its row.
+    #[test]
+    fn an_alert_stacks_the_answers_that_do_not_fit_side_by_side() {
+        let placed = |kind: ModalKind, buttons: Vec<DialogButton>| {
+            let ids: Vec<_> = buttons.iter().map(|b| b.id.clone()).collect();
+            let mut child = crate::testing::window();
+            let spec = Dialog {
+                title: "Title".into(),
+                buttons,
+                close_label: "Close".into(),
+            };
+            struct Empty;
+            impl DialogContent for Empty {
+                fn content(&mut self, _: &Window) -> Node {
+                    Node::spacer("empty")
+                }
+                fn activated(&mut self, _: Activated) -> Result<()> {
+                    Ok(())
+                }
+            }
+            prepare(&mut child, spec, kind, &mut Empty, None, None).unwrap();
+            let state = child.views.view_mut(child.page_view).state_mut();
+            ids.iter()
+                .map(|id| {
+                    let key = format!("dialog/response/{id}").into();
+                    state.rect(&key).unwrap()
+                })
+                .collect::<Vec<_>>()
+        };
+        let alert = || ModalKind::Alert("Message".into(), None);
+        let cancel = || DialogButton::cancel("cancel", "Cancel");
+        let two = placed(alert(), vec![DialogButton::accept("ok", "Go"), cancel()]);
+        assert_eq!(two[0][1], two[1][1], "one row");
+        assert_eq!(two[0][2], two[1][2], "halves");
+        assert!(two[1][0] < two[0][0], "the way out first");
+        let three = vec![
+            cancel(),
+            DialogButton::destructive("discard", "Discard"),
+            DialogButton::accept("save", "Save"),
+        ];
+        let stacked = placed(alert(), three.clone());
+        assert!(stacked[2][1] < stacked[1][1] && stacked[1][1] < stacked[0][1]);
+        assert!(stacked.iter().all(|r| r[2] == 280. - 32.), "{stacked:?}");
+        let long = DialogButton::accept("ok", "Keep these settings");
+        let long = placed(alert(), vec![long, cancel()]);
+        assert!(long[0][1] < long[1][1], "words that do not fit in halves");
+        let form = placed(ModalKind::Dialog, three);
+        assert!(form.iter().all(|r| r[1] == form[0][1]), "a dialog's row");
+    }
+    /// A red answer is solid only when no accent answer stands beside it.
+    #[test]
+    fn a_red_answer_is_faint_beside_the_default_one() {
+        use crate::components::ButtonAppearance::{ConfirmDestructive, Destructive};
+        let red = |others: Vec<DialogButton>| {
+            let mut frame = test_frame();
+            let delete = DialogButton::destructive("delete", "Delete");
+            frame.spec.buttons = vec![delete.clone()];
+            frame.spec.buttons.extend(others);
+            let node = frame.response(&delete);
+            let crate::view::Kind::Control(c) = node.kind else {
+                unreachable!()
+            };
+            let Some(crate::Part::Button(b)) = c.part.map(|p| *p) else {
+                unreachable!()
+            };
+            b.appearance
+        };
+        assert_eq!(
+            red(vec![DialogButton::cancel("no", "No")]),
+            ConfirmDestructive
+        );
+        assert_eq!(red(vec![DialogButton::accept("save", "Save")]), Destructive);
     }
     #[test]
     fn automatic_dialog_focus_preserves_modality_including_late_fields() {

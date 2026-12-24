@@ -298,7 +298,7 @@ pub fn frame_style() -> crate::WindowChromeStyle {
         gap: 12.,
         content: 800.,
         dialog: 480.,
-        alert: 400.,
+        alert: 280.,
     }
 }
 /// The view's pixels, BGRA, `w` by `h`.
