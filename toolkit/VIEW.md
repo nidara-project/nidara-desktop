@@ -381,7 +381,7 @@ Control Center its veils, the banners their first card's tone). The bar runs on 
 makes the link on the first tree, brings it back after the reader's registry is lost, numbers the
 trees (`ReaderRevision::Every`, or `Shape` for a surface that publishes every frame) and gives back
 only the requests about the last one; `answer` sends one to the view whose control it names. The
-window and Apps use it; the lock screen, the bar and the dock still keep their own.
+window, Apps, the bar, the dock and the lock screen all use it.
 ✅ **`nk::shell::ShellSurface`** is to a layer surface what `nk::Window` is to a window: the host and the
 surface's view (laid out in its content, taking the pointer across the whole surface), its style,
 the events of the surface and of its lifted pane's layer routed to the view (`event`), the
@@ -404,6 +404,9 @@ compositor to choose or use `nk::shell::layer::outputs` and `OutputWatch::bind_o
 The dock is the shell's, built from the kit's pieces (#1296 step 3; §34 has the pieces it uses).
 `nk::run_window` stays the way an app runs a window from a model. A layer surface gets the
 same helper, `nk::shell::run_shell_surface`, so a panel or a widget board is written like an app.
+It is for a surface that is only its view. One that also drags things out, asks for activation
+tokens, holds its first frame or keeps layers of its own (Apps, the bar, the dock, the lock screen)
+implements `Application` over `ShellSurface` or `Host`, which are where the shared work lives.
 
 ### The focus grab: the host holds it (owner, 2026-12-07)
 
