@@ -612,6 +612,10 @@ pub struct Control {
     /// gallery sets it, to show a component's states side by side; a live control has none.
     #[serde(default)]
     pub shown: Option<FixedState>,
+    /// What a reader can ask of it by name besides pressing it: each action's fixed name, the
+    /// surface's `Activated::action`, and what the reader says for it.
+    #[serde(skip)]
+    pub reader_actions: Vec<(&'static str, String)>,
     pub part: Option<Box<crate::components::Part>>,
     pub child: Box<Node>,
 }
@@ -848,6 +852,14 @@ impl Node {
         match &mut self.kind {
             Kind::Frame(f) => f.glass = true,
             _ => self.glass = true,
+        }
+        self
+    }
+    /// One more thing a reader can do with this control, by a fixed `name` and said as
+    /// `label` (`Control::reader_actions`).
+    pub(crate) fn reader_action(mut self, name: &'static str, label: impl Into<String>) -> Self {
+        if let Kind::Control(c) = &mut self.kind {
+            c.reader_actions.push((name, label.into()));
         }
         self
     }
@@ -1386,6 +1398,7 @@ impl Node {
                 pointer: true,
                 keys: true,
                 shown: None,
+                reader_actions: vec![],
                 part: Some(Box::new(crate::Part::Surface(
                     crate::components::Surface::default(),
                 ))),

@@ -504,7 +504,11 @@ def cc_edit(pipe, layer):
     def nodes():
         panel = next((n for n in children(dock_node('Bar'))
                       if n.get_name() == 'Control Center' and n.get_role_name() == 'panel'), None)
-        return list(children(panel)) if panel else []
+        return below(panel) if panel else []
+
+    def below(node):
+        # The tiles are in the grid's scroll pane, a size in the menu.
+        return [n for c in children(node) for n in (c, *below(c))]
 
     def actions(n):
         a = n.get_action_iface()
@@ -539,7 +543,7 @@ def cc_edit(pipe, layer):
 
     def rows():
         return [n for n in nodes() if n.get_name() not in (*before, *TOGGLE)
-                and n.get_role_name() == 'button']
+                and n.get_role_name() == 'radio menu item']
     menu = until('the size menu', lambda: rows())
     time.sleep(1.5)
     shot(LOG / 'cc-edit-menu.png')

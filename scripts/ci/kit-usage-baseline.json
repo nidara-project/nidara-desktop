@@ -11,19 +11,12 @@
     "apps/shell/src/portal/headless.rs": 1,
     "apps/shell/src/portal/share.rs": 1
   },
-  "hand-reader-role": {
-    "apps/shell/src/ccedit.rs": 2
-  },
+  "hand-reader-role": {},
   "hand-text-style": {
-    "apps/shell/src/cc.rs": 2,
     "apps/shell/src/dock.rs": 2
   },
-  "spacer-drawing-area": {
-    "apps/shell/src/cc.rs": 1,
-    "apps/shell/src/ccedit.rs": 1
-  },
+  "spacer-drawing-area": {},
   "colour-in-code": {
-    "apps/shell/src/bar.rs": 1,
     "apps/shell/src/ccedit.rs": 1,
     "apps/shell/src/material.rs": 1
   }

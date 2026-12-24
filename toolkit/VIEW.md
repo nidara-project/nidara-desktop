@@ -1381,6 +1381,10 @@ application page. The dialog model can defer a response (see “Modal dialog and
   exported with the others (`components.json`), never a literal in the function.
 - **It declares its role, name, state and named action** (CATALOG.md), so readers and agents
   get it from the same value.
+- **It can offer a reader more than its press**: `.reader_action(name, label)`, a
+  named action (the CC's edit tiles: move, resize, remove). `name` is fixed and
+  arrives as `Activated::action` from `Host::answer`; `label` is what is said. A disabled
+  control offers none.
 - **Its keyboard is the view's** (§4): what it adds (a checkbox's Space, a radio group's arrows)
   goes into `ViewState`, not into the app.
 - **It has one copy.** A component is built here once, with its behaviour (focus, IME, keys,

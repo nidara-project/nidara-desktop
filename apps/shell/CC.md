@@ -301,7 +301,9 @@ row to add, `e:f:x:y` a free cell, `e:z:` a size in the menu and `e:zx` its Remo
 editor keeps the model (hold, preview, write barrier, named actions); the views place,
 hit-test, focus, wash and paint. Edit/Done and the menu's rows act on release over
 themselves, as every nk-view control does. Outside edit mode the panel view holds only the
-scroll region the grid is laid in and the Edit button.
+scroll region the grid is laid in and the Edit button. A reader is told of both views by the
+kit (`Editor::semantics`), a tile's move, resize and remove as its `reader_action`s.
+Outside edit mode Tab goes from Edit through the tiles' controls (`Cc::stops`).
 
 ## B2.3 editing and widgets (#1016)
 

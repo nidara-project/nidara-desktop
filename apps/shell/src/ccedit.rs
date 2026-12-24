@@ -9,7 +9,18 @@ use nk::prelude::*;
 use nk::shell::ScrollBy;
 use nk::{Corner, Key, Node, Space, Wash};
 
-const SEMANTIC_BASE: u64 = 1 << 48;
+/// The first reader ids of the panel's view and of the menu's.
+const PANEL_IDS: u64 = 1 << 48;
+const MENU_IDS: u64 = 1 << 49;
+/// What a reader can do with a tile besides pressing it: its fixed name and what is said.
+const TILE_ACTIONS: [(&str, &str); 6] = [
+    ("Move up", "cc.action.move-up"),
+    ("Move down", "cc.action.move-down"),
+    ("Move left", "cc.action.move-left"),
+    ("Move right", "cc.action.move-right"),
+    ("Resize", "cc.action.resize"),
+    ("Remove", "cc.menu.remove"),
+];
 /// Where the panel's and the menu's washes start: past the detail's, the grid's and the
 /// preview's.
 const VIEW_REGIONS: u32 = 300_000;
@@ -115,7 +126,7 @@ impl Default for Editor {
             viewport: [0.; 4],
             origin: (0., 0.),
             tiles: vec![],
-            accent: [1., 1., 1., 0.2],
+            accent: [0.; 4],
             offset: 0.,
             host,
             panel_view,
@@ -298,6 +309,7 @@ impl Editor {
                             )
                             .glass()
                             .opacity(0.16)
+                            .presentational()
                             .into(),
                         });
                     }
@@ -305,19 +317,27 @@ impl Editor {
             }
             for t in &tiles {
                 let (w, h) = t.size.cells();
+                let mut tile = nk::Button::with_child(
+                    format!("e:t:{}", t.id),
+                    translate(look, name_key(t.id)),
+                    "tile",
+                    nk::Spacer::new(format!("e:t:{}/s", t.id)),
+                )
+                // In Hyalo the tile's own layer draws it and its focus (§12.7).
+                .wash(Wash::None)
+                .corner(corner_of(t.size));
+                if !self.pending {
+                    let fixed = layout::meta_of(t.id).is_some_and(|m| m.fixed);
+                    for (name, label) in TILE_ACTIONS {
+                        if !(fixed && name == "Remove") {
+                            tile = tile.reader_action(name, translate(look, label));
+                        }
+                    }
+                }
                 cells.push(nk::Cell {
                     at: (t.x as usize, t.y as usize),
                     span: (w as usize, h as usize),
-                    child: nk::Button::with_child(
-                        format!("e:t:{}", t.id),
-                        translate(look, name_key(t.id)),
-                        "tile",
-                        nk::Spacer::new(format!("e:t:{}/s", t.id)),
-                    )
-                    // In Hyalo the tile's own layer draws it and its focus (§12.7).
-                    .wash(Wash::None)
-                    .corner(corner_of(t.size))
-                    .into(),
+                    child: tile.into(),
                 });
             }
             let grid = nk::Grid::new(
@@ -351,6 +371,11 @@ impl Editor {
                     nk::Button::new(format!("e:a:{}", m.id), name, "add")
                         .corner(Corner::Pill)
                         .enabled(fits && !self.pending)
+                        .description(if fits || self.pending {
+                            String::new()
+                        } else {
+                            Self::full_text(look)
+                        })
                         .glass()
                         .into()
                 });
@@ -367,21 +392,30 @@ impl Editor {
         } else {
             translate(look, "cc.grid.edit")
         };
-        let mut column: Vec<Node> = vec![
-            nk::Scroll::new(
-                SCROLL,
-                nk::Column::new("e:room", vec![content]).padding(nk::Padding::all(Space::S2)),
-            )
-            .grow()
-            .into(),
-        ];
+        let scroll = nk::Scroll::new(
+            SCROLL,
+            nk::Column::new("e:room", vec![content]).padding(nk::Padding::all(Space::S2)),
+        )
+        .grow();
+        let mut column: Vec<Node> = vec![if self.active {
+            scroll.into()
+        } else {
+            // It only keeps the grid's room: the tiles are the other view's.
+            scroll.presentational().into()
+        }];
         if !self.error.is_empty() {
             column.push(
-                nk::Label::new("e:err", self.error_text(look))
-                    .style(nk::Type::Small)
-                    .lines(2)
-                    .reserve(2)
-                    .into(),
+                nk::Frame::new(
+                    "e:err",
+                    Corner::Fixed(0),
+                    nk::Label::new("e:err/t", self.error_text(look))
+                        .style(nk::Type::Small)
+                        .lines(2)
+                        .reserve(2)
+                        .presentational(),
+                )
+                .notice(self.error_text(look), "", true)
+                .into(),
             );
         }
         column.push(
@@ -391,6 +425,11 @@ impl Editor {
                     nk::Button::new(DONE, toggle, "toggle")
                         .corner(Corner::Pill)
                         .enabled(!self.pending)
+                        .description(if self.active {
+                            translate(look, "cc.grid.mode")
+                        } else {
+                            String::new()
+                        })
                         .glass()
                         .into(),
                 ],
@@ -967,19 +1006,6 @@ impl Editor {
             format!("{mode}. {message}")
         }
     }
-    /// Stable names stay on the wire; only reader-facing labels are translated.
-    pub(super) fn action_label(name: &str, look: Option<&Look>) -> String {
-        let key = match name {
-            "Move up" => "cc.action.move-up",
-            "Move down" => "cc.action.move-down",
-            "Move left" => "cc.action.move-left",
-            "Move right" => "cc.action.move-right",
-            "Resize" => "cc.action.resize",
-            "Remove" => "cc.menu.remove",
-            _ => return name.into(),
-        };
-        translate(look, key)
-    }
     pub fn write_finished(&mut self, serial: u64, result: Result<(), String>) -> bool {
         if serial != self.write_serial {
             return false;
@@ -988,145 +1014,46 @@ impl Editor {
         self.error = result.err().unwrap_or_default();
         true
     }
-    /// A control's rect on the panel's surface.
-    fn rect_of(&self, t: Target) -> Option<[f64; 4]> {
-        if let Target::Tile(id) = t {
-            return self.tiles.iter().find(|p| p.tile.id == id).map(|p| p.rect);
-        }
-        let (in_menu, key) = key_of(t, self.menu);
-        if !in_menu {
-            return self.view().rect(&key);
-        }
-        let r = self.mview().rect(&key)?;
-        Some([
-            r[0] + self.menu_shift.0,
-            r[1] + self.menu_shift.1,
-            r[2],
-            r[3],
-        ])
+    /// What a reader is told of the panel and, while it is open, of the menu: each view as the
+    /// kit describes it, on the surface's coordinates.
+    pub fn semantics(&mut self) -> Vec<nk_a11y::Tree> {
+        use nk_a11y::{Node, Role};
+        let open = self.menu_rect.is_some();
+        let views = [
+            (self.panel_view, PANEL_IDS, (0., 0.)),
+            (self.menu_view, MENU_IDS, self.menu_shift),
+        ];
+        let shown = if open { 2 } else { 1 };
+        views
+            .into_iter()
+            .take(shown)
+            .map(|(view, ids, shift)| {
+                let root = Node::new(ids - 1, Role::Panel, "");
+                let mut tree = self.host.view_mut(view).semantics(root, ids);
+                for n in tree.nodes.values_mut() {
+                    n.bounds.x += shift.0;
+                    n.bounds.y += shift.1;
+                }
+                tree
+            })
+            .collect()
     }
-    pub fn controls_nodes(
-        &self,
-        first: u64,
-        look: Option<&Look>,
-    ) -> Vec<(nk_a11y::Node, super::Target)> {
-        use nk_a11y::{Action, Bounds, Node, Role};
-        let bounds = |r: [f64; 4]| Bounds {
-            x: r[0],
-            y: r[1],
-            width: r[2],
-            height: r[3],
+    /// The control a reader's id names.
+    pub fn reader_target(&self, id: u64) -> Option<Target> {
+        let of = |view, menu| {
+            let key = self.host.view(view).key_of(id)?;
+            target_of(key, menu, self.menu)
         };
-        let focus = self.focus();
-        let mut out = vec![];
-        if self.active {
-            for p in &self.tiles {
-                let i = index(p.tile.id);
-                let mut n = Node::new(
-                    first + SEMANTIC_BASE + 10000 + i * 16,
-                    Role::Button,
-                    translate(look, name_key(p.tile.id)),
-                );
-                n.bounds = bounds(p.rect);
-                n.states.disabled = self.pending;
-                n.actions = if self.pending {
-                    vec![Action::Focus]
-                } else {
-                    vec![Action::Activate, Action::Focus]
-                };
-                for name in ["Move up", "Move down", "Move left", "Move right", "Resize"] {
-                    if !self.pending {
-                        n.actions.push(Action::Named(name));
-                    }
-                }
-                if !layout::meta_of(p.tile.id).unwrap().fixed && !self.pending {
-                    n.actions.push(Action::Named("Remove"));
-                }
-                for action in &n.actions {
-                    if let Action::Named(name) = action {
-                        n.action_labels
-                            .insert((*name).into(), Self::action_label(name, look));
-                    }
-                }
-                n.states.focused = focus == Some(Target::Tile(p.tile.id));
-                n.states.offscreen = !intersects(p.rect, self.viewport);
-                out.push((n, super::Target::Edit(Target::Tile(p.tile.id))));
-            }
+        of(self.panel_view, false).or_else(|| of(self.menu_view, true))
+    }
+    /// A reader asked for one of a tile's own actions by name.
+    pub fn reader_named(&mut self, request: nk_a11y::Request, status: &Status) -> Option<Act> {
+        let (_, asked) = self.host.answer(request)?;
+        let asked = asked?;
+        match target_of(&asked.key, false, self.menu)? {
+            Target::Tile(id) => self.named(id, &asked.action, status),
+            _ => None,
         }
-        // Each control of either view, as laid out.
-        let mut controls: Vec<(Target, bool, bool)> = vec![];
-        let mut collect = |s: &nk::shell::ViewState, menu: bool| {
-            for n in s.placed() {
-                if let nk::shell::What::Control(c) = &n.what
-                    && let Some(t) = target_of(&n.key, menu, self.menu)
-                    && !matches!(t, Target::Tile(_))
-                {
-                    controls.push((t, c.enabled, c.selected()));
-                }
-            }
-        };
-        collect(self.view(), false);
-        if self.menu_rect.is_some() {
-            collect(self.mview(), true);
-        }
-        for (target, enabled, checked) in controls {
-            let ordinal = match target {
-                Target::Toggle => 0,
-                Target::Tile(_) => continue,
-                Target::Remove(id) => 100 + index(id),
-                Target::Add(id) => 200 + index(id),
-                Target::Size(id, size) => {
-                    300 + index(id) * 4
-                        + layout::meta_of(id)
-                            .unwrap()
-                            .supported
-                            .iter()
-                            .position(|s| *s == size)
-                            .unwrap() as u64
-                }
-            };
-            let Some(r) = self.rect_of(target) else {
-                continue;
-            };
-            let mut n = Node::new(
-                first + SEMANTIC_BASE + 20000 + ordinal,
-                Role::Button,
-                self.label(target, look),
-            );
-            n.bounds = bounds(r);
-            n.states.disabled = !enabled;
-            n.states.checked = checked;
-            n.states.focused = focus == Some(target);
-            n.states.offscreen = target != Target::Toggle
-                && !key_of(target, self.menu).0
-                && !intersects(r, self.viewport);
-            if enabled {
-                n.actions = vec![Action::Activate, Action::Focus];
-            }
-            n.description = if !enabled {
-                Self::full_text(look)
-            } else if self.active && target == Target::Toggle {
-                translate(look, "cc.grid.mode")
-            } else {
-                self.error_text(look)
-            };
-            out.push((n, super::Target::Edit(target)));
-        }
-        if !self.error.is_empty() {
-            let mut n = Node::new(
-                first + SEMANTIC_BASE + 25000,
-                Role::Alert,
-                self.error_text(look),
-            );
-            n.bounds = bounds(self.view().rect(&"e:err".into()).unwrap_or([
-                self.panel[0] + PAD,
-                self.panel[1] + self.panel[3] - 88.,
-                self.panel[2] - 2. * PAD,
-                40.,
-            ]));
-            out.push((n, super::Target::Edit(Target::Toggle)));
-        }
-        out
     }
     /// What a reader is told a control is called.
     fn label(&self, t: Target, look: Option<&Look>) -> String {
@@ -1170,7 +1097,9 @@ pub(super) fn badge(id: &str, pending: bool, bare: bool, look: Option<&Look>) ->
         translate(look, name_key(id))
     );
     let badge = if bare {
-        let room = nk::DrawingArea::new(format!("{key}/room"), BADGE);
+        let room = nk::Column::new(format!("{key}/room"), vec![])
+            .width(BADGE)
+            .height(BADGE);
         nk::Button::with_child(key, name, "remove", room)
     } else {
         nk::Button::small_icon(key, name, "nd-window-close", "remove")
@@ -1186,12 +1115,6 @@ fn translate(look: Option<&Look>, key: &str) -> String {
         || crate::i18n::text(key),
         |l| crate::i18n::text_for(&l.exports, key),
     )
-}
-fn index(id: &str) -> u64 {
-    layout::REGISTRY.iter().position(|m| m.id == id).unwrap() as u64
-}
-fn intersects(a: [f64; 4], b: [f64; 4]) -> bool {
-    a[0] < b[0] + b[2] && a[0] + a[2] > b[0] && a[1] < b[1] + b[3] && a[1] + a[3] > b[1]
 }
 fn base_rect(c: &mut Canvas, p: &nk::shell::DeclaredPane, base: Color) {
     if let Some(clip) = p.clip {
@@ -1476,13 +1399,12 @@ mod tests {
         let stored = editor.stored.clone();
         editor.error = "cc.grid.write-changed".into();
         resync(&mut editor, &stored, &status, 688.);
-        let nodes = editor.controls_nodes(100, None);
-        let alert = nodes
-            .iter()
-            .find(|(n, _)| n.role == nk_a11y::Role::Alert)
-            .unwrap()
-            .0
-            .clone();
+        let alert = editor
+            .semantics()
+            .into_iter()
+            .flat_map(|t| t.nodes.into_values())
+            .find(|n| n.role == nk_a11y::Role::Alert)
+            .unwrap();
         let done = editor.view().rect(&DONE.into()).unwrap();
         assert!(alert.bounds.height >= 30., "two lines: {:?}", alert.bounds);
         assert!(alert.bounds.y >= editor.viewport[1] + editor.viewport[3]);
@@ -1745,7 +1667,15 @@ mod tests {
             None,
             "a tile above it"
         );
-        let small = editor.rect_of(Target::Size(id, Size::Single)).unwrap();
+        // Where a reader is told the row is: the menu's own place, on the surface.
+        let row = editor
+            .semantics()
+            .into_iter()
+            .flat_map(|t| t.nodes.into_values())
+            .find(|n| editor.reader_target(n.id) == Some(Target::Size(id, Size::Single)))
+            .unwrap()
+            .bounds;
+        let small = [row.x, row.y, row.width, row.height];
         assert_eq!(
             editor.target(centre(small)),
             Some(Target::Size(id, Size::Single))

@@ -941,7 +941,11 @@ impl Host {
                 let key = self.views[v.0].view.key_of(id)?.clone();
                 return Some((v, self.views[v.0].view.state.request_value(&key, value)));
             }
-            _ => return None,
+            nk_a11y::Request::Named(id, name) => {
+                let v = self.knows(id)?;
+                let key = self.views[v.0].view.key_of(id)?.clone();
+                return Some((v, self.views[v.0].view.state.named(&key, &name)));
+            }
         };
         let v = self.knows(id)?;
         let key = self.views[v.0].view.key_of(id)?.clone();
@@ -2293,6 +2297,38 @@ mod tests {
         assert!(!host.event(&middle, now).taken);
         assert!(!host.event(&Event::Configure, now).taken);
         assert!(host.event(&Event::PointerLeave, now).taken);
+    }
+
+    #[test]
+    fn a_control_offers_a_reader_its_named_actions_while_it_is_enabled() {
+        use super::{Host, Takes};
+        for enabled in [true, false] {
+            let tile = crate::widgets::Button::new("tile", "Volume", "open")
+                .reader_action("Move up", "Subir")
+                .enabled(enabled);
+            let mut host = Host::new();
+            let view = host.add(laid(tile.into(), [0., 0., 100., 100.]), Takes::Bounds);
+            let root = nk_a11y::Node::new(1, nk_a11y::Role::Window, "");
+            let tree = host.view_mut(view).semantics(root, 2);
+            let node = tree.nodes.values().find(|n| n.name == "Volume").unwrap();
+            let named = nk_a11y::Action::Named("Move up");
+            assert_eq!(node.actions.contains(&named), enabled);
+            assert_eq!(
+                node.action_labels.get("Move up").map(String::as_str),
+                enabled.then_some("Subir")
+            );
+            let mut ask = |name: &str| {
+                host.answer(nk_a11y::Request::Named(node.id, name.into()))
+                    .unwrap()
+                    .1
+                    .map(|a| (a.key.0, a.action))
+            };
+            assert_eq!(
+                ask("Move up"),
+                enabled.then(|| ("tile".into(), "Move up".into()))
+            );
+            assert_eq!(ask("Remove"), None, "one it never offered");
+        }
     }
 
     #[test]
