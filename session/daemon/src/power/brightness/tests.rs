@@ -200,6 +200,27 @@ fn associations_require_exact_gpu_port_edid_and_unique_channel() {
     wrong[0].port = "/other/gpu:eDP-1".into();
     assert!(discovery::discover(&tree.paths, &wrong).is_empty());
 }
+#[test]
+fn a_displayport_connector_is_reached_by_its_own_adapter_not_by_its_ddc_link() {
+    let tree = Tree::new();
+    let bus = || {
+        discovery::discover(&tree.paths, &tree.hardware.outputs)
+            .into_iter()
+            .find(|l| !l.output.internal)
+            .map(|l| match l.channel {
+                discovery::Channel::Ddc { bus, .. } => bus,
+                other => panic!("{other:?}"),
+            })
+    };
+    assert_eq!(bus(), Some(7), "with only the link, the link");
+    let by_link = discovery::discover(&tree.paths, &tree.hardware.outputs);
+    fs::create_dir(tree.external.join("i2c-9")).unwrap();
+    assert_eq!(bus(), Some(9), "its own adapter, though the link stays");
+    let old = by_link.iter().find(|l| !l.output.internal).unwrap();
+    assert!(discovery::verify(old).is_err(), "the other bus is stale");
+    fs::create_dir(tree.external.join("i2c-10")).unwrap();
+    assert_eq!(bus(), None, "two of its own: neither is guessed");
+}
 // A platform/firmware device has no path or device symlink to the DRM GPU.
 fn platform_backlight(tree: &Tree, name: &str, kind: &str) -> PathBuf {
     use std::os::unix::fs::symlink;

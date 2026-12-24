@@ -74,11 +74,13 @@ logind Session.SetBrightness("backlight", name, raw). Readback uses actual_brigh
 when available; panel observations are polled once per second, without writes, only while a lit
 internal panel exists (#1054); a machine without one does not wake for it.
 
-For an external output, use only its sysfs `ddc` I2C link and an accessible read/write
-`/dev/i2c-N`. Opening checks permission but sends no transaction. A successful VCP
+For an external output, use the I2C adapter its DRM connector owns (a child `i2c-N`: DisplayPort,
+over the AUX channel) or, without one, its sysfs `ddc` link (HDMI, DVI), and an accessible
+read/write `/dev/i2c-N`. The child goes first because amdgpu's DisplayPort connectors have both,
+and there the link names a legacy line that no monitor answers on. Opening checks permission but sends no transaction. A successful VCP
 0x10 continuous read establishes the range before publishing availability. There is
-no broad `ddcutil detect` scan. A connector without a sysfs `ddc` route is
-unsupported, including MST/dock or proprietary NVIDIA configurations that do not
+no broad `ddcutil detect` scan. A connector with neither route, or with
+two adapters of its own, is unsupported, including MST/dock or proprietary NVIDIA configurations that do not
 expose that route; no alternative bus is guessed. Commands have fixed arguments, decimal bus/value and
 VCP 10, C locale, no shell or persistence command:
 
