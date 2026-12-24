@@ -84,10 +84,13 @@ switch there. The desktop's existing limits still apply underneath. After that, 
 
 | Risk | Examples | Asked |
 |---|---|---|
-| Low: seen at once and undone at once | Open a panel, launch an app, change the brightness | See "To decide" |
+| Low: seen at once and undone at once | Open a panel, launch an app, change the brightness | No question; the conversation shows what was done |
 | Sensitive | Read a file or another app's window, change the configuration, take a picture | Once, always or never |
 | Destructive or outward | Close a window with unsaved work, delete, send | Every time; "always" is not offered |
 
+- Low risk without a question was decided on 2026-12-24. It is the one exception to the rule of
+  2026-12-12 that each concrete permission gets its own question. An action is low risk only when
+  its declaration says so, and one with no declaration is not offered at all.
 - The question names the exact object and value, and is drawn by the shell, never by the worker.
 - "Always" covers that kind of action in that app, and is listed in Settings → AI, where it is
   taken back.
@@ -142,8 +145,5 @@ cancelling, an unreachable provider, malformed arguments, and a restart halfway.
 
 ## To decide
 
-1. **Low-risk actions.** Proposed: no question, and the conversation shows what was done. The
-   decision of 2026-12-12 gives each concrete permission its own question, so this would be an
-   exception to it.
-2. **Which provider Settings shows first.** Proposed: none preselected; Claude, a local model and
-   "another" side by side, each saying where the words go.
+**Which provider Settings shows first.** Proposed: none preselected; Claude, a local model and
+"another" side by side, each saying where the words go.
