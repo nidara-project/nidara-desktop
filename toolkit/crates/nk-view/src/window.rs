@@ -1134,17 +1134,7 @@ impl Window {
             }
             _ => {}
         }
-        if matches!(
-            event,
-            Event::Button { pressed: true, .. } | Event::Key(_) | Event::Scroll(_)
-        ) {
-            self.views.quiet_tooltip();
-        }
-        if let Event::PopupOverlay { id, event } = &event
-            && self
-                .views
-                .tooltip_event(*id, event.clone(), &self.look.tokens.tooltip)
-        {
+        if self.views.tooltip_turn(&event, &self.look.tokens.tooltip) {
             return Ok((true, out));
         }
         if let Some(p) = self.views.popover_mut() {

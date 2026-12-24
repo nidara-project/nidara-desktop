@@ -98,5 +98,30 @@ pub fn page(t: &TypeScale) -> Vec<Node> {
             .gap(Space::S3)
             .into(),
         ),
+        crate::pages::section(
+            "tt-cut",
+            "A text that does not fit",
+            t,
+            nk::Column::new(
+                "tt/cut-col",
+                vec![
+                    nk::Label::new("tt/cut", "Quarterly accounts, corrected and signed.pdf")
+                        .lines(1)
+                        .width(180.)
+                        .into(),
+                    nk::Label::new("tt/whole", "Accounts.pdf")
+                        .lines(1)
+                        .width(180.)
+                        .into(),
+                    note(
+                        "tt/cut-note",
+                        "A name cut short says the whole of itself, with nothing asked of the \
+                         app. One that fits shows no tooltip: it would say it twice.",
+                    ),
+                ],
+            )
+            .gap(Space::S3)
+            .into(),
+        ),
     ]
 }

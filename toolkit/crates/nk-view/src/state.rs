@@ -293,6 +293,9 @@ pub struct TooltipAt {
     pub pointing: bool,
 }
 
+/// The longest cut text a tooltip gives whole, in characters: a name or a line, not a message.
+const LONGEST_WHOLE: usize = 200;
+
 pub struct ViewState {
     #[cfg(feature = "visual-inspector")]
     inspector: live_inspector::Inspector,
@@ -346,6 +349,8 @@ pub struct ViewState {
     motion: MotionState,
     text: TextCache,
     pointer: Option<(f64, f64)>,
+    /// What the pointer is on, when the view does not take it (`rest_on`).
+    resting: Option<Key>,
     hover: Option<Key>,
     press: Option<Key>,
     focus: Option<Key>,
@@ -436,6 +441,7 @@ impl ViewState {
             motion: MotionState::default(),
             text: TextCache::default(),
             pointer: None,
+            resting: None,
             hover: None,
             press: None,
             focus: None,
@@ -1945,47 +1951,94 @@ impl ViewState {
         })
     }
 
-    /// The tooltip due where the pointer is, or else on what the keyboard focused: the
-    /// innermost shown node with one under the pointer (enabled or not, as GTK's), else the
-    /// keyboard's focus or the nearest node holding it that has one (VIEW.md §27).
+    /// The tooltip due where the pointer is, or else on what `rest_on` named or the keyboard
+    /// focused (VIEW.md §27). Of the nodes under the pointer the innermost with something to
+    /// say speaks, enabled or not, as GTK's: its own tooltip, or else the whole of a text
+    /// that shows cut.
     pub fn tooltip(&self) -> Option<TooltipAt> {
-        let of = |i: usize| -> Option<TooltipAt> {
-            let p = &self.placed[i];
-            Some(TooltipAt {
-                key: p.key.clone(),
-                text: p.tooltip.clone()?,
-                rect: p.visible()?,
-                pointing: p.tooltip_points,
-            })
-        };
         if let Some(pt) = self.pointer
             && self.on_bar(pt).is_none()
             && self.capture.is_none()
         {
-            let under = (0..self.placed.len()).rev().find(|&i| {
-                self.placed[i].tooltip.is_some()
-                    && self.shown(i)
-                    && self.placed[i].visible().is_some_and(|r| inside(r, pt))
+            let hit = self.hit(pt);
+            let under = (0..self.placed.len()).rev().find_map(|i| {
+                let p = &self.placed[i];
+                if !self.shown(i) || !p.visible().is_some_and(|r| inside(r, pt)) {
+                    return None;
+                }
+                // A cut text that something else lies over says nothing.
+                self.tooltip_of(i).or_else(|| {
+                    self.whole_of(i)
+                        .filter(|_| hit.is_none() || p.control == hit)
+                })
             });
-            if let Some(i) = under {
-                return of(i);
-            }
             // Under the pointer with none: the pointer speaks, not the keyboard.
-            if self.hit(pt).is_some() {
-                return None;
+            if under.is_some() || hit.is_some() {
+                return under;
             }
+        }
+        if let Some(i) = self.resting.as_ref().and_then(|k| self.index(k)) {
+            return self.tooltip_of(i).or_else(|| self.whole_of(i));
         }
         if !self.focus_visible {
             return None;
         }
-        let mut i = self.focus.as_ref().and_then(|k| self.index(k));
-        while let Some(at) = i {
-            if self.placed[at].tooltip.is_some() && self.shown(at) {
-                return of(at);
-            }
-            i = self.placed[at].parent;
+        let focus = self.focus.as_ref().and_then(|k| self.index(k))?;
+        let mut holders = std::iter::successors(Some(focus), |&i| self.placed[i].parent);
+        self.tooltip_of(focus)
+            .or_else(|| self.whole_of(focus))
+            .or_else(|| holders.find_map(|i| self.tooltip_of(i)))
+    }
+
+    /// The thing the pointer is on, for a view that does not take it: the app knows from
+    /// elsewhere (the compositor, a view beside).
+    pub fn rest_on(&mut self, key: Option<Key>) {
+        self.resting = key;
+    }
+
+    /// The tooltip node `i` was given.
+    fn tooltip_of(&self, i: usize) -> Option<TooltipAt> {
+        let p = &self.placed[i];
+        if !self.shown(i) {
+            return None;
         }
-        None
+        Some(TooltipAt {
+            key: p.key.clone(),
+            text: p.tooltip.clone()?,
+            rect: p.visible()?,
+            pointing: p.tooltip_points,
+        })
+    }
+
+    /// The whole of the first text cut in node `i`: itself or, in a control, one of its own. A control's own tooltip comes before it, and an excerpt is no name to finish.
+    fn whole_of(&self, i: usize) -> Option<TooltipAt> {
+        let holder = &self.placed[i];
+        let holds = holder.control == Some(i);
+        let text = (i..self.placed.len())
+            .take_while(|&n| n == i || holds && self.lies_in(n, i))
+            .filter(|&n| self.placed[n].control == holder.control)
+            .find(|&n| {
+                self.shown(n)
+                    && matches!(self.placed[n].what, What::Text { .. })
+                    && self.text.get(&self.placed[n].key).is_some_and(|f| f.cut)
+            })?;
+        if let Some(own) = holder.control.and_then(|c| self.tooltip_of(c)) {
+            return Some(own);
+        }
+        let p = &self.placed[text];
+        let What::Text { full, .. } = &p.what else {
+            return None;
+        };
+        (full.chars().count() <= LONGEST_WHOLE).then_some(TooltipAt {
+            key: p.key.clone(),
+            text: full.clone(),
+            rect: p.visible()?,
+            pointing: false,
+        })
+    }
+
+    fn lies_in(&self, n: usize, i: usize) -> bool {
+        std::iter::successors(self.placed[n].parent, |&p| self.placed[p].parent).any(|p| p == i)
     }
 
     fn rehover(&mut self) -> bool {

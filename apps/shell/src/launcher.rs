@@ -988,6 +988,11 @@ impl Application for Launcher {
             self.refresh(w);
         }
         self.tick(w);
+        if let Some(look) = self.look.as_mut().filter(|_| !self.closing) {
+            let allowed = self.icons_presented && !self.dragging;
+            self.surface
+                .sync_tooltip(w, allowed, &look.window, &mut look.text);
+        }
         Ok(())
     }
     fn event(&mut self, event: Event, w: &mut Surface) -> nk_wayland::Result<()> {
@@ -1004,6 +1009,9 @@ impl Application for Launcher {
         }
         if self.close.load(Ordering::SeqCst) && !self.closing {
             self.finish(w);
+            return Ok(());
+        }
+        if self.surface.tooltip_event(&event) {
             return Ok(());
         }
         // The pointer alone changes nothing a reader is told.

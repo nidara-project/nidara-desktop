@@ -2753,8 +2753,15 @@ a property, not a piece in the tree, and an empty text is none.
 - **Which.** The innermost node under the pointer that has one, enabled or not: a disabled
   control still says what it is, or why it is off. A control without one under a node that
   has one shows the node's.
+- **A text that shows cut** says the whole of itself, with nothing asked of the app: a
+  `Label` with `lines` that ended in an ellipsis, under the pointer or in the control the
+  pointer or the focus is on. One that fits says nothing, since it already reads whole. So
+  never give a control a tooltip that repeats its name. A tooltip of the control's own comes
+  first, and a text of more than 200 characters is an excerpt, not a name: none.
+- **What the pointer is on, said from outside.** A view that does not take the pointer (the
+  overview's titles, over windows that are Hyalo's) names the thing with `ViewState::rest_on`.
 - **What it looks like.** A passive popup (no grab: it never takes the pointer, the keyboard
-  or a press) beside the node, below it unless Hyalo flips it, on the panel's glass, or an
+  or a press) beside the node, below it and centred on it unless Hyalo flips it, on the panel's glass, or an
   opaque ground of its own without the glass. Its text is the Small type in the window's ink,
   wrapped past `maxWidth`. Measures and timing are `toolkit/tokens/tooltip.json`'s. Two looks
   (owner, 2026-12-06), one behaviour:
@@ -2769,8 +2776,10 @@ a property, not a piece in the tree, and an empty text is none.
   text. What the user acts on inside a popup (a slider, a list, buttons) is a popover.
 - **What a reader hears.** The tooltip is the node's description, as GTK's, unless the node
   has a description of its own or the tooltip says no more than its name.
-- **Other surfaces.** A surface that is not an app window opens one itself with the same
-  two pieces: `nk::shell::Tooltip` (the popup: `open`, `follow`, `sync`, `close`; it stands on
+- **Other surfaces.** A `ShellSurface` shows its view's: pass it each event
+  (`tooltip_event`) and call `sync_tooltip` once a turn, as Apps does; a `Host` with several
+  views has `tooltip_turn`, `sync_tooltip` and `tooltip_wait`, as the bar does for the
+  overview's titles. One that draws its things itself opens it with the same two pieces: `nk::shell::Tooltip` (the popup: `open`, `follow`, `sync`, `close`; it stands on
   the popup menus and popovers share, passive) and
   `nk::shell::TooltipTiming` (when), choosing the look in `open`. The dock's items use them, pointing
   (`apps/shell/DOCK.md`).

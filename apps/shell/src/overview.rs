@@ -188,6 +188,11 @@ impl Panel {
         self.open
     }
 
+    /// Open and at rest: the titles are where their windows are.
+    pub fn settled(&self) -> bool {
+        self.open && self.shown.as_ref().is_some_and(|o| o.told.settled)
+    }
+
     /// The share of the time gone, 0..1, toward the strip or back. Turned half-way, it goes
     /// back from there in the time it took to get there, as Hyalo's does.
     fn linear(&self, now: Instant) -> f64 {
@@ -465,6 +470,12 @@ impl Panel {
             scale,
             &mut look.text,
         );
+        // The pointer is on the window, and the window is Hyalo's: it says which.
+        let rests = open
+            .told
+            .selected
+            .map(|id| format!("overview/{id}/go").into());
+        titles.state_mut().rest_on(rests);
         let on = open
             .told
             .selected
@@ -615,6 +626,12 @@ fn title(w: &Titled, named: bool) -> nk::Node {
         content,
     )
     .wash(nk::Wash::None);
+    // A title cut says itself whole (VIEW.md §27); one left out has to be told.
+    let button = if named {
+        button.into()
+    } else {
+        nk::Node::from(button).tooltip(w.title.clone())
+    };
     nk::Frame::new(key, nk::Corner::Pill, button).glass().into()
 }
 

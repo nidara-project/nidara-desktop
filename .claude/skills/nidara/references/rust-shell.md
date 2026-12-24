@@ -289,6 +289,8 @@ says what it shows (`references/hyalo.md`, "The overview"); the hub adds each wi
   they changed, open or not.
 - **The titles**, one glass pill per window on its bottom edge, take no pointer (`Takes::Nothing`):
   the press is for the window under them, and Hyalo's. A reader gets a button per window.
+  Under 96 px a window has only its icon. The window selected shows its whole title in a tooltip
+  when it is cut or left out (`rest_on`, VIEW.md §27).
 - **The close button** of the window selected. Titles and button show while Hyalo says `settled`.
 - **The desktop's mode** (`lay_mode`), under the reduced desktop: the kit's floating `DropDown`.
   Every desktop is reduced to the same place, so it stays put from one to the next. Its list is the
