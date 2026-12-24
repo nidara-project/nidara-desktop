@@ -52,6 +52,9 @@ their own desktop — and propose globally useful improvements back upstream.
 
 ## Where things live
 
+The parts, what each answers for and where they meet: `docs/map/README.md`. Read it before a change
+that could reach another part, and the area's sheet if it has one.
+
 | Path | What |
 |---|---|
 | `toolkit/` | The kit in Rust (#818), LGPL: its crates, tokens and gallery; start at `toolkit/CONTRACT.md` |
