@@ -1,15 +1,15 @@
 ---
 name: nidara
-description: "Authoritative reference for working on the Nidara desktop environment codebase — a full Wayland session for Arch Linux on its own compositor, Hyalo (Rust, Smithay), with a Rust shell, Settings and lock screen on its own kit, and a TypeScript/GJS installer on GTK4 (no AGS, no Astal, no Hyprland). Use this skill whenever the user mentions Nidara, nidara-project, the shell bar, dock, control center, notification center, prism/search, app grid, overview, system menu, settings window, lockscreen, or greeter; asks to edit files under `apps/`, `toolkit/`, `session/`, `hyalo/`, `ui/installer/` or `ui/lib/nidara-kit/`; wants to modify `hyalo.toml`, SCSS in `styles/`, a `core/` service, or run `install.sh`. Also trigger on questions about reloading the UI (Super+Shift+R), `nidara-ipc` IPC, `Status.ts`, the build bundles, or the Nidara design system. ALWAYS consult this skill BEFORE editing files in this repo — strict conventions (no `Adw.OverlaySplitView`, no transform scale on clickables, no hardcoded colors, scoped CSS only, IPC via `ShellActions` not `globalThis`) are easy to violate without it."
+description: "Authoritative reference for working on the Nidara desktop environment codebase — a full Wayland session for Arch Linux on its own compositor, Hyalo (Rust, Smithay), with a Rust shell, Settings, lock screen and installer on its own kit (no GTK, no AGS, no Hyprland). Use this skill whenever the user mentions Nidara, nidara-project, the shell bar, dock, control center, notification center, prism/search, app grid, overview, system menu, settings window, lockscreen, or greeter; asks to edit files under `apps/`, `toolkit/`, `session/`, `hyalo/` or `bin/`; wants to modify `hyalo.toml`, the design tokens, or run `install.sh`. Also trigger on questions about reloading the UI (Super+Shift+R), `nidara-ipc` IPC, or the Nidara design system. ALWAYS consult this skill BEFORE editing files in this repo — strict conventions (only kit components, no hardcoded colors or measures, glass is the compositor's, IPC via `nidara-ipc`) are easy to violate without it."
 ---
 
 # Nidara
 
-> Repo: `github.com/nidara-project/nidara-desktop` · License: GPL-3.0-or-later, except the kits = LGPL-3.0-or-later: `toolkit/` (the Rust kit; the applications on it live in `apps/` and are GPL) and `ui/lib/nidara-kit/` (every kit file carries the SPDX line; CI checks it) · Version: read `VERSION` at the repo root (do not restate it here — this line said 0.1.0 while the file said 0.7.2).
+> Repo: `github.com/nidara-project/nidara-desktop` · License: GPL-3.0-or-later, except the kit = LGPL-3.0-or-later: `toolkit/` (the applications on it live in `apps/` and are GPL) · Version: read `VERSION` at the repo root (do not restate it here — this line said 0.1.0 while the file said 0.7.2).
 
 ## What this project is
 
-Nidara is a **full Wayland desktop environment** for Arch Linux — not a theme, not a set of scripts. It registers as a proper Wayland session (like GNOME/KDE) and is launched by the display manager. The compositor is **Hyalo**, our own (below); the shell, Settings and the lock screen are Rust (`apps/`) on the kit in `toolkit/`; what is still TypeScript (the live medium's installer and the frozen TS kit it uses) is **TypeScript → GJS** on **GTK4 + gtk4-layer-shell** (libadwaita fully removed), hosted by **our own `Gtk.Application` in `ui/lib/nidara-kit/platform/host.ts`** and bundled by **our own `scripts/bundle.sh`** (esbuild), styled with **SCSS** and painted with **Cairo** where shapes get custom (dock squircles, workspace dots, resource rings, schematic).
+Nidara is a **full Wayland desktop environment** for Arch Linux — not a theme, not a set of scripts. It registers as a proper Wayland session (like GNOME/KDE) and is launched by the display manager. The compositor is **Hyalo**, our own (below); the shell, Settings, the lock and login screen, the file chooser and the installer are Rust (`apps/`) on our own kit in `toolkit/`. What is left in JavaScript (GJS) are the eight programs in `bin/` that serve agents and the portal: `nidara-agent`, `-mcp`, `-a11y`, `-act`, `-click`, `-type`, `-portal`, `-share-chooser`, each run by its own native host (`lib/nidara-host/hosts`).
 
 ⚠️ **Hyprland is GONE since #685** and **AGS since 2026-08-18**: the compositor is **Hyalo**, our
 own, on Smithay (Rust), in `hyalo/`; the login is ours too (`nidara-login` running `nidara-lock`,
@@ -17,24 +17,20 @@ own, on Smithay (Rust), in `hyalo/`; the login is ours too (`nidara-login` runni
 release; old personal config it does not understand is ignored, never fatal. What went and why:
 `references/history.md`.
 
-The TS shell and the TS Settings (`ui/shell/`, `ui/settings/`) were deleted in #1204; the icon
-theme lives in `assets/` at the root, Settings' strings in `i18n/locales/`. **Much of the
-references still describe the Hyprland session and the TS shell** (HyprlandState, hyprland.lua,
-`core/`, `Status.ts`, layer rules, `nidara-ui`…): read those passages as history, never as how
-the desktop runs, and never look for those files. Where
-a piece of the desktop was shaped around a Hyprland limit, #708 decides the structural change.
+**The TypeScript desktop on GTK4 is gone, whole** (#1204): the shell, Settings, the installer and
+the GTK kit, that is, all of `ui/`, with its stylesheets, its bundler and its typings. The icon
+theme lives in `assets/` at the root, every program's strings in `i18n/locales/`, the kit's
+measures in `toolkit/tokens/`. **Much of the references still describe that desktop and the
+Hyprland session** (`ui/…`, `core/`, `Status.ts`, SCSS, `Gtk.*`, HyprlandState, layer rules,
+`nidara-ui`…): read those passages as history, never as how the desktop runs, and never look for
+those files. Where a piece of the desktop was shaped around a Hyprland limit, #708 decides the
+structural change.
 
 ⚠️ **Hyalo starts the Rust shell by default** (#1017): `nidara-shell.service` runs
 `nidara-shell --bar` after the full session daemon; `nidara-ipc` defaults to native routes. The
 shell's notes (B2/B3 notifications, the one icon memory, Applications1, the dock and bar
 surfaces) are in `references/rust-shell.md` — read it before touching `apps/shell/` or
 `session/daemon/src/applications/`.
-The TS conventions below still apply to the remaining
-TS (the installer and the frozen TS kit).
-
-⚠️ **Widgets are built imperatively — there is no JSX in this repo** and none of Gnim's reactive
-primitives are used, despite the `.tsx` extensions. Read `references/architecture.md` ("There is no
-JSX in this repo") before writing a widget; a JSX-shaped contribution will not match anything here.
 
 The aesthetic is "Nidara literal": heavy-blur glass capsules with a 1px inner white edge, soft outer shadow, top sheen; the accent color is used **only for active/selected state** — with one exception, MENUS: the shell's menus and every dropdown's list, whose row under the pointer is filled with it (design-system.md → "Context menus").
 
@@ -48,18 +44,15 @@ content, response eligibility and asynchronous replies. Start at `toolkit/DIALOG
 
 ## What each program is built from
 
-The desktop's programs are Rust on the kit (`apps/`, one Cargo workspace with `toolkit/`). One
-TS bundle is left in the tree, the old installer, which no package ships any more:
+The desktop's programs are Rust on the kit (`apps/`, one Cargo workspace with `toolkit/`):
 
-| Bundle | Source | Output binary | Role |
+| Program | Source | Output binary | Role |
 |---|---|---|---|
-| **Shell** | `apps/shell/` (Rust; the TS shell was deleted in #1204) | `/usr/bin/nidara-shell` | Desktop: bar, dock, panels, banners |
-| **Settings** | `apps/settings/` (Rust since #1103 8z) | `/usr/bin/nidara-settings` | Independent settings application (#571) |
-| ~~Greeter~~ | — | — | **Gone in #1195 step 4**: the login screen is `nidara-lock` in login mode, under our own login manager `session/login` (`nidara-login`); greetd is not used (`references/dev-workflow.md` → "The login manager") |
-| ~~Lockscreen~~ | — | — | **Rust since #1195**: `apps/lockscreen/` → `/usr/lib/nidara/nidara-lock`, an ext-session-lock-v1 client of the kit, started by Hyalo through `bin/nidara-lock` (`references/dev-workflow.md` → "The lock screen") |
-| **Installer** | `apps/installer/` (Rust; the old TS one is `ui/installer/`) | `/usr/bin/nidara-installer` | The live medium's installer, a front-end over `archinstall` |
-
-The old TS installer has its own `app.ts`, `package.json` and `scripts/bundle.sh` invocation; the kit it loads is built from `ui/lib/` (`npm run build` there). The lock screen left the TS bundles for Rust in #1195, the greeter went with greetd in its step 4, and the shell and Settings in #1204.
+| **Shell** | `apps/shell/` | `/usr/bin/nidara-shell` | Desktop: bar, dock, panels, banners |
+| **Settings** | `apps/settings/` | `/usr/bin/nidara-settings` | Independent settings application (#571) |
+| **Lock and login screen** | `apps/lockscreen/` | `/usr/lib/nidara/nidara-lock` | An ext-session-lock-v1 client of the kit, started by Hyalo through `bin/nidara-lock`; in login mode, under our own login manager `session/login` (`nidara-login`), the login screen (#1195; `references/dev-workflow.md` → "The lock screen", "The login manager") |
+| **File chooser** | `apps/file-chooser/` | `/usr/lib/nidara/nidara-file-chooser` | The portal's open and save windows |
+| **Installer** | `apps/installer/` | `/usr/bin/nidara-installer` | The live medium's installer, a front-end over `archinstall` |
 
 ⚠️ **The installer does not ship with the desktop** (a split package), **archinstall owns the
 disk**, and **every refusal belongs on the page that asked**: `references/installer.md` before
@@ -68,17 +61,12 @@ touching `packaging/nidara/PKGBUILD` or `apps/installer/`.
 ## The thirteen inviolable commandments
 
 These are non-negotiable. Violating them produces bugs that are hard to debug because the symptoms don't point at the cause.
-Several were written for the TS shell (deleted in #1204): where one names a TS file, the file is
-gone and the rule holds for what is left in TS (the installer, the frozen TS kit); the rule's
-intent holds for the Rust desktop too.
+Their numbers are fixed (code and references cite them). 1, 2, 7, 9 and 11 were written for GTK
+and say here what they mean on the kit.
 
-1. **Never use `Adw.OverlaySplitView` in Settings** — use `NidaraSplitView` from `ui/lib/nidara-kit/`. Adw's version breaks capsule margins.
-2. **Never write unscoped global CSS** — a surface's CSS goes inside its window's selector
-   (`#nidara-bar, .nidara-bar-window` — every panel, island and app grid included / `#nidara-dock …` /
-   `window.nidara-settings-window`). The design system's global layer is the sole exception:
-   the kit's sheet (`ui/lib/nidara-kit/styles/`: tokens, `_components.scss`, the base layer),
-   `@keyframes`. Scope table and
-   the two traps in `references/design-system.md`.
+1. **A window with a sidebar is the kit's `SidebarLayout`**, never one assembled by hand.
+2. **No style of a surface's own.** There are no stylesheets: a piece's look is its tokens
+   (`toolkit/tokens/`), read by the kit, the same on every surface.
 3. **Kill zombies before debugging.** "My change won't show" almost always means the old process is still drawing: the service is still the binary from before you installed. Restart it (Super+Shift+R for the shell), or `killall nidara-shell` when the restart misbehaves.
 4. **State never touches the UI, and widgets never flip each other directly.** One owner decides what is open (in the TS shell it was `Status.ts`; in the Rust shell, the shell's model), and the views follow it.
 5. **Every panel lives inside the Bar's window** — the Control Center, the Notification Center, the search, the system menu, the Activity Island (capsule, chips AND every mode) and the app grid. **No exceptions** since #708 point 3 (owner, 2026-10-06: the bar is the one surface every panel hangs from; the dock stays a surface of its own). On Hyalo the compositor paints their glass from the shapes they declare.
@@ -87,43 +75,18 @@ intent holds for the Rust desktop too.
    - **The app grid's old reason** (Hyprland charging a layer's blur by its BOX) does not exist on Hyalo, which charges per declared shape. Over a fullscreen window the grid still opens: the bar's surface rises to OVERLAY for as long as it is up, with the row hidden.
    - A further surface of its own needs a reason of this kind, decided with the owner — not convenience. The agent pointer (a click-through cursor overlay, not a panel) is the one other shell layer. See `architecture.md`.
 6. **IPC goes through `nidara-ipc`** (`session/ipc/`, native routes to the Rust session) — never a side door between processes.
-7. **A window that is an APPLICATION window declares its own app-id.** Nidara's regular windows (Settings, About, their dialogs) pass their app id in the kit's window options (`WindowOptions::new("nidara-about", …)`), so Hyalo's rules and the dock file them under a name the desktop registry actually has; in TS, `setWindowAppId` from `ui/lib/nidara-kit/platform/app-id.ts`. Do NOT go back to remapping a class in `AppService`: that remap existed only because AGS forced the app-id to `io.Astal.ags`, and it is deleted. Two silent traps live in `app-id.ts` (the `GdkWayland` import, and `map` vs `realize`) — read its header before touching it. *(This commandment used to say the opposite; the AGS host went on 2026-08-18.)*
-8. **`AboutWindow` is create+destroy, not hide. Settings exits on close** since #571: it is a separate application, relaunched on demand. Its page cache lives only while it is open.
-9. **No CSS `transform: scale` or `transform: translate` on clickable widgets.** GTK respects them but they break hit-testing. Use `margin` or scale in Cairo; on the Rust kit, motion is Hyalo's (`nidara-layers-v1`, see `references/design-system.md`).
+7. **A window that is an APPLICATION window declares its own app-id.** Nidara's regular windows (Settings, About, their dialogs) pass their app id in the kit's window options (`WindowOptions::new("nidara-about", …)`), so Hyalo's rules and the dock file them under a name the desktop registry actually has. `scripts/ci/window-rules-check.mjs` checks that the ids Hyalo's rules name exist.
+8. **Settings and About exit on close**: each is a separate application, relaunched on demand (#571).
+9. **Never scale or move what can be pressed by painting it elsewhere**: the press would land where it no longer is. Motion is Hyalo's (`nidara-layers-v1`, see `references/design-system.md`).
 10. **No hardcoded colors. No emoji as iconography.** Resolve against `--nidara-*` tokens; use SVGs in `assets/nidara/assets/scalable/` or the `nd-*-symbolic` icon set — interface icons are asked for ONLY by `nd-` names of the Nidara icon spec (`assets/icons/nidara/SPEC.md`), never by freedesktop names; those are for APP icons.
 
-11. **We use GTK, with OUR styles. Nothing by default.** (Owner's decision, 2026-09-20 —
-    tech-debt #107, a STANDING DECISION.) A GTK widget that enters this codebase arrives WITH its
-    rules in one of our stylesheets, or it does not ship. The old habit — drop the widget in, see
-    GTK's default, patch it afterwards — is what produced a toggle that looked like Nidara in the
-    shell and like GNOME in the installer, and a "blank theme" hack to paper over the difference.
-    Our own processes run on **no GTK theme at all** — `GTK_THEME=Empty`, which GTK itself ships in
-    its gresource, selected through `useNoGtkTheme()` in `ui/lib/nidara-kit/platform/gtk-theme.ts` — so whatever our
-    CSS does not draw is drawn by nothing. Never name a theme instead: one that resolves to nothing
-    loads GTK's FULL built-in theme, silently (measured).
-    🔴 **And it must never reach a CHILD.** `GTK_THEME` is inherited, and GTK re-reads it at
-    every theme update, so it cannot be unset once we are up (measured: unset it, flip dark
-    mode, and the shell loads Adwaita). Until 2026-09-27 every app the dock, the app grid or
-    Prism launched therefore came up with NO theme. Every child process starts through
-    `spawn()` in `ui/lib/process.ts` (`exec`/`execAsync` use it), which leaves it behind;
-    `scripts/ci/child-env-check.mjs` fails on any other way of starting one in the desktop
-    bundles (`Gio.Subprocess.new`, `GLib.spawn_*`, `Gio.AppInfo.launch*`…).
-    ✅ **The original four bundles are there since 2026-09-23** — the shell was the last (tech-debt #107
-    step 5). What is under a node none of our classes reach is the **base layer**,
-    `ui/lib/nidara-kit/styles/_base-layer.scss`: GTK's own GEOMETRY for each node (read out of libgtk's
-    gresource) with OUR paint. Copy GTK's box, never invent one — shell widgets that declare
-    colours but not padding had been taking their box from the theme, and a base `button` with
-    10px more padding truncated a Control Center label. Read the file's header before adding a rule.
-    ⚠️ This is about OUR processes. Third-party applications keep following gsettings
-    `gtk-theme`, a different lever entirely. **And the other half of the same decision, taken the
-    same day: a Nidara APPLICATION is never reskinned by a foreign GTK theme either.** `nidara-kit`
-    is the platform library — what libadwaita is to a GNOME app — so Settings, the installer and any
-    app we publish outside this repo carry our look as a dependency, and the user's customisation
-    axis is the appearance portal (accent, colour scheme, contrast, font), which reaches ours AND
-    everybody else's apps. A Nidara GTK theme for THEIR apps is a separate artefact we do intend to
-    ship, and its body is the base layer of tech-debt #107. The lever table — who moves what, and how
-    far it reaches — is canonical in `references/design-system.md` ("Who may change each layer").
-    `scripts/ci/style-ownership-check.mjs` is the gate.
+11. **Our look, whole. Nothing by default.** (Owner's decision, 2026-09-20, tech-debt #107, a
+    STANDING DECISION.) A piece enters the kit WITH its look and all its states, or it does not
+    ship. A Nidara application is never reskinned by a foreign GTK theme: the kit is the platform
+    library, and the user's customisation axis is the appearance portal (accent, colour scheme,
+    contrast, font), which reaches our apps and everybody else's. Third-party applications keep
+    following gsettings `gtk-theme`, a different lever. Who moves what, and how far it reaches:
+    `references/design-system.md` ("Who may change each layer").
 
 12. **Never imitate the compositor in an app.** On Hyalo, the glass and the states of what is
     made of glass (hover, press, the destructive red, the ink) are Hyalo's, declared through
@@ -226,7 +189,6 @@ Attach `Edit` for standard field input (#1200). EditableField (including SearchE
 PasswordEntry and TimeField apply its commands to their own state. PasswordEntry
 accepts IME commits and consumes copy and cut locally. See `toolkit/VIEW.md` → "Input behaviours".
 
-
 ## Quick orientation: where to start
 
 Before doing anything that touches code:
@@ -236,7 +198,7 @@ Before doing anything that touches code:
   old TS shell's page; its rule still holds.
 - **Working on independent Settings** → `references/architecture.md` → "Settings is its own application" (the bus entry, process role, IPC, rollback). It is the Rust app since #1103 8z; `bin/nidara-settings` starts it.
 - **Changing dock/bar/CC behaviour** → the Rust shell, `apps/shell/` (its `SESSION.md`, `ICONS.md`, `B3.*.md`) and `toolkit/VIEW.md`; `references/architecture.md` and `references/state-and-ipc.md` for IPC and the rules that outlived the TS shell.
-- **Editing SCSS, restyling anything, working on the design tokens** → read `references/design-system.md`.
+- **Restyling anything, working on the design tokens** → `toolkit/tokens/` (the steps everything is built from, text sizes, spaces, radii, motion, are `scale.json`; one file per piece beside it) and `references/design-system.md`.
 - **Anything about how the glass behaves** (its kinds, shadows, veil, a control's answer to its backdrop) → `toolkit/GLASS.md`, the one page: the kinds and their exceptions, and which colour each piece takes; the values in `toolkit/tokens/glass.json`. Do not give a piece behaviour of its own.
 - **Adding a session service or a setting** → the session daemon, `session/daemon/` (`Config1` in `src/config/`), and `references/state-and-ipc.md`.
 - **Working on the build or session boot** → read `references/dev-workflow.md`.
@@ -270,8 +232,7 @@ The references are short and load-on-demand. Don't try to hold the whole project
 Super+Shift+R                            # restart the Rust shell (systemctl --user restart nidara-shell.service)
 journalctl --user -u nidara-shell -u 'wayland-wm@*' -f   # the shell's and Hyalo's logs
 killall nidara-shell                              # nuke a stuck shell when the restart misbehaves
-cd ui/installer && npx --yes -p typescript@5.7.3 tsc --noEmit -p tsconfig.json   # local typecheck (needs the git-ignored @girs/)
-cd ui/lib && npm install && npm run build   # the kit's sheet + modules (needs the `esbuild` package)
+node scripts/export-tokens.mjs            # after changing toolkit/tokens/: writes build/settings-data (strings: export-settings-data.mjs)
 nidara-ipc listActions                  # discover the shell's IPC surface (JSON)
 nidara-ipc dumpState                    # live shell state as JSON (overlays, version, effective compositor layout `compositorLayout`…)
 nidara-ipc describeConfig               # agent-facing settings: schema + current values (JSON)
@@ -298,12 +259,10 @@ waste real time when forgotten:
 
 ## When in doubt
 
-- **The TypeScript kit (`ui/lib/nidara-kit/`) is FROZEN** (owner, 2026-10-15, #818): fixes only, no new components, no new features. Nidara is getting its own toolkit, in Rust, designed together with Hyalo, starting with Settings. Anything added to the TS kit now would only be rewritten. If a task seems to need a new kit component, say so and point at #818 instead of building it here. The kit's design rules (measurements, tokens, the measured glass) stay valid: they are the new kit's specification. The Rust kit, its crates and how they fit: `references/rust-kit.md`.
-- The codebase is intentionally **pure GTK4 + Cairo** for anything custom-painted (Dock, Bar, dots, rings, schematic) and **GTK + custom CSS** for floating overlays. **libadwaita has been fully removed** — windows are `Gtk.Window`, `Adw.AlertDialog` → `showNidaraAlert`, `Adw.Clamp` → `NidaraClamp`, and dark/light is driven by `Gtk.Settings.gtk_application_prefer_dark_theme` in the shell (no `Adw.init()`). Every OTHER process — installer, lock screen, any app — learns the accent, the mode and the opacities from the **Settings portal and only from it**; the greeter, outside any session, reads the mirror. That is the appearance contract in `references/architecture.md` — read it before a new window needs a colour. Don't reintroduce any `Adw.*`. See `references/design-system.md`.
-- The TS shell's state model (`Status.ts`), dock (`DockCore.tsx`, `DockPhysics.ts`) and glass painters (`common/ShellGlass.ts`) were deleted with it in #1204; passages in the references that describe them are history. The Rust dock is `apps/shell/src/dock.rs`.
+- **There is no GTK in the desktop.** A piece the kit lacks is added to the kit (commandment 13), never borrowed from GTK or libadwaita. Every process learns the accent, the mode and the opacities from the **Settings portal and only from it**; the login screen, outside any session, reads the mirror: the appearance contract in `references/architecture.md`.
+- The Rust dock is `apps/shell/src/dock.rs`.
 - The dock's springs (`apps/shell/src/spring.rs`) **substep internally**. Never integrate a spring with a raw frame `dt`: semi-implicit Euler diverges when `damping·dt > 2`, and the frame clock can stall (a fullscreen window occludes the dock) — that combination once exploded the auto-hide slide to 1e+68 px (2026-07-18). Stability comes from the substep, not from a clamp on `dt`.
-- **The shell's skin is DARK** (white ink) whatever the system mode and whatever the wallpaper, since 2026-09-30, except where a surface follows the mode (the dock, the app grid); a light skin is to come back as a Setting, not defined yet. **Hyalo paints the glass**: the shell declares its panes' shapes and material (`nidara-material-v1`) and paints only content and state. The TEXT is white and turns dark per pane only where Hyalo measured the whole backdrop under it white (the ink, `references/hyalo.md` → "The ink"); the Control Center and the notifications stay white, the dock follows the system MODE. What the glass does to the backdrop is each kind of pane's TONE (ceiling, levels, saturation, wash, ambient), its BLUR a mix of three by the pane's size, and its shadow lies OUTSIDE its glass, by size — `references/hyalo.md` → "The tone", "The blur", "Each pane's shadow". The TS shell's painters (`common/ShellGlass.ts`, `trackGlass`…) were deleted in #1204.
-- Sliders are **one component**: `makeSlider` (Cairo) in `ui/lib/nidara-kit/slider.ts` — horizontal or vertical, optional thumb, custom non-warp input. There is no native `Gtk.Scale`. It lives in the KIT, so it gets its accent and its surface mode from the **appearance seam** (`nidara-kit/appearance.ts`) that each bundle registers once in `app.ts` — never by importing `ThemeManager`. See `references/design-system.md`.
+- **The shell's skin is DARK** (white ink) whatever the system mode and whatever the wallpaper, since 2026-09-30, except where a surface follows the mode (the dock, the app grid); a light skin is to come back as a Setting, not defined yet. **Hyalo paints the glass**: the shell declares its panes' shapes and material (`nidara-material-v1`) and paints only content and state. The TEXT is white and turns dark per pane only where Hyalo measured the whole backdrop under it white (the ink, `references/hyalo.md` → "The ink"); the Control Center and the notifications stay white, the dock follows the system MODE. What the glass does to the backdrop is each kind of pane's TONE (ceiling, levels, saturation, wash, ambient), its BLUR a mix of three by the pane's size, and its shadow lies OUTSIDE its glass, by size — `references/hyalo.md` → "The tone", "The blur", "Each pane's shadow".
 
 ## The Rust kit in one screen
 

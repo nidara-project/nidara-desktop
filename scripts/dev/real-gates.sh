@@ -28,8 +28,8 @@ if [ "${REAL_GATES_NO_BUILD:-}" != 1 ]; then
     fi
     # The checks read what the package installs as settings-data (NK_SETTINGS_DATA): its pages and
     # strings, then the tokens — the PKGBUILD's two exports, in its order.
-    node --experimental-strip-types "$repo/scripts/export-settings-data.mjs" "$repo/build/settings-data" 2>/dev/null
-    node --experimental-strip-types "$repo/scripts/export-tokens.mjs" "$repo/build/settings-data" 2>/dev/null
+    node "$repo/scripts/export-settings-data.mjs" "$repo/build/settings-data" 2>/dev/null
+    node "$repo/scripts/export-tokens.mjs" "$repo/build/settings-data" 2>/dev/null
 fi
 hyalo=${HYALO_BIN:-$repo/hyalo/target/release/nidara-hyalo}
 hyalo=$(realpath "$hyalo")

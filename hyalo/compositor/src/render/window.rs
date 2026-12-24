@@ -2,8 +2,7 @@
 //! its controls over its header (render/controls.rs).
 //! What Hyprland did for Nidara (`rounding`, `rounding_power`, `decoration:blur`), which the
 //! desktop was built around: our own windows draw square, transparent toplevels and leave the
-//! corners and the backdrop to the compositor (`window.nidara-app-window`, the kit's
-//! `_components.scss`).
+//! corners and the backdrop to the compositor.
 //!
 //! - **Corners**: the window's surfaces are drawn through a texture shader of ours (Smithay's
 //!   `override_default_tex_program`, public API) that cuts the corners of the window's box with

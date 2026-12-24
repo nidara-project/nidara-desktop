@@ -43,7 +43,7 @@ phase() { log "BEGIN $1 (at ${SECONDS}s)"; }
 
 phase_deps() {
     log "pacman deps…"
-    # The shell's runtime (as in headless-smoke.sh) plus Hyalo's build: rust, the libraries
+    # The shell's runtime plus Hyalo's build: rust, the libraries
     # Smithay links against, and Pango/Cairo for the title bar's text (here with gtk4).
     #
     # No `hyprland` (#685): the package no longer depends on it, and the Rust shell never
@@ -51,11 +51,11 @@ phase_deps() {
     pacman -Syu --needed --noconfirm \
         base-devel git rust clang \
         libinput seatd libdisplay-info libxkbcommon mesa systemd dbus \
-        gobject-introspection glib2-devel esbuild \
+        gobject-introspection glib2-devel \
         gtk3 gtk4 gtk4-layer-shell pam \
-        libpulse networkmanager libnma-gtk4 bluez-libs upower libnotify \
+        libpulse networkmanager bluez-libs upower libnotify \
         pipewire wireplumber libwireplumber \
-        nodejs npm gjs python python-gobject at-spi2-core \
+        nodejs gjs python python-gobject at-spi2-core \
         fcitx5 fcitx5-mozc fcitx5-chinese-addons fcitx5-hangul \
         orca speech-dispatcher libao \
         wayland-protocols hyprland-protocols wlr-protocols \
@@ -98,6 +98,12 @@ phase_build() {
     RUSTFLAGS="$rustflags" cargo build --manifest-path "$REPO/toolkit/Cargo.toml" --release --locked -p nk-phase0
 
     # The checks' own clients below; everything of the product comes from the package.
+    # libnidara-wl: how the GJS probes (hyalo-capture-probe.js, hyalo-layers-probe.js) speak the
+    # compositor's protocols. No program of the desktop uses it.
+    "$REPO/lib/nidara-wl/build.sh" "$REPO/build/nidara-wl" >/dev/null
+    install -Dm755 "$REPO/build/nidara-wl/libnidara-wl.so.0.0.0" /usr/lib/libnidara-wl.so.0
+    install -Dm644 "$REPO/build/nidara-wl/NidaraWl-1.0.typelib" /usr/lib/girepository-1.0/NidaraWl-1.0.typelib
+    ldconfig
     # The sandbox probe (what a Flatpak app sees, hyalo/compositor/src/sandbox.rs).
     local sc_xml=/usr/share/wayland-protocols/staging/security-context/security-context-v1.xml sc="$REPO/build/sc"
     mkdir -p "$sc"
@@ -217,7 +223,7 @@ phase_build() {
 #
 # Fast because nothing is unpacked or fetched twice: makepkg -e builds IN this checkout
 # (src/ is a link to it), so Hyalo's and the session daemon's release builds land in the
-# target dirs CI caches, and npm's tree is reused. The package is not compressed: it is
+# target dirs CI caches. The package is not compressed: it is
 # installed here and thrown away.
 phase_package() {
     log "the package: makepkg, then pacman -U…"

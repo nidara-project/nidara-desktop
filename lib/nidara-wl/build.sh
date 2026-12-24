@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Build libnidara-wl + its GObject Introspection typelib.
 #
+# Only the Hyalo smoke test uses it (scripts/ci/hyalo-smoke.sh): its GJS probes speak the
+# compositor's protocols through it. The desktop neither installs nor needs it.
+#
 # No build system on purpose. The project already depends on cc, wayland-scanner
 # and gobject-introspection for `nidara-input`; adding meson here would buy
 # nothing but another makedep and another thing to keep in sync with install.sh.

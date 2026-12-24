@@ -1,6 +1,6 @@
 {
   "$comment": [
-    "A row's second line, a group's footer and the disclosure row of the native toolkit (#915). Taken from the current Settings, which is the spec: .nidara-row-subtitle and .nidara-list-footer in ui/lib/nidara-kit/styles/_components.scss, and the disclosure of ui/shell/surfaces/settings/PreferencePage.ts. Final values require owner live review.",
+    "A row's second line, a group's footer and the disclosure row of the native toolkit (#915). Taken from the current Settings, which is the spec: .nidara-row-subtitle and .nidara-list-footer in the old GTK kit's _components.scss, and the disclosure of ui/shell/surfaces/settings/PreferencePage.ts. Final values require owner live review.",
     "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as rows in each components.json mode variant."
   ],
   "default": {

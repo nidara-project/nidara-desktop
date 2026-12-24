@@ -31,7 +31,7 @@ export CARGO_TARGET_DIR HYALO_BIN CARGO_INCREMENTAL=0
 export TMPDIR="$(mktemp -d "$CARGO_TARGET_DIR/portal.XXXXXX")"
 export NK_SETTINGS_DATA="$TMPDIR/data"
 cp -R /usr/share/nidara/settings-data "$NK_SETTINGS_DATA"
-SASS=sass node --experimental-strip-types scripts/export-tokens.mjs "$NK_SETTINGS_DATA"
+SASS=sass node scripts/export-tokens.mjs "$NK_SETTINGS_DATA"
 cargo test --manifest-path toolkit/Cargo.toml --locked --offline -j 1 \
     -p nidara-shell --lib --no-run \
     --config 'profile.test.package.nidara-shell.debug=0' \

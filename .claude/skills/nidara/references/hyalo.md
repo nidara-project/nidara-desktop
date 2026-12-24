@@ -8,9 +8,9 @@ nidara-login; Hyprland is no longer shipped. The comparisons with Hyprland below
 number and behaviour came from. Build and run instructions are in `hyalo/README.md` — this file
 is the WHY and the traps.
 
-> ⚠️ **The TS shell and the TS Settings were deleted in #1204** (`ui/shell/`, `ui/settings/`).
+> ⚠️ **The whole TypeScript desktop was deleted in #1204**: all of `ui/`, that is, the shell, Settings, the installer and the GTK kit, with their stylesheets, bundler and checks.
 > A few passages here still name that shell's side of Hyalo's protocols. Where it names one of their files (`core/…`, `surfaces/…`, `common/…`, a `.tsx`,
-> `Status.ts`, `style.css` in `ui/shell`), or a probe under `scripts/dev/` that no longer exists,
+> `Status.ts`, anything under `ui/`, a `.scss`), or a probe under `scripts/dev/` that no longer exists,
 > it is history: keep the reason it records, never look for the file or run the command. What
 > runs today is Rust: the shell in `apps/shell/`, Settings in `apps/settings/`, the kit in
 > `toolkit/` (`toolkit/VIEW.md`), the session daemon in `session/`.

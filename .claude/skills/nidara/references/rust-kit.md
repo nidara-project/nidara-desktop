@@ -642,7 +642,7 @@ named unstable captures, exact stable pixels and isolated mutation controls; nev
 CI harness to make a conversion pass.
 A new token file goes into `scripts/export-tokens.mjs` AND `scripts/ci/settings-tokens-check.py`;
 until the owner reinstalls, `/usr/share/nidara/settings-data` lacks it, so run tests and the
-headless gallery against a fresh export (`SASS=sass node --experimental-strip-types
+headless gallery against a fresh export (`node
 scripts/export-tokens.mjs <dir>` over a copy of the installed data, then `NK_SETTINGS_DATA=<dir>`).
 Both exporters take one folder or none (`build/settings-data`) and refuse an option; `--help`
 prints the usage. An option used to be taken for the folder: a stray `--help/` export was committed.

@@ -7,17 +7,15 @@
 # local fallback when the published repo lags a release.
 #
 # pkgver MUST equal the repo's VERSION file (bumped together in the release
-# commit; CI enforces the match). The build mirrors install.sh §4 (npm + sass +
-# scripts/bundle.sh × 3) and the nidara-input compile from §5; package() mirrors
-# §5's file layout. First-time system/user setup (the login manager, services, per-user
+# commit; CI enforces the match). build() and package() mirror install.sh's build and file
+# layout. First-time system/user setup (the login manager, services, per-user
 # config seeding) is NOT packaging's job — see install.sh / nidara-setup.
 # TWO packages out of one build (2026-08-25). `nidara` is the desktop; the second
 # is the graphical installer, and it is separate because an installed system must
 # never carry code that partitions disks — only nidara-iso's package list names
 # `nidara-installer`, so that is enforced by packaging rather than promised in a
-# comment. One build serves both: the installer is a fourth bundle in this tree
-# (ui/installer/) and everything that makes it look like Nidara — the kit, the
-# bundler, the SCSS pipeline — is reachable only from inside it.
+# comment. One build serves both: the installer is an application of this tree
+# (apps/installer/), on the same kit.
 #
 # A THIRD since 2026-09-23: `nidara-kit`, the platform library (tech-debt #108) —
 # the desktop depends on it, and so can an app that is not in this repo.
@@ -51,13 +49,6 @@
 pkgname=(nidara-desktop nidara-kit nidara-installer)
 pkgver=0.14.1
 pkgrel=1
-# The kit's API version (tech-debt #108) — NOT the release's. It must equal
-# ui/lib/nidara-kit/package.json's "version": package_nidara-kit() refuses to
-# build otherwise, and CI's pkgbuild job checks it. A literal, not read from the
-# file, because makepkg reads `provides` BEFORE build() runs (--printsrcinfo,
-# the repo db) and a value computed inside package() is empty there — measured:
-# `ERROR: pkgver in provides cannot be empty`.
-_kitapi=0.1.0
 pkgdesc="Nidara — a fluid, glassmorphic desktop environment on its own compositor, Hyalo"
 arch=(x86_64)
 url="https://github.com/nidara-project/nidara-desktop"
@@ -85,26 +76,16 @@ depends=(
   # stores its API key in; libsecret provides the Secret-1 typelib the shell +
   # nidara-agent import (gi://Secret)
   gnome-keyring libsecret
-  # GTK/GJS runtime
-  gjs gtk3 gtk4 gtk4-layer-shell wayland
+  # What the agent helpers and the portal backend in bin/ run on.
+  gjs wayland
   # Native projection selector: keyboard mapping, required font discovery and
   # the native image decoder linked by the Settings crate.
   libxkbcommon fontconfig dav1d
-  # (no libastal-* packages — all services, runtime, and PAM auth are native C/TS)
-  # services the shell talks to. networkmanager is load-bearing TWICE over: the
-  # daemon, and `libnm` (its dep) for the NM-1.0 typelib core/NetworkService.ts
-  # imports — that typelib used to arrive via libastal-network. `upower` is now
-  # load-bearing the same way: it owns UPowerGlib-1.0.typelib, which
-  # core/BatteryService.ts imports. `libnma-gtk4` owns NMA4-1.0.typelib: the Wi-Fi
-  # dialogs (password, enterprise, hidden network) surfaces/network/WifiSecretsDialog.ts
-  # builds — without it the shell's NetworkManager secret agent has nothing to show.
-  networkmanager libnma-gtk4 bluez bluez-libs bluez-utils bluez-obex upower accountsservice
+  # services the session talks to. `accountsservice` and `upower` are asked over D-Bus.
+  networkmanager bluez bluez-libs bluez-utils bluez-obex upower accountsservice
   # (no `cups`: nothing in the desktop talks to it — printing is system policy
   # and lives in nidara-system, which also enables cups.socket)
-  # `libwireplumber` is the same shape as `upower` above: it owns
-  # Wp-0.5.typelib, which core/wireplumber.ts imports. It arrives as a
-  # dependency of `wireplumber`, and that is exactly the accident this array
-  # exists to stop relying on (#379).
+  # `libwireplumber`: the session daemon links it.
   pipewire pipewire-audio pipewire-alsa pipewire-pulse wireplumber libwireplumber libpulse sound-theme-freedesktop
   # `rtkit` is only an OPTIONAL dependency of pipewire, so nothing pulled it in:
   # a clean install ran pipewire and wireplumber at normal priority, with
@@ -180,22 +161,14 @@ depends=(
   # GNOME Shell does not depend on Plymouth; Ubuntu ships a Plymouth theme. It moves to
   # `nidara-system` in nidara-iso — see nidara-iso/PRODUCT.md, "Four layers".
 )
-# wayland-protocols + hyprland-protocols supply the XML that wayland-scanner turns
-# into libnidara-wl's glue; gobject-introspection supplies g-ir-scanner, without
-# which the shell's `gi://NidaraWl` import has nothing to resolve.
+# gobject-introspection supplies g-ir-scanner (libnidara-auth's typelib); wlr-protocols the XML
+# that wayland-scanner turns into nidara-input's glue.
 #
 # This list is LOAD-BEARING, not documentation: nidara-repo's CI derives its whole
 # build toolchain from the makedepends of the PKGBUILDs it builds — this one
 # included, read straight out of the release tag — and installs nothing else
 # (build-repo.sh runs makepkg --nodeps by design). Anything build() reaches for
-# and this array does not name is absent in that container, which is how v0.7.0
-# died on a missing hyprland-focus-grab-v1.xml. `wayland` (wayland-scanner +
-# wayland-client) and `gtk4` (lib/nidara-wl/build.sh compiles and g-ir-scans
-# against it) were in exactly that position: never declared, present only because
-# the astal packages built before nidara happened to pull them in.
-# `esbuild` is in exactly the position this comment warns about: scripts/bundle.sh
-# is the bundler now, and it is the ONE thing build() reaches for that no runtime
-# dep would drag in.
+# and this array does not name is absent in that container: v0.7.0 died there.
 # Closes on its own line, like depends=() above: install.sh derives both arrays
 # with `sed -n '/^NAME=(/,/^)/p'` (the idiom the pkgbuild CI job already uses),
 # and a `)` anywhere but column 1 makes that range end in the wrong place.
@@ -218,8 +191,8 @@ _hyalo_makedepends=(
 # reached that container only as dependencies of other packages; they are named so a change
 # upstream cannot take them away.
 makedepends=(
-  nodejs npm esbuild wlr-protocols wayland-protocols hyprland-protocols
-  wayland gtk4 gobject-introspection pkgconf rust clang
+  nodejs wlr-protocols
+  wayland gobject-introspection pkgconf rust clang
   gjs libwireplumber libpipewire dav1d
   "${_hyalo_makedepends[@]}"
 )
@@ -251,27 +224,10 @@ build() {
 
   lib/nidara-host/build.sh "$PWD/build/nidara-host"
 
-  # The kit's sheet and modules (mirrors install.sh §3).
-  # `npm install`, not `npm ci`: the lockfile is deliberately NOT committed (see
-  # the repo's .gitignore). Only sass + lucide-static resolve from the registry,
-  # both build-time-only — the bundler itself is the system `esbuild`.
-  cd ui/lib
-  npm install
-  # The kit's sheet.
-  npx sass --no-charset nidara-kit/styles/kit.scss nidara-kit/kit.css
-  sed -i '/@charset/d' nidara-kit/kit.css
-  # The kit's modules (#108 phase 3), installed at /usr/share/nidara-kit/js.
-  node ../../scripts/bundle.mjs kit nidara-kit/build/js
-  # No TS shell since #685, and no sheet of its own since #1204: nothing installed
-  # reads one.
-
-  # No GJS Settings since #1103 8z: Settings is the native application, built below.
-  # What the native Settings reads besides Config1 (toolkit/PHASE1.md D4): its strings
-  # and tokens, exported from the same sources, with their format version. The tokens
-  # compile with the sass `npm install` just put here (no download inside build()).
-  node --experimental-strip-types ../../scripts/export-settings-data.mjs ../../build/settings-data
-  SASS="$PWD/node_modules/.bin/sass" \
-    node --experimental-strip-types ../../scripts/export-tokens.mjs ../../build/settings-data
+  # What the programs read besides Config1 (toolkit/PHASE1.md D4): their strings and tokens,
+  # with their format version.
+  node scripts/export-settings-data.mjs build/settings-data
+  node scripts/export-tokens.mjs build/settings-data
 
   # nidara-input: zwlr_virtual_pointer_v1 client for the computer-use pointer
   # (mirrors install.sh §5 — wayland-scanner generates the protocol glue)
@@ -284,10 +240,6 @@ build() {
      -Ibuild $(pkg-config --cflags --libs wayland-client) -o build/nidara-input
 
   # nidara-ipc is built in the session workspace below (native, no interpreter).
-
-  # libnidara-wl: window capture + hyprland-surface visible region, reachable
-  # from GJS via introspection (mirrors install.sh §5)
-  lib/nidara-wl/build.sh "$srcdir/nidara-desktop-$pkgver/build/nidara-wl"
 
   # libnidara-auth: PAM authentication for the lockscreen, reachable
   # from GJS via introspection (mirrors install.sh §5)
@@ -352,10 +304,8 @@ package_nidara-desktop() {
   provides=(nidara nidara-hyalo)
   replaces=(nidara nidara-hyalo)
   conflicts=(nidara nidara-hyalo)
-  # The shell, greeter and lock import the kit from /usr/share/nidara-kit at
-  # runtime (tech-debt #108), so without it none of them starts. Pinned to THIS
-  # build: the three bundles were compiled against these module names and
-  # exports, and both packages come out of the same build() anyway.
+  # The tokens, strings and icons every program reads: without them none starts. Pinned to
+  # THIS build, which exported them.
   depends+=("nidara-kit=$pkgver-$pkgrel")
 
   cd "$srcdir/nidara-desktop-$pkgver"
@@ -373,25 +323,10 @@ package_nidara-desktop() {
   done
   install -Dm755 build/nidara-input "$pkgdir/usr/bin/nidara-input"
   install -Dm755 build/nidara-ipc "$pkgdir/usr/bin/nidara-ipc"
-  # One private GJS runner per program (lib/nidara-host/hosts); the installer's
-  # ships with nidara-installer.
+  # One private GJS runner per program (lib/nidara-host/hosts).
   for host in build/nidara-host/nidara-*; do
-    [ "${host##*/}" = nidara-installer ] && continue
     install -Dm755 "$host" "$pkgdir/usr/lib/nidara/${host##*/}"
   done
-
-  # libnidara-wl + its typelib. The typelib MUST land on the default
-  # girepository path: the three bundles import gi://NidaraWl with no
-  # GI_TYPELIB_PATH of their own, so a private location would resolve in a --dev
-  # checkout and fail for every packaged install.
-  install -Dm755 build/nidara-wl/libnidara-wl.so.0.0.0 \
-    "$pkgdir/usr/lib/libnidara-wl.so.0.0.0"
-  ln -sf libnidara-wl.so.0.0.0 "$pkgdir/usr/lib/libnidara-wl.so.0"
-  ln -sf libnidara-wl.so.0     "$pkgdir/usr/lib/libnidara-wl.so"
-  install -Dm644 build/nidara-wl/NidaraWl-1.0.typelib \
-    "$pkgdir/usr/lib/girepository-1.0/NidaraWl-1.0.typelib"
-  install -Dm644 build/nidara-wl/NidaraWl-1.0.gir \
-    "$pkgdir/usr/share/gir-1.0/NidaraWl-1.0.gir"
 
   # libnidara-auth + its typelib (PAM authentication for the lockscreen)
   install -Dm755 build/nidara-auth/libnidara-auth.so.0.0.0 \
@@ -403,7 +338,7 @@ package_nidara-desktop() {
   install -Dm644 build/nidara-auth/NidaraAuth-1.0.gir \
     "$pkgdir/usr/share/gir-1.0/NidaraAuth-1.0.gir"
 
-  # /usr/share/nidara — bundles, styles, assets, shared config
+  # /usr/share/nidara — assets, shared config
   # The migration units. Sourced by nidara-migrate, never executed on their own,
   # hence 644: an execute bit here would suggest a contract this does not have.
   mkdir -p "$pkgdir/usr/share/nidara/migrations"
@@ -420,12 +355,10 @@ package_nidara-desktop() {
   install -Dm755 toolkit/target/release/nidara-settings-view "$pkgdir/usr/bin/nidara-settings"
   install -Dm644 config/dbus/org.nidara.Settings.service \
     "$pkgdir/usr/share/dbus-1/services/org.nidara.Settings.service"
-  # The brand mark and the rest of the repo's assets/ (ui/installer reaches it as ../../assets).
+  # The brand mark and the rest of the repo's assets/.
   # The icon theme and the kit's data (settings-data) are nidara-kit's: an app needs both.
   cp -r --no-preserve=mode assets "$pkgdir/usr/share/nidara/assets"
   rm -r "$pkgdir/usr/share/nidara/assets/icons/nidara"
-  # The kit (kit.css + the modules the three bundles import) is NOT here: it is
-  # its own package, `nidara-kit` — see package_nidara-kit below.
 
   # Payloads consumed by first-time setup (per-user seeds).
   # The wallpaper already ships at its canonical path above — don't duplicate it.
@@ -497,8 +430,8 @@ package_nidara-desktop() {
   # The keyfile is GENERATED by scripts/gen-dconf-defaults.sh — the same script
   # install.sh --dev uses, so a packaged and a dev install cannot start a fresh
   # account on different values. It carries icon-theme and, since #537, the accent
-  # and the colour scheme: gsettings is their HOME (the appearance contract in
-  # ui/lib/nidara-kit/platform/appearance.ts), so this is what a new account and every app reading the
+  # and the colour scheme: gsettings is their HOME (the appearance contract,
+  # bin/nidara-portal), so this is what a new account and every app reading the
   # Settings portal get before the shell has run once.
   scripts/gen-dconf-defaults.sh defaults/appearance.json \
     | install -Dm644 /dev/stdin "$pkgdir/etc/dconf/db/local.d/00-nidara-appearance"
@@ -543,41 +476,20 @@ package_nidara-desktop() {
   install -Dm644 hyalo/LICENSE-smithay-MIT.txt "$pkgdir/usr/share/licenses/nidara-desktop/LICENSE-smithay-MIT.txt"
 }
 
-# ── nidara-kit — the platform library every Nidara application wears ─────────
+# ── nidara-kit — what every Nidara application needs to run ──────────────────
 #
-# What libadwaita is to a GNOME app (tech-debt #108, option B): installed ONCE and
-# loaded by every app at start, so a fix or a design change reaches all of them
-# with one update. Its own package so an app published OUTSIDE this repo can
-# depend on it without pulling in the desktop.
-#
-#   /usr/share/nidara-kit/js/       the modules apps import, by absolute URI:
-#                                   file:///usr/share/nidara-kit/js/<module>.js
-#   /usr/share/nidara-kit/kit.css   the sheet (withKitSheet / kitSheetPath)
-#   /usr/share/nidara-kit/src/      the TypeScript sources — the kit's TYPES: an
-#                                   app's tsconfig maps the URI above onto them
-#   /usr/share/nidara-kit/package.json  the kit's API version
-#
-# ⚠️ Two versions, and they answer different questions. pkgver is the BUILD's
-# (a split PKGBUILD cannot give one package its own pkgver): it says which release
-# these files came from. The API version is ui/lib/nidara-kit/package.json's, and
-# it is PROVIDED as `nidara-kit-api=<x.y.z>` (`_kitapi` at the top): that is
-# what an app outside this repo depends on (`nidara-kit-api>=0.1.0`), because it
-# only moves when what an app imports does. The guide for app authors is the
-# kit's README (ui/lib/nidara-kit/README.md, installed under /usr/share/doc).
+# The kit itself is compiled into each app; what it reads while the app runs is here, installed
+# once, so a change of design reaches all of them with one update (tech-debt #108). Its own
+# package so an app published OUTSIDE this repo can depend on it without pulling in the desktop.
+# What an app may rely on: toolkit/STABILITY.md.
 package_nidara-kit() {
-  pkgdesc="What Nidara apps need to run: the kit's tokens, strings and icons, and the GTK4 kit of the installer"
+  pkgdesc="What Nidara apps need to run: the kit's tokens, strings and icons"
   # The icons are Lucide's (ISC, with MIT for what came from Feather); their LICENSE is in the theme.
   license=(LGPL-3.0-or-later ISC MIT)
   # The fonts are the kit's own: an app does not start without them.
-  depends=(gjs gtk4 inter-font noto-fonts noto-fonts-emoji noto-fonts-cjk)
+  depends=(inter-font noto-fonts noto-fonts-emoji noto-fonts-cjk)
 
   cd "$srcdir/nidara-desktop-$pkgver"
-
-  provides=("nidara-kit-api=$_kitapi")
-  local kitver
-  kitver="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' ui/lib/nidara-kit/package.json)"
-  [ "$kitver" = "$_kitapi" ] || {
-    echo "nidara-kit: _kitapi=$_kitapi but ui/lib/nidara-kit/package.json says '$kitver'" >&2; return 1; }
 
   # What the Rust kit reads while an app runs (toolkit/STABILITY.md): the tokens and the system's
   # own words (PHASE1.md D4), version file included, and the interface icons, linked where themes
@@ -599,18 +511,7 @@ package_nidara-kit() {
   install -Dm644 -t "$pkgdir/usr/share/doc/nidara-kit" toolkit/{VIEW,STABILITY}.md toolkit/API.txt \
     toolkit/gallery/src/examples.rs
 
-  local d="$pkgdir/usr/share/nidara-kit"
-  install -Dm644 ui/lib/nidara-kit/kit.css "$d/kit.css"
-  # What kit.css draws by path (the dropdown/menu chevrons), next to it — the sheet
-  # names them relative to itself (`$chevron-dir` in _base-layer.scss).
-  install -Dm644 -t "$d/assets" ui/lib/nidara-kit/assets/*.svg
-  install -Dm644 ui/lib/nidara-kit/package.json "$d/package.json"
-  cp -r ui/lib/nidara-kit/build/js "$d/js"
-  # The sources, as the types: every .ts, without the build output or the SCSS.
-  (cd ui/lib/nidara-kit && find . -name '*.ts' -not -path './build/*' -print0 |
-     xargs -0 -I{} install -Dm644 {} "$d/src/{}")
-  install -Dm644 ui/lib/nidara-kit/README.md "$pkgdir/usr/share/doc/nidara-kit/README.md"
-  install -Dm644 ui/lib/nidara-kit/COPYING.LESSER "$pkgdir/usr/share/licenses/nidara-kit/COPYING.LESSER"
+  install -Dm644 toolkit/COPYING.LESSER "$pkgdir/usr/share/licenses/nidara-kit/COPYING.LESSER"
 }
 
 # ── nidara-installer — the live medium's graphical installer ─────────────────
@@ -626,7 +527,7 @@ package_nidara-kit() {
 #
 # What it installs is NOT here: /usr/share/nidara-installer/base.json is airootfs
 # content in nidara-iso, because the package list is a product decision and this
-# is a bundle of the desktop's toolkit. See nidara-iso/INSTALLER.md.
+# is an application of the desktop. See nidara-iso/INSTALLER.md.
 package_nidara-installer() {
   pkgdesc="Nidara's graphical installer (live medium only)"
   depends=(nidara-desktop archinstall libxcrypt pciutils util-linux sudo python)

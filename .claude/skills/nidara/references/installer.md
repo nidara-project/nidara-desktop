@@ -1,9 +1,8 @@
 # Nidara — The installer: packaging and who owns the disk
 
-The installer that ships is the Rust one, `apps/installer/` (package `nidara-installer`). The old
-TypeScript one (`ui/installer/`) is still in the tree and in CI, but no package carries it; what
-`dev-workflow.md` says about `steps/run.ts`, `lib/disk-config.ts` or `lib/bootloader.ts` is about
-that one. These are the rules that bite first.
+The installer is `apps/installer/` (package `nidara-installer`). What `dev-workflow.md` says about
+`steps/run.ts`, `lib/disk-config.ts` or `lib/bootloader.ts` is about the old TypeScript one, deleted
+in #1204. These are the rules that bite first.
 
 ## The installer is a split package, never shipped with the desktop
 
@@ -21,7 +20,7 @@ that bite silently:
 - `install=` and `backup=` live INSIDE `package_nidara-desktop()`. At the top level of a split PKGBUILD
   they apply to every package.
 
-The installer is a bundle of the desktop's toolkit, but **what it installs is not in this repo**:
+The installer is an application on the kit, but **what it installs is not in this repo**:
 its base archinstall config is airootfs content in nidara-iso
 (`/usr/share/nidara-installer/base.json`), so the product's package list changes without
 rebuilding anything here. `nidara-iso/INSTALLER.md` is the decision record — including why it is

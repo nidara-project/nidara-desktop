@@ -124,7 +124,7 @@ fn size(width: f64, height: f64) -> Result<(u32, u32), String> {
 mod tests {
     use super::*;
 
-    /// Against the real export, when it has been generated (`node --experimental-strip-types
+    /// Against the real export, when it has been generated (`node
     /// scripts/export-settings-data.mjs` and `export-tokens.mjs`); CI's toolkit job does.
     /// The app's own list names the native service's keys, never the TS Settings' ones.
     #[test]

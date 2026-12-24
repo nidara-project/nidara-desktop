@@ -8,7 +8,7 @@ use nk_render::Color;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// The kit's spacing scale, `$space-1` … `$space-10` of `_tokens.scss`. Closed: a view
+/// The kit's spacing scale, `$space-1` … `$space-10` of `scale.json`. Closed: a view
 /// holds no other measure for a gap or a padding.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Space {
@@ -168,7 +168,7 @@ impl Bezier {
     }
 }
 
-/// The kit's motion: its two curves and its durations (`_tokens.scss`).
+/// The kit's motion: its two curves and its durations (`scale.json`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Motion {
     pub ease: Bezier,

@@ -47,8 +47,8 @@ use super::{
     glass_gl::{self, Program},
 };
 
-/// The title's size, logical px: the shell chrome's fixed `$fs-small` (ui/lib/nidara-kit/
-/// styles/_tokens.scss) — chrome does not grow with the font picker, its family follows it.
+/// The title's size, logical px: the shell chrome's fixed `$fs-small` (`fs-small` in
+/// toolkit/tokens/scale.json) — chrome does not grow with the font picker, its family follows it.
 const TITLE_PX: f64 = 13.0;
 
 /// The client's top row is sampled at SAMPLES × SAMPLES points: whatever the output's

@@ -56,17 +56,12 @@
  *   · a duplicate key inside one catalog (the second silently wins at runtime)
  *   · an orphan key — present in a locale, gone from en.ts — i.e. dead weight
  *   · a key in en.ts missing from es.ts (those two are hand-synced per the workflow)
- *   · the installer mini-catalog missing a language or a key (they are
- *     kept per bundle by hand, so parity there is guarded, not assumed)
  */
 import { createHash } from "node:crypto"
 import { readFileSync, writeFileSync, readdirSync } from "node:fs"
 
 const LOCALE_DIR = "i18n/locales"
 const STATE_PATH = "i18n/translation-state.json"
-const MINI_CATALOGS = [
-    "ui/installer/lib/i18n.ts",
-]
 const SOURCE = "en"
 /* es is hand-maintained alongside en on every new key; the rest are bulk passes. */
 const HAND_SYNCED = "es"
@@ -78,8 +73,8 @@ const fatal = []
 
 /* ── parsing ──────────────────────────────────────────────────────────────────
  * The catalogs are flat `Record<string, string>` literals with quoted keys and no
- * escapes, so they are parsed line by line rather than imported (this is Node; they
- * are TypeScript importing gi:// modules). Anything inside the literal that is not a
+ * escapes, so they are parsed line by line rather than imported (a JSON parser drops a
+ * duplicate key in silence). Anything inside the literal that is not a
  * blank line, a comment or a `"key": "value"` pair is a hard error rather than a
  * skipped line — a parser that shrugs at what it does not understand is how a gate
  * passes vacuously.
@@ -117,32 +112,6 @@ if (!locales[SOURCE]) {
 }
 const en = locales[SOURCE]
 const others = Object.keys(locales).filter(l => l !== SOURCE)
-
-/* ── the mini-catalogs (installer) ───────────────────────────────────
- * A different shape: one nested object per language, kept by hand per bundle, which is
- * the whole reason parity is checked instead of trusted.
- */
-function checkMiniCatalog(path) {
-    const src = readFileSync(path, "utf8")
-    const langs = new Map()
-    for (const m of src.matchAll(/^ {2}"?([A-Za-z-]+)"?:\s*\{([\s\S]*?)^ {2}\},/gm))
-        langs.set(m[1], new Set([...m[2].matchAll(/^\s+([A-Za-z0-9_]+):/gm)].map(k => k[1])))
-
-    const ref = langs.get(SOURCE)
-    if (!ref || ref.size === 0) {
-        fatal.push(`${path}: could not read the "${SOURCE}" block — the catalog shape changed`)
-        return
-    }
-    for (const lang of Object.keys(locales)) {
-        const keys = langs.get(lang)
-        if (!keys) { fatal.push(`${path}: no "${lang}" block, but the shell ships ${lang}`); continue }
-        const missing = [...ref].filter(k => !keys.has(k))
-        const extra = [...keys].filter(k => !ref.has(k))
-        if (missing.length) fatal.push(`${path}: "${lang}" is missing ${missing.join(", ")}`)
-        if (extra.length) fatal.push(`${path}: "${lang}" has keys "${SOURCE}" does not: ${extra.join(", ")}`)
-    }
-}
-MINI_CATALOGS.forEach(checkMiniCatalog)
 
 /* ── hard parity rules ────────────────────────────────────────────────────── */
 for (const loc of others) {

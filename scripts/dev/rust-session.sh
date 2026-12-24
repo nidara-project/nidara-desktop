@@ -14,7 +14,7 @@
 # From a checkout: this checkout's Hyalo, nidara-sessiond, nidara-settings-view and exports when they
 # are built (`cargo build --release` in hyalo/ and toolkit/;
 # `cargo build --release --workspace --features audio-native` in session/; `node
-# --experimental-strip-types scripts/export-settings-data.mjs build/settings-data` +
+# scripts/export-settings-data.mjs build/settings-data` +
 # export-tokens.mjs), the installed ones otherwise. Inside: `nidara-hyalo msg …` with the
 # HYALO_SOCKET this prints. The session's settings persist in $state; delete it to start over.
 set -euo pipefail

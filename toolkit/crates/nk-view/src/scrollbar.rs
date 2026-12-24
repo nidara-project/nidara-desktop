@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-//! The overlay scroll bar of a scroll region, the kit's `NidaraScrolled`
-//! (`ui/lib/nidara-kit/scrolled.ts`) in the native toolkit: a thin pill PAINTED inside a lane
+//! The overlay scroll bar of a scroll region: a thin pill PAINTED inside a lane
 //! of constant width at the trailing edge. Scrolling or moving over the pane reveals it; it
 //! fades out after `hide_ms` unless the pointer sits on the lane or drags it. On the lane the
 //! painted pill widens and a faint track appears — the hit lane never grows, which is what

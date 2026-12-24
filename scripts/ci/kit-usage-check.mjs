@@ -7,8 +7,7 @@
  * `nk::run_shell_surface`, a reader tree of invented roles beside
  * `HostView::semantics`, text sized by numbers beside the type scale, empty drawing
  * areas holding padding, colours written in the code. Each compiles, looks right
- * today, and stops following the kit the day the kit changes. Nothing checked it:
- * `kit-boundary-check.mjs` covers only the old TS kit.
+ * today, and stops following the kit the day the kit changes.
  *
  * Every rule below names a thing an app must ask the kit for. The cases that were
  * there when the rule came are listed in `kit-usage-baseline.json`, file by file,

@@ -135,7 +135,7 @@ fi
 # ── User execution helper ────────────────────────────────────────────────────
 # Run a command as the unprivileged user. makepkg refuses to run as root, so when
 # the installer itself is invoked via `sudo` we drop back to $REAL_USER (with -H so
-# npm caches land in the user's home, not /root).
+# cargo's caches land in the user's home, not /root).
 run_user() {
     if [ "$(id -u)" -eq 0 ]; then sudo -u "$REAL_USER" -H "$@"; else "$@"; fi
 }
@@ -217,8 +217,6 @@ build_local_nidara_pkg() {
     tar -C "$REPO_DIR" -czf "$pdir/nidara-desktop-$pkgver.tar.gz" \
         --exclude='./.git' --exclude='./session/target' \
         --exclude='./lib/nidara-host/build' --exclude='./build/nidara-host' \
-        --exclude='./ui/lib/node_modules' --exclude='./ui/installer/@girs' \
-        --exclude='./ui/installer/build' \
         --exclude='./hyalo/target' --exclude='./toolkit/target' \
         --exclude='./packaging/nidara/src' --exclude='./packaging/nidara/pkg' \
         --exclude='./packaging/nidara/*.tar.*' \
@@ -436,34 +434,14 @@ sudo ldconfig
 # (GI_TYPELIB_PATH in /etc/environment is applied by nidara-setup, called in §5.)
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 3. Build the Nidara UI bundle
+# 3. Export what the desktop's programs read
 # ─────────────────────────────────────────────────────────────────────────────
-echo "[3/5] Building Nidara UI..."
-cd "$REPO_DIR/ui/lib"
-npm install
-# The kit's sheet (ui/lib/nidara-kit/platform/kit-css.ts loads it at runtime).
-npx sass --no-charset nidara-kit/styles/kit.scss nidara-kit/kit.css && sed -i '/@charset/d' nidara-kit/kit.css
-# The kit's modules (#108 phase 3), installed at /usr/share/nidara-kit/js.
-node "$REPO_DIR/scripts/bundle.mjs" kit "$REPO_DIR/ui/lib/nidara-kit/build/js"
-
-# Dev mode: generate the git-ignored @girs/ GI typings so typecheck + editor
-# IntelliSense work straight after a clone — no manual step. Only if missing
-# (regenerable, ~58MB); system mode doesn't typecheck so it's skipped.
-if [ "$MODE" = "dev" ]; then
-    echo "  Generating @girs/ TypeScript typings..."
-    ( cd "$REPO_DIR/ui/installer" && { [ -d @girs ] || "$REPO_DIR/scripts/gen-types.sh" .; } )
-fi
-
-# No GJS Settings since #1103 8z: Settings is the native application, built with the
-# toolkit below.
+echo "[3/5] Exporting strings and design tokens..."
 cd "$REPO_DIR"
-# What the native Settings reads besides Config1 (toolkit/PHASE1.md D4), as the PKGBUILD
-# exports it: pages, strings and tokens with their format version.
-node --experimental-strip-types "$REPO_DIR/scripts/export-settings-data.mjs" "$REPO_DIR/build/settings-data"
-SASS="$REPO_DIR/ui/lib/node_modules/.bin/sass" \
-    node --experimental-strip-types "$REPO_DIR/scripts/export-tokens.mjs" "$REPO_DIR/build/settings-data"
-
-
+# Strings and tokens with their format version (toolkit/PHASE1.md D4), as the PKGBUILD
+# exports them.
+node "$REPO_DIR/scripts/export-settings-data.mjs" "$REPO_DIR/build/settings-data"
+node "$REPO_DIR/scripts/export-tokens.mjs" "$REPO_DIR/build/settings-data"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 4. Install system files
@@ -541,8 +519,7 @@ sudo rm -rf /usr/share/nidara/settings-data
 sudo cp -r "$REPO_DIR/build/settings-data" /usr/share/nidara/settings-data
 # The old shell's sheet: nothing reads it since #1204.
 sudo rm -rf /usr/share/nidara/ui/shell
-# Static assets (the icon theme, the brand mark): the repo's assets/ is /usr/share/nidara/assets,
-# so a path relative to ui/installer finds them in both.
+# Static assets (the icon theme, the brand mark): the repo's assets/ is /usr/share/nidara/assets.
 sudo rm -rf /usr/share/nidara/assets
 sudo cp -r "$REPO_DIR/assets" /usr/share/nidara/assets
 
@@ -555,30 +532,14 @@ sudo rm -rf /usr/share/icons/nidara-symbolic
 sudo rm -rf /usr/share/icons/nidara
 sudo ln -s /usr/share/nidara/assets/icons/nidara /usr/share/icons/nidara
 
-# The kit's compiled sheet, where every app that wears the kit finds it when it
-# is not running from a checkout. Its own directory, not under nidara/: it is the
-# kit package's file (tech-debt #108), and the greeter and lock always read it here.
-sudo install -Dm644 "$REPO_DIR/ui/lib/nidara-kit/kit.css" /usr/share/nidara-kit/kit.css
-# ...and its modules, which the greeter and lock (and the shell outside dev mode)
-# import at runtime. Replaced whole: chunk names are content hashes, so copying
-# over the old directory would keep chunks nothing imports any more.
-sudo rm -rf /usr/share/nidara-kit/js
-sudo cp -r "$REPO_DIR/ui/lib/nidara-kit/build/js" /usr/share/nidara-kit/js
-# The rest of what the `nidara-kit` package ships (#108 phase 4): the API version
-# and the sources an app outside this repo typechecks against. Same layout as the
-# package's, so an app author's tsconfig works on either kind of install.
-sudo install -Dm644 "$REPO_DIR/ui/lib/nidara-kit/package.json" /usr/share/nidara-kit/package.json
-sudo rm -rf /usr/share/nidara-kit/src
-(cd "$REPO_DIR/ui/lib/nidara-kit" && find . -name '*.ts' -not -path './build/*' -print0 |
-    sudo xargs -0 -I{} install -Dm644 {} /usr/share/nidara-kit/src/{})
-sudo chmod -R a+rX /usr/share/nidara-kit
+# What the GTK kit left (#1204): its sheet, its modules and its sources. The folder itself
+# stays: `nidara-new-app`'s starting points live in it.
+sudo rm -rf /usr/share/nidara-kit/{kit.css,assets,js,src,package.json}
 
 # The TS greeter is gone (#1195 step 4): the login screen is nidara-lock on Hyalo.
 sudo rm -rf /usr/share/nidara/ui/greeter /usr/bin/nidara-greeter /usr/bin/nidara-greeter-session
 
-# Nidara installs NO GTK theme (commandment 11, tech-debt #107). Our processes ask
-# for `Empty`, which GTK resolves out of its own gresource — see ui/lib/nidara-kit/platform/gtk-theme.ts
-# for why a theme of ours on disk was worse than none. These two are the artefacts
+# Nidara installs NO GTK theme (commandment 11, tech-debt #107). These two are the artefacts
 # that used to be installed here; remove them so a machine upgraded from an older
 # checkout stops offering them in every theme chooser on the system.
 sudo rm -rf /usr/share/themes/nidara
@@ -617,11 +578,10 @@ sudo cp "$REPO_DIR"/migrations/*.sh /usr/share/nidara/migrations/
 sudo chmod +x /usr/bin/nidara-lock /usr/bin/nidara-game-mode /usr/bin/nidara-doctor /usr/bin/nidara-portal /usr/bin/nidara-share-chooser /usr/bin/nidara-mcp /usr/bin/nidara-agent /usr/bin/nidara-a11y /usr/bin/nidara-act /usr/bin/nidara-type /usr/bin/nidara-click /usr/bin/nidara-wm /usr/bin/nidara-hook /usr/bin/nidara-update /usr/bin/nidara-setup /usr/bin/nidara-migrate /usr/bin/nidara-language
 
 # The private runners embed libgjs and keep each program's executable identity
-# (lib/nidara-host/hosts). The installer's belongs to its own package, not here.
+# (lib/nidara-host/hosts).
 HOST_BUILD="$(mktemp -d)"
 "$REPO_DIR/lib/nidara-host/build.sh" "$HOST_BUILD"
 for host in "$HOST_BUILD"/nidara-*; do
-    [ "${host##*/}" = nidara-installer ] && continue
     sudo install -Dm755 "$host" "/usr/lib/nidara/${host##*/}"
 done
 rm -rf "$HOST_BUILD"
@@ -640,36 +600,10 @@ cc -O2 "$REPO_DIR/bin/nidara-input.c" "$VP_BUILD/wlr-virtual-pointer-unstable-v1
 sudo install -m755 "$VP_BUILD/nidara-input" /usr/bin/nidara-input
 rm -rf "$VP_BUILD"
 
-# libnidara-wl: the Wayland shim GJS cannot do without (window capture for real
-# thumbnails, hyprland-surface set_visible_region for the layer-blur cost, and
-# hyprland-focus-grab-v1 — which is MANDATORY since 2026-08-05, not an
-# enhancement: the full-screen catcher buttons that used to fake "click outside
-# closes" are gone, so without this library nothing dismisses. Hence the symbol
-# check after the install: a tree that builds an older shim must fail HERE, not
-# with a silent desktop.) Built
-# the same way as nidara-input — no build system, just cc + wayland-scanner —
-# plus g-ir-scanner so `import NidaraWl from "gi://NidaraWl"` resolves.
-#
-# The typelib goes to the DEFAULT girepository path, so nothing has to set
-# GI_TYPELIB_PATH: the shell, the greeter and the lockscreen all find it.
-WL_BUILD="$(mktemp -d)"
-"$REPO_DIR/lib/nidara-wl/build.sh" "$WL_BUILD" >/dev/null
-sudo install -Dm755 "$WL_BUILD/libnidara-wl.so.0.0.0" /usr/lib/libnidara-wl.so.0.0.0
-sudo ln -sf libnidara-wl.so.0.0.0 /usr/lib/libnidara-wl.so.0
-sudo ln -sf libnidara-wl.so.0    /usr/lib/libnidara-wl.so
-sudo install -Dm644 "$WL_BUILD/NidaraWl-1.0.typelib" \
-    /usr/lib/girepository-1.0/NidaraWl-1.0.typelib
-sudo install -Dm644 "$WL_BUILD/NidaraWl-1.0.gir" \
+# libnidara-wl was the GTK shell's way to the compositor: no program uses it any more (#1204).
+# It is still built, by the Hyalo smoke test alone (lib/nidara-wl/).
+sudo rm -f /usr/lib/libnidara-wl.so{,.0,.0.0.0} /usr/lib/girepository-1.0/NidaraWl-1.0.typelib \
     /usr/share/gir-1.0/NidaraWl-1.0.gir
-sudo ldconfig
-# The shim and the shell ship together but are separate artefacts, so "built from
-# an older tree" is a real state. Assert the API the shell now REQUIRES.
-if ! grep -q "focus_grab_acquire" "$WL_BUILD/NidaraWl-1.0.gir"; then
-    echo "FATAL: libnidara-wl built without focus_grab_* — outside-click dismissal would be dead." >&2
-    exit 1
-fi
-rm -rf "$WL_BUILD"
-
 # libnidara-auth: PAM authentication for the lockscreen
 AUTH_BUILD="$(mktemp -d)"
 "$REPO_DIR/lib/nidara-auth/build.sh" "$AUTH_BUILD" >/dev/null

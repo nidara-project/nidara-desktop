@@ -5,19 +5,19 @@ patterns are known tradeoffs with reasons. **Keep this file honest:** when you c
 debt, add it; when you resolve an item, move it to `tech-debt-resolved.md` (keeping its number)
 and leave its line in the index at the bottom of this file. It must match reality.
 
-> ⚠️ **The TS shell and the TS Settings were deleted in #1204** (`ui/shell/`, `ui/settings/`).
+> ⚠️ **The whole TypeScript desktop was deleted in #1204**: all of `ui/`, that is, the shell, Settings, the installer and the GTK kit, with their stylesheets, bundler and checks.
 > Items that only concern that shell are moot; they stay until someone moves them to `tech-debt-resolved.md`. Where it names one of their files (`core/…`, `surfaces/…`, `common/…`, a `.tsx`,
-> `Status.ts`, `style.css` in `ui/shell`), or a probe under `scripts/dev/` that no longer exists,
+> `Status.ts`, anything under `ui/`, a `.scss`), or a probe under `scripts/dev/` that no longer exists,
 > it is history: keep the reason it records, never look for the file or run the command. What
 > runs today is Rust: the shell in `apps/shell/`, Settings in `apps/settings/`, the kit in
 > `toolkit/` (`toolkit/VIEW.md`), the session daemon in `session/`.
 
 **This file is what is still OWED.** It holds three genres, and they are not the same thing:
 
-- **Open debt** — work still to do (#2, #62, #63, #80, #82, #85…).
+- **Open debt** — work still to do (#62, #63, #80, #82, #85…).
 - **Partial** — one half shipped, the other did not; the heading says which (#43, #64, #68).
 - **Standing decisions** — *not* debt: things that are deliberately this way, or upstream bugs
-  we will not chase. #3 ("NOT a bug"), #13, #17, #34, #38 (retracted — a measurement error),
+  we will not chase. #3 ("NOT a bug"), #17, #38 (retracted — a measurement error),
   #42, #46 ("a DEAD END"), #52 (an idea, not a plan). **These exist to stop work, not to
   start it.** Do not "fix" one without reopening the decision with the owner.
 
@@ -254,13 +254,6 @@ tombstone *comments* the extractor matches inside `/* … */` (`bar-ws-dot`/`cc-
 live class is named differently). **Next-run trap:** the extractor matches `.name` inside comments, so
 a tombstone comment reads as an orphan — check whether the only hit is a comment before acting.
 
-### 2. Resets still dense in two files — and since 2026-09-23 they fight the BASE LAYER, not Adwaita
-`_control-center.scss` (~33 reset rules) and `_settings.scss` (~24). They were written against
-Adwaita; with no theme loaded (#107) most of them now strip the base layer's paint (a `button`'s
-`--nidara-surface` fill), which is live work, not dead weight — so they are NOT step-6 deletions.
-What they still signal is widgets built bare and then undressed. **Don't add more resets** —
-use `@mixin nidara-reset` or a kit component (`ui/lib/nidara-kit/`) that is born dressed.
-
 ### 3. CC row typography intentionally uses fixed px ramp ($fs-small) — NOT a bug (2026-06-09 → 2026-08-20)
 `_control-center.scss` sets `.nidara-row-title` / `.nidara-row-subtitle` to `$fs-small` **px**,
 rather than the relative `$fse-*` **em** ramp. **This is intentional for shell chrome:** the Control
@@ -308,12 +301,6 @@ width − `gaps_out` each side. When that's built it should read effective `gaps
 `HyprlandState.getOptionInt("general:gaps_out")` and refresh on `config-reloaded`, and replace
 the hardcoded `BAR_HEIGHT = 40` with the bar's real exclusive zone.
 
-### 5. Legacy TS i18n has no hot-reload
-The legacy TS shell still detects its language at startup. The native Rust shell
-uses the settings-data catalogue and observes the system language from locale1,
-which Settings changes through localectl. See the native shell entry in
-`architecture.md`.
-
 ### 6. Where architectural decisions get recorded — ⚠️ this item was STALE, corrected 2026-08-23
 It used to say "architecture/skill docs are intentionally git-ignored", naming
 `NIDARA_SHELL_ARCHITECTURE.md` and `docs/nidara-skill-brief.md` as local-only. **That is no
@@ -334,17 +321,6 @@ must wire its own signals. The Wi-Fi AP detail page now does exactly that (it su
 `NetworkService.watchWifi` + the AP's `notify::strength` and updates its labels in place, with
 the IPv4 group shown only while that AP is the active connection). So the *pattern* for a
 reactive subpage exists; the generic framework convenience does not.
-
-### 13. Lockscreen GTK4 segfault when a wl_output vanishes — upstream, mitigated by watchdog
-On wake-from-suspend the DP link re-trains and the wl_output disappears for ~1 s; GTK
-destroys the session-lock window bound to that output and segfaults inside
-`gtk_window_destroy` (stack is pure libgtk-4/libwayland — our JS is not in it; coredump
-2026-06-10 11:53). With the lock client dead, Hyprland showed its red "lock app crashed"
-screen. Mitigation shipped: `bin/nidara-lock` relaunches the bundle on abnormal exit
-(≤5 attempts) and `misc.allow_session_lock_restore = true` lets the new instance take the
-lock over. Real fix is upstream (GTK4 / gtk4-layer-shell `Gtk4SessionLock`); if a clean
-reproducer emerges, file it there. Don't try to "handle" output removal in lockscreen JS —
-the crash happens below us, during Wayland event dispatch.
 
 ### 17. Status-indicator subsystem: extension points deliberately not wired (2026-06-19)
 `surfaces/bar/StatusIndicators.tsx` is a declarative registry (`INDICATORS`, three states
@@ -460,22 +436,6 @@ The fake AI cursor (`surfaces/agent-pointer/`, `agentPointer` IPC, choreography 
 - **Multi-monitor INJECTION is still deferred** (`create_virtual_pointer_with_output`, see
   state-and-ipc.md) — the overlay already routes the visual to the monitor containing the
   target point, but verifying the injection mapping needs a second physical display.
-
-### 34. Gtk-CRITICAL `gtk_widget_is_ancestor` on dock context-menu open — GTK bug, don't chase it (2026-07-16)
-Every dock context-menu open logs `Gtk-CRITICAL … gtk_widget_is_ancestor: assertion
-'GTK_IS_WIDGET (widget)' failed`. Diagnosed with a live gdb backtrace: it's a missing NULL
-check inside GTK (`gtk_popover_focus`, gtkpopover.c:1126, still unfixed in GTK main as of
-2026-07-16). When an `autohide` popover is shown, GTK tries to move keyboard focus into it;
-if the popover has **no focusable children** AND **nothing in the root window holds keyboard
-focus**, `gtk_root_get_focus` returns NULL and GTK passes it unchecked to
-`gtk_widget_is_ancestor`. The dock menu always meets both conditions (custom non-focusable
-glass rows + a layer-shell window that never holds keyboard focus) → exactly one CRITICAL
-per open. 100% harmless: the assertion aborts that check and the menu works normally. The
-same applies to any other autohide glass menu on a layer surface (tray, app-grid) if its
-window has no focused widget. **Do NOT "fix" it in shell code** — making menu rows focusable
-would change real focus behavior just to silence someone else's warning. The right fix is a
-one-liner upstream (`if (!p || …)` at that line); reporting to GNOME/gtk is pending (no
-GitLab account yet).
 
 ### 38. Computer-use verb surface — gaps found by audit 2026-07-27
 Traced every verb through all four layers (`nidara-input.c` → `nidara-click` →
@@ -1338,90 +1298,6 @@ lo solucionamos, pues lo actualizamos"*. So **0.8.0 ships with this open**, with
 filed, and the fix lands as an update if and when one appears. One occurrence, an upstream cause,
 and no reproduction at will is not a reason to hold a release — it is a reason to keep the core and
 the stacks, which this entry does.
-
-### 96. Window chrome: three of five windows are on the kit's base (2026-08-26)
-
-`NidaraWindow` (architecture.md) is the one window now — sidebar optional — and **Settings, About
-and the installer are on it**. Two are not, and the reason is the same one that keeps them out of every other migration:
-**the greeter and the lockscreen have no dev mode**, their installed `style.css` outranks a
-source one, and a mistake there locks somebody out of their own machine. They also want less of
-the base than the others do — no header, no close button, no Escape — so the honest question is
-whether they should wear it at all, not just when.
-
-What is worth doing FIRST is smaller and testable: they are the last two places building an
-undecorated toplevel by hand, so at minimum they should take the base's window construction (the
-app-id, the size floor, the glass card) even if they pass no header. Do it against
-`scripts/dev/lock-probe.js` or a VM, watching each screen.
-
-⚠️ And a fact that cost an hour on 2026-08-26, recorded so nobody re-derives it: **`default_width`
-is a request, and on Wayland the compositor answers it.** `win.get_width()` afterwards is the
-allocation the compositor handed back, NOT what GTK asked for — so a window coming up at its
-natural size is not evidence that GTK ignored anything. The installer floats and Hyprland gives it
-its natural width; the Settings window was measured "too narrow" the same afternoon for the plain
-reason that it was TILED. What survives a compositor is the MINIMUM (`set_size_request` →
-`xdg_toplevel.set_min_size`), which is why both windows carry a size floor and neither relies on
-its default.
-
-### 95. The installer bundle ships two known gaps on purpose (2026-08-25)
-
-`ui/installer/` landed as a skeleton — the frame, the step flow, the base-config seam and one
-placeholder step — and it carries two things that must not be mistaken for oversights:
-
-**(a) ~~Its strings are English literals, not `t()` keys.~~ CLOSED 2026-08-25 (#271):
-`ui/installer/lib/i18n.ts` is a 42-key × 12-locale catalog, and it landed with the first real
-screen, which is the rule this item was written to enforce.** The rule stands for the next
-screen: a key that a step needs enters all twelve locales in the same PR. An installer that
-only speaks English is the worst possible surface to leave untranslated — it is the first thing
-a user meets, before they have any way to change the language.
-
-**(b) It defines the `--nidara-*` custom properties a THIRD time.** The shell has them in
-`styles/_base.scss`, the greeter/lock sheet re-declares them scoped to its own windows, and now
-`ui/installer/style.scss` declares the subset it uses. This is the same duplication as #60 (the
-greeter/lock split), one bundle wider: the ramp is not importable because each copy is scoped to
-its own window selectors and GTK4 has no `:root`. If a token's VALUE moves, three files move.
-
-⚠️ **The fix first written here — "a shared SCSS partial that emits the ramp for a
-caller-supplied selector" — is the WRONG one, and 2026-08-26 is when that became clear.** A
-static partial can carry the ink and the radii. It cannot carry the two values that actually
-matter, because they are the USER's: the accent and the window opacity. So a bundle taking the
-partial would still hand-roll the live half — which is precisely what `ui/installer/app.ts`
-does today, in a `dynamicAppearanceCss()` that emits ~12 of the ~60 tokens, and got two of them
-wrong on the way (a hover token it never defined, a `DANGER_HEX` retyped as a literal).
-
-✅ **DONE for the installer, 2026-08-26 — and this is now a two-bundle item, not a three.**
-The engine moved to `ui/lib/nidara-kit/platform/theme-tokens.ts` (`ui/shell/core/NidaraTheme.ts` re-exports it and
-keeps only `CHROME_SCOPE_WINDOWS`, which is genuinely shell knowledge), `ui/lib/nidara-kit/platform/appearance.ts`
-is the one reader, and `installAppearance()` wires a bundle up in one call. The installer's
-`app.ts` went from 190 lines to 60 and its stylesheet lost both hand-typed ramps.
-
-▶️ **STILL OWED: the greeter and the lockscreen.** They keep `accentCssFor()` (six tokens) and
-their own two-mode ramp in `ui/greeter/style.scss`. The migration is the same three lines the
-installer took, but the risk is not the same: those two surfaces have no dev mode, an installed
-`style.css` outranks a source one, and getting it wrong locks somebody out of their desktop. Do
-it against `scripts/dev/lock-probe.js` or a VM, seeing each screen, not by reasoning about the
-diff — and note the greeter must pass `{ channel: "mirror" }` (it runs as another user, outside
-any session; see architecture.md, "The appearance contract").
-
-**The reasoning, kept because it is why the FIRST proposed fix was wrong:**
-`ui/shell/core/NidaraTheme.ts` — `nidaraVars()`, mode-aware, opacity-aware, the full ramp —
-imports `ui/lib/{file,accent,status-colors,tokens}` and NOTHING from the shell. It is shell-local
-by history, not by coupling. Moving it to `ui/lib/` plus one shared reader for `appearance.json`
-(three bundles have their own copy of `readAppearance()`) deletes `dynamicAppearanceCss()` AND
-both hand-written ramps in `style.scss` AND `accentCssFor()`'s six-token subset in
-`ui/lib/nidara-kit/platform/accent.ts`, and gives the greeter, the lock screen and the installer the user's live
-accent and opacity for free — which is the actual complaint behind this item, not the
-duplication itself. The kit's appearance seam (`nidara-kit/appearance.ts`) grows the opacity at
-the same time, since Cairo widgets need it as a number and today it only carries the accent and
-the mode.
-
-**(c) Its exit is refused, not confirmed, while `archinstall` runs.** `Step.busy()` (2026-08-26)
-is what the frame asks before the close button or Escape may quit: on the last step, from the
-moment the plan is handed to a root process until it exits, the answer is no. Quitting there
-would leave `archinstall` repartitioning with nobody watching, the plaintext credentials file
-still in `/tmp`, and no window to say so. A confirmation dialog would be better than a greyed
-button — it could offer "abandon anyway" for a hung install — and it needs strings, so it needs
-twelve locales; that is why it is not there yet.
-
 
 ## Resolved — rules that still apply
 
@@ -2558,229 +2434,6 @@ twice over. (2) Any of the three that sizes to its content (title length, tray c
 compositor-side and unfixable from the widget tree. Fixed-width surfaces avoid it and remove the
 flexibility that motivated the idea.
 
-### 59. NTK — the kit's stylesheet is out of the shell; the other bundles do not import it YET (2026-08-10)
-
-`ui/lib/nidara-kit/` has been importable from any bundle for a long time; its LOOK was not.
-Every rule for it lived in `ui/shell/styles/_components.scss`, which only the shell compiles —
-`.nidara-btn` appeared **16 times in the shell's compiled sheet and 0 times in the greeter's**,
-so a greeter that imported `NidaraButton` would have rendered it as raw GTK. The code was
-shared and the appearance was not.
-
-**Done:** the kit's half is now `ui/lib/nidara-kit/styles/_components.scss`, with the mixins it needs in
-`ui/lib/nidara-kit/styles/_mixins.scss` and the relative `$fse-*` ramp in `_tokens.scss`. `_base.scss`
-`@forward`s both, so `@use 'base' as *` is unchanged. The split rule and the bundle-import
-caveat are in `design-system.md` ("The kit's stylesheet").
-
-🔑 **The verification could NOT be "byte identical", and pretending otherwise would have hidden
-the risk.** Splitting one file in two necessarily reorders the output — 572 lines moved. What
-was proved instead is stronger for this shape of change, in two steps: (1) the compiled sheet
-holds **exactly the same 534 selector→body pairs**, none lost, none added; (2) of the 1892
-pairs whose relative order flipped, **zero** could apply to the same element at equal
-specificity with a shared property — so no cascade outcome can have changed. Keep that script
-shape for any future extraction; a rule-set diff alone would have missed a real reorder bug.
-
-⚠️ **2026-09-20 — the verification above checked the wrong DIRECTION, and it cost six weeks.**
-"Same 534 selector→body pairs, none lost, none added" proves the SHELL did not change. It cannot
-prove that everything a kit component needs ARRIVED in the kit's half, and one thing did not: every
-rule that gives a `switch` a track and a thumb stayed in `ui/shell/styles/_components.scss`, while
-`NidaraToggleRow` sits in the kit. Nobody noticed because no other bundle used a toggle row until
-the installer's LUKS option became one.
-
-⚠️ **What it actually cost — and this entry has now got it wrong TWICE, in opposite directions.**
-
-The first version said the installer's NVIDIA toggle had been invisible. That was "corrected" the
-same day to: the blank theme is the GREETER's, a real session seeds `Adwaita` and `ThemeManager`
-unsets `GTK_THEME`, so the toggle wore ADWAITA's switch rather than nothing. **The correction is
-the false one.** `ui/installer/app.ts` has selected a themeless GTK since #268 created the bundle —
-one `GLib.setenv` at the top of the file, never read by the person writing the correction. The
-original reading was right: with the switch's rules in the shell's sheet, the installer's toggle
-drew nothing.
-
-What was true in the correction, and is why the rule matters, is the SHELL: it alone wears the
-user's gsettings theme, so a kit component missing its rules there wears somebody else's clothes
-instead of disappearing. Both failures are the same one — generalising from conditions nobody
-checked — and the second is worse for arriving dressed as a measurement. Moved to the kit's sheet
-on 2026-09-20 (PR #608) either way, with `--nidara-thumb` following it into the token engine: a kit
-component must not depend on the user's GTK theme to be drawn.
-✅ **The check exists now: `scripts/ci/style-ownership-check.mjs`** (2026-09-20, in the `styles` job with
-two controls). Every class the kit adds and every widget node it builds must be drawn by the kit's
-own sheet or be listed there with a reason. It immediately found `.nidara-menu` and
-`.nidara-menu-popover` in the same state as the switch — both moved, verified by the 584-pair
-comparison and by each moved selector appearing exactly once in the compiled sheet. ⚠️ An earlier
-draft of this entry also named `nidara-tooltip`; that was **wrong**, the kit's sheet has had
-`.nidara-tooltip` all along. The check is what established which was which.
-
-⚠️ **Three bugs in that check before it was trustworthy, all found by running it rather than
-reading it, and the shape is worth remembering.** (1) It demanded a class be preceded by a space or
-a comma and reported THIRTEEN false failures — every element- or class-qualified selector we write
-(`window.nidara-alert-dialog`). (2) Its class scanner anchored straight to `[`, so
-`css_classes: opts.cssClasses ?? ["nidara-menu-popover"]` walked past it, hiding one half of the
-very component it had just caught. (3) It only failed when the SHELL styled the class, which leaves
-a rule that has already moved into the kit unprotected: rename it there and the class becomes
-"styled nowhere", which that draft accepted — the control caught a check written to protect
-`.nidara-menu` passing with `.nidara-menu` deleted. The default is now "must be styled by the kit",
-with an exception list where a human writes down which classes carry no paint on purpose (a name
-for `queryUI` perception, a variant hook).
-
-🔑 **AND THE BIGGER FRAME, owner, 2026-09-20 — this keeps resurfacing because the goal is wrong.**
-"The kit is shared by our three bundles" is not what he wants it to be: he wants **something like
-Adwaita** — a toolkit that serves the shell, Nidara's own applications, *and* anybody outside who
-wants to build an application or a widget with it. Under that goal every item above is a symptom
-rather than a task: a library whose look lives in one consumer's stylesheet is not a toolkit, it is
-a shell-internal module with exports. ⚠️ The HOW is explicitly undecided — he said so — so do not
-turn this paragraph into a plan or start migrating things toward it. What it settles is the
-DIRECTION, so that the next person who finds a fourth instance files it here instead of
-re-discovering the pattern. Prior art to read before proposing anything: libadwaita ships its own
-compiled stylesheet with the library, exposes its tokens as named colours with a documented
-contract, and versions its public API separately from any application. See also
-`project_ntk_toolkit` / `project_own_toolkit_vs_gtk` in the maintainer's memory.
-
-**Left open, in the order the NTK plan wants them:**
-1. **The greeter's three raw `Gtk.DropDown` → `NidaraDropDown`.** This is what earns the kit
-   import, and it must bring the TOKEN CONTRACT with it (17 of the 23 `--nidara-*` properties
-   the kit reads are undefined there). ⚠️ Two of the three known selector collisions ARE the
-   dropdown, so this migration removes them rather than fighting them. ⚠️ greeter/lock have no
-   dev mode — fixed path to `/usr/share`, silent failure — so this one needs a VM pass.
-2. **Deduplicate greeter↔lock** (`Clock.ts`, `PowerBar.ts`, the card) — see §57.4 above.
-3. ✅ **DONE — `common/Slider.ts` → `nidara-kit/slider.ts` (2026-08-15).** 419 Cairo lines, and
-   the first kit component that needed something only the BUNDLE knows. Three dependencies had
-   to be resolved rather than carried: `safeDisconnect` and `hexToFloatRgb` were pure and simply
-   moved down to `ui/lib/` (both re-exported from their old shell paths, so 46 import sites did
-   not churn) — but `ThemeManager` could not move and could not be imported, which is what
-   produced the **appearance seam** (`nidara-kit/appearance.ts`, see architecture.md). CSS: the
-   mechanical test moved exactly ONE rule, `.slider-fill-value`, because `makeVerticalFillTile`
-   builds that label; `.slider-text-endpoint` stayed in the shell's sheet because Settings'
-   Accessibility page builds those. (`.slider-value-label` stayed too — until step 4 moved the
-   slider ROW a day later and took it along.) No new token entered the kit's contract.
-4. ✅ **DONE — the composed rows (2026-08-16).** `toggleRow` / `dropdownRow` / `sliderRow` are
-   now `NidaraToggleRow` / `NidaraDropDownRow` / `NidaraSliderRow` in `nidara-kit/rows.ts`.
-   (The counts written here — 29/20/32/91 — had drifted; measured on the day, they were
-   21/17/14/81. Re-measure before quoting a number from this file.)
-
-   🔑 **The blocker was real but smaller than it read.** `createRow` did not build anything —
-   `NidaraRow` has been in the kit for a long time. What `createRow` added was three lines:
-   pushing the row's label into Settings' **search index**, via an ambient page context that
-   `Settings.tsx` opens and closes around each page's (synchronous, eager) construction. Every
-   composed row ended there, so all of them were welded to a side effect only Settings wants.
-
-   🔑 **The split is a PARAMETER, not another seam: `mkRow`.** A composed row now builds its
-   control and hands it to whatever row builder it was given (default `plainRow`). Settings
-   passes its own `createRow`, which registers then delegates — so all ~130 call sites are
-   untouched and the search index behaves exactly as before (verified in the live session: a
-   `toggleRow` label typed into Settings' search still resolves to its page).
-
-   ⚠️ **Why a parameter and not a module-level seam like `appearance.ts`.** Appearance is
-   per-BUNDLE — one accent per process. Registration is per-CALLER: the same shell has Settings
-   rows that must be indexed and `widgets/screenrecord.ts` rows that must not. A global would
-   have to be pushed and popped around every build, which is the ambient context being escaped.
-
-   `bindWhileRealized` went to `nidara-kit/lifetime.ts` with them (the rows re-arm their
-   external sync through it); `SettingsHelpers` re-exports it. What stayed in Settings:
-   `createRow`/`createStackedRow` (they ARE the registration), `listGroup`, `pageBox`,
-   `presetRow` (one consumer, and its `settings-*` classes are Settings') and `imagePickerRow`.
-
-   🔑 **The proof that the move was real: `widgets/screenrecord.ts` stopped importing from
-   `surfaces/settings/`.** A Control Center widget had been reaching into another surface for
-   `pageBox`/`listGroup`/`createRow`/`toggleRow`/`dropdownRow`; it now calls the kit. Its
-   `pageBox` was decoration in the CC anyway — `.settings-page` is scoped inside
-   `window.nidara-settings-window`, so the class it added styled nothing there.
-
-   CSS: `.slider-value-label` followed to the kit's sheet — `NidaraSliderRow` builds one, so a
-   non-shell window would otherwise get an unstyled readout. It is now worn on BOTH sides, and
-   that is fine: the shell compiles both sheets, a lone bundle does not. And
-   `.nidara-atomic-scale-native` was DELETED rather than promoted: it suppressed the background
-   of "the native Gtk.Scale trough", and there has been no `Gtk.Scale` since `d9dca37f` — the
-   class rode along in `cssClasses` and spent months being applied to a `Gtk.DrawingArea`.
-5. **`_alert.scss` stayed in the shell** even though `alert-dialog.ts` is in `ui/lib/` — the
-   reasoning was that it is a window-SCOPED block (`window.nidara-alert-dialog`), a different
-   animal from the kit's global layer, and that no other bundle showed a dialog yet.
-   ✅ **Resolved 2026-09-05 (#440), and the second half of that sentence had already stopped being
-   true when it was written**: the installer's quit dialog (#405) is a second consumer, and #436
-   made it a third. Both rendered as raw GTK — the two response buttons plain text, 19px, side by
-   side, with nothing telling the destructive one from the safe one. 🔑 The window-scoped/global
-   distinction was never the deciding question: the file's own mechanical test is *does `ui/lib/`
-   build the widget*, and a scoped selector inside the shared sheet is still one copy reaching
-   every bundle. ⚠️ `token-contract-check` went 22 → 23 and passed everywhere; the greeter had
-   already re-declared `--nidara-danger` for this exact component.
-
-🔑 **The rule that governs all five: a component enters the kit when its SECOND real consumer
-appears, and it enters migrating in the SAME change.** Never declared ahead. The proof is
-inside one commit, `69cce101`: the half that promoted `createRow`/`listGroup` and migrated
-every call site at once has 23 consumers today; the half that declared `.nidara-tile` and
-deferred the migration to "increments 2-3" was never applied and was deleted in #111.
-
-**Amended 2026-08-15 — a second, equally valid trigger, stated out loud rather than smuggled
-in as an exception.** The slider had ten import sites and **all ten were inside `ui/shell/`**;
-greeter and lockscreen had none, so by the letter of the rule it could not move, and it moved
-anyway. The reason it is not a violation: what the rule protects against is designing an API
-for consumers you are IMAGINING — and an API that ten real call sites have been exercising for
-months is the opposite of imagined. So the trigger is either of:
-
-- a **second consumer in another bundle**, migrated in the same change (the dropdown, the card);
-  or
-- **many real consumers in one bundle plus an API nothing is asking to change** — proven, not
-  predicted.
-
-What does NOT count, under either reading, is "we will need this later". `.crystal-tile` is
-still the counter-example, and the ⚠️ that came with this amendment is that the second trigger
-gives no free evidence about OTHER bundles: nothing in the ten shell call sites would have
-revealed that the greeter cannot supply an accent. The seam exists because the move was done,
-not because the consumers predicted it.
-
-
-### 60. Greeter ↔ lockscreen: the widgets are one copy now, and injection is the shape (2026-08-10)
-
-Step 2 of the NTK plan. `Clock.ts` and `PowerBar.ts` existed twice, and `dateNames.ts` **three
-times** — the shell's copy carried a header naming the other two. Now: `ui/lib/clock.ts`,
-`ui/lib/power-bar.ts`, `ui/lib/date-names.ts`. Net −71 lines, and three consumers for the date
-formatter.
-
-🔑 **THE DUPLICATION HAD ALREADY DRIFTED, which is the argument for doing the rest.** The
-lockscreen's `PowerBar` still carried a comment describing the buttons as "accent and opaque" —
-a design deleted in #99/#100 the day before, when accent went back to meaning state only. The
-CODE was fixed in both copies and the EXPLANATION in one. That is the cheap version of the
-failure; the expensive version is [the dropdown](design-system.md) — same disease, one
-generation of unfixed bugs deep.
-
-**The shape for anything promoted to `ui/lib/` that needs to speak: INJECT the bundle's i18n,
-never reach for it.** `t()` lives in each bundle's `lib/i18n.ts` and stays there — the catalogs
-are deliberately different sizes (greeter 12 keys, lockscreen 7) and read different config
-paths — so `NidaraPowerBar({ t, onLocaleChange? })` takes them as parameters. Two details worth
-copying:
-
-- **`onLocaleChange` is optional, and that optionality IS the whole divergence.** Every
-  difference between the two old copies came from one fact: the greeter can change language
-  while it is on screen (a dropdown calling `setlocale()` live) and the lockscreen cannot. Pass
-  the hook where it exists; omit it and the labels are simply built once.
-- **Name the keys, do not take `any`.** `PowerBarKey = "suspend" | "restart" | "shutdown"` is
-  what makes a future catalog missing one a break at the call site instead of three buttons
-  quietly labelled with their own key.
-- **`readRegion` is injected for a PRIVILEGE reason, not a preference.** The lockscreen runs as
-  the user and reads its own config dir; the greeter is a system user that owns no such file, so
-  it tries the last user's home and then the world-readable `/var/tmp/nidara` mirror.
-
-🔑 **How it was verified, because none of these surfaces has a dev loop.** Three separate
-answers for three shapes of risk, and the middle one is the reusable trick:
-
-1. `formatDatePart` is PURE → old and new bundled side by side and run over 5 dates × 7 formats
-   × **10 locales** (including the year-first CJK path and day-first vs month-first): **350/350
-   identical strings**.
-2. The widgets → built from the OLD bundle and the NEW one and their **CSS node trees dumped and
-   diffed** (`scripts/dev/` harness, kept out of the repo): identical, 3/3 nodes for the clock
-   and 14/14 for the power bar, same geometry, classes and strings. ⚠️ **Run the two sides in
-   SEPARATE PROCESSES**: each esbuild bundle embeds its own `glass-capsule.ts`, and GObject
-   refuses to register the type name `NidaraGlassCapsule` twice.
-3. The greeter's live re-string → `setLocale()` on the built widget, asserting all three labels
-   change. ⚠️ **The first two attempts at this test measured NOTHING** and both looked like a
-   pass/fail about the code: once because the process locale was already the target language, and
-   once because the widget bundle and the i18n bundle were two module instances, so `setLocale`
-   ran against a different copy of the state. **A shared-module test has to be ONE module
-   graph** — one esbuild entry re-exporting both.
-
-**The CARD followed immediately** (`ui/lib/auth-card.ts`) — see §61, which also fixes the
-backlog defect that lived in both copies.
-
-
 ### 61. The card is shared, and the failure message finally expires (2026-08-10)
 
 Step 2b of NTK, and the backlog's defect #1, in one change because they are the same
@@ -3886,69 +3539,6 @@ declares one.
 
 ---
 
-### 108. ⚠️ OPEN — the kit is a package now; only the installer still carries its own copy (2026-09-20, phases 1-4 done 2026-09-23)
-
-Raised by the owner while deciding the theming question above: *"si nuestras apps siempre van a tener
-nuestros estilos, tendríamos que tener esa hoja como dependencia de la app, cuando publiquemos apps
-fuera del repo del shell"*. Right — and today it is worse than a dependency.
-
-**Measured 2026-09-20.** `ui/shell/style.scss`, `ui/greeter/style.scss` and `ui/installer/style.scss`
-each `@use '../lib/styles/components'` and compile it **into their own CSS**: three copies of the
-same tissue, kept in step only because they share a working tree. And `ui/lib/nidara-kit/` has **no
-`package.json` at all** — nothing outside this checkout can depend on it. A calculator published as
-its own project could not import the kit; it would have to copy it, and that copy is the fourth one,
-the one that drifts where nobody is looking.
-
-So the decision that our apps carry their look as a dependency (see #107) has a precondition nobody
-has built: **the kit has to BE a dependency** — the widgets, its sheet (`ui/lib/nidara-kit/styles/`), the
-appearance seam (`nidara-kit/appearance.ts`) and the token engine, versioned and installed, with the
-four in-repo bundles consuming the same artefact as an external app would. That is also the only
-honest test that the seam works: a bundle in this tree can accidentally reach into `ui/shell/`, and an
-external app cannot.
-
-⚠️ Do NOT treat this as packaging polish. It is what makes #59's failure mode structural rather than
-lucky: a kit component whose rules stayed behind renders bare in whoever imported it, and
-`style-ownership-check` can only see the copies that live in this repo.
-
-**Decided 2026-09-23 — option B, by phases.** The kit is a PLATFORM library installed once and
-loaded by every app at start (like libadwaita), not a build-time dependency each app freezes a copy
-of: one update reaches every app. The cost accepted with it: the kit becomes a public API (versioned,
-never breaking a consumer silently), and GJS has to load it at runtime. Separate REPO: not yet — a
-package can ship from this repo; it moves out once its API stops moving, or when outside authors
-need their own release cadence.
-
-1. ✅ **The package is delimited (2026-09-23).** `ui/lib/nidara-kit/` holds the widgets, `platform/`
-   (host, gtk-theme, the appearance engine, icons, the token and drawing helpers) and `styles/`, with
-   its own `package.json` version; `kit-boundary-check.mjs` fails if it imports anything outside
-   itself. Layout and rule: `architecture.md` → "The kit is a package". Measured: the three sheets
-   compile byte-identical apart from comments, all four bundles typecheck and bundle.
-2. ✅ **One kit sheet, loaded at runtime (2026-09-23).** `kit.css`, compiled once, loaded by the
-   shell, greeter and lock ahead of their own sheet IN THE SAME PROVIDER (`withKitSheet`; GTK does
-   not compare specificity across providers — measured). Off-screen A/B: 0 changed pixels on every
-   `shell-gallery-probe` scope, control 27 k–192 k; greeter rules identical in order. Mechanism:
-   `architecture.md` → "The kit's sheet is loaded, not compiled in". The installer keeps its copy.
-3. ✅ **The kit's code is loaded at runtime (2026-09-23).** Compiled as ES modules
-   (`bundle.mjs kit`), installed at `/usr/share/nidara-kit/js`; the shell, greeter and lock import it
-   by absolute `file://` URI (`--kit-external`), dev from the checkout's `build/js`. Start-up cost:
-   none measurable (~210 ms both ways); pixels identical. Mechanism: `architecture.md` → "The kit's
-   CODE is loaded, not bundled".
-4. ✅ **The kit is its own package (2026-09-23).** `nidara-kit` (split package; the desktop
-   depends on it) ships the modules, the sheet, its sources as its types and the API version,
-   provided as `nidara-kit-api`. An app outside the repo imports it by
-   `file:///usr/share/nidara-kit/js/<module>.js`; the guide is `ui/lib/nidara-kit/README.md`.
-   Proved with an app built outside the tree against a scratch install. Mechanism:
-   `architecture.md` → "The kit's own package".
-
-What is left of #108 is the installer, below — which is why this item stays open.
-
-⚠️ The INSTALLER keeps bundling its own copy until the ISO is published (it is the one program that
-cannot be fixed by an update); it moves to B after.
-✅ **Licence decided 2026-09-23 (owner):** the kit is LGPL-3.0-or-later, the rest of the repo
-GPL-3.0-or-later (the PKGBUILD said `-only` while NOTICE said "or later"; now both say the latter).
-
-Related: #59 (the kit's stylesheet split, and the direction its verification did not check), #107
-(the theming decision this serves), #571 (Settings becoming its own process — the first consumer).
-
 ### 109. ⚠️ OPEN — five detail-panel switches still have no accessible name (2026-09-21)
 
 Left over from #615, and left over on purpose. That fix named the kit's `NidaraToggleRow` and the
@@ -3968,33 +3558,6 @@ somebody with the panels on screen.
 
 Related: #615 (the half that landed), and the computer-use surface in `dev-workflow.md` — perception
 and action both address by name.
-
-### 110. ⚠️ OPEN — the shell's typecheck cannot see GLib, Gio or GObject (2026-09-22)
-
-`ui/shell/gi.d.ts` declares `gi://GLib`, `gi://GObject`, `gi://Gio` and `gi://GdkPixbuf` as
-`any`, on top of the real `@girs/` typings — and a module declared `any` is a module `tsc` stops
-reading. That is how the installer shipped `GLib.strdup_printf` (varargs, so absent from the GIR
-and `undefined` in GJS): it threw on the System and Summary pages of every machine with a
-Turing-or-newer NVIDIA GPU. The installer lost those shims the same day and is now typechecked in
-full, and so are the greeter and the lock screen (their one shim, `ui/lib/nidara-kit/gi-cairo.d.ts`, covers
-`gi://cairo`, which ts-for-gir types from the cairo GIR instead of GJS's own cairo module). The
-shell has not.
-
-⚠️ A trap for whoever does this: when a shim and @girs both declare a module, the declaration tsc
-reads FIRST decides the default export — the other is silently dropped. The shell's shims work only
-because `**/*.ts` happens to precede `@girs/**/*` in its `include`. Measured with the cairo shim:
-listed after @girs it did nothing (4 errors); listed first, 0.
-
-A cheaper net meanwhile, run 2026-09-22: every `GLib.x` / `Gio.x` / `GObject.x` / `GdkPixbuf.x`
-the source names (132) was asked of GJS itself (`typeof … === "undefined"`), and all exist — the two
-hits were in comments. It sees top-level members only, not methods on instances.
-
-Measured, deleting the four shims from the shell: **108 errors, all one shape** — TS2345,
-`Argument of type '"…"' is not assignable to parameter of type 'keyof SignalSignatures'`. That is a
-`connect()` on a signal the typings do not declare (our own subclasses' signals, and a few real
-ones the snapshot lacks); none of the 108 is a call to something that does not exist. So the work
-is typing our signals (or a narrow cast at those call sites), then dropping the shims — mechanical,
-but 108 sites, and the payoff is the class of bug above.
 
 ### 111. ⚠️ OPEN — the dock has no width limit: too many icons, or a high scale, and it runs off the screen (2026-09-26)
 
@@ -4130,5 +3693,15 @@ number is never accidentally reused. 58 items; the split itself was 2026-08-23.
 - **#103** — ✅ RESOLVED 2026-09-14 — the icon / cursor / GTK theme have one home, and appearance.json is gone (#536 in #573) → `tech-debt-resolved.md`
 - **#106** — ✅ RESOLVED same day (2026-09-20) — the `material*` vocabulary and `--nidara-edge` were buried; the rim of light is Cairo's alone → `tech-debt-resolved.md`
 - **#109** — ✅ RESOLVED same day (2026-09-20) — Qt applications get our icon theme and font: `QT_QPA_PLATFORMTHEME=gtk3` → `tech-debt-resolved.md`
+- **#2** — MOOT (2026-12-24, the GTK desktop is gone, #1204) — Resets still dense in two files — and since 2026-09-23 they fight the BASE LAYER, not Adwaita → `tech-debt-resolved.md`
+- **#5** — MOOT (2026-12-24, the GTK desktop is gone, #1204) — Legacy TS i18n has no hot-reload → `tech-debt-resolved.md`
+- **#13** — MOOT (2026-12-24, the GTK desktop is gone, #1204) — Lockscreen GTK4 segfault when a wl_output vanishes — upstream, mitigated by watchdog → `tech-debt-resolved.md`
+- **#34** — MOOT (2026-12-24, the GTK desktop is gone, #1204) — Gtk-CRITICAL `gtk_widget_is_ancestor` on dock context-menu open — GTK bug, don't chase it (2026-07-16) → `tech-debt-resolved.md`
+- **#59** — MOOT (2026-12-24, the GTK desktop is gone, #1204) — NTK — the kit's stylesheet is out of the shell; the other bundles do not import it YET (2026-08-10) → `tech-debt-resolved.md`
+- **#60** — MOOT (2026-12-24, the GTK desktop is gone, #1204) — Greeter ↔ lockscreen: the widgets are one copy now, and injection is the shape (2026-08-10) → `tech-debt-resolved.md`
+- **#95** — MOOT (2026-12-24, the GTK desktop is gone, #1204) — The installer bundle ships two known gaps on purpose (2026-08-25) → `tech-debt-resolved.md`
+- **#96** — MOOT (2026-12-24, the GTK desktop is gone, #1204) — Window chrome: three of five windows are on the kit's base (2026-08-26) → `tech-debt-resolved.md`
+- **#108** — MOOT (2026-12-24, the GTK desktop is gone, #1204) — the kit is a package now; only the installer still carries its own copy (2026-09-20, phases 1-4 done 2026-09-23) → `tech-debt-resolved.md`
+- **#110** — MOOT (2026-12-24, the GTK desktop is gone, #1204) — the shell's typecheck cannot see GLib, Gio or GObject (2026-09-22) → `tech-debt-resolved.md`
 
 - **Toolkit phase-0 flat-review text geometry (2026-10-16)** — implemented in #846; real Orca full-line assertion and applied wrong-extents control → `tech-debt-resolved.md`.

@@ -38,17 +38,13 @@ no session, no config. The desktop is **Rust on our own kit** (`toolkit/`): the 
 panels), Settings, the lock and login screen and the file chooser live in `apps/`, and their
 settings are served by the session daemon's `Config1` (`session/daemon/src/config/`).
 
-**Current and historical paths.** TypeScript → GJS on GTK4 is what is left of the old desktop.
-Only the old installer (`ui/installer/`, no longer packaged: the live medium carries
-`apps/installer/`) is left in the tree, with the kit in `ui/lib/`. The old TS shell and Settings (`ui/shell/`, `ui/settings/`) were deleted in #1204;
-Settings' strings live in `i18n/locales/`. Some of the skill's references still describe that
-TS desktop and Hyprland: read those passages as history (`.claude/skills/nidara/references/history.md`
+**Current and historical paths.** The old TypeScript desktop on GTK4 is gone, its kit and its
+installer included (the whole of `ui/`, #1204); every program's strings live in `i18n/locales/`.
+What is left in JavaScript (GJS) are the agent helpers and the portal backend in `bin/`. Some of
+the skill's references still describe that TS desktop and Hyprland: read those passages as history (`.claude/skills/nidara/references/history.md`
 says what went).
 Before you act on an example, check it against what is installed: `nidara-ipc listActions` marks
 each action the Rust session does not serve as `"available": false`.
-
-⚠️ In the installer, the last TS, widgets are built **imperatively**: there is **no JSX** despite
-the `.tsx` extensions, and none of Gnim's reactive primitives are used.
 
 It is also **AI-native by design**: the skill, the MCP server, the agent surface and the
 contribution rules all live inside the repo, so any user's agent can extend, fix and customize
@@ -58,10 +54,8 @@ their own desktop — and propose globally useful improvements back upstream.
 
 | Path | What |
 |---|---|
-| `ui/installer/` | The old TypeScript installer, no longer packaged (the live medium's is `apps/installer/`) |
-| `ui/lib/` | Shared code + `nidara-kit/`, the reusable widget kit (frozen: #818) |
 | `toolkit/` | The kit in Rust (#818), LGPL: its crates, tokens and gallery; start at `toolkit/CONTRACT.md` |
-| `apps/` | The desktop's Rust applications on the kit, GPL: `shell` (bar, dock, panels), `settings`, `lockscreen` (→ `nidara-lock`, also the login screen), `file-chooser` |
+| `apps/` | The desktop's Rust applications on the kit, GPL: `shell` (bar, dock, panels), `settings`, `lockscreen` (→ `nidara-lock`, also the login screen), `file-chooser`, `installer` (the live medium's) |
 | `session/` | The session daemon (`Config1`, Applications1, notifications…), `nidara-ipc`, and the login manager `nidara-login` (`session/login/`, replaces greetd) |
 | `hyalo/` | Hyalo, the compositor (Rust) |
 | `lib/` | Our own C libraries with GIR typelibs (PAM auth, Wayland protocols) |
@@ -71,13 +65,11 @@ their own desktop — and propose globally useful improvements back upstream.
 The Rust applications and the kit are one Cargo workspace (`toolkit/Cargo.toml`, one
 `toolkit/target`). Build and test only the crate you touched; the skill explains what follows.
 
-## Two traps that waste real time
+## A trap that wastes real time
 
 - **"My change didn't apply"** → the running service is
   still the binary from before you installed. Restart the shell with Super+Shift+R
   (`systemctl --user restart nidara-shell.service`).
-- **TS typecheck (installer) floods you with `has no exported member 'Box'`-style errors** → the
-  git-ignored GI typings are missing, not your code. Generate them first.
 
 ## Working on a user's OWN install rather than this repo
 

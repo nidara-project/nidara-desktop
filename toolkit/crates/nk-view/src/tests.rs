@@ -6060,13 +6060,17 @@ fn disclosure_endpoints_match_settings_chevron_vectors_at_both_scales() {
         for (open, svg) in [
             (
                 false,
-                include_bytes!("../../../../ui/lib/nidara-kit/assets/nd-pan-end-symbolic.svg")
-                    .as_slice(),
+                include_bytes!(
+                    "../../../../assets/icons/nidara/scalable/actions/nd-pan-end-symbolic.svg"
+                )
+                .as_slice(),
             ),
             (
                 true,
-                include_bytes!("../../../../ui/lib/nidara-kit/assets/nd-pan-down-symbolic.svg")
-                    .as_slice(),
+                include_bytes!(
+                    "../../../../assets/icons/nidara/scalable/actions/nd-pan-down-symbolic.svg"
+                )
+                .as_slice(),
             ),
         ] {
             let t = tokens();

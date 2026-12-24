@@ -13,7 +13,7 @@ export function outDir(repo, script) {
     const arg = process.argv[2]
     if (arg?.startsWith("-")) {
         const help = arg === "--help" || arg === "-h"
-        const usage = `usage: node --experimental-strip-types scripts/${script} [OUT]   (default build/settings-data)`
+        const usage = `usage: node scripts/${script} [OUT]   (default build/settings-data)`
         ;(help ? console.log : console.error)(help ? usage : `${script}: unknown option ${arg}\n${usage}`)
         process.exit(help ? 0 : 2)
     }

@@ -5,8 +5,7 @@
 //   gjs -m hyalo-capture-probe.js window '#2471a3'
 //       a plain window filled with one colour (no label: its centre is that colour);
 //   gjs -m hyalo-capture-probe.js capture ADDRESS_HEX
-//       captures the window at ADDRESS through libnidara-wl exactly as the shell's
-//       thumbnails do (core/WindowCapture.ts) and prints `RESULT WxH r,g,b` — the size and
+//       captures the window at ADDRESS through libnidara-wl and prints `RESULT WxH r,g,b` — the size and
 //       the colour at the centre — or `RESULT FAILED: …`. The prefix is what the smoke
 //       greps for: libraries print to the same streams (in CI's container, glycin printed
 //       its whole bwrap command line, and a `tail -1` read that as the result).
