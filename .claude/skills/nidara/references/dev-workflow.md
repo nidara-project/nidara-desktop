@@ -763,7 +763,7 @@ Window-Rules, quoted):
 installer all give a window its real identity through `setWindowAppId` (`ui/lib/nidara-kit/platform/app-id.ts`), which
 lands at **MAP** — after the toplevel already exists carrying the PROCESS app-id GTK put on it at
 creation (`org.nidara.desktop` for the shell, `org.nidara.greeter`, `org.nidara.lock`,
-`nidara-installer`).
+`org.nidara.installer`).
 
 ⚠️ **`org.nidara.desktop`, not `org.nidara.shell`.** Two places in this skill said the latter for a
 day. Nothing declares it; a rule naming it matches nothing, silently. The check derives the list
