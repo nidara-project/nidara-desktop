@@ -334,15 +334,14 @@ fn volume(v: Option<Volume>, radius: f64) -> nk::Node {
         level: 0.,
         muted: false,
     });
-    let mute = nk::Button::with_child(
+    let mute = nk::Button::small_icon(
         MUTE,
         crate::i18n::text("cc.detail.mute"),
+        volume_icon(v),
         "mute",
-        nk::Image::new("volume/mute/glyph", volume_icon(v), 16.),
     )
     .role(nk::Role::Toggle)
-    .marked(v.muted)
-    .corner(nk::Corner::Pill);
+    .marked(v.muted);
     let level = nk::SliderEnd::new(
         LEVEL,
         crate::i18n::text("cc.volume.name"),

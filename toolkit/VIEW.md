@@ -2778,14 +2778,13 @@ a property, not a piece in the tree, and an empty text is none.
   has a description of its own or the tooltip says no more than its name.
 - **Other surfaces.** A `ShellSurface` shows its view's: pass it each event
   (`tooltip_event`) and call `sync_tooltip` once a turn, as Apps does; a `Host` with several
-  views has `tooltip_turn`, `sync_tooltip` and `tooltip_wait`, as the bar does for the
-  overview's titles. One that draws its things itself opens it with the same two pieces: `nk::shell::Tooltip` (the popup: `open`, `follow`, `sync`, `close`; it stands on
+  views has `tooltip_turn`, `sync_tooltip` and `tooltip_wait`, and `tooltip_view` says which
+  of its views speaks, as the bar does for its row, its panels and the overview's titles. One that draws its things itself opens it with the same two pieces: `nk::shell::Tooltip` (the popup: `open`, `follow`, `sync`, `close`; it stands on
   the popup menus and popovers share, passive) and
   `nk::shell::TooltipTiming` (when), choosing the look in `open`. The dock's items use them, pointing
   (`apps/shell/DOCK.md`).
 
-Not carried yet: tooltips on the buttons of a window's header (the frame's band), and on the
-bar's and the panels' controls; a tooltip with more than text (markup, a picture, a shortcut
+Not carried yet: tooltips on the buttons of a window's header (the frame's band); a tooltip with more than text (markup, a picture, a shortcut
 drawn as keys); one that follows the pointer; and a long press that shows it on touch.
 
 
@@ -3311,7 +3310,14 @@ date. Blank cells have no action. Tab visits the two month buttons and the selec
 Left and Right move one day, Up and Down one week, Page Up and Page Down one month,
 Home and End to the month's ends. The selected day keeps its focus key across
 rebuilds. Standard Press handles click, Enter and Space. See the Time field gallery
-page. The notification centre still owns its read-only calendar.
+page.
+
+`nk::Calendar::month(key, action, date)` is the month of `date` to look at, with nothing to
+choose. Its days are numbers a reader reads as text, today's is filled, and only the month
+buttons act: they report a day of the month asked for, and the owner rebuilds with it.
+`.today_button(label)` adds one that goes back to today; the title then leads the row. Every
+week is as tall and every month takes six, so nothing under it moves. Give it its place's
+width with `.across(Align::Stretch)`. The notification centre's is this one.
 
 ## 39. Plain text documents (#1428, step 1)
 
@@ -3548,7 +3554,7 @@ menu, which takes the pointer itself, does not. The private inspector
 
 ## 47. Button
 
-`nk::Button` (`Gtk.Button`) in its three forms:
+`nk::Button` (`Gtk.Button`) in its four forms:
 
 - **`new(key, label, action)`**: labelled. The label's step is the tokens' (`button.json`
   `fontSize` and `fontWeight`: Small, Medium), the same as the dropdown and the segmented
@@ -3557,10 +3563,13 @@ menu, which takes the pointer itself, does not. The private inspector
 - **`icon(key, name, glyph, action)`**: only a glyph, round, as tall as a labelled one, with
   nothing drawn at rest. `name` is what a reader calls it. Never build one with a row and a
   padding.
+- **`small_icon(key, name, glyph, action)`**: a smaller one, for a corner or a header: a
+  notification's close, the volume panel's mute.
 - **`with_child(key, name, action, child)`**: a card, a tile or a row that is one control. Its
   content draws itself.
 
-`.appearance` is `Normal`, `Default` (the action the page is for) or `Destructive`. `.glass()`
+`.appearance` is `Normal`, `Default` (the action the page is for), `Destructive` or `Flat`
+(nothing drawn until the pointer is on it, `.flat`: one among other things of a row). `.glass()`
 makes it glass over content, and its states are then Hyalo's (§13.2). As a toggle it is
 `.role(Role::Toggle).marked(on)`, in the accent while on. Disabled, its fill, border and label
 fade and it answers nothing. `buttons_share_one_type_and_one_height` holds the measures; its

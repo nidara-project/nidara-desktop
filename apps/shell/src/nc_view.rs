@@ -11,6 +11,7 @@ use crate::{
     notifications::Banner,
     popup::Look,
 };
+use nk::calendar::Date;
 use nk::shell::prelude::*;
 use nk::shell::{HostView, KeyInput, ScrollBy, Ticked, ViewState};
 use nk::{Activated, Align, Corner, Ink, Key, Node, Padding, Radius, Space, Tokens, Wash};
@@ -27,6 +28,8 @@ use std::{
 pub const REGIONS: u32 = 60_000;
 /// The scroll bar's lane, right of the cards.
 const LANE: Space = Space::S3;
+/// What the calendar's buttons ask for: the month of the day in their value.
+const MONTH: &str = "month";
 /// A collapsed group's ghost layers under its card (`makeGroupStack`): the card's least
 /// height, how far the nearest ghost peeks, and how much more each deeper one does.
 const GHOST_H: f64 = 76.;
@@ -200,16 +203,15 @@ impl Strings {
 /// Everything the view is built from.
 pub struct Model<'a> {
     pub history: &'a [Banner],
-    pub year: i32,
-    pub month: i32,
-    /// Today, when it is in the month shown.
-    pub today: Option<i32>,
+    /// The month shown, by a day of it.
+    pub month: Date,
+    pub today: Date,
     pub now: u64,
     pub text: &'a TextStyle,
     /// The kit's type scale: every text here is one of its steps.
     pub types: &'a nk::TypeScale,
     pub strings: &'a Strings,
-    pub weekdays: &'a [String],
+    pub weekdays: &'a [String; 7],
     pub month_name: &'a str,
     /// Why the last bulk dismissal failed; empty when it did not.
     pub error: &'a str,
@@ -382,26 +384,10 @@ impl View {
                 nk::Row::new(
                     "clear/row",
                     vec![
-                        nk::Frame::new(
-                            "clear",
-                            Corner::Pill,
-                            nk::Button::with_child(
-                                "clear-all",
-                                &m.strings.clear_all,
-                                "clear-all",
-                                nk::Row::new(
-                                    "clear/pad",
-                                    vec![
-                                        nk::Label::new("clear/text", &m.strings.clear_all)
-                                            .style(nk::Type::Small)
-                                            .into(),
-                                    ],
-                                )
-                                .padding(Padding::symmetric(Space::S2, Space::S8)),
-                            ),
-                        )
-                        .glass()
-                        .into(),
+                        nk::Button::new("clear-all", &m.strings.clear_all, "clear-all")
+                            .corner(Corner::Pill)
+                            .glass()
+                            .into(),
                     ],
                 )
                 .justify(nk::Justify::Center)
@@ -435,116 +421,23 @@ impl View {
     }
 
     fn calendar(&self, m: &Model<'_>) -> Node {
-        let nav = |key: &str, name: &str, icon: &str| {
-            nk::Button::with_child(
-                format!("cal/{key}"),
-                name,
-                key,
-                nk::Row::new(
-                    format!("cal/{key}/pad"),
-                    vec![nk::Image::new(format!("cal/{key}/icon"), icon, 16.).into()],
-                )
-                .padding(Padding::all(Space::S1)),
+        let month = nk::Calendar::month("cal", MONTH, m.month)
+            .weekdays(nc::first_weekday(), m.weekdays.clone())
+            .heading(
+                m.month_name,
+                crate::i18n::text("shell.nc.previous-month"),
+                crate::i18n::text("shell.nc.next-month"),
             )
-        };
-        let header = nk::Row::new(
-            "cal/header",
-            vec![
-                nk::Label::new("cal/month", m.month_name)
-                    .style((nk::Type::Subtitle, nk::Weight::Bold))
-                    .grow()
-                    .into(),
-                nav(
-                    "previous",
-                    &crate::i18n::text("shell.nc.previous-month"),
-                    "nd-pan-start",
-                )
-                .into(),
-                nk::Button::with_child(
-                    "cal/today",
-                    crate::i18n::text("shell.nc.today"),
-                    "today",
-                    nk::Row::new(
-                        "cal/today/pad",
-                        vec![
-                            nk::Label::new("cal/today/text", crate::i18n::text("shell.nc.today"))
-                                .style(nk::Type::Small)
-                                .into(),
-                        ],
-                    )
-                    .padding(Padding::symmetric(Space::S1, Space::S2)),
-                )
-                .into(),
-                nav(
-                    "next",
-                    &crate::i18n::text("shell.nc.next-month"),
-                    "nd-pan-end",
-                )
-                .into(),
-            ],
-        )
-        .gap(Space::S1)
-        .align(Align::Center);
-        // A cell is a square the width of a day number, the number centred over it; the
-        // seven share the row's room, so the columns are equal whatever the digits.
-        let cell = |key: String, label: String, ink: Ink| {
-            nk::Overlay::new(
-                format!("{key}/cell"),
-                nk::Image::new(format!("{key}/square"), "", 28.),
-            )
-            .layer(
-                Align::Center,
-                Align::Center,
-                Padding::default(),
-                nk::Label::new(key, label).style(nk::Type::Small).ink(ink),
-            )
-            .grow()
-        };
-        let mut rows: Vec<Node> = vec![
-            header.into(),
-            nk::Row::new(
-                "cal/weekdays",
-                m.weekdays
-                    .iter()
-                    .enumerate()
-                    .map(|(i, d)| cell(format!("cal/wd{i}"), d.clone(), Ink::Dim).into())
-                    .collect(),
-            )
-            .into(),
-        ];
-        let days = nc::calendar(m.year, m.month);
-        for week in 0..6 {
-            let mut cells: Vec<Node> = vec![];
-            for col in 0..7 {
-                let at = week * 7 + col;
-                let day = days.iter().find(|(_, c)| *c == at).map(|(d, _)| *d);
-                let key = format!("cal/d{at}");
-                cells.push(match day {
-                    Some(d) if m.today == Some(d) => nk::Button::with_child(
-                        format!("{key}/today"),
-                        crate::i18n::format("shell.nc.today-date", &[("date", &d.to_string())]),
-                        "",
-                        cell(key, d.to_string(), Ink::Primary),
-                    )
-                    .enabled(false)
-                    .marked(true)
-                    .grow()
-                    .into(),
-                    Some(d) => cell(key, d.to_string(), Ink::Primary).into(),
-                    // A day outside the month is room, not an empty text a reader would visit.
-                    None => nk::Image::new(format!("{key}/square"), "", 28.)
-                        .grow()
-                        .into(),
-                });
-            }
-            rows.push(nk::Row::new(format!("cal/w{week}"), cells).into());
-        }
+            .today(m.today, crate::i18n::text("shell.nc.today"))
+            .today_button(crate::i18n::text("shell.nc.today"));
         nk::Frame::new(
             "calendar",
             Corner::Token(Radius::Xl),
-            nk::Column::new("cal/col", rows)
-                .gap(Space::S1)
-                .padding(Padding::all(Space::S4)),
+            nk::Column::new(
+                "cal/col",
+                vec![nk::Node::from(month).across(Align::Stretch)],
+            )
+            .padding(Padding::all(Space::S4)),
         )
         .glass()
         .into()
@@ -575,25 +468,14 @@ impl View {
                             .style((nk::Type::Mini, nk::Weight::Semibold))
                             .ink(Ink::Secondary)
                             .into(),
-                        nk::Button::with_child(
+                        nk::Button::small_icon(
                             format!("g:{key}/clear"),
                             crate::i18n::format(
                                 "shell.nc.clear-app",
                                 &[("name", &list[0].notice.app_name)],
                             ),
+                            "nd-window-close",
                             format!("clear-group:{key}"),
-                            nk::Row::new(
-                                format!("g:{key}/clear/pad"),
-                                vec![
-                                    nk::Image::new(
-                                        format!("g:{key}/clear/icon"),
-                                        "nd-window-close",
-                                        13.,
-                                    )
-                                    .into(),
-                                ],
-                            )
-                            .padding(Padding::all(Space::S1)),
                         )
                         .wash(Wash::Destructive)
                         .revealed_with(pane)
@@ -740,7 +622,7 @@ impl View {
         look: &mut Look,
         history: Arc<Vec<Banner>>,
         error: &str,
-        month: (i32, i32),
+        month: Date,
         cards: [f64; 4],
         right: f64,
         scale: f64,
@@ -786,7 +668,7 @@ impl View {
         style: &TextStyle,
         strings: &Strings,
         history: Arc<Vec<Banner>>,
-        (year, month): (i32, i32),
+        month: Date,
         cards: [f64; 4],
         right: f64,
         scale: f64,
@@ -801,15 +683,7 @@ impl View {
         self.folding.retain(|_, until| *until > at);
         self.history = history;
         self.minute = now / 60;
-        let today = glib::DateTime::now_local()
-            .ok()
-            .filter(|d| d.year() == year && d.month() == month)
-            .map(|d| d.day_of_month());
-        let month_name = glib::DateTime::from_local(year, month, 1, 0, 0, 0.)
-            .ok()
-            .and_then(|d| d.format("%B %Y").ok())
-            .map(|s| s.to_string())
-            .unwrap_or_default();
+        let month_name = nc::month_name(month);
         let lane = tokens.spacing.px(LANE);
         let bounds = [
             cards[0],
@@ -829,9 +703,8 @@ impl View {
             &Model {
                 types: &types,
                 history: &history,
-                year,
                 month,
-                today,
+                today: nk::calendar::today(),
                 now,
                 text: style,
                 strings,
@@ -963,9 +836,10 @@ impl View {
             return Some(Act::Card(i, c, target));
         }
         Some(Act::Nc(match s {
-            "previous" => nc::Target::Previous,
-            "next" => nc::Target::Next,
-            "today" => nc::Target::Today,
+            MONTH => nc::Target::Month(match &a.value {
+                Some(nk::Value::Text(day)) => day.parse().ok()?,
+                _ => return None,
+            }),
             _ => return None,
         }))
     }
@@ -1344,7 +1218,7 @@ mod tests {
             &TextStyle::default(),
             &strings,
             Arc::new(history),
-            (2026, 11),
+            Date::constant(2026, 11, 1),
             [900., 60., notification_card::WIDTH, 900.],
             1300.,
             1.,
@@ -1403,7 +1277,10 @@ mod tests {
         };
         // One pane per card, never one around them all: the calendar, chat's card, mail's
         // front card (its older one hidden in the stack), the clear pill.
-        assert_eq!(panes(&p), ["calendar", "n2/pane", "f3/pane", "clear"]);
+        assert_eq!(
+            panes(&p),
+            ["calendar", "n2/pane", "f3/pane", "clear-all/glass"]
+        );
         let card = p.view.state().rect(&Key::from("n2/pane")).unwrap();
         assert_eq!((card[0], card[2]), (900., notification_card::WIDTH));
         let a = p.view.state().rect(&Key::from("n2/pane")).unwrap();
@@ -1423,7 +1300,7 @@ mod tests {
                 "g:mail/header",
                 "n3/pane",
                 "n1/pane",
-                "clear"
+                "clear-all/glass"
             ]
         );
         // The header's control folds it again.
@@ -1485,7 +1362,7 @@ mod tests {
         assert!(ghosts[0].shapes[0].width < ghosts[1].shapes[0].width);
         assert!(ghosts[0].opacity < ghosts[1].opacity);
         // The list leaves room for them: the clear pill starts below the deepest.
-        let pill = p.view.state().rect(&Key::from("clear")).unwrap();
+        let pill = p.view.state().rect(&Key::from("clear-all")).unwrap();
         assert!(pill[1] >= bottom + PEEK + STEP);
         // Cards and their ghosts take the CC's 4×1 corner.
         let corner = crate::cc::wide_radius();
@@ -1553,7 +1430,7 @@ mod tests {
                 &TextStyle::default(),
                 &strings,
                 Arc::new(history.clone()),
-                (2026, 11),
+                Date::constant(2026, 11, 1),
                 [900., 60., notification_card::WIDTH, 900.],
                 1300.,
                 1.,
@@ -1604,8 +1481,14 @@ mod tests {
             Some(Act::Nc(nc::Target::ClearGroup("org.app:x".into())))
         );
         assert_eq!(
-            p.m.activated(&mut p.view, &a("previous")),
-            Some(Act::Nc(nc::Target::Previous))
+            p.m.activated(
+                &mut p.view,
+                &Activated {
+                    value: Some(nk::Value::Text("2026-11-01".into())),
+                    ..a(MONTH)
+                }
+            ),
+            Some(Act::Nc(nc::Target::Month(Date::constant(2026, 11, 1))))
         );
         assert_eq!(p.m.activated(&mut p.view, &a("item:7")), Some(Act::Rebuild));
         assert!(p.items_open.contains(&7));
@@ -1748,7 +1631,7 @@ mod tests {
                 &TextStyle::default(),
                 &strings,
                 Arc::new(history.clone()),
-                (2026, 11),
+                Date::constant(2026, 11, 1),
                 [900., 60., notification_card::WIDTH, 900.],
                 1300.,
                 1.,
@@ -1972,7 +1855,7 @@ mod tests {
             .state()
             .rect(&Key::from("error"))
             .expect("the error shows");
-        let pill = p.view.state().rect(&Key::from("clear")).unwrap();
+        let pill = p.view.state().rect(&Key::from("clear-all")).unwrap();
         assert!(at[1] < pill[1], "above the clear pill");
         let tree = p.m.semantics(&mut p.view, nc::PANEL + 1);
         assert_eq!(

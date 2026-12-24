@@ -7,25 +7,30 @@ use jiff::{ToSpan, civil::Date};
 pub struct Day {
     button: Button,
     date: String,
+    /// It can be chosen; else it only marks today in a month to look at.
+    chooses: bool,
 }
 impl Day {
-    pub(crate) fn attach(node: &mut Node, date: Date, name: String) {
+    pub(crate) fn attach(node: &mut Node, date: Date, name: String, chooses: bool) {
         let Kind::Control(control) = &mut node.kind else {
             unreachable!("calendar button")
         };
         control.name = name;
+        control.keys &= chooses;
+        control.pointer &= chooses;
         let Part::Button(button) = *control.part.take().expect("calendar button") else {
             unreachable!("calendar button")
         };
         control.part = Some(Box::new(Part::CalendarDay(Self {
             button,
             date: date.to_string(),
+            chooses,
         })));
     }
 }
 impl Component for Day {
     fn press_behavior(&self) -> Option<Press> {
-        Some(Press)
+        self.chooses.then_some(Press)
     }
     fn body(&self, cx: &Build<'_>) -> Node {
         // Two figures always fit: a cell keeps no more room round them than its border.
@@ -90,6 +95,12 @@ impl Component for Day {
     }
     fn semantics(&self, cx: &Read<'_>, n: &mut nk_a11y::Node, children: &mut Vec<SemanticChild>) {
         self.button.semantics(cx, n, children);
+        if !self.chooses {
+            // A number like the others, that says which day it is.
+            n.role = nk_a11y::Role::Label;
+            n.actions.clear();
+            n.states.checked = false;
+        }
     }
     fn value(&self, _: Option<&dyn Any>) -> Option<Value> {
         Some(Value::Text(self.date.clone()))

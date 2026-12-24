@@ -469,7 +469,6 @@ pub struct NotificationStyle {
     pub count: f32,
     pub count_weight: f32,
     pub body: f32,
-    pub action: f32,
     pub error: f32,
     /// The body's lines folded (and the room it keeps however short) and open; an error's.
     pub lines_folded: usize,
@@ -526,7 +525,6 @@ fn notification_from(v: &Value) -> Result<NotificationStyle, String> {
         count: n(&["text", "count"])? as f32,
         count_weight: n(&["text", "countWeight"])? as f32,
         body: n(&["text", "body"])? as f32,
-        action: n(&["text", "action"])? as f32,
         error: n(&["text", "error"])? as f32,
         lines_folded: n(&["lines", "folded"])? as usize,
         lines_open: n(&["lines", "open"])? as usize,

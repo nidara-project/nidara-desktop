@@ -2019,7 +2019,8 @@ trait that only knows window ids and rectangles, so a new layout is a file plus 
   `restore_keyboard_focus` (`wm/mod.rs`, after every dispatch) looks for one
   (`exclusive_keyboard_layer`, overlay before top, the topmost per output) and focuses it; when
   it lets go, the keyboard goes back to the focused window. An open focus grab (the shell's
-  search) wins, and the lock wins over both (it runs first). `on_demand` layers still get the
+  search) wins, and a panel that asks for both (the notification centre) keeps the keyboard
+  when its grab arrives second; and the lock wins over both (it runs first). `on_demand` layers still get the
   keyboard only from a click. Until 2026-10-31 Hyalo ignored `exclusive`, so the Rust dock's
   `focus:dock` drew its ring but no key reached it; the dock's headless check (#959 D1) fails
   at "Right moves the focus to kitty" on a Hyalo without this (checked).

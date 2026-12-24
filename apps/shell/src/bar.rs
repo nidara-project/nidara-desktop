@@ -1241,18 +1241,27 @@ impl Bar {
         }
     }
 
-    /// Draw the open menu for what Hyalo configured, when anything changed.
-    /// The whole title of the window the pointer is on, in the overview, when its own is cut.
+    /// The whole of a text that shows cut, in the row or in any of its panels.
     fn sync_tooltip(&mut self, w: &mut Surface) {
         let Some(look) = self.look.as_mut() else {
             return;
         };
-        let allowed = self.overview.settled() && !self.frame.hidden;
-        let titles = self.titles_id;
+        let now = Instant::now();
+        // What is still arriving or leaving says nothing yet.
+        let moving = self.cc_appear.moving(now)
+            || self.panel_appear.moving(now)
+            || self.nc_appear.moving(now)
+            || self.overview.moving(now);
+        let id = self.host.tooltip_view().unwrap_or(self.row_id);
+        let allowed = !moving
+            && !self.frame.hidden
+            && self.menu.is_none()
+            && (id != self.titles_id || self.overview.settled());
         self.host
-            .sync_tooltip(w, titles, allowed, &look.window, &mut look.text);
+            .sync_tooltip(w, id, allowed, &look.window, &mut look.text);
     }
 
+    /// Draw the open menu for what Hyalo configured, when anything changed.
     fn sync_popup(&mut self, w: &mut Surface) {
         if let (Some(list), Some(look)) = (self.host.list_mut(), self.look.as_mut()) {
             match list.paint(w, &look.window, &mut look.text, Some(&mut look.glyphs)) {
@@ -1879,7 +1888,7 @@ impl Bar {
             look,
             self.frame.history.clone(),
             &crate::i18n::text(&self.frame.nc_error),
-            (self.nc.year, self.nc.month),
+            self.nc.0,
             cards,
             self.width,
             scale,
@@ -1949,6 +1958,10 @@ impl Bar {
             return;
         };
         w.redraw();
+        if !t.animating {
+            // What was still unrolling was nothing to a reader when the tree went out.
+            self.publish_semantics(w);
+        }
         for a in t.activated {
             self.nc_view_act(a, None, w);
         }

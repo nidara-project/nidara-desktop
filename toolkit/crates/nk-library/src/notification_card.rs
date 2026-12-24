@@ -242,25 +242,7 @@ impl From<NotificationCard<'_>> for Node {
                 k("actions"),
                 c.actions
                     .iter()
-                    .map(|a| {
-                        let key = a.key.0.clone();
-                        Button::with_child(
-                            a.key.clone(),
-                            a.label.clone(),
-                            a.action.clone(),
-                            Row::new(
-                                format!("{key}/pad"),
-                                vec![
-                                    Label::new(format!("{key}/text"), a.label.clone())
-                                        .style(c.text(s.action, 400.))
-                                        .lines(1)
-                                        .into(),
-                                ],
-                            )
-                            .padding(Padding::symmetric(Space::S1, Space::S3)),
-                        )
-                        .into()
-                    })
+                    .map(|a| Button::new(a.key.clone(), a.label.clone(), a.action.clone()).into())
                     .collect(),
             )
             .gap(Space::S2)
@@ -316,18 +298,9 @@ impl From<NotificationCard<'_>> for Node {
         .wash(Wash::None)
         .corner(corner)
         .swipe(close_action.clone());
-        let close = Button::with_child(
-            k("close"),
-            close_name,
-            close_action,
-            Row::new(
-                k("close/pad"),
-                vec![Image::new(k("close/icon"), "nd-window-close", s.glyph).into()],
-            )
-            .padding(Padding::all(Space::S1)),
-        )
-        .wash(Wash::Destructive)
-        .revealed_with(pane.clone());
+        let close = Button::small_icon(k("close"), close_name, "nd-window-close", close_action)
+            .wash(Wash::Destructive)
+            .revealed_with(pane.clone());
         let pane = Frame::new(
             pane,
             corner,
