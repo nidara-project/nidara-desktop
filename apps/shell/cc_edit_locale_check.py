@@ -1,14 +1,22 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Private Spanish AT-SPI names/descriptions and capacity-message check."""
+import notification_fixture
 from notification_fixture import *
 os.environ['LANG']='es_ES.UTF-8'
 S=json.loads((Path(os.environ['NK_SETTINGS_DATA'])/'i18n/es.json').read_text())
 EN=json.loads((Path(os.environ['NK_SETTINGS_DATA'])/'i18n/en.json').read_text())
+def bar():
+    # The bar and its panel carry translated names here.
+    for app in children(Atspi.get_desktop(0)):
+        app.set_cache_mask(Atspi.Cache.NONE)
+        for n in children(app):
+            if S['bar.tooltip.control-center'] in [c.get_name() for c in children(n)]:return n
+notification_fixture.bar=bar
 def walk(n):
     yield n
     for child in children(n):yield from walk(child)
-def panel():return next(n for n in children(bar()) if n.get_role()==Atspi.Role.PANEL and n.get_name()=='Control Center')
+def panel():return next(n for n in children(bar()) if n.get_role()==Atspi.Role.PANEL and n.get_name()==S['bar.tooltip.control-center'])
 def nodes():return list(walk(panel()))
 def find(name):return next(n for n in nodes() if n.get_name()==name)
 def activate(name):
@@ -19,7 +27,7 @@ try:
     os.environ['NK_CC_CLIP_STATE']=str(RUN/'clips.json');(RUN/'clips.json').write_text('[]')
     os.environ['NK_CC_CLIP_LOG']=str(LOG/'clip-actions.jsonl')
     daemon,renderer,data=setup()
-    button=next(n for n in children(bar()) if n.get_name()=='Control Center');x,y,w,h=box(button)
+    button=next(n for n in children(bar()) if n.get_name()==S['bar.tooltip.control-center']);x,y,w,h=box(button)
     move(x+w/2,y+h/2);click(x+w/2,y+h/2);until('CC',panel)
     activate(S['cc.grid.edit']);until('edit',lambda:find(S['cc.grid.done']))
     oracle('Spanish edit description',lambda v:v==S['cc.grid.mode'],panel().get_description(),'Edit mode')

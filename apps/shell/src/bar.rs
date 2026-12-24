@@ -2289,16 +2289,20 @@ impl Bar {
                     viewport[3].round() as i32,
                 )),
             )?;
-            if !crate::cclayout::meta_of(id).unwrap().fixed {
+            if !crate::cclayout::meta_of(id).unwrap().fixed && self.cc.editor.menu.is_none() {
+                let (x, y) = crate::cc::edit::badge_at(r[2]);
+                let side = crate::cc::edit::BADGE;
                 material.groups[0].shapes.push(Pane {
-                    x: r[2] - 19.,
-                    y: 3.,
-                    width: 28.,
-                    height: 28.,
-                    radius: 14.,
+                    x: x + 6.,
+                    y: y + 6.,
+                    width: side,
+                    height: side,
+                    radius: side / 2.,
                     exponent: 2.,
                     pointer: None,
                 });
+                let from = (r[0] - 6., r[1] - 6.);
+                material.states.extend(self.cc.editor.badge_state(id, from));
             }
             if self.cc.editor.focus() == Some(crate::cc::edit::Target::Tile(id)) {
                 material.states.push(nk_wayland::StateRegion {
@@ -2331,6 +2335,8 @@ impl Bar {
         }
         self.cc.editor.layered = true;
         // The size menu: its view lifted by the editor's host onto a layer over the tiles'.
+        let look = self.look.as_mut().ok_or("no look")?;
+        let radius = look.window.tokens.dropdown.menu.radius;
         let material = self.cc.editor.menu_rect().and_then(|r| {
             crate::material::piece(
                 self.frame.tokens.as_ref()?,
@@ -2342,13 +2348,13 @@ impl Bar {
                     y: 0.,
                     width: r[2],
                     height: r[3],
-                    radius: 16.,
+                    radius,
                     exponent: 2.,
                     pointer: None,
                 },
             )
         });
-        self.cc.editor.sync_menu_layer(w, material)?;
+        self.cc.editor.sync_menu_layer(w, look, material)?;
         Ok(())
     }
 
@@ -2657,7 +2663,11 @@ impl Bar {
             {
                 // A tile's control or a detail's: the host answers it as the view's own, and what it
                 // activated goes where a release on it would.
+                let focused = matches!(request, nk_a11y::Request::Focus(_));
                 if let Some((_, answer)) = self.host.answer(request) {
+                    if focused {
+                        self.cc.reader_focused(self.host.view(self.cc_id));
+                    }
                     let status = self.frame.status.clone();
                     if let Some(act) =
                         self.cc

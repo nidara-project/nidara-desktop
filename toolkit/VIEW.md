@@ -1340,13 +1340,15 @@ hand is the view's.
   laid on the preview's cells.
 - **Free cells** are panes on the grid at **opacity 0.16**: `nk::Frame::new(...).glass().opacity(o)`
   forms a pane's glass and content at `o`, multiplied with a reveal's or a swipe's.
-- **The remove badge** (`e:x:<id>`, a 28 circle) is a layer at a point (§9) over the tile's
-  top-right corner, 25 in and 3 above, on removable tiles only.
-- **Widgets to add** are rows under the grid (`e:a:<id>`), disabled with the refusal as their
+- **The remove badge** (`e:x:<id>`, `nk::Button::small_icon` on glass) is a layer at a point
+  (§9) over the tile's top-right corner, on removable tiles only. In Hyalo the tile's own layer
+  draws it, and the panel's keeps the pointer and the focus.
+- **Widgets to add** are glass buttons under the grid (`e:a:<id>`), disabled with the refusal as their
   description when the grid has no room.
 - **The size menu** is a view of its own, at a point under its tile kept inside the viewport:
-  a row per size the tile supports (`e:z:<size>`), marked when current, disabled with the
-  refusal as a second line, and Remove for a removable tile. In Hyalo it is drawn on its own
+  the kit's menu drawn in place (`PopupMenu::drawn`), a radio item per size the tile supports
+  (`e:z:<size>`), disabled when it does not fit, with the refusal under the sizes, and Remove
+  for a removable tile. It is as tall as its rows. In Hyalo it is drawn on its own
   layer surface over the tiles' layers; without layers, on the panel. While it is open it and
   Edit/Done are the only controls.
 - **Focus** is the view's: one key at a time across both views, Tab in the readers' order

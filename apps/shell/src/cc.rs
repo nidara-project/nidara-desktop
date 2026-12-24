@@ -191,7 +191,7 @@ impl Cc {
         };
         let base = look.base.clone();
         // The editor's panel first: its scroll region places the grid (VIEW.md §12.7).
-        let views = self.editor.build(status, Some(look), &base);
+        let views = self.editor.build(status, Some(look), &tokens);
         self.editor.lay_out(
             views,
             tokens.with_types(view.types().expect("loaded look")),
@@ -288,6 +288,17 @@ impl Cc {
         }
         if let Target::Tile(id) | Target::OpenDetail(id) | Target::Slider(id) | Target::Badge(id) =
             target
+        {
+            self.editor.reveal(edit::Target::Tile(id));
+        }
+    }
+    /// A reader focused a control of the view: Edit lets go of the focus, which is one in the
+    /// panel, and a tile is scrolled into what shows, as [`Self::focus`] does for the keys.
+    pub fn reader_focused(&mut self, view: &HostView) {
+        self.editor.set_focus(None, false);
+        if let Some(
+            Target::Tile(id) | Target::OpenDetail(id) | Target::Slider(id) | Target::Badge(id),
+        ) = self.focused(view)
         {
             self.editor.reveal(edit::Target::Tile(id));
         }
@@ -834,7 +845,14 @@ impl Cc {
         placed.rect[0] = 6.;
         placed.rect[1] = 6.;
         let base = look.base.clone();
-        let tree = tile_view(&placed, status, Some(look), &base, &tokens.tile());
+        let mut tree = tile_view(&placed, status, Some(look), &base, &tokens.tile());
+        if !layout::meta_of(id).unwrap().fixed && self.editor.menu.is_none() {
+            let (x, y) = edit::badge_at(placed.rect[2]);
+            let badge = edit::badge(id, self.editor.pending, false, Some(look));
+            tree = nk::Overlay::new("e:tile", tree)
+                .layer_at(x, y, badge)
+                .into();
+        }
         let state = self.layers.entry(id).or_insert_with(|| {
             let mut s = nk::shell::ViewState::new(REGIONS);
             s.set_slides(false);
@@ -856,20 +874,6 @@ impl Cc {
             None,
             false,
         )?;
-        if !layout::meta_of(id).unwrap().fixed {
-            crate::notification_card::text(
-                c,
-                look,
-                "×",
-                &TextStyle {
-                    size: 16.,
-                    ..look.base.clone()
-                },
-                [placed.rect[2] - 14., 6., 20., 24.],
-                1,
-                1.,
-            );
-        }
         Ok(())
     }
 
@@ -1711,27 +1715,6 @@ fn sized(base: &TextStyle, size: f32, weight: f32) -> TextStyle {
     s
 }
 
-/// A text laid out; a weight its font has no face for falls back to the regular one
-/// (the text backend refuses synthetic bold).
-pub(crate) fn lay_out(
-    look: &mut Look,
-    text: &str,
-    style: &TextStyle,
-    max_width: f32,
-) -> nk_text::Result<nk_text::Layout> {
-    look.text.layout(text, style, max_width).or_else(|e| {
-        if style.weight == 400. {
-            return Err(e);
-        }
-        let mut regular = style.clone();
-        regular.weight = 400.;
-        look.text.layout(text, &regular, max_width)
-    })
-}
-
-/// A capsule's text column in `b`: the title in bold over its subtitle, both centred on
-/// the tile's middle. Without a subtitle the title may take two lines, when its longest
-/// word fits the column (`makeCapsuleInner`); else one, cut.
 fn resource_values(cpu: f64, ram: f64) -> String {
     crate::i18n::format(
         "shell.cc.resources",
