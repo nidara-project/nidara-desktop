@@ -5,6 +5,7 @@
 mod bus;
 mod config;
 mod daemon;
+mod desktops;
 mod language;
 mod logind;
 mod pam;

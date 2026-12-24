@@ -196,6 +196,19 @@ mod tests {
         assert_eq!(pill(boxes[0]), [8., 8., 32., 24.]);
     }
 
+    /// The items' own measures are the kit's (`toolkit/tokens/bar.json`).
+    #[test]
+    fn the_items_are_the_kits() {
+        let Some(tokens) = crate::nc_view::exported_tokens() else {
+            return;
+        };
+        let bar = tokens.bar;
+        assert_eq!(item_width(Content::Icon), bar.item.0);
+        assert_eq!(CAPSULE_H - 2. * EDGE, bar.item.1);
+        assert_eq!(ICON, bar.glyph);
+        assert_eq!(MENU_TOP - BAR_H, bar.menu_gap);
+    }
+
     #[test]
     fn the_title_stops_short_of_the_island() {
         let room = title_room(1000., 118., &[Content::Icon]);

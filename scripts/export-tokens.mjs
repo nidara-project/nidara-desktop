@@ -96,6 +96,7 @@ const list = JSON.parse(readFileSync(join(repo, "toolkit/tokens/list.json"), "ut
 const choices = JSON.parse(readFileSync(join(repo, "toolkit/tokens/choices.json"), "utf8"))
 const range = JSON.parse(readFileSync(join(repo, "toolkit/tokens/range.json"), "utf8"))
 const switchLook = JSON.parse(readFileSync(join(repo, "toolkit/tokens/switch.json"), "utf8"))
+const bar = JSON.parse(readFileSync(join(repo, "toolkit/tokens/bar.json"), "utf8"))
 const badge = JSON.parse(readFileSync(join(repo, "toolkit/tokens/badge.json"), "utf8"))
 const shortcut = JSON.parse(readFileSync(join(repo, "toolkit/tokens/shortcut.json"), "utf8"))
 const frame = JSON.parse(readFileSync(join(repo, "toolkit/tokens/frame.json"), "utf8"))
@@ -164,6 +165,7 @@ for (const dark of [true, false])
             choices: variantFor(choices, dark, reduceTransparency),
             range: variantFor(range, dark, reduceTransparency),
             switch: variantFor(switchLook, dark, reduceTransparency),
+            bar: variantFor(bar, dark, reduceTransparency),
             badge: variantFor(badge, dark, reduceTransparency),
             shortcut: variantFor(shortcut, dark, reduceTransparency),
             frame: variantFor(frame, dark, reduceTransparency),

@@ -1452,6 +1452,39 @@ fn menu_buttons(m: &Model) -> nk::Column {
             .gap(Space::S3)
             .align(Align::Center)
             .into(),
+            // A bar's: the capsule and its items, as the desktop's and the login screen's.
+            nk::Row::new(
+                "mb/bar/line",
+                vec![
+                    nk::shell::BarCapsule::new(
+                        "mb/bar",
+                        vec![
+                            nk::MenuButton::new(
+                                "mb/bar/toggles",
+                                "Accessibility",
+                                "toggles",
+                                "nd-preferences-desktop-accessibility",
+                                TOGGLES.map(String::from).to_vec(),
+                            )
+                            .checks(m.toggles.clone())
+                            .in_bar()
+                            .into(),
+                            nk::MenuButton::new(
+                                "mb/bar/power",
+                                "Power",
+                                "command",
+                                "nd-system-shutdown",
+                                commands(),
+                            )
+                            .ticked(m.command)
+                            .in_bar()
+                            .into(),
+                        ],
+                    )
+                    .into(),
+                ],
+            )
+            .into(),
         ],
     )
     .gap(Space::S3)

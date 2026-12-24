@@ -15,6 +15,9 @@ pub struct MenuButton {
     /// Rows that are on, in a menu of things each on or off.
     #[serde(default)]
     pub checks: Vec<usize>,
+    /// An item of a bar's capsule: the bar's pill and glyph (`Tokens::bar`).
+    #[serde(default)]
+    pub in_bar: bool,
 }
 #[derive(Default)]
 struct State {
@@ -60,9 +63,20 @@ impl Component for MenuButton {
             .is_some_and(|s| s.expanded)
     }
     fn body(&self, cx: &Build<'_>) -> Node {
+        if self.in_bar {
+            let bar = &cx.look.tokens.bar;
+            return Node::icon(cx.key("glyph"), &self.glyph, bar.glyph)
+                .across(crate::Align::Center)
+                .down(crate::Align::Center);
+        }
         trigger_glyph(cx, &self.glyph)
     }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
+        if self.in_bar {
+            return FrameSpec {
+                least: look.tokens.bar.item,
+            };
+        }
         let (_, _, side) = look.tokens.dropdown.trigger.inset();
         FrameSpec {
             least: (side, side),
@@ -125,13 +139,14 @@ impl Component for MenuButton {
         if self.options.is_empty() {
             return None;
         }
-        Some(super::dropdown::options_list(
-            cx.look,
-            &self.options,
-            &[],
-            self.ticked,
-            |n| self.on(n),
-        ))
+        let mut list =
+            super::dropdown::options_list(cx.look, &self.options, &[], self.ticked, |n| self.on(n));
+        if self.in_bar {
+            // Off the capsule, whose edge is a step under the item.
+            let step = cx.look.tokens.spacing.of(Some(crate::Space::S1));
+            list.gap = step + cx.look.tokens.bar.menu_gap;
+        }
+        Some(list)
     }
     fn semantics(&self, cx: &Read<'_>, n: &mut nk_a11y::Node, children: &mut Vec<SemanticChild>) {
         n.states.expandable = true;

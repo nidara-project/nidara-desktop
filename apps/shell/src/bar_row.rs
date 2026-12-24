@@ -152,22 +152,18 @@ pub fn tree(c: &Content<'_>) -> nk::Node {
             .copied()
             .unwrap_or("bar/pane");
         // The island fills its capsule; a group holds its items in the 4 px rhythm.
-        let content: nk::Node = if n == 1 && items.len() == 1 {
-            items.into_iter().next().unwrap()
+        let capsule: nk::Node = if n == 1 && items.len() == 1 {
+            let island = items.into_iter().next().unwrap();
+            nk::Frame::new(pane_key, nk::Corner::Pill, island)
+                .glass()
+                .opacity(shown)
+                .into()
         } else {
-            nk::Row::new(format!("{pane_key}/items"), items)
-                .gap(nk::Space::S1)
-                .padding(nk::Padding::all(nk::Space::S1))
-                .align(nk::Align::Center)
+            nk::shell::BarCapsule::new(pane_key, items)
+                .opacity(shown)
                 .into()
         };
-        overlay = overlay.layer_at(
-            g[0],
-            g[1],
-            nk::Frame::new(pane_key, nk::Corner::Pill, content)
-                .glass()
-                .opacity(shown),
-        );
+        overlay = overlay.layer_at(g[0], g[1], capsule);
     }
     overlay.into()
 }

@@ -9,14 +9,16 @@
 //! screen  → {"type":"answer","text":"…"}
 //! manager → {"type":"info","text":"…"} / {"type":"error","text":"…"}   (as PAM writes them)
 //! manager → {"type":"success","open":false}            or {"type":"failed","reason":"auth",…}
-//! screen  → {"type":"start","language":"es_ES.UTF-8"}   (language only when chosen there)
+//! screen  → {"type":"start","language":"es_ES.UTF-8","session":"gnome"}
+//!                                                   (each only when chosen there)
 //! ```
 //!
 //! After `success` the screen says `start` and then ends (its Hyalo unlocks and exits); the
 //! manager starts the user's session once the login screen has let go of the screens. `open`
 //! says the user already has a session, which `start` switches to (#1195 L3). `cancel` drops
 //! the login under way at any point before `start`. A `language` chosen on the screen becomes
-//! the person's when a new session starts (L4, `language.rs`); an open one keeps its own.
+//! the person's when a new session starts (L4, `language.rs`); an open one keeps its own. A
+//! `session` is the id of another installed desktop, for this login only (`desktops.rs`).
 //!
 //! **A worker** (`Job`, `ToWorker`, `FromWorker`) talks over the socket it inherits as fd 3.
 
@@ -35,6 +37,8 @@ pub enum FromGreeter {
     Start {
         #[serde(default)]
         language: Option<String>,
+        #[serde(default)]
+        session: Option<String>,
     },
 }
 
@@ -92,10 +96,13 @@ pub enum ToWorker {
         text: String,
     },
     Cancel,
-    /// Authenticated: open the session now (the screens are free), with `env` added to it.
+    /// Authenticated: open the session now (the screens are free), with `env` added to it;
+    /// `session` in place of the job's command, when another desktop was chosen.
     Open {
         #[serde(default)]
         env: Vec<(String, String)>,
+        #[serde(default)]
+        session: Option<crate::desktops::Session>,
     },
 }
 
