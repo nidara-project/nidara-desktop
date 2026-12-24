@@ -12,11 +12,10 @@
     "apps/shell/src/portal/share.rs": 1
   },
   "hand-reader-role": {
-    "apps/shell/src/ccedit.rs": 3
+    "apps/shell/src/ccedit.rs": 2
   },
   "hand-text-style": {
-    "apps/shell/src/cc.rs": 3,
-    "apps/shell/src/ccedit.rs": 2,
+    "apps/shell/src/cc.rs": 2,
     "apps/shell/src/dock.rs": 2
   },
   "spacer-drawing-area": {
