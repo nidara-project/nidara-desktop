@@ -661,6 +661,7 @@ async fn start(
     id: &str,
     peer: &Arc<Peer>,
     store: &Handle,
+    conn: &Connection,
 ) -> Result<Option<String>, Error> {
     let Command { argv, cwd } = command;
     // Subscribe is connection-scoped. A private connection keeps concurrent launches
@@ -682,6 +683,7 @@ async fn start(
         let unit = unit_name(&plan.app.id, id, i)?;
         let props = properties(plan, a.clone(), cwd, if i == 0 { &plan.token } else { "" });
         permit(store, peer, id, &plan.app).await?;
+        let watch = super::notice::Watch::new(&manager_conn, &unit).await;
         let job: OwnedObjectPath = p
             .call(
                 "StartTransientUnit",
@@ -717,6 +719,16 @@ async fn start(
             if result != "done" {
                 return Err(Error::Failed("systemd application start job failed".into()));
             }
+            if let Some(watch) = watch {
+                let subject = super::notice::Subject::app(&plan.app);
+                watch.follow(
+                    store.clone(),
+                    conn.clone(),
+                    id.to_owned(),
+                    subject,
+                    LIFETIME,
+                );
+            }
             break;
         }
     }
@@ -730,7 +742,7 @@ async fn dispatch(
     conn: &Connection,
 ) -> Result<Option<String>, Error> {
     match &plan.backend {
-        Backend::Exec(command) => start(plan, command, id, peer, store).await,
+        Backend::Exec(command) => start(plan, command, id, peer, store, conn).await,
         Backend::Dbus {
             exec,
             bus,
@@ -761,7 +773,7 @@ async fn dispatch(
                         Some(command),
                     ) = (&started, exec)
                     {
-                        return start(plan, command, id, peer, store).await;
+                        return start(plan, command, id, peer, store, conn).await;
                     }
                     started.map_err(|e| match e {
                         zbus::fdo::Error::ServiceUnknown(_)
@@ -875,6 +887,8 @@ pub fn run(
             .await;
     });
     tokio::spawn(async move {
+        let subject = super::notice::Subject::app(&plan.app);
+        let notify = conn.clone();
         let result = tokio::time::timeout(Duration::from_secs(9), async {
             let _permit = workers
                 .acquire_owned()
@@ -900,6 +914,11 @@ pub fn run(
             dispatch(&plan, &id, &peer, &store, &conn).await
         })
         .await;
+        if let Ok(Err(error)) = &result
+            && let Some(why) = super::notice::Why::of(error, false)
+        {
+            super::notice::tell(&notify, subject, why);
+        }
         let _ = store
             .call(move |s| {
                 s.launches.finished(&id);

@@ -147,11 +147,15 @@ composed before `present()` normalizes the groups once. No shown view has adjace
 separators or a separator at either end. Boundary keys follow their right-hand group
 (`separator:1`, `separator:2`), never an item index, so the surviving line keeps its
 identity and slides with the icons through `reslot`/`Slide`. No ghost line is drawn.
-Any count change still goes through relayout (#1024). Focus changes never reorder.
+Any count change still goes through relayout (#1024). The surface is as long as the side of the
+screen it lies along (`along_the_side`), so a slot more or fewer never resizes it, and the glass's
+two ends slide with the icons (`Dock::glass`). When it was as long as the strip, every window
+closed or restored moved the dock for a frame, left the Trash outside the glass and cut the
+icons at both ends. Focus changes never reorder.
 
 A minimized slot draws the window's **picture** (`thumbs.rs`): captured once per minimize
-through nk-wayland's capture client (Hyalo lists the window under its id in hex and keeps
-its last frame), at most 256 px a side, its proportions kept, with the app's icon at 45 %
+through nk-wayland's capture client (Hyalo lists the window under its id in hex and gives
+the picture it kept as it was minimized, see-through where the window was), at most 256 px a side, its proportions kept, with the app's icon at 45 %
 in the bottom-right corner. Each dock captures only the minimized slots it shows: at most 8
 pending and 32 MiB kept. A restored or closed window loses its picture; a lock or a
 fullscreen window hides the dock and wipes every picture (zeroed before it is freed). A
@@ -162,7 +166,9 @@ every 100 ms for 2 s (`thumbs::LISTING`) before keeping the icon.
 
 **One picture** (owner, 2026-11-04). While Hyalo draws the window shrinking into its slot
 (the window's `drawn`, `Frame::flying`), the slot stays open and draws nothing: the window
-that travels is the picture, and the dock's own picture replaces it where it lands. Hyalo
+that travels is the picture, and the dock's own, which is the same one, replaces it where it lands.
+The slot also stays empty while its picture is on its way, never the app's icon first; Hyalo
+holds the landed window there meanwhile. The app's icon then grows in at its corner (`ARRIVE`). Hyalo
 lists the window again when its animation ends, which is how the dock knows. Before, the
 picture appeared at once and a second one flew into it.
 

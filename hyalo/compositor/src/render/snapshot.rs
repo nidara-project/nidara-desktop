@@ -90,6 +90,98 @@ pub fn take(gles: &mut GlesRenderer, scene: &Scene<'_>, window: &Window, scale: 
     picture(gles, &elements, size, scale, frame, pad, Vec::new())
 }
 
+/// A minimized window as it was last seen (wm/minimize.rs): it and its dialogs, cut to its
+/// shape and as see-through as it was, with nothing of what lay behind — whatever is behind it
+/// shows through wherever it is drawn. What is left of a window once it is small: what goes the
+/// last of the way into the dock, what the dock shows (capture.rs) and what sets out from it.
+#[derive(Debug, Clone)]
+pub struct Kept {
+    /// The same picture, each half the one before, from half the window's size down: drawn
+    /// small from a big one, a linear filter skips most of it and shimmers.
+    levels: Vec<Snapshot>,
+}
+
+impl Kept {
+    /// Drawn smaller than this, a moving window is its picture; bigger, the window itself.
+    pub const SMALL: f64 = 0.5;
+    /// Once it is in the dock: the most a dock shows of it, not a window's worth of memory.
+    const AT_REST: i32 = 512;
+
+    /// The picture for a box `width` px wide.
+    pub fn at(&self, width: f64) -> &Snapshot {
+        self.levels.iter().rev().find(|l| f64::from(l.size.w) >= width).unwrap_or(&self.levels[0])
+    }
+
+    pub fn rest(&mut self) {
+        let big = self.levels.iter().filter(|l| l.size.w.max(l.size.h) > Self::AT_REST).count();
+        self.levels.drain(..big.min(self.levels.len() - 1));
+    }
+}
+
+pub fn keep(gles: &mut GlesRenderer, scene: &Scene<'_>, window: &Window, scale: f64) -> Result<Kept, String> {
+    let m = scene.wm.by_window(window).ok_or("not a window of ours")?;
+    let frame = m.frame().to_f64();
+    let size: Size<i32, Physical> = frame.size.to_physical_precise_round(scale);
+    if size.w <= 0 || size.h <= 0 {
+        return Err("an empty window".into());
+    }
+    let mut elements: Vec<OutputElement<GlesRenderer>> = Vec::new();
+    let dialogs = scene.wm.windows.iter().rev().filter(|d| d.id != m.id && scene.wm.within(d, m.id));
+    for of in dialogs.chain(std::iter::once(m)) {
+        let Some(surface) = crate::wm::surface_of(&of.window) else { continue };
+        import_surface_tree(gles, &surface).map_err(|e| format!("{e:?}"))?;
+        for (popup, _) in PopupManager::popups_for_surface(&surface) {
+            import_surface_tree(gles, popup.wl_surface()).map_err(|e| format!("{e:?}"))?;
+        }
+        let place = crate::wm::minimize::Placement { origin: of.frame().to_f64().loc - frame.loc, scale: 1.0 };
+        super::push_window(&mut elements, gles, scene, &of.window, Some(place), Point::from((0, 0)), Scale::from(scale), size);
+    }
+    // The blur of what is behind the window, its lowest glass: there is nothing behind it here.
+    if matches!(elements.last(), Some(OutputElement::Glass(_))) {
+        elements.pop();
+    }
+    let elements: Vec<_> = elements
+        .into_iter()
+        .filter(|e| !matches!(e, OutputElement::Scrim(_)))
+        .map(|e| match e {
+            // The screen's glass answers what is behind it there, not what this shows.
+            OutputElement::Glass(g) => OutputElement::Glass(g.measuring_nothing()),
+            e => e,
+        })
+        .collect();
+    let whole = |s: Size<i32, Physical>| Rectangle::from_size(s.to_f64());
+    let logical = |s: Size<i32, Physical>| Rectangle::<f64, Logical>::from_size(s.to_f64().to_logical(scale));
+    // How see-through it is, its own glass included, which writes no alpha: the same drawn over
+    // black and over white, and what changes between them is what lets the light through.
+    let program = matte_program(gles).ok_or("no matte shader")?;
+    let mut over = |light: f32| picture_over(gles, &elements, size, scale, logical(size), 0.0, Vec::new(), Color32F::new(light, light, light, 1.0));
+    let (black, white) = (over(0.0)?, over(1.0)?);
+    let pass = |of: &Snapshot, white: bool| {
+        let mut e = SnapshotElement::still(of, whole(size), 1.0, 1.0);
+        e.matte = Some((program.clone(), white));
+        OutputElement::Snapshot(e)
+    };
+    let seen = picture(gles, &[pass(&white, true), pass(&black, false)], size, scale, logical(size), 0.0, Vec::new())?;
+    let rounded = m.rounded && m.fullscreen != crate::wm::Fullscreen::Fullscreen;
+    let radius = if rounded { scene.windows.rounding * scale } else { 0.0 };
+    let cut = SnapshotElement::still(&seen, whole(size), 1.0, 1.0).with_corners(
+        super::window::rounded_program(gles),
+        whole(size),
+        radius,
+        scene.windows.rounding_power,
+    );
+    let mut levels = vec![picture(gles, &[OutputElement::Snapshot(cut)], size, scale, logical(size), 0.0, Vec::new())?];
+    while let Some(last) = levels.last().filter(|l| l.size.w.min(l.size.h) > 32) {
+        let half = Size::<i32, Physical>::from(((last.size.w + 1) / 2, (last.size.h + 1) / 2));
+        let small = SnapshotElement::still(last, whole(half), 1.0, 1.0);
+        levels.push(picture(gles, &[OutputElement::Snapshot(small)], half, scale, logical(half), 0.0, Vec::new())?);
+    }
+    if levels.len() > 1 {
+        levels.remove(0);
+    }
+    Ok(Kept { levels })
+}
+
 /// A window between its glasses (render/forming.rs): what lies in front of each of its glasses,
 /// front to back, then what lies behind the last — so a window opening or closing can be drawn
 /// with its glass live between them, each glass where it is in the window. One split at its
@@ -193,12 +285,26 @@ fn picture(
     pad: f64,
     panels: Vec<[f32; 5]>,
 ) -> Result<Snapshot, String> {
+    picture_over(gles, elements, size, scale, frame, pad, panels, Color32F::TRANSPARENT)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn picture_over(
+    gles: &mut GlesRenderer,
+    elements: &[OutputElement<GlesRenderer>],
+    size: Size<i32, Physical>,
+    scale: f64,
+    frame: Rectangle<f64, Logical>,
+    pad: f64,
+    panels: Vec<[f32; 5]>,
+    over: Color32F,
+) -> Result<Snapshot, String> {
     let mut texture: GlesTexture = gles.create_buffer(Fourcc::Abgr8888, (size.w, size.h).into()).map_err(|e| e.to_string())?;
     let mut tracker = OutputDamageTracker::new(size, scale, Transform::Normal);
     {
         let mut fb = gles.bind(&mut texture).map_err(|e| e.to_string())?;
         tracker
-            .render_output(gles, &mut fb, 0, elements, Color32F::new(0.0, 0.0, 0.0, 0.0))
+            .render_output(gles, &mut fb, 0, elements, over)
             .map_err(|e| format!("{e:?}"))?;
     }
     let frame = Rectangle::new(Point::<f64, Logical>::from((pad, pad)).to_physical(scale), frame.size.to_physical(scale));
@@ -218,6 +324,8 @@ pub struct SnapshotElement {
     lens: Option<(GlesTexProgram, Vec<Uniform<'static>>)>,
     /// Its corners cut: the box, its radius and its curve, output px.
     cut: Option<(GlesTexProgram, Rectangle<f64, Physical>, f64, f64)>,
+    /// Half of how see-through a picture is (`keep`): it over white, or else over black.
+    matte: Option<(GlesTexProgram, bool)>,
 }
 
 /// A desktop of `output` in small — its wallpaper and its windows where they are — in a
@@ -372,6 +480,7 @@ impl SnapshotElement {
             alpha: alpha.clamp(0.0, 1.0) as f32,
             lens: None,
             cut: None,
+            matte: None,
         }
     }
 
@@ -480,6 +589,53 @@ void main() {
 
 struct LensProgram(Option<GlesTexProgram>);
 
+/// Over black: its colour, with that colour's own light as alpha. Over white: only what is
+/// missing from white, added to it. A pixel the same over both is solid.
+const FS_MATTE: &str = r#"#version 100
+
+//_DEFINES_
+
+#if defined(EXTERNAL)
+#extension GL_OES_EGL_image_external : require
+#endif
+
+precision highp float;
+#if defined(EXTERNAL)
+uniform samplerExternalOES tex;
+#else
+uniform sampler2D tex;
+#endif
+
+uniform float alpha;
+varying vec2 v_coords;
+
+#if defined(DEBUG_FLAGS)
+uniform float tint;
+#endif
+
+uniform float over_white;
+
+void main() {
+    vec3 c = texture2D(tex, v_coords).rgb * alpha;
+    float light = dot(c, vec3(1.0 / 3.0));
+    gl_FragColor = over_white > 0.5 ? vec4(0.0, 0.0, 0.0, 1.0 - light) : vec4(c, light);
+}
+"#;
+
+struct MatteProgram(Option<GlesTexProgram>);
+
+fn matte_program(gles: &mut GlesRenderer) -> Option<GlesTexProgram> {
+    if let Some(p) = gles.egl_context().user_data().get::<MatteProgram>() {
+        return p.0.clone();
+    }
+    let compiled = gles
+        .compile_custom_texture_shader(FS_MATTE, &[UniformName::new("over_white", UniformType::_1f)])
+        .map_err(|err| tracing::error!(?err, "the matte shader did not compile"))
+        .ok();
+    gles.egl_context().user_data().insert_if_missing(|| MatteProgram(compiled.clone()));
+    compiled
+}
+
 /// The lens shader, compiled once per GL context.
 pub fn lens_program(gles: &mut GlesRenderer) -> Option<GlesTexProgram> {
     if let Some(p) = gles.egl_context().user_data().get::<LensProgram>() {
@@ -546,6 +702,19 @@ impl<R: HyaloRenderer> RenderElement<R> for SnapshotElement {
             let fb = gles.with_context(|gl| unsafe { super::glass_gl::fb_size(gl) }).map_err(R::from_gles_error)?;
             cut = super::window::rounded_uniforms(&projection, fb, *rect, *radius, *exponent, Some(*rect));
             cut.push(Uniform::new("ink_count", 0.0f32));
+        }
+        if let Some((program, white)) = &self.matte {
+            use smithay::backend::renderer::gles::ffi;
+            // Added to what is there, not laid over it; and Smithay's blending again after.
+            let blend = |gles: &mut smithay::backend::renderer::gles::GlesFrame<'_, '_>, onto| {
+                // Safety: only the blending of this frame's own context.
+                gles.with_context(|gl| unsafe { gl.BlendFunc(ffi::ONE, onto) })
+            };
+            blend(gles, ffi::ONE).map_err(R::from_gles_error)?;
+            let over_white = [Uniform::new("over_white", if *white { 1.0f32 } else { 0.0 })];
+            let drawn = gles.render_texture_from_to(&self.texture, src, dst, damage, &[], Transform::Normal, self.alpha, Some(program), &over_white);
+            blend(gles, ffi::ONE_MINUS_SRC_ALPHA).map_err(R::from_gles_error)?;
+            return drawn.map_err(R::from_gles_error);
         }
         let program = self.lens.as_ref().map(|l| &l.0).or(self.cut.as_ref().map(|c| &c.0));
         gles.render_texture_from_to(

@@ -103,6 +103,17 @@ pub struct DecorElement {
 struct DecorMemo(RefCell<Option<(Id, CommitCounter, String)>>);
 
 impl DecorElement {
+    /// Only what is outside the box, `k` of it there: under a picture that has the window's
+    /// background in it.
+    pub fn around(mut self, k: f64) -> Self {
+        let k = k.clamp(0.0, 1.0) as f32;
+        self.look.fill = [0.0; 4];
+        for c in [&mut self.look.c0, &mut self.look.c1, &mut self.look.shadow] {
+            *c = c.map(|v| v * k);
+        }
+        self
+    }
+
     /// The decoration of the window whose box is `frame` (output px, its title bar included):
     /// its line and shadow, focused or not (`active`; None: neither — fullscreen, a rule took its
     /// corners), and its declared background `fill` (premultiplied). None when it draws nothing.

@@ -19,7 +19,7 @@ use nk_wayland::{
     ShellSurfaceOutput, ShellSurfacePlacement, ShellSurfaceSpec, Surface, TokenRequest, WakeSource,
     Waker,
 };
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError};
 use std::time::{Duration, Instant};
@@ -74,7 +74,11 @@ pub struct Dock {
     thumbs: crate::thumbs::Thumbs,
     /// `None` before the first, which goes even with none minimized: by it Hyalo knows which
     /// layer is the dock.
-    published: Option<BTreeMap<u64, [f64; 4]>>,
+    published: Option<Published>,
+    /// The minimized windows whose slots have something in them: in the last frame painted,
+    /// and on the screen.
+    painted: BTreeSet<u64>,
+    pictured: BTreeSet<u64>,
     /// The last keyboard-focus request taken, and the item holding the focus while the dock
     /// has the keyboard (by key: items move between frames).
     keyboard_seen: u64,
@@ -157,7 +161,19 @@ pub struct Dock {
     /// Each item's way still to go to its slot, after the order changed under it.
     slides: HashMap<String, Slide>,
     slides_at: Instant,
+    /// Windows that have just landed in their slots: the app's icon grows in at the corner of
+    /// each picture instead of appearing on it.
+    arrived: HashMap<u64, Instant>,
 }
+
+/// Where the minimized windows' places are, and which show their picture.
+type Published = (BTreeMap<u64, [f64; 4]>, BTreeSet<u64>);
+
+/// The glass's two ends among the slides (`Dock::slides`).
+const GLASS: [&str; 2] = ["glass:start", "glass:end"];
+
+/// How long the app's icon takes to grow in over a window that has landed.
+const ARRIVE: Duration = Duration::from_millis(180);
 
 /// A window picture's longest side, in pixels: sharp in a 128 px slot (64 px icons at
 /// scale 2), and 256 KiB at most each.
@@ -259,6 +275,7 @@ impl Dock {
             landing: None,
             poof: None,
             slides: HashMap::new(),
+            arrived: HashMap::new(),
             slides_at: Instant::now(),
             frame,
             shown: layout.clone(),
@@ -279,6 +296,8 @@ impl Dock {
             pending: HashMap::new(),
             thumbs: Default::default(),
             published: None,
+            painted: BTreeSet::new(),
+            pictured: BTreeSet::new(),
             keyboard_seen: 0,
             focus: None,
             focus_window: None,
@@ -375,6 +394,12 @@ impl Dock {
         } else {
             rest
         });
+        let side = if frame.prefs.position.horizontal() {
+            output.0
+        } else {
+            output.1.saturating_sub(reserved as u32)
+        };
+        l = crate::geometry::along_the_side(l, side);
         if frame.prefs.auto_hide {
             // A dock that hides reserves nothing: windows keep the whole output.
             l.exclusive_zone = 0;
@@ -503,8 +528,14 @@ impl Dock {
             .map(|i| i.key.clone())
             .collect();
         let was = self.layout.size;
+        let flew = self.frame.flying.clone();
         self.source = frame;
         self.present();
+        if !self.frame.prefs.reduce_motion {
+            let now = Instant::now();
+            let landed = flew.difference(&self.frame.flying).map(|w| (*w, now));
+            self.arrived.extend(landed);
+        }
         let landing = self.landing.is_some();
         if landing {
             self.land(w, before.clone());
@@ -578,7 +609,7 @@ impl Dock {
     }
 
     /// Each item slides from `before` (drawn on a surface `was` long) to its slot now.
-    fn glide(&mut self, before: HashMap<String, (f64, f64)>, was: (u32, u32)) {
+    fn glide(&mut self, mut before: HashMap<String, (f64, f64)>, was: (u32, u32)) {
         let half = |n: u32, o: u32| (f64::from(n) - f64::from(o)) / 2.;
         let now = self.layout.size;
         let (dx, dy) = if self.layout.position.horizontal() {
@@ -586,17 +617,21 @@ impl Dock {
         } else {
             (0., half(now.1, was.1))
         };
+        for p in before.values_mut() {
+            *p = (p.0 + dx, p.1 + dy);
+        }
         for (n, item) in self.frame.view.items.iter().enumerate() {
             let (Some(&(bx, by)), Some(&[x, y, _, _])) =
                 (before.get(&item.key), self.shown.rects.get(n))
             else {
                 continue;
             };
-            let way = (bx + dx - x, by + dy - y);
+            let way = (bx - x, by - y);
             if way.0.abs() > 0.01 || way.1.abs() > 0.01 {
                 Slide::set(&mut self.slides, &item.key, way);
             }
         }
+        self.slide_glass(&before);
         self.slides_at = Instant::now();
     }
 
@@ -1351,13 +1386,27 @@ impl Dock {
                 targets.insert(*window, *r);
             }
         }
-        if self.published.as_ref() != Some(&targets) {
-            self.published = Some(targets.clone());
+        // Hyalo keeps a window that has landed drawn on its place until its picture is there.
+        let pictured: BTreeSet<u64> = targets
+            .keys()
+            .copied()
+            .filter(|w| self.frame.hidden || self.pictured.contains(w))
+            .collect();
+        let all = (targets, pictured);
+        if self.published.as_ref() != Some(&all) {
+            self.published = Some(all.clone());
+            let (targets, pictured) = all;
             let _ = self.hub.send(Request::Targets {
                 output: self.output_name.clone(),
                 targets,
+                pictured,
             });
         }
+    }
+
+    /// Its slot is still empty: Hyalo draws the window on its way there, or its picture is to come.
+    fn awaited(&self, window: u64) -> bool {
+        self.frame.flying.contains(&window) || self.thumbs.expected(window)
     }
 
     fn click(&mut self, slot: usize, serial: Option<u32>, w: &mut Surface) {
@@ -1770,7 +1819,42 @@ impl Dock {
                 let (sx, sy) = self.slides.get(&i.key).map_or((0., 0.), Slide::offset);
                 Some((i.key.clone(), (x + sx, y + sy)))
             })
+            .chain({
+                let [x, y, w, h] = self.glass();
+                [
+                    (GLASS[0].to_string(), (x, y)),
+                    (GLASS[1].to_string(), (x + w, y + h)),
+                ]
+            })
             .collect()
+    }
+
+    /// The glass as drawn now: each end on its way to where it goes, with the icons.
+    fn glass(&self) -> [f64; 4] {
+        let [x, y, w, h] = self.shown.glass;
+        let [(ax, ay), (bx, by)] =
+            GLASS.map(|k| self.slides.get(k).map_or((0., 0.), Slide::offset));
+        [x + ax, y + ay, w + bx - ax, h + by - ay]
+    }
+
+    /// The glass goes from its ends in `before` to where it is now, only along the dock.
+    fn slide_glass(&mut self, before: &HashMap<String, (f64, f64)>) {
+        let [x, y, w, h] = self.shown.glass;
+        for (key, (nx, ny)) in GLASS.into_iter().zip([(x, y), (x + w, y + h)]) {
+            let Some(&(bx, by)) = before.get(key) else {
+                continue;
+            };
+            let way = if self.layout.position.horizontal() {
+                (bx - nx, 0.)
+            } else {
+                (0., by - ny)
+            };
+            if way.0.abs() > 0.01 || way.1.abs() > 0.01 {
+                Slide::set(&mut self.slides, key, way);
+            } else {
+                self.slides.remove(key);
+            }
+        }
     }
 
     /// Present the frame again, each item sliding from where it was drawn to its slot
@@ -1795,8 +1879,7 @@ impl Dock {
         // Laid out again for the new order, always: a slot more or fewer changes the strip's
         // length, and a separator that changes place changes which slot is a 1 px line (with
         // the old layout, the pin beside it was drawn in the separator's slot, shrunk to a
-        // dot). The surface, centred on its edge, grows or shrinks by half of a change on
-        // each side; what was drawn keeps its place on the screen.
+        // dot). What was drawn keeps its place on the screen.
         let (dx, dy) = self.relayout(w, was);
         for p in before.values_mut() {
             (p.0, p.1) = (p.0 + dx, p.1 + dy);
@@ -1815,6 +1898,7 @@ impl Dock {
                 self.slides.remove(&item.key);
             }
         }
+        self.slide_glass(&before);
         self.slides_at = Instant::now();
         w.redraw();
     }
@@ -2480,7 +2564,8 @@ impl Dock {
             // A minimized window still on its way: nothing yet. Hyalo draws it shrinking into
             // this slot, and the picture takes its place as it lands, so one picture travels
             // and stays (two read as a copy appearing).
-            Kind::Minimized { window, .. } if self.frame.flying.contains(window) => {}
+            // Nor the app's icon for a moment before a picture still on its way.
+            Kind::Minimized { window, .. } if self.awaited(*window) => {}
             // A minimized window: its picture, proportions kept, with the app's icon small at
             // the bottom-right corner (the TS dock's BADGE share), so two windows of one app
             // tell which app and which window. The app's icon alone until the picture comes.
@@ -2489,7 +2574,11 @@ impl Dock {
                     strip = picture(strip, "window", thumb, r);
                 }
                 if let Some(icon) = app.as_deref().and_then(|a| self.frame.icons.get(a)) {
-                    let b = (w.min(h) * BADGE) as f32;
+                    let grown = self.arrived.get(window).map_or(1., |at| {
+                        let left = 1. - at.elapsed().as_secs_f64() / ARRIVE.as_secs_f64();
+                        1. - left.clamp(0., 1.).powi(3)
+                    });
+                    let b = (w.min(h) * BADGE * grown) as f32;
                     let badge = Rect {
                         x: r.x + r.width - b,
                         y: r.y + r.height - b,
@@ -2735,6 +2824,7 @@ impl Application for Dock {
         if self.presence.value != self.presence_target
             || self.settling
             || !self.slides.is_empty()
+            || !self.arrived.is_empty()
             || self.poof.is_some()
         {
             return crate::attention::FRAME.as_millis() as u32;
@@ -2833,7 +2923,8 @@ impl Application for Dock {
             }
         }
         self.puff(w);
-        if self.settling || !self.slides.is_empty() {
+        if self.settling || !self.slides.is_empty() || !self.arrived.is_empty() {
+            self.arrived.retain(|_, at| at.elapsed() < ARRIVE);
             w.redraw();
         }
         self.ease(w);
@@ -2850,6 +2941,10 @@ impl Application for Dock {
                 "frame-done",
                 serde_json::json!({"surface":"dock","output":self.output_name,"commit":commit}),
             );
+            if self.pictured != self.painted {
+                self.pictured = self.painted.clone();
+                self.publish_targets();
+            }
         }
         if let Event::Button { pressed: true, .. } = event {
             // A press, wherever: no tooltip, and none again on this item.
@@ -3151,7 +3246,17 @@ impl Application for Dock {
                 self.strip_laid == Some((f.width, f.height))
             };
         let shown = !self.frame.hidden && (fits || strip);
+        if fits && strip {
+            let items = self.frame.view.items.iter();
+            self.painted = items
+                .filter_map(|i| match i.kind {
+                    Kind::Minimized { window, .. } if !self.awaited(window) => Some(window),
+                    _ => None,
+                })
+                .collect();
+        }
         // Kept from frame to frame: a change repaints only what it changed (#1200 point 3).
+        let (dark, glass) = (self.frame.dark, self.glass());
         let mut raster = std::mem::take(&mut self.raster);
         let (host, view, look, glyphs) = (
             &self.host,
@@ -3159,7 +3264,6 @@ impl Application for Dock {
             self.look.as_ref(),
             self.strip_glyphs.as_mut(),
         );
-        let (dark, glass) = (self.frame.dark, self.shown.glass);
         let kept = raster.paint((f.pixel_width, f.pixel_height), f.scale, 0, |c| {
             if !shown {
                 return Ok(());
@@ -3237,7 +3341,7 @@ impl Application for Dock {
             return None;
         }
         // The capsule, wherever magnification has stretched it to.
-        let [x, y, w, h] = self.shown.glass;
+        let [x, y, w, h] = self.glass();
         let pane = Pane {
             x,
             y,
@@ -3711,6 +3815,7 @@ mod hold_expiry_tests {
                     dock.present_layout(dock.layout.size);
                     let old_count = dock.frame.view.items.len();
                     let old_size = dock.layout.size;
+                    let old_glass = dock.layout.glass;
                     let expired = Instant::now() - crate::reorder::HOLD;
                     if let Some((_, _, at)) = dock.dropped.as_mut() {
                         *at = expired;
@@ -3728,20 +3833,14 @@ mod hold_expiry_tests {
                     assert_eq!(dock.layout.rects.len(), 13);
                     assert_eq!(dock.shown.rects.len(), 13);
                     assert_eq!(dock.shown.hits.len(), 13);
-                    let along = if position.horizontal() {
-                        shift.0
-                    } else {
-                        shift.1
-                    };
-                    let (old, new) = if position.horizontal() {
-                        (old_size.0, dock.layout.size.0)
-                    } else {
-                        (old_size.1, dock.layout.size.1)
-                    };
-                    assert_eq!(along, (f64::from(new) - f64::from(old)) / 2.);
+                    // The strip changed length; the surface, and so what is on the screen, did not.
+                    assert_eq!(shift, (0., 0.));
+                    let long = |s: (u32, u32)| if position.horizontal() { s.0 } else { s.1 };
+                    assert_eq!(long(dock.layout.size), long(old_size));
                     // The magnification envelope can reach the output's width cap.
+                    let end = if position.horizontal() { 2 } else { 3 };
                     if !magnification {
-                        assert!(if dropped { along < 0. } else { along > 0. });
+                        assert_eq!(dock.layout.glass[end] < old_glass[end], dropped);
                     }
                     for (n, item) in dock.frame.view.items.iter().enumerate() {
                         assert!(dock.placed(n, item, Instant::now()).is_some());
@@ -3986,6 +4085,13 @@ mod sections_tests {
                     && (first.1 - start.1 - shift.1).abs() < 0.001
             );
             assert!(d.slides.contains_key(key));
+            // The glass goes with them, and what slides never leaves the surface.
+            let (long, end) = (d.glass(), d.layout.glass);
+            assert!(long[2] + long[3] > end[2] + end[3], "it shrinks, not jumps");
+            assert_eq!(
+                d.layout.size, was,
+                "the surface is never resized for a slot"
+            );
             assert_sections(&d, 1);
             let mut now = d.slides_at;
             for _ in 0..180 {

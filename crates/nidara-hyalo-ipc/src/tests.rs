@@ -208,6 +208,7 @@ fn every_request_round_trips() {
             output: "DP-1".into(),
             namespace: "nidara-dock".into(),
             targets: BTreeMap::from([("12".into(), [1., 2., 3., 4.])]),
+            pictured: BTreeSet::from(["12".into()]),
         },
         Request::OverviewStrip {
             output: "DP-1".into(),

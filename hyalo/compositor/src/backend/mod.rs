@@ -183,7 +183,7 @@ pub fn screenshot(
             .windows
             .iter()
             .filter_map(|m| {
-                let p = state.wm.placement(m, when)?;
+                let p = state.wm.drawn(m, when)?;
                 let frame = m.frame().to_f64();
                 Some((m.id.to_string(), serde_json::json!([p.origin.x, p.origin.y, frame.size.w * p.scale, frame.size.h * p.scale])))
             })
@@ -331,13 +331,13 @@ pub fn draw_upright_into(state: &mut Hyalo, output: &Output, dmabuf: &mut Dmabuf
 
 /// One window alone, drawn straight into a client's dmabuf (capture.rs).
 pub fn draw_window_into(state: &mut Hyalo, window: &smithay::desktop::Window, scale: f64, dmabuf: &mut Dmabuf) -> Result<(), String> {
-    let bar = state.wm.by_window(window).map_or(0, |m| m.bar());
-    let picture = snapshot_window(state, window, scale, true)?;
+    let size = state.capture_box(window);
+    let (picture, bar) = capture_picture(state, window, scale)?;
     match &mut state.backend {
-        Backend::Winit(w) => crate::capture::draw_window_into(w.renderer(), window, &picture, bar, scale, dmabuf),
+        Backend::Winit(w) => crate::capture::draw_window_into(w.renderer(), size, &picture, bar, scale, dmabuf),
         Backend::Tty(t) => {
             let mut renderer = t.primary_renderer()?;
-            crate::capture::draw_window_into(renderer.as_mut(), window, &picture, bar, scale, dmabuf)
+            crate::capture::draw_window_into(renderer.as_mut(), size, &picture, bar, scale, dmabuf)
         }
     }
 }
@@ -375,13 +375,13 @@ pub fn capture_dmabuf(state: &mut Hyalo) -> Option<smithay::wayland::image_copy_
 
 /// One window alone, as RGBA rows (capture.rs).
 pub fn capture_window(state: &mut Hyalo, window: &smithay::desktop::Window, scale: f64) -> Result<(u32, u32, Vec<u8>), String> {
-    let bar = state.wm.by_window(window).map_or(0, |m| m.bar());
-    let picture = snapshot_window(state, window, scale, true)?;
+    let size = state.capture_box(window);
+    let (picture, bar) = capture_picture(state, window, scale)?;
     match &mut state.backend {
-        Backend::Winit(w) => crate::capture::draw_window(w.renderer(), window, &picture, bar, scale),
+        Backend::Winit(w) => crate::capture::draw_window(w.renderer(), size, &picture, bar, scale),
         Backend::Tty(t) => {
             let mut renderer = t.primary_renderer()?;
-            crate::capture::draw_window(renderer.as_mut(), window, &picture, bar, scale)
+            crate::capture::draw_window(renderer.as_mut(), size, &picture, bar, scale)
         }
     }
 }
@@ -397,6 +397,30 @@ pub fn snapshot_window(state: &mut Hyalo, window: &smithay::desktop::Window, sca
             crate::render::snapshot::take(renderer.as_mut(), &scene, window, scale, glass)
         }
     }
+}
+
+/// A window about to be minimized, as it is seen (render/snapshot.rs `Kept`).
+pub fn keep_window(state: &mut Hyalo, window: &smithay::desktop::Window, scale: f64) -> Result<crate::render::snapshot::Kept, String> {
+    let Hyalo { backend, space, seat, cursor_status, dnd_icon, wm, lock, config, .. } = state;
+    let scene = crate::render::Scene::new(space, wm, seat, cursor_status, dnd_icon.as_ref(), lock, &config.windows, config.animations.enabled, std::time::Instant::now(), false);
+    match backend {
+        Backend::Winit(w) => crate::render::snapshot::keep(w.renderer(), &scene, window, scale),
+        Backend::Tty(t) => {
+            let mut renderer = t.primary_renderer()?;
+            crate::render::snapshot::keep(renderer.as_mut(), &scene, window, scale)
+        }
+    }
+}
+
+/// What a capture of `window` shows: it as it is now, or, minimized, as it was last seen; and
+/// how much of the picture's top is left out of it.
+fn capture_picture(state: &mut Hyalo, window: &smithay::desktop::Window, scale: f64) -> Result<(crate::render::snapshot::Snapshot, i32), String> {
+    let m = state.wm.by_window(window);
+    if let Some((m, kept)) = m.and_then(|m| m.shown_kept().map(|k| (m, k))) {
+        return Ok((kept.at(f64::from(m.frame().size.w) * scale).clone(), 0));
+    }
+    let bar = m.map_or(0, |m| m.bar());
+    Ok((snapshot_window(state, window, scale, true)?, bar))
 }
 
 /// A closing window in layers between its glasses, its glass kept (render/forming.rs).

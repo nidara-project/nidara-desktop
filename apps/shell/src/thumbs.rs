@@ -123,6 +123,11 @@ impl Thumbs {
         self.ready.insert(window, Arc::new(picture));
         true
     }
+    /// Its picture is still to come: the slot waits for it, empty, rather than show the app's
+    /// icon first and change it.
+    pub fn expected(&self, window: u64) -> bool {
+        !self.ready.contains_key(&window) && !self.failed.contains(&window)
+    }
     pub fn get(&self, window: u64) -> Option<&Arc<Raster>> {
         self.ready.get(&window)
     }
@@ -151,6 +156,7 @@ mod tests {
             "a dock that just started has no list yet"
         );
         assert!(t.waiting());
+        assert!(t.expected(1), "nothing in its place meanwhile");
         assert_eq!(t.sync(&[1], false), [1], "asked again");
         t.started(CaptureId(1), 1);
         assert!(!t.waiting(), "listed now");

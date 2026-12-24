@@ -1430,6 +1430,21 @@ that picture and grows back out of it. `wm/minimize.rs`.
   owner's call (2026-10-04): #736 drew it going in under the shell's chrome, sinking into the
   glass, and the glass blurring a window that is supposed to become the thumbnail on top of it
   read wrong. Its dialogs are drawn in front of it (`Wm::within`), not by `wm.windows`' order. `post_repaint` keeps frames coming while one moves (`step_animations`).
+- 🔑 **The same picture as it lands** (`render/snapshot.rs` `Kept`, `Managed::kept`): as it is
+  minimized Hyalo takes a picture of the window and its dialogs, cut to its corners and AS
+  SEE-THROUGH AS IT IS, with nothing of what lay behind (owner, 2026-12-24: a window over an
+  orange one is not orange once it moves, nor when it comes back). Under half its size
+  (`Kept::SMALL`) a moving window is that picture, over whatever it passes; bigger, it is the
+  live window, its blur too. A capture of a minimized window returns the picture, so the dock
+  draws the very thing that landed, over its own glass. Before, it was another one, over the
+  bare wallpaper and with square corners. Its transparency is measured, since glass writes no
+  alpha: drawn over black and over white, what differs lets the light through (`FS_MATTE`). It
+  is kept at halving sizes, since a big picture drawn small shimmers, and only the small ones
+  stay once it is in.
+- **The handover** (`HOLD`): landed, it stays drawn on its place while `drawn` is already gone,
+  until the dock says its own picture is on the screen (`minimize_targets`' `pictured`, sent
+  after the frame that has it) — 2 s at most. A fixed time left the place empty when the dock
+  was slow.
 - 🔴 **A window drawn at a scale that is not the output's needs `window::AtScale`.** Smithay's
   surface elements size themselves from the scale the DAMAGE TRACKER passes — the output's — not
   the one they were made with: a shrinking window's surfaces kept their full size from the
@@ -1464,6 +1479,9 @@ that picture and grows back out of it. `wm/minimize.rs`.
   the prior icon theme and magnification on exit. Keep both stacking controls:
   window above icons fails the green check; window below glass fails the edge-grey
   check. Do not hide either failure with timing or colour-threshold relaxation.
+  `apps/shell/check-minimize-headless.sh` (by hand) looks at the picture itself: a translucent
+  window over another one: nothing of that one is in its slot, the dock shows through, and the
+  slot does not change from the moment it lands.
   Controls seen failing nested: the installed Hyalo before #724; one without `AtScale` ("its
   full-size box is drawn too"); one whose focus does not restore.
 

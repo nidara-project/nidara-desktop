@@ -13,7 +13,7 @@ use nidara_hyalo_ipc::SwitchStep;
 use nk_render::Raster;
 use nk_wayland::{OutputId, Waker};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
@@ -152,6 +152,8 @@ pub enum Request {
     Targets {
         output: String,
         targets: BTreeMap<u64, [f64; 4]>,
+        /// The ones it has a picture of on the screen.
+        pictured: BTreeSet<u64>,
     },
     /// Keyboard focus to the dock (Shell1 `focus:dock`).
     FocusDock,
@@ -1829,7 +1831,11 @@ impl Hub {
                 }
                 worker(move || crate::hyalo::act(verb, id));
             }
-            Request::Targets { output, targets } => {
+            Request::Targets {
+                output,
+                targets,
+                pictured,
+            } => {
                 // By window id as a string: a JSON key is one (nidara-hyalo-ipc `MinimizeTargets`).
                 let targets = targets
                     .into_iter()
@@ -1839,6 +1845,7 @@ impl Hub {
                     output: output.clone(),
                     namespace: crate::dock::NAMESPACE.into(),
                     targets,
+                    pictured: pictured.iter().map(u64::to_string).collect(),
                 };
                 crate::hyalo::send_newest(format!("dock {output}"), asked);
             }

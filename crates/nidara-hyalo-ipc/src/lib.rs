@@ -26,7 +26,10 @@
 //! either way.
 
 use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
-use std::{collections::BTreeMap, path::PathBuf};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::PathBuf,
+};
 
 pub mod client;
 // Built for the tests too, so the Hyalo workspace checks it without the feature.
@@ -626,6 +629,10 @@ pub enum Request {
         /// By window id, as a string: JSON keys are strings, and a tagged request is read
         /// through serde's buffered content, which will not turn `"12"` into a number.
         targets: BTreeMap<String, [f64; 4]>,
+        /// The ones whose picture the dock has on the screen: a window that has gone in stays
+        /// drawn on its place until its dock says so.
+        #[serde(default)]
+        pictured: BTreeSet<String>,
     },
     /// Where a bar shows the overview's desktops (wm/overview.rs): Hyalo draws each one's
     /// miniature there while the overview is open. Rectangles `[x, y, width, height]`, logical

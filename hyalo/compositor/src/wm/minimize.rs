@@ -40,6 +40,11 @@ use crate::state::Hyalo;
 /// a new item and answers — measured nested (`hyalo-minimize-check.sh` prints it).
 pub const WAIT: Duration = Duration::from_millis(250);
 
+/// A window that has landed stays drawn on its place until the dock, which hears that it has,
+/// says it shows the same picture there itself (`minimize_targets`' `pictured`): without it the
+/// place was empty in between. This long at most, for a dock that never answers.
+pub const HOLD: Duration = Duration::from_secs(2);
+
 /// The places a dock gave its minimized windows: rectangles in the dock's own layer surface,
 /// logical px, by window. Kept per output (one dock each).
 #[derive(Debug, Clone, Default)]
@@ -61,6 +66,10 @@ pub struct Anim {
     pub start: Option<Instant>,
     pub to: Option<Rectangle<f64, Logical>>,
     pub duration: Duration,
+    /// The shell was told it has landed.
+    pub told: bool,
+    /// Landed, and the dock shows it now.
+    pub taken: bool,
 }
 
 /// Where a window's whole box is drawn at a moment of its animation: its top-left corner,
@@ -124,17 +133,27 @@ impl Anim {
             };
         };
         let x = now.duration_since(start).as_secs_f64() / self.duration.as_secs_f64().max(1e-3);
-        if x >= 1.0 {
+        if x >= 1.0 && (!self.out || self.done(now)) {
             return if self.out { Shown::Gone } else { Shown::Whole };
         }
-        let e = ease(x);
+        let e = ease(x.min(1.0));
         Shown::At(between(frame, to, if self.out { e } else { 1.0 - e }))
+    }
+
+    /// It has reached its place in the dock.
+    pub fn landed(&self, now: Instant) -> bool {
+        self.out && self.start.is_some_and(|s| now.duration_since(s) >= self.duration)
+    }
+
+    /// The scale it has in the dock.
+    pub fn landing_scale(&self, frame: Rectangle<f64, Logical>) -> f64 {
+        self.to.map_or(0.0, |to| fitted(frame, to).size.w / frame.size.w.max(1.0))
     }
 
     /// Over: nothing more to draw.
     pub fn done(&self, now: Instant) -> bool {
         match self.start {
-            Some(start) => now.duration_since(start) >= self.duration,
+            Some(start) => now.duration_since(start) >= self.duration + if self.out && !self.taken { HOLD } else { Duration::ZERO },
             None => !self.out || now.duration_since(self.asked) >= WAIT,
         }
     }
@@ -180,6 +199,13 @@ impl super::Wm {
         self.animations.iter().find(|a| a.id == id)
     }
 
+    /// Where a window on its way is drawn, for the shell: not once it has landed, when the
+    /// dock's own picture takes over.
+    pub fn drawn(&self, m: &Managed, now: Instant) -> Option<Placement> {
+        let root = self.animations.iter().find(|a| self.within(m, a.id))?;
+        if root.landed(now) { None } else { self.placement(m, now) }
+    }
+
     /// Where `m`'s whole box is drawn at `now`, scaled, while it — or the window it is a
     /// dialog of, which carries it along — goes into the dock or comes back; `None` = as it is.
     pub fn placement(&self, m: &Managed, now: Instant) -> Option<Placement> {
@@ -210,12 +236,20 @@ impl Hyalo {
             return Err("a dialog is minimized with the window it belongs to".into());
         }
         let ws = m.workspace;
+        let window = m.window.clone();
+        let output = self.wm.workspaces.get(&ws).and_then(|w| self.output_named(&w.output));
+        let scale = output.map_or(1.0, |o| o.current_scale().fractional_scale());
+        let kept = crate::backend::keep_window(self, &window, scale)
+            .inspect_err(|err| tracing::debug!(%err, id, "no picture of a minimized window"))
+            .ok();
         self.wm.minimize_counter += 1;
         let order = self.wm.minimize_counter;
         if let Some(w) = self.wm.workspaces.get_mut(&ws) {
             w.layout.remove(id);
         }
-        self.wm.get_mut(id).unwrap().minimized = Some(order);
+        let m = self.wm.get_mut(id).unwrap();
+        m.minimized = Some(order);
+        m.kept = kept;
         self.start_anim(id, true);
         self.wm.dirty_windows = true;
         self.wm.dirty_workspaces = true;
@@ -278,11 +312,13 @@ impl Hyalo {
         self.wm.animations.retain(|a| a.id != id);
         let cfg = &self.config.animations;
         if !cfg.enabled || cfg.minimize == 0 {
+            self.settle_picture(id);
             return;
         }
         let to = self.minimize_target(id);
         // Coming back from nowhere it knows: no animation, the window is simply there.
         if !out && to.is_none() {
+            self.settle_picture(id);
             return;
         }
         let now = Instant::now();
@@ -292,6 +328,8 @@ impl Hyalo {
             asked: now,
             start: to.map(|_| now),
             to,
+            told: false,
+            taken: false,
             duration: Duration::from_millis(cfg.minimize as u64),
         });
         self.queue_redraw(None);
@@ -317,6 +355,24 @@ impl Hyalo {
         self.queue_redraw(None);
     }
 
+    /// The dock has these windows' pictures on the screen: one that has landed is its to show.
+    pub fn minimized_pictured(&mut self, ids: &[WindowId]) {
+        let now = Instant::now();
+        for a in self.wm.animations.iter_mut().filter(|a| a.landed(now) && ids.contains(&a.id)) {
+            a.taken = true;
+        }
+    }
+
+    /// Nothing moves window `id` now: minimized, its picture is only as big as the dock needs;
+    /// back, it has none.
+    fn settle_picture(&mut self, id: WindowId) {
+        let Some(m) = self.wm.get_mut(id) else { return };
+        match &mut m.kept {
+            Some(kept) if m.minimized.is_some() => kept.rest(),
+            kept => *kept = None,
+        }
+    }
+
     /// After a frame: the animations that are over go; any still moving wants the next frame,
     /// and so does one that ended in this step — the frame just drawn showed it short of its
     /// end (as step_motions, wm/motion.rs).
@@ -325,10 +381,15 @@ impl Hyalo {
         let before = self.wm.animations.len();
         // A window that has gone into the dock is listed again (its `drawn` is gone): the
         // dock shows its picture in the slot only then, so one picture travels and stays.
-        if self.wm.animations.iter().any(|a| a.out && a.done(now)) {
+        for a in self.wm.animations.iter_mut().filter(|a| !a.told && (a.landed(now) || a.out && a.done(now))) {
+            a.told = true;
             self.wm.dirty_windows = true;
         }
+        let over: Vec<WindowId> = self.wm.animations.iter().filter(|a| a.done(now)).map(|a| a.id).collect();
         self.wm.animations.retain(|a| !a.done(now));
+        for id in over {
+            self.settle_picture(id);
+        }
         !self.wm.animations.is_empty() || self.wm.animations.len() < before
     }
 }
@@ -374,7 +435,7 @@ mod tests {
     fn going_in_waits_for_its_place_and_then_moves() {
         let frame = r(0.0, 0.0, 400.0, 300.0);
         let t0 = Instant::now();
-        let mut a = Anim { id: 1, out: true, asked: t0, start: None, to: None, duration: Duration::from_millis(400) };
+        let mut a = Anim { id: 1, out: true, asked: t0, start: None, to: None, duration: Duration::from_millis(400), told: false, taken: false };
         // No place yet: where it was, until WAIT.
         assert_eq!(a.shown(frame, t0), Shown::At(Placement { origin: frame.loc, scale: 1.0 }));
         assert!(!a.done(t0));
@@ -385,7 +446,14 @@ mod tests {
         a.to = Some(r(1000.0, 1000.0, 40.0, 40.0));
         let Shown::At(mid) = a.shown(frame, t0 + Duration::from_millis(100)) else { panic!("not moving") };
         assert!(mid.scale < 1.0 && mid.origin.x > 0.0);
-        assert_eq!(a.shown(frame, t0 + Duration::from_millis(400)), Shown::Gone);
+        // Landed, it stays on its place until the dock has its own picture there.
+        let landed = t0 + Duration::from_millis(400);
+        assert!(a.landed(landed) && !a.done(landed));
+        let Shown::At(there) = a.shown(frame, landed) else { panic!("gone before the dock drew it") };
+        assert!((there.scale - 0.1).abs() < 1e-9);
+        assert_eq!(a.shown(frame, landed + HOLD), Shown::Gone);
+        let taken = Anim { taken: true, ..a };
+        assert_eq!(taken.shown(frame, landed), Shown::Gone);
         // Coming back: from the place to the window, then whole.
         let back = Anim { out: false, ..a.clone() };
         let Shown::At(first) = back.shown(frame, t0) else { panic!("not moving") };
