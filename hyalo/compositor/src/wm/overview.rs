@@ -1,9 +1,10 @@
 //! The overview (#1105): the desktops zoomed out, drawn by Hyalo.
 //!
 //! - **What it shows.** The output's current desktop shrinks to a card in the middle of what
-//!   the bar, its strip and the dock leave free: its wallpaper and its windows, live. The edges
+//!   the bar and its strip leave free: its wallpaper and its windows, live. The edges
 //!   of the desktops beside it show at both sides. Behind them, the wallpaper out of focus and
-//!   darkened. The bar and the dock stay where they are, over it.
+//!   darkened. The dock goes past its edge as the desktop shrinks and comes back with it: what
+//!   it does to a window (minimize it, its menus) says nothing here.
 //! - **Where each window goes.** Where it really is, scaled with the card, when no two windows
 //!   overlap; spread in a grid of the card when some do, or when one is minimized (a minimized
 //!   window is shown like the others, and comes from its place in the dock). Its dialogs go
@@ -13,8 +14,8 @@
 //!   shell's). The shell draws what is around them, and each window's title and icon: it is
 //!   told where the windows are (`Event::Overview`).
 //! - **What it takes.** A click on a window focuses it (restoring it if it was minimized) and
-//!   closes the overview; on a desktop beside, goes to it; anywhere else that is not the bar
-//!   or the dock, closes. A window is dragged to a miniature, to the desktop beside, or held at
+//!   closes the overview; on a desktop beside, goes to it; anywhere else that is not the bar,
+//!   closes. A window is dragged to a miniature, to the desktop beside, or held at
 //!   the screen's edge to go to the next desktop with it. The pointer selects the window under
 //!   it; the arrows move the selection, and past the last window go to the next desktop; a
 //!   number goes to that desktop; Enter chooses, Escape closes. Every other key is kept from
@@ -27,7 +28,8 @@ use std::time::{Duration, Instant};
 
 use smithay::desktop::{Space, Window, layer_map_for_output};
 use smithay::output::Output;
-use smithay::utils::{Logical, Point, Rectangle};
+use smithay::utils::{Logical, Point, Rectangle, Size};
+use smithay::wayland::shell::wlr_layer::{Anchor, Layer};
 
 use super::minimize::{Placement, ease, fitted};
 use super::{Wm, WindowId};
@@ -335,6 +337,39 @@ pub struct Card {
     pub windows: Vec<(WindowId, Placement)>,
 }
 
+/// How far a dock at `geo` on an output `size` large goes to be past the edge it is anchored to.
+pub fn past_its_edge(anchor: Anchor, geo: RectF, size: Size<f64, Logical>) -> Point<f64, Logical> {
+    match edge(anchor) {
+        Anchor::BOTTOM => (0.0, size.h - geo.loc.y).into(),
+        Anchor::LEFT => (-(geo.loc.x + geo.size.w), 0.0).into(),
+        Anchor::RIGHT => (size.w - geo.loc.x, 0.0).into(),
+        Anchor::TOP => (0.0, -(geo.loc.y + geo.size.h)).into(),
+        _ => Point::default(),
+    }
+}
+
+/// The one edge of the output a dock lies along: the anchored one whose opposite is not.
+fn edge(anchor: Anchor) -> Anchor {
+    [(Anchor::BOTTOM, Anchor::TOP), (Anchor::LEFT, Anchor::RIGHT), (Anchor::RIGHT, Anchor::LEFT), (Anchor::TOP, Anchor::BOTTOM)]
+        .into_iter()
+        .find(|(own, across)| anchor.contains(*own) && !anchor.contains(*across))
+        .map_or(Anchor::empty(), |(own, _)| own)
+}
+
+/// `zone` as far as the output `og`'s edge where the dock is.
+fn without_dock(mut zone: RectF, og: RectF, anchor: Anchor) -> RectF {
+    match edge(anchor) {
+        Anchor::BOTTOM => zone.size.h = og.loc.y + og.size.h - zone.loc.y,
+        Anchor::RIGHT => zone.size.w = og.loc.x + og.size.w - zone.loc.x,
+        Anchor::LEFT => {
+            zone.size.w += zone.loc.x - og.loc.x;
+            zone.loc.x = og.loc.x;
+        }
+        _ => {}
+    }
+    zone
+}
+
 /// What one frame of the overview on an output shows.
 #[derive(Debug, Clone)]
 pub struct Frame {
@@ -396,6 +431,11 @@ fn ground(wm: &Wm, space: &Space<Window>, output: &Output) -> Option<Ground> {
     };
     let zone = map.non_exclusive_zone().to_f64();
     let mut zone = RectF::new(og.loc + zone.loc, zone.size);
+    // The dock is gone meanwhile: the room it keeps is the desktops'.
+    let dock = wm.minimize_targets.get(&output.name()).and_then(|t| map.layers().find(|l| l.namespace() == t.namespace));
+    if let Some(l) = dock {
+        zone = without_dock(zone, og, l.cached_state().anchor);
+    }
     let strip = wm.overview_strips.get(&output.name()).and_then(|s| Some((s, at(&s.namespace)?)));
     if let Some((s, at)) = strip {
         let bottom = zone.loc.y + zone.size.h;
@@ -707,6 +747,11 @@ impl crate::state::Hyalo {
         if self.menu_holds_input() || self.wm.overview.as_ref().is_none_or(|o| o.pointer == Some(pos)) {
             return;
         }
+        // Over the shell (its strip, the app grid coming), no window under it answers.
+        let carrying = self.wm.overview.as_ref().is_some_and(|o| o.press.is_some());
+        if !carrying && self.layer_under(&[Layer::Overlay, Layer::Top], pos).is_some() {
+            return;
+        }
         let Some(f) = self.overview_settled() else { return };
         let output = self.wm.overview.as_ref().and_then(|o| self.output_named(&o.output)).and_then(|o| self.space.output_geometry(&o));
         let now = Instant::now();
@@ -953,6 +998,19 @@ mod tests {
         for (_, t) in &l.targets {
             assert!(t.size.w <= 200.0 * s + 1e-9);
         }
+    }
+
+    #[test]
+    fn the_dock_goes_past_its_own_edge_and_leaves_its_room() {
+        let og = r(0.0, 0.0, 1000.0, 600.0);
+        let dock = r(300.0, 500.0, 400.0, 100.0);
+        let wide = Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT;
+        assert_eq!(past_its_edge(Anchor::BOTTOM, dock, og.size), (0.0, 100.0).into());
+        assert_eq!(past_its_edge(wide, dock, og.size), (0.0, 100.0).into());
+        assert_eq!(past_its_edge(Anchor::LEFT, r(0.0, 100.0, 80.0, 400.0), og.size), (-80.0, 0.0).into());
+        assert_eq!(past_its_edge(Anchor::RIGHT, r(920.0, 100.0, 80.0, 400.0), og.size), (80.0, 0.0).into());
+        assert_eq!(without_dock(r(0.0, 40.0, 1000.0, 460.0), og, wide), r(0.0, 40.0, 1000.0, 560.0));
+        assert_eq!(without_dock(r(80.0, 40.0, 920.0, 560.0), og, Anchor::LEFT), r(0.0, 40.0, 1000.0, 560.0));
     }
 
     #[test]

@@ -156,8 +156,8 @@ the output (`switcher.rs`; `references/rust-shell.md` → "The switcher").
 ## The overview
 
 The middle capsule grown into a panel of the desktops, with the windows' titles under them
-(`overview.rs`; `references/rust-shell.md` → "The overview"). It is the only panel of the bar that
-covers the side groups, on a narrow output: they fade with it. Under the reduced desktop, a
+(`overview.rs`; `references/rust-shell.md` → "The overview"). The side groups fade with it, and
+Hyalo takes the dock away. Under the reduced desktop, a
 capsule says how it places its windows (floating or tiling) and changes it.
 
 ## The system menu

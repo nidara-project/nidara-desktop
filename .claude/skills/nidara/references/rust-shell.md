@@ -282,8 +282,9 @@ says what it shows (`references/hyalo.md`, "The overview"); the hub adds each wi
   Hyalo moves the miniatures by the same two, closing by the opening backwards: change the motion there,
   never on one side. The names and marks lie where they rest, so they show only at the end of it. ⚠️ In a debug build the bar paints a frame in 50 to 120 ms and trails
   them; release takes 1 to 2 ms, so judge the motion only there. The row
-  drops its middle item meanwhile, and a side group the strip lies over fades (`Panel::group`,
-  `bar_row::Content::shown`): never glass on glass. The desktops are the kit's `DesktopChooser`;
+  drops its middle item meanwhile, and the side groups fade on every output (`Panel::groups`,
+  `bar_row::Content::shown`): they speak of the desktop as it is, and on a narrow one the strip would
+  lie on them. The desktops are the kit's `DesktopChooser`;
   its pictures' rects go to Hyalo (`Request::OverviewStrip`) every time the bar is laid out and
   they changed, open or not.
 - **The titles**, one glass pill per window on its bottom edge, take no pointer (`Takes::Nothing`):
@@ -296,8 +297,9 @@ says what it shows (`references/hyalo.md`, "The overview"); the hub adds each wi
   `workspaces.workspaceNMode`, one of `registry::shell_key`), so it is kept; a desktop past the fifth, or one whose setting
   could not be written, has it for the session (`set-workspace-mode`).
 - A desktop chosen in the strip is gone to and the overview closes. A panel of the bar's opened
-  meanwhile closes it. Over a fullscreen window the bar and the dock come back for as long as it is
-  open (`Hub::overview_is_on`).
+  meanwhile closes it, and so does Apps (`Hub::toggle_apps`). Over a fullscreen window the bar comes
+  back for as long as it is open (`Hub::overview_is_on`). The dock is off the screen
+  (`Frame::away`): it closes its menu and tooltip and does not take the keyboard.
 
 ## Native dock drag hold expiry (#1024)
 

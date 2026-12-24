@@ -44,6 +44,9 @@ pub struct Frame {
     pub can_settings: bool,
     /// Locked, or a fullscreen window on this dock's output: no dock.
     pub hidden: bool,
+    /// The desktops' overview is open here: Hyalo has the dock off the screen, and nothing of
+    /// it stays open.
+    pub away: bool,
     /// The minimized windows whose target this dock publishes.
     pub targets: HashSet<u64>,
     /// Minimized windows Hyalo is still drawing on their way into the dock: their slot
@@ -78,6 +81,7 @@ impl Frame {
             can_open_file: false,
             can_settings: false,
             hidden: false,
+            away: false,
             targets: HashSet::new(),
             flying: HashSet::new(),
             output_sizes: HashMap::new(),
@@ -1110,6 +1114,10 @@ impl Hub {
                 return;
             }
         };
+        if self.overview.is_some() {
+            // Apps opens over the desktop, not over its overview.
+            let _ = std::thread::Builder::new().spawn(crate::hyalo::close_overview);
+        }
         self.launchers += 1;
         let n = self.launchers;
         let close = Arc::new(AtomicBool::new(false));
@@ -1537,7 +1545,8 @@ impl Hub {
                 can_open_directory: self.can("open-directory"),
                 can_open_file: self.can("open-file"),
                 can_settings: self.can_settings,
-                hidden: self.locked || fullscreen && !self.overview_is_on(&dock.name),
+                hidden: self.locked || fullscreen,
+                away: self.overview_is_on(&dock.name),
                 targets: owners
                     .iter()
                     .filter(|(_, o)| **o == dock.name)
@@ -1552,7 +1561,7 @@ impl Hub {
                 output_sizes: sizes.clone(),
                 tokens: self.tokens.clone(),
                 dark: self.dark_skin(),
-                keyboard: if self.keyboard.1 == dock.name {
+                keyboard: if self.keyboard.1 == dock.name && !self.overview_is_on(&dock.name) {
                     self.keyboard.0
                 } else {
                     0

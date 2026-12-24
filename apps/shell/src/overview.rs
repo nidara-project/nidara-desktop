@@ -39,14 +39,14 @@ const CURVE: nk::Bezier = nk::Bezier(nidara_hyalo_ipc::OVERVIEW_STRIP_CURVE);
 /// How far in the strip's names and marks start to show. They are laid out where they rest, so
 /// any sooner they are seen away from the miniatures, which are still on their way.
 const CONTENT_FROM: f64 = 0.9;
-/// How far in a group of the bar the strip covers is gone.
+/// How far in the bar's side groups are gone.
 const GROUP_GONE: f64 = 0.6;
-/// From the strip to a group of the bar it does not cover.
-const CLEAR: f64 = 8.;
 const TITLE_H: f64 = 32.;
 const ICON: f64 = 20.;
 /// A window's title never comes closer to its sides than this.
 const TITLE_MARGIN: f64 = 12.;
+/// The least room a title is written in: under it, only the icon.
+const NAMED: f64 = 96.;
 const CLOSE: f64 = 32.;
 const CHOOSER: &str = "overview/desktops";
 const GO: &str = "overview/go";
@@ -252,14 +252,10 @@ impl Panel {
         }
     }
 
-    /// How shown a group of the bar at `g` is: gone while the strip lies over it.
-    pub fn group(&self, strip: [f64; 4], g: [f64; 4], now: Instant) -> f64 {
-        let covered = g[0] < strip[0] + strip[2] + CLEAR && strip[0] < g[0] + g[2] + CLEAR;
-        if covered {
-            (1. - self.progress(now) / GROUP_GONE).max(0.)
-        } else {
-            1.
-        }
+    /// How shown the bar's side groups are: they speak of the desktop as it is, and on a narrow
+    /// output the strip lies over them.
+    pub fn groups(&self, now: Instant) -> f64 {
+        (1. - self.progress(now) / GROUP_GONE).max(0.)
     }
 
     fn style(&mut self, views: [&mut nk::shell::HostView; 4], look: &Look) {
@@ -419,7 +415,6 @@ impl Panel {
             MODES.iter().position(|(m, ..)| *m == mode).unwrap_or(0),
         )
         .icons(MODES.map(|(.., icon)| icon.into()).to_vec())
-        .reserve_widest()
         .floating();
         let c = open.told.card;
         let y = ((c[1] + c[3] + gap) * scale).round() / scale;
@@ -449,16 +444,19 @@ impl Panel {
                 continue;
             };
             let room = w.at[2] - 2. * TITLE_MARGIN;
-            if room < TITLE_H * 2. {
+            if room < TITLE_H * 1.5 {
                 continue;
             }
             let y = w.at[1] + w.at[3] - TITLE_H / 2.;
             over = over.layer_at(
                 w.at[0] + TITLE_MARGIN,
                 y.min(size.1 - TITLE_H),
-                nk::Row::new(format!("overview/{}/place", w.id), vec![title(titled)])
-                    .justify(nk::Justify::Center)
-                    .width(room),
+                nk::Row::new(
+                    format!("overview/{}/place", w.id),
+                    vec![title(titled, room >= NAMED)],
+                )
+                .justify(nk::Justify::Center)
+                .width(room),
             );
         }
         titles.show(
@@ -592,19 +590,19 @@ fn icon_id(window: u64) -> String {
 }
 
 /// A window's icon and title on a piece of glass, for a reader a button that goes to it.
-fn title(w: &Titled) -> nk::Node {
+fn title(w: &Titled, named: bool) -> nk::Node {
     let key = format!("overview/{}", w.id);
+    let name = nk::Label::new(format!("{key}/title"), w.title.clone())
+        .style(nk::Type::Small)
+        .lines(1);
     let content = nk::Row::new(
         format!("{key}/content"),
-        vec![
-            nk::Image::new(format!("{key}/icon"), icon_id(w.id), ICON)
-                .picture()
-                .into(),
-            nk::Label::new(format!("{key}/title"), w.title.clone())
-                .style(nk::Type::Small)
-                .lines(1)
-                .into(),
-        ],
+        [nk::Image::new(format!("{key}/icon"), icon_id(w.id), ICON)
+            .picture()
+            .into()]
+        .into_iter()
+        .chain(named.then(|| name.into()))
+        .collect(),
     )
     .gap(nk::Space::S2)
     .align(nk::Align::Center)
@@ -692,9 +690,7 @@ mod tests {
         assert_eq!(back.progress(start), CURVE.at(0.5));
         assert!((back.progress(half) - CURVE.at(0.25)).abs() < 1e-9);
         assert_eq!(back.progress(start + DURATION / 2), 0.);
-        // The left group is under it, the clock's is not.
-        assert_eq!(p.group(strip, [4., 4., 420., 32.], start + DURATION), 0.);
-        assert_eq!(p.group(strip, [1500., 4., 300., 32.], start + DURATION), 1.);
+        assert_eq!((p.groups(start), p.groups(start + DURATION)), (1., 0.));
         assert!(p.follow(None, Instant::now(), true));
         assert!(!p.visible(Instant::now()), "at once with reduced motion");
     }

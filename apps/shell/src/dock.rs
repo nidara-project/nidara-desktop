@@ -72,7 +72,9 @@ pub struct Dock {
     pending: HashMap<TokenRequest, Request>,
     /// The minimized windows' pictures this dock shows (thumbs.rs).
     thumbs: crate::thumbs::Thumbs,
-    published: BTreeMap<u64, [f64; 4]>,
+    /// `None` before the first, which goes even with none minimized: by it Hyalo knows which
+    /// layer is the dock.
+    published: Option<BTreeMap<u64, [f64; 4]>>,
     /// The last keyboard-focus request taken, and the item holding the focus while the dock
     /// has the keyboard (by key: items move between frames).
     keyboard_seen: u64,
@@ -276,7 +278,7 @@ impl Dock {
             cycle: Default::default(),
             pending: HashMap::new(),
             thumbs: Default::default(),
-            published: BTreeMap::new(),
+            published: None,
             keyboard_seen: 0,
             focus: None,
             focus_window: None,
@@ -400,7 +402,7 @@ impl Dock {
         if w.size() != self.layout.size {
             return;
         }
-        if moved {
+        if moved || self.published.is_none() {
             self.publish_targets();
         }
         let now = Instant::now();
@@ -603,7 +605,8 @@ impl Dock {
             Some(key) => self.frame.view.items.iter().position(|i| &i.key == key),
             None => None,
         };
-        if self.frame.hidden || (popup.anchor().is_some() && at.is_none()) {
+        let gone = self.frame.hidden || self.frame.away;
+        if gone || (popup.anchor().is_some() && at.is_none()) {
             self.close_popup(w);
             return;
         }
@@ -710,7 +713,7 @@ impl Dock {
 
     /// The tooltip that is due, if none shows and no other popup is open.
     fn show_tooltip(&mut self, w: &mut Surface) {
-        if self.tooltip.is_some() || self.popup.is_some() || self.frame.hidden {
+        if self.tooltip.is_some() || self.popup.is_some() || self.frame.hidden || self.frame.away {
             return;
         }
         let Some(key) = self.hover.due(Instant::now()).map(str::to_string) else {
@@ -750,7 +753,7 @@ impl Dock {
     fn follow_tooltip(&mut self, w: &mut Surface) {
         let Some(t) = &self.tooltip else { return };
         let at = self.frame.view.items.iter().position(|i| i.key == t.anchor);
-        match at.filter(|_| !self.frame.hidden) {
+        match at.filter(|_| !self.frame.hidden && !self.frame.away) {
             Some(n) => {
                 let (rect, side) = (self.anchor_rect(n), self.side());
                 if let Err(e) = self.tooltip.as_mut().unwrap().follow(w, rect, side) {
@@ -1346,8 +1349,8 @@ impl Dock {
                 targets.insert(*window, *r);
             }
         }
-        if targets != self.published {
-            self.published = targets.clone();
+        if self.published.as_ref() != Some(&targets) {
+            self.published = Some(targets.clone());
             let _ = self.hub.send(Request::Targets {
                 output: self.output_name.clone(),
                 targets,

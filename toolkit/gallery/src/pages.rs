@@ -1580,7 +1580,6 @@ fn dropdowns(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
                             0,
                         )
                         .icons(vec!["nd-window-floating".into(), "nd-window-tiling".into()])
-                        .reserve_widest()
                         .enabled(enabled)
                         .floating();
                         match shown {

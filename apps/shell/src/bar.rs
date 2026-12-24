@@ -669,18 +669,14 @@ impl Bar {
     }
 
     /// How shown the bar's three capsules are: the overview's strip takes the middle one's
-    /// place and lies over the others.
+    /// place, and the others go.
     fn shown_groups(&self) -> [f64; 3] {
         let now = Instant::now();
         if !self.overview.visible(now) {
             return [1.; 3];
         }
-        let strip = self.host.view(self.strip_id).bounds();
-        std::array::from_fn(|n| match self.layout.glass.get(n) {
-            _ if n == 1 => 0.,
-            Some(g) => self.overview.group(strip, *g, now),
-            None => 1.,
-        })
+        let sides = self.overview.groups(now);
+        [sides, 0., sides]
     }
 
     /// The strip where it opens, laid out before it does: Hyalo has to know.
