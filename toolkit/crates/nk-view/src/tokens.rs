@@ -593,14 +593,15 @@ pub(crate) fn button_from(component: &Value, set: &Value) -> Result<ButtonStyle,
             .map(|n| n as f32)
             .ok_or_else(|| format!("button appearance: invalid {key}"))
     };
+    let mixed = |base: Color, amount: f32, endpoint: f32| {
+        let [r, g, b, a] = base.components;
+        let c = |x: f32| x * (1. - amount) + endpoint * amount;
+        Color::new([c(r), c(g), c(b), a])
+    };
     // One full colour, lighter under the pointer and darker pressed.
     let filled = |v: &Value| -> Result<ButtonPaintStyle, String> {
         let base = colour_at(v, "color")?;
-        let mix = |amount: f32, endpoint: f32| {
-            let [r, g, b, a] = base.components;
-            let c = |x: f32| x * (1. - amount) + endpoint * amount;
-            Color::new([c(r), c(g), c(b), a])
-        };
+        let mix = |amount, endpoint| mixed(base, amount, endpoint);
         Ok(ButtonPaintStyle {
             background: base,
             border: base.with_alpha(fraction(v, "borderAlpha")?),
@@ -663,9 +664,18 @@ pub(crate) fn button_from(component: &Value, set: &Value) -> Result<ButtonStyle,
         destructive: ButtonPaintStyle {
             background: red.with_alpha(fraction(destructive, "restAlpha")?),
             border: red.with_alpha(fraction(destructive, "borderAlpha")?),
-            hover: confirm_destructive.background,
-            pressed: confirm_destructive.pressed,
-            text: colour_at(destructive, "text")?,
+            hover: confirm_destructive
+                .background
+                .with_alpha(fraction(destructive, "hoverAlpha")?),
+            pressed: confirm_destructive
+                .pressed
+                .with_alpha(fraction(destructive, "pressedAlpha")?),
+            text: {
+                let lighter = fraction(destructive, "textWhite")?;
+                let darker = fraction(destructive, "textBlack")?;
+                let text = colour_at(destructive, "text")?;
+                mixed(mixed(text, lighter, 1.), darker, 0.)
+            },
         },
         confirm_destructive,
         small: SmallButtonStyle {
