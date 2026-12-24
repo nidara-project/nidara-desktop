@@ -406,10 +406,6 @@ nidara/
 ├── defaults/                  # Seed user configs (copied once on first install; never overwritten)
 ├── packaging/nidara/          # The PKGBUILD: nidara-desktop, nidara-kit, nidara-installer
 ├── scripts/                   # Repo tooling (not installed): CI checks, i18n, dev helpers
-├── ui/
-│   ├── installer/             # The old TypeScript installer (no longer packaged; see apps/installer)
-│   ├── lib/nidara-kit/        # The TypeScript kit the installer uses (frozen)
-│   └── shell/, settings/      # The 0.13 desktop's TypeScript sources; Settings' strings still live here
 ├── VERSION                    # Current version (semver)
 └── install.sh                 # Development install (--dev)
 ```
@@ -465,7 +461,7 @@ Nidara Desktop stands on the work of some excellent open-source projects:
 - **[Smithay](https://github.com/Smithay/smithay)** — the library Hyalo, Nidara's compositor,
   is built on.
 - **[GNOME](https://www.gnome.org)** — GTK4 and GJS, the toolkit and runtime of Nidara Desktop up to
-  0.13 and of the live medium's installer today; and GTK's design, which Nidara Kit learns from.
+  0.13; and GTK's design, which Nidara Kit learns from.
 - **[Linebender](https://linebender.org)** — [Parley](https://github.com/linebender/parley), the
   text layout, and [Vello](https://github.com/linebender/vello)'s CPU renderer, under every Nidara
   Kit surface.
@@ -487,11 +483,9 @@ and many more. Thank you.
 Nidara is released under the **GNU General Public License, version 3 or later**
 (GPL-3.0-or-later). See [`LICENSE`](LICENSE) for the full text.
 
-**The kits are the exception:** Nidara Kit (`toolkit/`), the toolkit every Nidara application is
-built on, and the TypeScript kit the installer uses (`ui/lib/nidara-kit/`) are under the **GNU
-Lesser General Public License, version 3 or later** (LGPL-3.0-or-later;
-[`toolkit/COPYING.LESSER`](toolkit/COPYING.LESSER),
-[`ui/lib/nidara-kit/COPYING.LESSER`](ui/lib/nidara-kit/COPYING.LESSER)). An app built on the kit
+**The kit is the exception:** Nidara Kit (`toolkit/`), the toolkit every Nidara application is
+built on, is under the **GNU Lesser General Public License, version 3 or later**
+(LGPL-3.0-or-later; [`toolkit/COPYING.LESSER`](toolkit/COPYING.LESSER)). An app built on the kit
 can carry any licence it likes; changes to the kit itself stay open. Same split as GTK and
 libadwaita under GNOME, or KDE Frameworks under Plasma.
 

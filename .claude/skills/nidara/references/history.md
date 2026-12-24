@@ -16,6 +16,21 @@ login is ours too (#1195): `nidara-login`, running `nidara-lock` on Hyalo in log
 next release (Rust, Hyalo only) is a CLEAN INSTALL — no upgrade path from the TS release is
 built; old personal config it does not understand is ignored, never fatal.
 
+## The GTK desktop is gone, whole (#1204, 2026-12-24)
+
+The TS shell and Settings went first (December 2026), then what was left: the old installer and
+the GTK kit (`ui/lib/nidara-kit/`), with its stylesheets, the bundler (`scripts/bundle.sh`), the GI
+typings and the checks that only read them. Three things had to move or be decided:
+
+- **The measures.** The text sizes, spaces, radii, motion and window widths the Rust kit reads were
+  still exported from the kit's SCSS and TypeScript. They are written in `toolkit/tokens/scale.json`
+  now; the export was compared value by value and is the same. `static.json` keeps its two halves'
+  old names, `scss` and `ts`: installed apps read them.
+- **`libnidara-wl`**, the GTK programs' way to the compositor, is no longer installed. `lib/nidara-wl/`
+  stays because two GJS probes of the Hyalo smoke test speak the protocols through it.
+- **GJS stays** for the eight programs in `bin/` that serve agents and the portal. The package no
+  longer depends on GTK, gtk4-layer-shell or libnma.
+
 ## AGS is gone (2026-08-18)
 
 ⚠️ **AGS is GONE, entirely, since 2026-08-18** — runtime first (`ui/lib/{host,process,file,app-id}.ts` replaced its four modules), toolchain the same day:

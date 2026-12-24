@@ -31,8 +31,8 @@ configuration and checks **all** affected fields, including the pointer/touchpad
 pair. A user configuration overriding the patch returns `Failed`, rather than
 claiming the requested value took effect.
 
-The bounded graphical keyboard catalogue reads XKB `base.lst` once. IDs match
-`ui/lib/keyboards.ts`: `layout` or `layout-variant`; variant names may contain
+The bounded graphical keyboard catalogue reads XKB `base.lst` once. IDs
+are `layout` or `layout-variant`; variant names may contain
 hyphens. `custom` is excluded. Labels are XKB descriptions; console keymaps,
 localed, installer bridges and extra localization machinery are not introduced.
 Missing schemas/keys, missing XKB data or unavailable compositor fields leave the

@@ -776,10 +776,10 @@ surface.
 corner takes `Pill` or a step of the radius scale (`RADIUS`, `xs` to `xl`, exported in
 `tokens/static.json`). It is a
 closed enum over the kit's spacing scale (`$space-1` … `$space-10`: 4, 8, 12, 16, 20, 24, 32,
-40 px, `ui/lib/nidara-kit/styles/_tokens.scss`). A text takes a style token (`$fs-*`), and a pane
+40 px, `toolkit/tokens/scale.json`). A text takes a style token (`$fs-*`), and a pane
 takes its piece of the exported glass. A ported surface's view code holds no number for a
 position, size or gap. The scale is already exported: `tokens/static.json` carries every
-variable of `_tokens.scss`, `space-1` to `space-10` among them, and `nk-view` reads it from there.
+step of `scale.json`, `space-1` to `space-10` among them, and `nk-view` reads it from there.
 
 **Stack rules:**
 
@@ -891,7 +891,7 @@ a limit on shapes per surface is open: see the questions.
 
 ## 6. Motion (piece 4)
 
-Two motions, both timed by the kit's motion tokens (`_tokens.scss`, exported in
+Two motions, both timed by the kit's motion tokens (`scale.json`, exported in
 `tokens/static.json`): the curves `ease` and `ease-emphasized`, and the durations `dur-base`
 and `dur-slow`. A view holds no duration or curve of its own. With reduced motion, both land at
 once.
@@ -973,8 +973,7 @@ the way to dismiss it from the keyboard, and it stays in the Tab order (§4).
 ## 8. Scroll (piece 5)
 
 A node kind, `Scroll { child }`: a region that shows its child through a viewport, scrolled
-vertically. It is the kit's `NidaraScrolled` (`ui/lib/nidara-kit/scrolled.ts`), which the TS
-centre's list used, over GTK's `ScrolledWindow`.
+vertically. It is what GTK's `ScrolledWindow` is.
 
 - **Its height.** As tall as its content where there is room. In a column that runs short, the
   scroll regions give up height first, each in proportion to its content, through any pane or

@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared keyboard focus for the whole kit: nidara-focus-ring in _tokens.scss; owner #1103 step 5b. Geometry belongs to components, colour/width/gap only here.",
+  "$comment": "Shared keyboard focus for the whole kit: nidara-focus-ring in the old GTK kit; owner #1103 step 5b. Geometry belongs to components, colour/width/gap only here.",
   "default": {
     "width": 2,
     "gap": 2,

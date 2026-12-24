@@ -87,7 +87,6 @@ section "Versions"
     echo "nidara: $ver"
     echo "hyalo:         $(nidara-hyalo --version 2>/dev/null || echo n/a)"
     echo "gjs:           $(gjs --version 2>/dev/null || echo n/a)"
-    echo "esbuild:       $(esbuild --version 2>/dev/null || echo n/a)"
     echo "gtk4:          $(pacman -Q gtk4 2>/dev/null || echo n/a)"
     echo "kernel:        $(uname -r)"
     echo "os:            $(. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME" || echo n/a)"
@@ -124,15 +123,7 @@ codeblock nidara-ipc dumpState
 
 section "Idle wakeups (main thread, 4 s sample — healthy ≈ 0/s when idle)"
 {
-    # Match the shell's DECODED bundle, whatever named it: scripts/bundle.sh writes
-    # $XDG_RUNTIME_DIR/nidara-<hash>.js and scripts/run.sh nidara-run-app.js. (It was
-    # `…/ags.js` until 2026-08-18 — a pattern that silently matched nothing after the
-    # bundler changed, and this section would just print "shell process not found".)
     SHELL_PID=$(pgrep -u "$(id -u)" -x nidara-shell | head -1)
-    if [ -z "${SHELL_PID:-}" ]; then
-        # Compatibility with older shells; exclude independent Settings bundles.
-        SHELL_PID=$(pgrep -u "$(id -u)" -f 'gjs -m .*/nidara-([0-9a-f]+|run-app)\.js' | head -1)
-    fi
     if [ -n "${SHELL_PID:-}" ]; then
         TS="/proc/$SHELL_PID/task/$SHELL_PID/status"
         W1=$(awk '/voluntary/{s+=$2} END{print s}' "$TS" 2>/dev/null)

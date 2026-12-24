@@ -41,7 +41,7 @@ if len(sets) != 108 or any(len(s['tokens']) != len(old['names']) for s in sets):
     fail.append(f'old_colors.json: {len(sets)} sets, not 108 whole ones')
 
 if 'RADIUS' not in static.get('ts', {}) or 'fs-body' not in static.get('scss', {}):
-    fail.append('static: no RADIUS (tokens.ts) or fs-body (_tokens.scss)')
+    fail.append('static: no RADIUS or fs-body (toolkit/tokens/scale.json)')
 
 variants = glass.get('variants', [])
 keys = [(v['dark'], v['reduceTransparency']) for v in variants]
@@ -50,13 +50,8 @@ if sorted(keys) != sorted(product([True, False], [False, True])):
 pieces = {frozenset(v['pieces']) for v in variants}
 if len(pieces) != 1 or 'panel' not in next(iter(pieces), ()):
     fail.append(f'glass: the variants carry different pieces, or no panel: {[sorted(p) for p in pieces]}')
-# Rust windows, GTK and the shell's solid glass share one tint per mode.
+# Rust windows and the shell's solid glass share one tint per mode.
 tints = json.loads((repo / 'toolkit/tokens/palette.json').read_text())['glassTint']
-for mode, channels in tints.items():
-    tint = static['ts']['GLASS_TINT'][mode]
-    if (tint['hex'] != '#' + bytes(channels).hex() or tint['rgb'] != ', '.join(map(str, channels))
-            or [tint[k] for k in 'rgb'] != [c / 255 for c in channels]):
-        fail.append(f'GLASS_TINT.{mode} differs from palette.json')
 for v in variants:
     mode = 'dark' if v['dark'] else 'light'
     for name, steps in v['pieces'].items():

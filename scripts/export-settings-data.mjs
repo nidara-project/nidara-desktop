@@ -5,7 +5,7 @@
 //   <out>/i18n/<locale>.json   i18n/locales/<locale>.json — flat key → string
 //
 // Settings' pages are its own (apps/settings/pages.json, compiled in); nothing is exported for them.
-// usage: node --experimental-strip-types scripts/export-settings-data.mjs [OUT]   (default build/settings-data)
+// usage: node scripts/export-settings-data.mjs [OUT]   (default build/settings-data)
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"

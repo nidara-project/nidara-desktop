@@ -207,9 +207,8 @@ auto-merge — every PR is human-reviewed.
 2. **Make CI-passable.** For Rust (the desktop), build, lint and test only the crate you
    touched, in the one workspace: `cd toolkit && cargo clippy -p <crate> --all-targets -- -D
    warnings && cargo test -p <crate>`, and `cargo fmt -p <crate> -- --check` (never `cargo fmt`
-   in `hyalo/`). For the TS installer, `npm run build` in `ui/installer`; CI's `typecheck` job
-   checks it (regenerate `@girs/` with `./scripts/gen-types.sh` to run `tsc` locally). A red
-   PR wastes everyone's time.
+   in `hyalo/`). For a program in `bin/`, run it: nothing compiles it. A red PR wastes everyone's
+   time.
 3. **Gather evidence.** Run `nidara-doctor` and attach its Markdown report — it
    captures versions, hardware (GPU, adapters), monitor state, and recent log errors in one
    shot. Especially for hardware/compat fixes, add what was broken and what you verified

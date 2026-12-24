@@ -1,10 +1,9 @@
 #!/usr/bin/env node
-// The design tokens the native Settings paints with (toolkit/PHASE1.md D4), from
-// the toolkit's own token files and the old kit's sheet:
+// The design tokens the native programs paint with (toolkit/PHASE1.md D4), from the toolkit's
+// own token files:
 //
-//   <out>/tokens/static.json   mode-independent: every variable of the kit's `_tokens.scss`
-//                              (sass enumerates them itself, `meta.module-variables`) and
-//                              every plain-data export of `platform/tokens.ts`
+//   <out>/tokens/static.json   mode-independent (toolkit/tokens/scale.json): text sizes, spaces,
+//                              motion, radii, row heights and a window's widths
 //   <out>/tokens/glass.json    the glass, from toolkit/tokens/glass.json: each kind of pane's tone,
 //                              ink tone and shadow by its shorter side, dark/light × reduce
 //                              transparency, its lens, ink, veil and blur. Each step of the
@@ -13,20 +12,14 @@
 //   <out>/tokens/components.json common geometry, named content widths and D8 list data,
 //                              per dark/light × reduce transparency, separate from material.
 //
-// A loader stubs `gi://` and resolves the kit's extension-less imports, so the kit (frozen, #818) is
-// run as it is, untouched.
-// usage: node --experimental-strip-types scripts/export-tokens.mjs [OUT]   (default build/settings-data)
-//        SASS="…" overrides the compiler (default: npx --yes sass@1.97.3, as the styles job)
-import { execSync } from "node:child_process"
+// usage: node scripts/export-tokens.mjs [OUT]   (default build/settings-data)
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { register } from "node:module"
 import { dirname, join, resolve } from "node:path"
-import { fileURLToPath, pathToFileURL } from "node:url"
+import { fileURLToPath } from "node:url"
 import { SETTINGS_DATA_VERSION, outDir } from "./settings-data-version.mjs"
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const out = outDir(repo, "export-tokens.mjs")
-const kit = join(repo, "ui/lib/nidara-kit")
 const write = (path, data) => {
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, JSON.stringify(data, null, 1) + "\n")
@@ -35,29 +28,9 @@ const write = (path, data) => {
 mkdirSync(out, { recursive: true })
 writeFileSync(join(out, "version"), `${SETTINGS_DATA_VERSION}\n`)
 
-register("data:text/javascript," + encodeURIComponent(`
-    import { existsSync } from "node:fs"
-    import { fileURLToPath } from "node:url"
-    export async function resolve(spec, ctx, next) {
-        if (spec.startsWith("gi://")) return { url: "data:text/javascript,export default {}", shortCircuit: true }
-        if (/^\\.\\.?\\//.test(spec) && !/\\.[cm]?[jt]s$/.test(spec) && ctx.parentURL?.startsWith("file:")) {
-            const u = new URL(spec + ".ts", ctx.parentURL)
-            if (existsSync(fileURLToPath(u))) return { url: u.href, shortCircuit: true }
-        }
-        return next(spec, ctx)
-    }`))
-
 // ── static ───────────────────────────────────────────────────────────────
-const sass = process.env.SASS || "npx --yes sass@1.97.3"
-const css = execSync(`${sass} --stdin --no-source-map --load-path=${join(kit, "styles")}`, {
-    input: '@use "sass:meta";\n@use "tokens";\n'
-        + ':root { @each $k, $v in meta.module-variables("tokens") { --#{$k}: #{meta.inspect($v)}; } }\n',
-    encoding: "utf8",
-})
-const scss = Object.fromEntries([...css.matchAll(/^\s*--([\w-]+):\s*(.*);$/gm)].map(m => [m[1], m[2]]))
-const tsTokens = await import(pathToFileURL(join(kit, "platform/tokens.ts")).href)
-const ts = Object.fromEntries(Object.entries(tsTokens).filter(([, v]) => typeof v !== "function"))
-write(join(out, "tokens/static.json"), { scss, ts })
+const { scale, radius, rowHeight, window: layout } = JSON.parse(readFileSync(join(repo, "toolkit/tokens/scale.json"), "utf8"))
+write(join(out, "tokens/static.json"), { scss: scale, ts: { RADIUS: radius, ROW_HEIGHT: rowHeight, WINDOW_LAYOUT: layout } })
 
 // ── glass ────────────────────────────────────────────────────────────────
 // The glass's values and their sources: toolkit/tokens/glass.json; its rules: toolkit/GLASS.md.
@@ -155,7 +128,7 @@ for (const dark of [true, false])
         variants.push({ dark, reduceTransparency, glass: lens, ink: reduceTransparency ? null : glass.ink,
             veil: reduceTransparency ? null : glass.veil, pieces })
         const pixels = key => {
-            const value = Number.parseFloat(scss[key])
+            const value = Number.parseFloat(scale[key])
             if (!Number.isFinite(value)) throw new Error(`missing component geometry: ${key}`)
             return value
         }
@@ -195,8 +168,8 @@ for (const dark of [true, false])
             search: variantFor(search, dark, reduceTransparency),
             wallpaper: variantFor(wallpaper, dark, reduceTransparency),
             common: { padding: pixels("space-3"), gap: pixels("space-1"),
-                radius: ts.RADIUS.sm, groupRadius: ts.RADIUS.md },
-            widths: { form: { preferred: ts.WINDOW_LAYOUT.content, floor: ts.WINDOW_LAYOUT.contentFloor },
+                radius: radius.sm, groupRadius: radius.md },
+            widths: { form: { preferred: layout.content, floor: layout.contentFloor },
                 reading: null, none: null },
         })
     }
@@ -211,6 +184,6 @@ write(join(out, "tokens/components.json"), {
     variants: componentVariants,
 })
 
-console.log(`export-tokens: ${Object.keys(scss).length} scss + ${Object.keys(ts).length} ts static, `
+console.log(`export-tokens: ${Object.keys(scale).length} steps, `
     + `${variants.length} glass variants of ${Object.keys(variants[0].pieces).length} pieces, `
     + `${componentVariants.length} component variants → ${out}/tokens`)

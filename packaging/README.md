@@ -33,9 +33,9 @@ and **remove the package first** so `pacman -Syu` can't clobber the copies.
 
 ## Native C libraries & dependencies
 
-Nidara has **zero external Astal dependencies**. Everything is either native TypeScript or native C with GObject Introspection typelibs compiled directly during build:
+Nidara has **zero external Astal dependencies**. The desktop is Rust; what is in C is compiled during the build:
 
-- **`lib/nidara-wl/`** (`gi://NidaraWl`): Wayland protocol wrappers (virtual pointer, layer shell visible region, window capture, focus grab).
+- **`lib/nidara-host/`**: one runner per GJS program in `bin/`, so each runs under its own name.
 - **`lib/nidara-auth/`** (`gi://NidaraAuth`): PAM authentication wrapper and async conversation broker for the lockscreen (`/etc/pam.d/nidara-lock`).
 
 All package dependencies are standard packages available in the official Arch Linux repositories (`extra`).

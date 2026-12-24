@@ -22,7 +22,7 @@ pub struct Exports {
     /// (key → `#rrggbb`), `accentOrder` and `accentNames`. The colour tokens themselves are
     /// derived by `crate::colors` for any accent, not read from the export.
     pub colors: Json,
-    /// `tokens/static.json`: `_tokens.scss`'s variables and `tokens.ts`'s data.
+    /// `tokens/static.json`: the steps of `toolkit/tokens/scale.json`.
     pub statics: Json,
     /// `tokens/glass.json` (D7): the material per mode × reduce transparency.
     pub glass: Json,
@@ -263,7 +263,7 @@ mod tests {
         assert_eq!(crate::colors::hex_rgb("rgba(0,0,0,1)"), None);
     }
 
-    /// Against the real export, when it has been generated (`node --experimental-strip-types
+    /// Against the real export, when it has been generated (`node
     /// scripts/export-settings-data.mjs` and `export-tokens.mjs`); CI's toolkit job does.
     #[test]
     fn reads_the_generated_export() {

@@ -95,7 +95,7 @@ fn put_input(st: &Store, name: &str, value: &Value) -> Result<(), String> {
     }
     Ok(())
 }
-/// Same IDs as ui/lib/keyboards.ts: base layout + first '-' + possibly hyphenated variant.
+/// IDs: base layout + first '-' + possibly hyphenated variant.
 /// The console bridge is deliberately outside this graphical-only catalogue.
 fn parse_keyboards(raw: &str) -> Vec<(String, String)> {
     let mut section = "";

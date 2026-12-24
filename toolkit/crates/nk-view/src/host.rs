@@ -417,7 +417,7 @@ impl TypeScale {
             fixed_width: "monospace".into(),
         })
     }
-    /// The DISPLAY register (`_tokens.scss`): the lock and login screens' hero clock, the one
+    /// The DISPLAY register (`scale.json`): the lock and login screens' hero clock, the one
     /// text deliberately outside the type scale, in the user's font at a fixed size and its
     /// own hairline weight, with titles' tight line height.
     pub fn display(&self) -> nk_text::TextStyle {

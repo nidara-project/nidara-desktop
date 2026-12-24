@@ -314,7 +314,7 @@ mod tests {
         let follows = |app_id: &str| r.iter().filter(|r| r.matches(&subject(app_id, "x"))).any(|r| r.effects.follow_level == Some(true));
         assert!(follows("nidara-settings"));
         assert!(follows("nidara-about"));
-        assert!(follows("org.nidara.installer"));
+        assert!(follows("nidara-installer"));
         assert!(!follows("kitty"), "another app keeps the translucent blur");
         assert!(!follows("nk-settings-slice"), "a toolkit app declares its own background");
         assert!(!follows("nidara"), "the prefix alone is not an app");

@@ -70,11 +70,11 @@ center = true
 # cannot declare it to Hyalo the way a toolkit app does (nidara-material-v1): without this they
 # would get another app's blur, the translucent one, in Tinted too.
 [rules.nidara-apps]
-match = { app_id = "^(nidara-about|nidara-installer|nidara-settings|org\\.nidara\\.installer)$" }
+match = { app_id = "^(nidara-about|nidara-installer|nidara-settings)$" }
 follow_level = true
 
 [rules.installer]
-match = { app_id = "^(org\\.nidara\\.installer|nidara-installer)$" }
+match = { app_id = "^nidara-installer$" }
 center = true
 
 # Game mode: a game gets a workspace of its own, and the user goes with it. The session around

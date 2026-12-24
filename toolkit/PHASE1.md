@@ -191,7 +191,7 @@ was built for it.
   engine itself over its 72 inputs (accent × dark/light × reduce transparency × window
   transparency), on `_base.scss` compiled, plus `_tokens.scss`'s variables and `tokens.ts`'s
   data. **Not extended** to fonts, text scale, output scale or animation state: those are
-  run-time inputs with layout/paint invalidation `[A8]`. *(#1204 step 3/5: the colours are now the Rust rules in `nk_platform::colors`; `colors.json` is no longer exported.)*
+  run-time inputs with layout/paint invalidation `[A8]`. *(#1204 step 3/5: the colours are now the Rust rules in `nk_platform::colors`; `colors.json` is no longer exported. The static half is written in `toolkit/tokens/scale.json`, no longer in SCSS and TypeScript.)*
 - **Glass:** the same script → `tokens/glass.json` (D7): the kit's material asked through its
   own source (`registerGlassMaterial`, a host saying the mode and reduce transparency) — for
   each of dark/light × reduce transparency, its glass parameters (refraction, lensing, rim), the
@@ -365,8 +365,8 @@ that drew a rectangular ring when clicked. Decided:
   number; so every app is the same and the numbers live in one place. The width and the centring
   are measured in the space BESIDE the floating sidebar (D7), not the window's whole background:
   collapsing the sidebar widens that space and the content recentres on the same timeline.
-  `form` starts from the current kit's law, measured (`WINDOW_LAYOUT` in
-  `ui/lib/nidara-kit/platform/tokens.ts`): a CONSTANT 800 — the widest trailing control is 388
+  `form` starts from the current kit's law, measured (`window` in
+  `toolkit/tokens/scale.json`): a CONSTANT 800 — the widest trailing control is 388
   (Accent colour), and at 800 its row keeps ~40 characters of title, enough for every shipped
   locale — yielding below it only down to a 560 floor, then scrolling sideways. Not GNOME's 600
   (`AdwClamp`'s default), which breaks titles there. `reading` and `none` are decided when a page

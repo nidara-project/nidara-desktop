@@ -221,8 +221,7 @@ pub const ACCENTS: &[&str] = &[
 pub const TRANSITIONS: &[&str] = &["fade", "none", "grow", "wipe", "wave", "random"];
 const WINDOW_BACKGROUNDS: &[&str] = &["opaque", "tinted", "translucent"];
 const SIDES: &[&str] = &["left", "right"];
-/// The built-in GTK theme's name, offered though no directory holds it
-/// (`ui/lib/nidara-kit/platform/gtk-theme.ts`).
+/// The built-in GTK theme's name, offered though no directory holds it.
 const GTK_BUILTIN_THEME: &str = "Adwaita";
 
 fn options_i18n(values: &[String], prefix: &str) -> Json {
@@ -1339,7 +1338,7 @@ pub fn adopt_gnome_wallpaper(st: &Store, uri: &str) -> Result<bool, String> {
     }
 }
 /// The bundled wallpapers (the greeter's excluded): a checkout's own in dev mode, then the
-/// installed ones (`ui/lib/wallpaper.ts`).
+/// installed ones.
 fn bundled_wallpapers(st: &Store) -> Vec<String> {
     let mut dirs = Vec::new();
     if let Ok(repo) = std::fs::read_to_string(st.config.join("nidara/.dev")) {

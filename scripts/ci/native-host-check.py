@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise module/exit semantics and the executable-wrapper identity contract."""
+"""Exercise module/exit semantics and that each program runs under its own name."""
 import json
 import os
 from pathlib import Path
@@ -9,14 +9,8 @@ import tempfile
 
 repo = Path(__file__).resolve().parents[2]
 hosts = Path(sys.argv[1]).resolve()
-# The one list of runners (lib/nidara-host/hosts): bundles first, then bin/ helpers.
+# The one list of runners (lib/nidara-host/hosts).
 names = [l.strip() for l in (repo/"lib/nidara-host/hosts").read_text().splitlines() if l.strip() and not l.lstrip().startswith("#")]
-# A helper is a bin/ script the kernel starts through its runner; every other name is a
-# bundle, with no launcher in bin/ (Settings is a Rust binary since #1103 8z; bin/nidara-lock
-# starts a Rust binary since #1195 and has no runner).
-first_line = lambda n: (repo/"bin"/n).read_text().splitlines()[0] if (repo/"bin"/n).is_file() else ""
-helpers = [n for n in names if first_line(n).startswith("#!/usr/lib/nidara/")]
-bundles = [n for n in names if n not in helpers]
 assert sorted(p.name for p in hosts.glob("nidara-*")) == sorted(names), "build.sh must produce exactly the listed hosts"
 
 def run(command, **kwargs):
@@ -59,41 +53,9 @@ with tempfile.TemporaryDirectory(prefix="nidara-host-check.") as tmp:
         assert child.returncode == 0 and "CHILD_OK" in child.stdout, child
         print(f"PASS {host}: arguments, imports, GI, async, errors, exits, child environment")
 
-    entry = root/"entry.ts"
-    entry.write_text('import GLib from "gi://GLib"; print(JSON.stringify(ARGV)); if (ARGV.includes("--hold")) { print("READY"); new GLib.MainLoop(null, false).run(); }')
-    env = {**os.environ, "XDG_RUNTIME_DIR": str(root), "NIDARA_NATIVE_HOST_DIR": str(hosts)}
-    for host in bundles:
-        wrapper = root/f"wrapper-{host}"
-        build = run([str(repo/"scripts/bundle.sh"), str(entry), str(wrapper), f"--native-host={host}"])
-        assert build.returncode == 0, build
-        result = run([str(wrapper), "two words", "--flag", "á"], env=env)
-        assert result.returncode == 0 and result.stdout.strip() == '["two words","--flag","á"]', result
-        process = subprocess.Popen([str(wrapper), "--hold"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        try:
-            assert process.stdout.readline().strip() == '["--hold"]'
-            assert process.stdout.readline().strip() == "READY"
-            proc = Path(f"/proc/{process.pid}")
-            assert Path(os.readlink(proc/"exe")).name == host
-            assert (proc/"comm").read_text().strip() == host[:15], (host, (proc/"comm").read_text())
-            # Dev Settings rebuilds both hosts. An identical rebuild must not
-            # unlink the shell inode already mapped by a running process.
-            if host == bundles[0]:
-                before = os.readlink(proc/"exe")
-                rebuild = run([str(repo/"lib/nidara-host/build.sh"), str(hosts)])
-                assert rebuild.returncode == 0, rebuild
-                assert os.readlink(proc/"exe") == before
-            process.terminate()
-            assert process.wait(timeout=5) == -15
-        finally:
-            if process.poll() is None:
-                process.kill()
-            process.communicate(timeout=5)
-        absent = run([str(wrapper)], env={**env, "NIDARA_NATIVE_HOST_DIR": str(root/"absent")})
-        assert absent.returncode == 1 and "Missing native host" in absent.stderr, absent
-        print(f"PASS {host}: generated wrapper, executable identity, SIGTERM, absent host")
     # bin/ helpers name their runner in the shebang, so the kernel starts the
     # host and /proc/PID/exe and comm name the helper, never "gjs".
-    for host in helpers:
+    for host in names:
         source = (repo/"bin"/host).read_text()
         shebang = source.splitlines()[0]
         assert shebang == f"#!/usr/lib/nidara/{host}", (host, shebang)
@@ -116,10 +78,4 @@ with tempfile.TemporaryDirectory(prefix="nidara-host-check.") as tmp:
         print(f"PASS {host}: shebang, arguments, executable identity")
     stray = [p.name for p in (repo/"bin").iterdir() if p.is_file() and "gjs" in p.read_bytes()[:80].decode("latin-1").splitlines()[0]]
     assert not stray, f"bin/ scripts still started by the gjs console: {stray} — add them to lib/nidara-host/hosts"
-    legacy = root/"legacy"
-    assert run([str(repo/"scripts/bundle.sh"), str(entry), str(legacy)]).returncode == 0
-    assert ' -m "$js"' in legacy.read_text() and 'NIDARA_NATIVE_HOST_DIR' not in legacy.read_text()
-    assert run([str(legacy), "legacy"], env=env).stdout.strip() == '["legacy"]'
-    assert run([str(repo/"scripts/bundle.sh"), str(entry), str(root/"bad"), "--native-host=gjs"]).returncode == 2
-    print("PASS legacy GJS wrapper and rejected native role")
 print("NATIVE_HOST_OK")

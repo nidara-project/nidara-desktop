@@ -1,6 +1,6 @@
 {
   "$comment": [
-    "The status badge of the native toolkit (nk::Badge, #1103 8h): a fact about what it sits beside, never a control. Taken from the current Settings, which is the spec: `.nidara-badge` in ui/lib/nidara-kit/styles/_components.scss and ui/lib/nidara-kit/badge.ts. Final values require owner live review.",
+    "The status badge of the native toolkit (nk::Badge, #1103 8h): a fact about what it sits beside, never a control. Taken from the current Settings, which is the spec: `.nidara-badge` in the old GTK kit's _components.scss and the old GTK kit's badge.ts. Final values require owner live review.",
     "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as badge in each components.json mode variant.",
     "Its text is the type scale's Caption at Medium weight ($fse-caption and $fw-medium); its text and glyph are in --nidara-text-dim (Ink::Dim). The corner is the pill: half its height."
   ],

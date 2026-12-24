@@ -5,32 +5,21 @@
 # to look at, caught BEFORE it reaches the running shell.
 #
 # Gates here:
-#   - styles: the SCSS stylesheet compiles (catches CSS syntax errors). Pure JS,
-#     no system libraries needed.
-#   - typecheck: `tsc --noEmit` over ui/installer (and the kit it bundles). The GI typings it needs (@girs/,
-#     ~58 MB generated, git-ignored) can't be produced on a runner —
-#     scripts/gen-types.sh reads the system's .gir files, which means a machine
-#     with the whole GI stack installed. Instead a maintainer publishes a ~4 MB
-#     compressed snapshot as an asset on the `ci-assets` release
-#     (scripts/dev/publish-ci-typings.sh) and this job downloads it. tsc needs no
-#     node_modules at all. If this job fails on a type that exists locally, the
-#     snapshot is stale → re-run the publish script.
-#   - widgets-gen: named for the old TS shell's widget registry, kept because it is a
-#     required check. It now holds the boundaries of what is left of the TS: the kit
-#     imports nothing from outside itself, ui/lib asks no compositor directly, and
-#     children start through spawn(). And the Rust apps' side of the kit: they ask the
-#     kit for surface loops, reader roles, text, spacing and colour
+#   - styles: named for the old stylesheets, kept because it is a required check. It exports
+#     the kit's design tokens (scripts/export-tokens.mjs) and checks that every one the
+#     native programs read is there, with a control per piece.
+#   - typecheck: named for the old TypeScript, kept because it is a required check. The agent
+#     helpers and the portal backend in bin/ are JavaScript nothing compiles: this parses each
+#     one, so a stray character fails here and not in somebody's session.
+#   - widgets-gen: named for the old shell's widget registry, kept because it is a
+#     required check. No script in bin/ asks the compositor around nidara-wm, and the Rust
+#     apps ask the kit for surface loops, reader roles, text, spacing and colour
 #     (scripts/ci/kit-usage-check.mjs, with the cases already there listed).
-#   - skill-docs: two pure-node checks on things a reader cannot hold in their head.
-#     (1) The in-repo skill does not say the same thing twice: `design-system.md`
+#   - skill-docs: the in-repo skill does not say the same thing twice: `design-system.md`
 #     once held 1157 duplicated lines — half the file, twice — and edits then landed
 #     in DIFFERENT COPIES, so the reference contradicted itself for weeks. Nobody
 #     sees that by reading, because a long reference is read by search. Logic in
-#     scripts/ci/skill-docs-check.mjs. (2) Every wrapping GtkLabel fills its column
-#     rather than picking its own break point — a rule design-system.md already
-#     stated and six labels violated anyway, because it only shows once a string is
-#     long enough to wrap, i.e. in a locale or text size that is not yours. Logic in
-#     scripts/ci/wrapping-prose-check.mjs.
+#     scripts/ci/skill-docs-check.mjs.
 #   - nightly (schedule, 03:17 UTC): the whole workflow on main, gates included; a failure
 #     opens or updates the issue "Nightly CI failed" (`nightly-report`), success closes it.
 #   - scope: decides whether the change needs the four long jobs (smoke, hyalo,
@@ -46,9 +35,9 @@
 #     scale 1.25 only when the checks or their faults change. The nightly run has all.
 #     Logic and its self-test in scripts/ci/ci-scope.sh.
 #   - smoke: in an Arch container with ONLY official Arch packages, compile the
-#     gsettings schemas, build the in-repo C libraries (and check the signals the
-#     lock screen connects to), and bundle the kit and the installer with
-#     scripts/bundle.sh. The boot that counts is the hyalo job's. All logic lives in scripts/ci/headless-smoke.sh.
+#     gsettings schemas and build what the package builds in C: PAM authentication (with the
+#     signals the lock screen connects to) and the native runners of bin/'s programs. The boot
+#     that counts is the hyalo job's. All logic lives in scripts/ci/headless-smoke.sh.
 #   - hyalo: Hyalo, the compositor of our own (#681) — cargo build --locked, clippy -D
 #     warnings, unit tests, then a boot on vkms through its tty backend with the real
 #     shell on it; screenshots via Hyalo's IPC. Not required while Hyalo is a preview.
@@ -63,23 +52,6 @@
 #     policy (a 503 is retried past, a 4xx surfaces without retry). Hermetic: no
 #     network, key, or running shell — only gjs. Logic in
 #     scripts/ci/agent-loop-test.py.
-#   - installer-logic: the layout the installer hands archinstall, and the layouts
-#     it must REFUSE, checked as pure functions — no disk, no window, no GTK.
-#     `manual_partitioning` has no "the rest of the disk": every partition is an
-#     absolute start and length, and archinstall rejects four kinds of arithmetic
-#     wrong at the worst possible moment (after every question is answered, on the
-#     medium). The refusal half is the one that had no instrument at all: each rule
-#     in `manualProblems` was added after an install had already finished and
-#     produced a machine that does not boot or does not install. It ran only when a
-#     human remembered until 2026-09-05. Logic in scripts/dev/disk-config-probe.ts
-#     and scripts/dev/account-rules-probe.ts — the second covers the account form,
-#     whose rules decide whether a name reaches `useradd` INSIDE THE CHROOT, which
-#     is the worst place to be told no. scripts/dev/bootloader-rules-probe.ts covers
-#     what we may edit on an ESP that is not ours, and scripts/dev/mirror-probe.ts
-#     the two pure halves of the mirror measurement — the reflector invocation, and
-#     the parse whose output is prepended to a pacman mirrorlist. Each probe gets a
-#     positive control ahead of it: a probe that has only ever printed "ok" has been
-#     run, not tested.
 
 name: CI
 
@@ -162,7 +134,7 @@ jobs:
       # a control step's `states` dropped (toolkit/tokens/control.json, #889).
       - name: Settings token export is complete (must succeed)
         run: |
-          node --experimental-strip-types scripts/export-tokens.mjs build/settings-data
+          node scripts/export-tokens.mjs build/settings-data
           python3 scripts/ci/settings-tokens-check.py build/settings-data
           rm -rf build/settings-glass-control && cp -r build/settings-data build/settings-glass-control
           python3 -c "import json,sys; p=sys.argv[1]; d=json.load(open(p)); d['variants'][0]['pieces'].pop('panel'); json.dump(d, open(p, 'w'))" build/settings-glass-control/tokens/glass.json
@@ -201,162 +173,6 @@ jobs:
               echo "::error::settings-tokens-check passed missing capsule $key"; exit 1
             fi
           done
-      # The kit's ONE sheet (tech-debt #108 phase 2): the shell, greeter and lock
-      # load it at runtime ahead of their own, so it is no longer compiled as part
-      # of any of them — a break in it would otherwise reach nobody's compile.
-      - name: Compile the kit's sheet (must succeed)
-        run: npx --yes sass@1.97.3 --no-charset ui/lib/nidara-kit/styles/kit.scss /tmp/kit.css
-
-      # The installer's sheet: that bundle
-      # ships only on the live medium, so a break in it is invisible until an ISO
-      # is booted — the longest feedback loop in the project.
-      - name: Compile the installer SCSS (must succeed)
-        run: npx --yes sass@1.97.3 --no-charset ui/installer/style.scss /tmp/installer.css
-
-      # Compiling is not the same as being PAINTABLE. A bundle that borrows a kit
-      # widget also borrows the `--nidara-*` tokens its rules name, and an
-      # undefined custom property is not an error in GTK4 — the declaration is
-      # silently dropped, so the control ships with a hover that does nothing.
-      # That is exactly how the installer's close button shipped (2026-08-26).
-      # Deliberately a STEP of this job, not a job of its own: a new REQUIRED
-      # check has to be added to the merge queue's list too, and one that is not
-      # stalls every entry with nothing reporting an error.
-      - name: Every bundle defines the tokens it paints with
-        run: node scripts/ci/token-contract-check.mjs
-
-      # ...and the MIRROR IMAGE of that, which nothing caught for months. A token
-      # that is defined, computed by the engine and written into every process's
-      # stylesheet, and that no rule reads, is not tidiness debt: it is a value that
-      # DRIFTS from the one on screen. `--nidara-edge` (the rim of light) was retuned
-      # in #600 to fix a white hairline on window chrome and changed nothing, because
-      # its last reader had been deleted in the same commit (tech-debt #106). The
-      # check that was supposed to notice was satisfied — painting with a token you
-      # do not define is the other direction.
-      - name: Every token a bundle defines is read by something
-        run: node scripts/ci/token-orphan-check.mjs
-
-      # ⚠️ And the control, because a check that has only ever printed "ok" has been
-      # run, not tested. This declares a token nothing can possibly read and requires
-      # the check to come back non-zero. It proves the mechanism (defined AND unread
-      # ⇒ fail); it does not prove the comment-stripping, which is what stops a token
-      # NAMED in prose from counting as a reader — that half is exercised by the repo
-      # itself, which names tokens in comments on nearly every page.
-      - name: The orphan check can fail (control, must be caught)
-        run: |
-          cp ui/installer/style.scss /tmp/base.bak
-          sed -i 's|^  --nidara-border: |  --nidara-dead-canary: #ff00ff;\n  --nidara-border: |' \
-            ui/installer/style.scss
-          if git diff --quiet ui/installer/style.scss; then
-            echo "::error::the control patched nothing — the anchor declaration has moved or been reworded"
-            exit 1
-          fi
-          if node scripts/ci/token-orphan-check.mjs; then
-            echo "::error::the check passed with a token nothing reads — it is not checking what it prints"
-            cp /tmp/base.bak ui/installer/style.scss
-            exit 1
-          fi
-          cp /tmp/base.bak ui/installer/style.scss
-          git diff --quiet ui/installer/style.scss
-
-      # ...and one level up again. `token-contract-check` asks whether a bundle
-      # defines the tokens it paints with. Nothing asked whether the KIT draws what
-      # the KIT builds — and it did not: every rule giving a `switch` its track and
-      # thumb stayed in the shell's half when the kit's stylesheet was extracted
-      # (tech-debt #59), so `NidaraToggleRow` shipped without them and the
-      # installer's NVIDIA toggle was drawn by ADWAITA while the shell's switches wore
-      # Nidara's. ⚠️ Measured, after this comment first said "invisible": only the
-      # greeter and the lock force the blank theme we ship, so invisible is what
-      # happens THERE; the shell and the installer fall back to the user's GTK theme,
-      # which is its own bug — a kit component must not depend on it to be drawn.
-      - name: We use GTK with our styles — nothing by default
-        run: node scripts/ci/style-ownership-check.mjs
-
-      # TWO controls: A deletes a rule from the kit's sheet (the class becomes
-      # "styled nowhere"); B leaves a node the installer builds with no rule in
-      # anything it compiles.
-      - name: The style-ownership check can fail (controls, must be caught)
-        run: |
-          cp ui/lib/nidara-kit/styles/_components.scss /tmp/kit.bak
-
-          python3 - <<'PY'
-          import pathlib, re
-          p = pathlib.Path("ui/lib/nidara-kit/styles/_components.scss")
-          s = p.read_text()
-          out = re.sub(r"^\.nidara-menu \{", ".nidara-menu-DELIBERATELY-BROKEN {", s, count=1, flags=re.M)
-          assert out != s, "control A patched nothing - the .nidara-menu rule moved or was reworded"
-          p.write_text(out)
-          PY
-          if node scripts/ci/style-ownership-check.mjs; then
-            echo "::error::control A passed — a kit rule can be deleted from the kit's sheet unnoticed"
-            cp /tmp/kit.bak ui/lib/nidara-kit/styles/_components.scss
-            exit 1
-          fi
-          cp /tmp/kit.bak ui/lib/nidara-kit/styles/_components.scss
-
-          # Control B — the BUNDLE half: a widget a bundle builds and nothing it
-          # compiles draws. `progressbar` is the subject because the installer really
-          # builds one. It patches EVERY sheet the bundle compiles, the kit's included,
-          # or a rule left in one of them would keep the node drawn and the control
-          # would pass for the wrong reason.
-          cp ui/installer/style.scss /tmp/installer-style.bak
-          cp -r ui/lib/nidara-kit/styles /tmp/lib-styles.bak
-          python3 - <<'PY'
-          import pathlib, re
-          hit = 0
-          for f in [pathlib.Path("ui/installer/style.scss"), *pathlib.Path("ui/lib/nidara-kit/styles").glob("*.scss")]:
-              s = f.read_text()
-              out = re.sub(r"(^|[\s,])progressbar([\s,{>.:])", r"\1pb-DELIBERATELY-BROKEN\2", s, flags=re.M)
-              if out != s:
-                  f.write_text(out)
-                  hit += 1
-          assert hit, "control B patched nothing - the progressbar rules moved or were reworded"
-          PY
-          if node scripts/ci/style-ownership-check.mjs; then
-            echo "::error::control B passed — a widget a bundle builds can go undrawn unnoticed"
-            cp /tmp/installer-style.bak ui/installer/style.scss
-            rm -rf ui/lib/nidara-kit/styles && cp -r /tmp/lib-styles.bak ui/lib/nidara-kit/styles
-            exit 1
-          fi
-          cp /tmp/installer-style.bak ui/installer/style.scss
-          rm -rf ui/lib/nidara-kit/styles && cp -r /tmp/lib-styles.bak ui/lib/nidara-kit/styles
-
-          git diff --quiet ui/lib/nidara-kit/styles ui/installer/style.scss
-
-      # A row's height lives in CSS, and the code that reasons about rows — a list
-      # asking for six WHOLE rows, a window whose natural height follows from that —
-      # cannot read CSS. Same mirror, same silence as the blur thresholds.
-      - name: Row heights agree between tokens and the stylesheet
-        run: node scripts/ci/row-height-check.mjs
-
-      # The client-painted glass's model: whether text on a piece of glass is legible over a
-      # backdrop — what the tooltips' floors are held to. Pure arithmetic in the kit, so it is
-      # checked here with the rest of the design system rather than on a live screen.
-      - name: The glass legibility model holds its numbers
-        run: |
-          npx --yes esbuild@0.28.2 scripts/dev/glass-legibility-probe.ts --bundle \
-            --platform=node --format=esm --log-level=warning --outfile=/tmp/glass-probe.mjs
-          node /tmp/glass-probe.mjs
-
-      # ⚠️ And the control: a tooltip floor one step thicker is no longer the LEAST that reads
-      # 4.5:1, and the probe must say so.
-      - name: The glass legibility probe can fail (control, must be caught)
-        run: |
-          f=ui/lib/nidara-kit/platform/glass-legibility.ts
-          cp "$f" /tmp/glass-legibility.bak
-          sed -i 's|TOOLTIP_GLASS_FLOOR = { dark: 0.59,|TOOLTIP_GLASS_FLOOR = { dark: 0.60,|' "$f"
-          if git diff --quiet "$f"; then
-            echo "::error::the control patched nothing — TOOLTIP_GLASS_FLOOR has moved or been reworded"
-            exit 1
-          fi
-          npx --yes esbuild@0.28.2 scripts/dev/glass-legibility-probe.ts --bundle \
-            --platform=node --format=esm --log-level=warning --outfile=/tmp/glass-probe-defect.mjs
-          if node /tmp/glass-probe-defect.mjs; then
-            echo "::error::the probe passed with a tooltip floor moved — it is not checking what it prints"
-            cp /tmp/glass-legibility.bak "$f"
-            exit 1
-          fi
-          cp /tmp/glass-legibility.bak "$f"
-          git diff --quiet "$f"
 
   pkgbuild:
     name: PKGBUILD parses
@@ -389,17 +205,6 @@ jobs:
           echo "depends: ${#depends[@]}  makedepends: ${#makedepends[@]}"
           [ "${#depends[@]}" -ge 40 ] || { echo "::error::depends=() collapsed to ${#depends[@]}"; exit 1; }
           [ "${#makedepends[@]}" -ge 5 ] || { echo "::error::makedepends=() collapsed to ${#makedepends[@]}"; exit 1; }
-      # nidara-kit's API version lives twice (#108 phase 4): in its package.json,
-      # which is the kit's own statement, and as a literal in the PKGBUILD, because
-      # makepkg reads `provides` before anything runs. Drift would publish a kit
-      # whose `nidara-kit-api` says one version and whose files say another — and
-      # apps outside this repo resolve their dependency by the first.
-      - name: nidara-kit's API version matches in PKGBUILD and package.json
-        run: |
-          pk="$(sed -n 's/^_kitapi=//p' packaging/nidara/PKGBUILD)"
-          js="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' ui/lib/nidara-kit/package.json)"
-          echo "PKGBUILD _kitapi=$pk  package.json version=$js"
-          [ -n "$pk" ] && [ "$pk" = "$js" ] || { echo "::error::nidara-kit API version: PKGBUILD says '$pk', package.json says '$js'"; exit 1; }
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
@@ -428,30 +233,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
-      - name: Download @girs snapshot (ci-assets release)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # They are ES modules with a shebang and no extension; gi:// is only resolved at run time.
+      - name: Every GJS program in bin/ parses (must succeed)
         run: |
-          if ! gh release download ci-assets --repo "$GITHUB_REPOSITORY" \
-               --pattern girs-snapshot.tar.zst --output /tmp/girs-snapshot.tar.zst; then
-            echo "::error::No @girs snapshot found on the 'ci-assets' release."
-            echo "A maintainer must publish it once: scripts/dev/publish-ci-typings.sh"
-            exit 1
-          fi
-          tar --zstd -xf /tmp/girs-snapshot.tar.zst -C ui/installer
-          echo "Extracted @girs: $(du -sh ui/installer/@girs | cut -f1)"
-      # A GJS cairo.Context lives until JS GC, which does not feel native memory: an
-      # undisposed draw function filled the shell's native heap 140 → 874 MB in three passes
-      # over the dock (#100). Not a type error, not a visible glitch — hence a check.
-      - name: Cairo contexts are disposed (cairoDraw / append_cairo)
-        working-directory: .
-        run: node scripts/ci/cairo-dispose-check.mjs
-
-      # The installer is typechecked in FULL against the snapshot: it erases a disk
-      # from a live medium and has no dev mode, so the compiler is its cheapest reader.
-      # Its only shim is ui/lib/nidara-kit/gi-cairo.d.ts, listed first in its tsconfig.
-      - name: tsc --noEmit on the installer (must succeed)
-        run: (cd ui/installer && npx --yes -p typescript@5.7.3 tsc --noEmit -p tsconfig.json)
+          parse() { cp "$1" /tmp/parse.mjs && node --check /tmp/parse.mjs; }
+          n=0
+          for f in $(grep -l '^#!/usr/lib/nidara/' bin/*); do
+            echo "$f"; parse "$f"; n=$((n + 1))
+          done
+          [ "$n" -gt 0 ] || { echo "::error::no GJS program found in bin/"; exit 1; }
+          # Control: a stray quote must be caught.
+          { cat bin/nidara-act; echo 'const x = "'; } > /tmp/broken
+          if parse /tmp/broken 2>/dev/null; then echo "::error::a broken program parsed"; exit 1; fi
 
   smoke:
     name: Headless boot smoke
@@ -461,10 +254,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      # No Hyprland and no shell boot since 2026-11-16 (owner's decision): the job builds
-      # the C libraries, checks the lock screen's signals and bundles. It keeps its name
-      # because it is a required check. See the header of headless-smoke.sh.
-      - name: Libraries + bundle (Arch container)
+      # It keeps its name because it is a required check. See the header of headless-smoke.sh.
+      - name: Schemas, libraries and native runners (Arch container)
         run: |
           docker run --rm \
             -v "$PWD:/repo" \
@@ -627,23 +418,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
-      # The shell runs on Hyprland and on Hyalo through ONE interface (#682): a surface
-      # that imports HyprlandState or spawns hyprctl compiles, and does nothing on the
-      # other session. No exceptions since #682 emptied its allowlist.
-      - name: Compositor boundary (one interface for Hyprland and Hyalo)
+      # The scripts in bin/ ask nidara-wm, never a compositor's own tool (#682).
+      - name: Compositor boundary (bin/ asks nidara-wm)
         run: node scripts/ci/compositor-boundary-check.mjs
       - name: The compositor boundary check can fail (control, must be caught)
         run: |
-          cp ui/lib/keyboards.ts /tmp/keyboards.bak
-          sed -i '2i import hs from "./HyprlandState"' ui/lib/keyboards.ts
-          if node scripts/ci/compositor-boundary-check.mjs; then
-            echo "::error::the check passed with ui/lib importing HyprlandState — it is not checking what it prints"
-            cp /tmp/keyboards.bak ui/lib/keyboards.ts
-            exit 1
-          fi
-          cp /tmp/keyboards.bak ui/lib/keyboards.ts
-          git diff --quiet ui/lib/keyboards.ts
-          # …and a script in bin/ that runs hyprctl instead of asking nidara-wm.
           cp bin/nidara-act /tmp/nidara-act.bak
           echo 'GLib.spawn_command_line_sync("hyprctl clients -j")' >> bin/nidara-act
           if node scripts/ci/compositor-boundary-check.mjs; then
@@ -653,31 +432,6 @@ jobs:
           fi
           cp /tmp/nidara-act.bak bin/nidara-act
           git diff --quiet bin/nidara-act
-      # The kit is a package (tech-debt #108): an app outside this repo has
-      # nidara-kit and nothing else of this tree, while the four bundles here can
-      # always resolve a path the kit should not have reached for.
-      - name: nidara-kit imports nothing from outside itself, and every file is LGPL-headed
-        run: node scripts/ci/kit-boundary-check.mjs
-      - name: The kit boundary check can fail (control, must be caught)
-        run: |
-          cp ui/lib/nidara-kit/badge.ts /tmp/badge.bak
-          # Line 2, not 1: line 1 is the licence line, and breaking it would make
-          # the check fail for the other rule.
-          sed -i '2i import { execAsync } from "../process"' ui/lib/nidara-kit/badge.ts
-          if node scripts/ci/kit-boundary-check.mjs; then
-            echo "::error::the check passed with the kit importing ui/lib/process — it is not checking what it prints"
-            cp /tmp/badge.bak ui/lib/nidara-kit/badge.ts
-            exit 1
-          fi
-          cp /tmp/badge.bak ui/lib/nidara-kit/badge.ts
-          sed -i '1d' ui/lib/nidara-kit/badge.ts
-          if node scripts/ci/kit-boundary-check.mjs; then
-            echo "::error::the check passed with a kit file that lost its LGPL line"
-            cp /tmp/badge.bak ui/lib/nidara-kit/badge.ts
-            exit 1
-          fi
-          cp /tmp/badge.bak ui/lib/nidara-kit/badge.ts
-          git diff --quiet ui/lib/nidara-kit/badge.ts
       # The Rust apps build with the kit, not around it (#1370): a surface loop, a
       # reader role, a text size, a spacer or a colour written by hand stops following
       # the kit the day the kit changes. The cases already there are listed and the
@@ -698,22 +452,6 @@ jobs:
           fi
           cp /tmp/region.bak apps/settings/src/region.rs
           git diff --quiet apps/settings/src/region.rs
-      # Our processes carry GTK_THEME=Empty (commandment 11) and a child inherits it:
-      # every app the dock launched came up with no GTK theme (2026-09-27). One door
-      # for child processes, spawn() in ui/lib/process.ts, which leaves it behind.
-      - name: Child processes start through spawn() (no GTK_THEME=Empty for apps)
-        run: node scripts/ci/child-env-check.mjs
-      - name: The child-env check can fail (control, must be caught)
-        run: |
-          cp ui/lib/locale-names.ts /tmp/locale-names.bak
-          sed -i '1a const _probe = Gio.Subprocess.new(["true"], 0)' ui/lib/locale-names.ts
-          if node scripts/ci/child-env-check.mjs; then
-            echo "::error::the check passed with a Gio.Subprocess.new in ui/lib — it is not checking what it prints"
-            cp /tmp/locale-names.bak ui/lib/locale-names.ts
-            exit 1
-          fi
-          cp /tmp/locale-names.bak ui/lib/locale-names.ts
-          git diff --quiet ui/lib/locale-names.ts
 
   hypr-config:
     name: Compositor config (parses + rules) and game mode
@@ -724,25 +462,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
-      # A rule matches a string a GTK window announces, and nothing in the repo
-      # connects the two: rename one and the rule stops matching, with no error
-      # anywhere. Worse, the direction of the trap depends on the EFFECT — a static
-      # one (float, size, workspace) only ever sees the class the window was BORN
-      # with, so a rule on the app-id we stamp at MAP never fires at all; a dynamic
-      # one (rounding, no_blur) only sees the current class, so a rule on the birth
-      # class stops applying the moment the window is up. Both had been written down
-      # and the prose still had the shell's birth class wrong.
+      # A rule matches the app id a window announces, and nothing else connects the two:
+      # rename one and the rule stops matching, with no error anywhere.
       - name: Window rules match identifiers the source declares (must succeed)
-        run: node scripts/ci/hypr-rule-check.mjs
-      # Hyalo's rules (config/hyalo/hyalo.toml) go through a TOML reader of its own in
-      # that script; a reader that finds nothing would pass every rule, so: a misspelt
-      # app id must be caught.
+        run: node scripts/ci/window-rules-check.mjs
+      # The script reads the TOML itself; a reader that finds nothing would pass every
+      # rule, so: a misspelt app id must be caught.
       - name: The Hyalo rule check can fail (control, must be caught)
         run: |
           cp config/hyalo/hyalo.toml /tmp/hyalo.toml.bak
           sed -i 's/app_id = "^nidara-about\$"/app_id = "^nidara-abuot$"/' config/hyalo/hyalo.toml
           grep -q 'nidara-abuot' config/hyalo/hyalo.toml || { echo "::error::the control's edit did not apply"; exit 1; }
-          if node scripts/ci/hypr-rule-check.mjs; then
+          if node scripts/ci/window-rules-check.mjs; then
             echo "::error::a Hyalo rule naming an app id nothing declares passed the check"
             cp /tmp/hyalo.toml.bak config/hyalo/hyalo.toml
             exit 1
@@ -761,13 +492,7 @@ jobs:
           node-version: lts/*
       - name: No repeated headings in .claude/skills, and one copy of the skill (must succeed)
         run: node scripts/ci/skill-docs-check.mjs
-      # A wrapping GtkLabel must FILL its column. The rule was written in
-      # design-system.md and violated six times anyway, because the failure only
-      # shows once a string is long enough to wrap — which depends on the locale and
-      # the text-size setting, i.e. on someone else's machine.
-      - name: Wrapping prose fills its column (must succeed)
-        run: node scripts/ci/wrapping-prose-check.mjs
-      # Verify that sameApp/nameTokens logic across bin/ helpers and app-search remain identical
+      # Verify that sameApp/nameTokens logic across bin/ helpers remains identical
       - name: sameApp helper consistency (must succeed)
         run: node scripts/ci/same-app-check.mjs
       # The user-hook event table is a promise to people outside this repo. Both
@@ -814,7 +539,7 @@ jobs:
       # the number move to 84, because no artifact recorded it. This fails when the
       # committed ledger no longer matches the catalogs — so untranslated and stale
       # keys land in the PR's own diff — and on the parity rules that must always be
-      # zero (es out of sync with en, orphan keys, greeter/lock mini-catalogs).
+      # zero (es out of sync with en, orphan keys).
       - name: Translation ledger is fresh + parity holds (must succeed)
         run: node scripts/ci/i18n-check.mjs --check
       # The strings the native programs read (toolkit/PHASE1.md D4): every locale, exported
@@ -822,7 +547,7 @@ jobs:
       # of the sources that does not import them; a copy with one key dropped must fail.
       - name: Settings data export is complete (must succeed)
         run: |
-          node --experimental-strip-types scripts/export-settings-data.mjs /tmp/settings-data
+          node scripts/export-settings-data.mjs /tmp/settings-data
           python3 scripts/ci/settings-data-check.py /tmp/settings-data
           cp -r /tmp/settings-data /tmp/settings-data-control
           python3 -c "import json,sys; p=sys.argv[1]; d=json.load(open(p)); d.pop(next(iter(d))); json.dump(d, open(p, 'w'))" /tmp/settings-data-control/i18n/en.json
@@ -884,8 +609,8 @@ jobs:
           node-version: lts/*
       - name: The Settings exports the native Settings reads
         run: |
-          node --experimental-strip-types scripts/export-settings-data.mjs
-          node --experimental-strip-types scripts/export-tokens.mjs
+          node scripts/export-settings-data.mjs
+          node scripts/export-tokens.mjs
       - name: Required-font preflight (no silent substitutions)
         run: cargo run --manifest-path toolkit/Cargo.toml --locked --example corpus-report -- --check-fonts
       - name: Locked build and lint
@@ -967,7 +692,6 @@ jobs:
           # the GNOME keys its integration test compiles with ours. libpam0g-dev: nidara-login
           # (#1195) is in the same workspace and links PAM.
           scripts/ci/apt.sh install dbus-daemon libnotify-bin python3-gi gjs libglib2.0-dev gsettings-desktop-schemas libpam0g-dev
-          npm install -g esbuild@0.28.2
       - name: Integration test catches broken replaces_id (must fail)
         shell: bash
         run: |
@@ -1000,669 +724,11 @@ jobs:
       - name: Notification server and shell reconnection (must succeed)
         run: /usr/bin/python3 scripts/ci/sessiond-test.py session/target/debug/nidara-sessiond
 
-  installer-logic:
-    name: Installer logic (no disk)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-      # The probe is TypeScript that imports `gi://GLib`, so it is bundled with
-      # our own esbuild wrapper and run by gjs — the same two tools the bundle
-      # itself is built with, rather than a Node reimplementation of them. gjs
-      # pulls the GLib typelib it needs; nothing else is required, because the
-      # probe touches no disk, opens no window and reads nothing about the
-      # machine it runs on.
-      - name: Install gjs + esbuild
-        run: |
-          scripts/ci/apt.sh install gjs
-          npm install -g esbuild@0.28.2
-
-      # ⚠️ THE POSITIVE CONTROL COMES FIRST, and it is not ceremony. Until
-      # 2026-09-05 the probe printed "N FAILURE(S)" and exited 0 — as a tool a
-      # person runs and reads, that was survivable; as a CI step it would have
-      # been a gate that can only pass. So this step breaks a rule on purpose and
-      # requires the probe to NOTICE: if a deliberately deleted refusal still
-      # comes back green, the run below proves nothing and this job says so
-      # instead of reporting a pass.
-      - name: The probe can fail (control, must be caught)
-        run: |
-          cp ui/installer/lib/manual-problems.ts /tmp/manual-problems.bak
-          sed -i 's|^  if (root && !root.format) problems.push({ message: t("diskErrRootNotFormatted"), entry: root })|  // deliberately removed|' \
-            ui/installer/lib/manual-problems.ts
-          if ! git diff --quiet ui/installer/lib/manual-problems.ts; then
-            echo "control: the root-format rule was removed"
-          else
-            echo "::error::the control patched nothing — the rule it deletes has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/disk-config-probe.ts /tmp/probe-defect.js
-          if gjs -m /tmp/probe-defect.js; then
-            echo "::error::the probe passed with a refusal rule deleted — it is not checking what it prints"
-            cp /tmp/manual-problems.bak ui/installer/lib/manual-problems.ts
-            exit 1
-          fi
-          cp /tmp/manual-problems.bak ui/installer/lib/manual-problems.ts
-          git diff --quiet ui/installer/lib/manual-problems.ts
-
-      - name: The disk encryption probe can fail (control, must be caught)
-        run: |
-          cp ui/installer/lib/disk-config.ts /tmp/disk-config.bak
-          sed -i 's|if (answer.encryption?.enabled) {|if (false \&\& answer.encryption?.enabled) {|' \
-            ui/installer/lib/disk-config.ts
-          if ! git diff --quiet ui/installer/lib/disk-config.ts; then
-            echo "control: encryption block emission was disabled"
-          else
-            echo "::error::the control patched nothing — the rule it disables has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/disk-config-probe.ts /tmp/probe-defect-enc.js
-          if gjs -m /tmp/probe-defect-enc.js; then
-            echo "::error::the probe passed with encryption emission disabled — it is not checking encryption"
-            cp /tmp/disk-config.bak ui/installer/lib/disk-config.ts
-            exit 1
-          fi
-          cp /tmp/disk-config.bak ui/installer/lib/disk-config.ts
-          git diff --quiet ui/installer/lib/disk-config.ts
-
-      # A disk too small for the layout used to be offered, carried through the
-      # summary and refused only after Install was pressed; a manual `/` had no
-      # floor at all. Both refusals now happen on the disk page, and each control
-      # below deletes one of them.
-      - name: The disk size probe can fail (controls, must be caught)
-        run: |
-          cp ui/installer/lib/disk-config.ts /tmp/disk-config.bak
-          sed -i 's|^  return entireDiskRootMib(disk.size) >= MIN_ROOT_MIB$|  return true // deliberately removed|' \
-            ui/installer/lib/disk-config.ts
-          if git diff --quiet ui/installer/lib/disk-config.ts; then
-            echo "::error::the control patched nothing — entireDiskFits has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/disk-config-probe.ts /tmp/probe-defect-fits.js
-          if gjs -m /tmp/probe-defect-fits.js; then
-            echo "::error::the probe passed with entireDiskFits accepting every disk"
-            cp /tmp/disk-config.bak ui/installer/lib/disk-config.ts
-            exit 1
-          fi
-          cp /tmp/disk-config.bak ui/installer/lib/disk-config.ts
-          git diff --quiet ui/installer/lib/disk-config.ts
-
-          cp ui/installer/lib/manual-problems.ts /tmp/manual-problems.bak
-          sed -i 's|^  if (root && root.size < MIN_ROOT_MIB \* 1024 \* 1024) {$|  if (false) { // deliberately removed|' \
-            ui/installer/lib/manual-problems.ts
-          if git diff --quiet ui/installer/lib/manual-problems.ts; then
-            echo "::error::the control patched nothing — the manual root-size rule has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/disk-config-probe.ts /tmp/probe-defect-rootsize.js
-          if gjs -m /tmp/probe-defect-rootsize.js; then
-            echo "::error::the probe passed with the manual root-size rule deleted"
-            cp /tmp/manual-problems.bak ui/installer/lib/manual-problems.ts
-            exit 1
-          fi
-          cp /tmp/manual-problems.bak ui/installer/lib/manual-problems.ts
-          git diff --quiet ui/installer/lib/manual-problems.ts
-
-      # A mount point of the installed system has to hold a filesystem Linux can
-      # live on, and nothing said so until 2026-09-22: the dropdown offers vfat on
-      # every row, so a FAT `/` took the repartitioning and died inside pacstrap,
-      # and a FAT `/home` installed fine and handed somebody a home with no owner.
-      - name: The Linux-filesystem probe can fail (control, must be caught)
-        run: |
-          cp ui/installer/lib/manual-problems.ts /tmp/manual-problems.bak
-          sed -i 's|^    } else if (!LINUX_FILESYSTEMS.has(fs)) {$|    } else if (false) { // deliberately removed|' \
-            ui/installer/lib/manual-problems.ts
-          if git diff --quiet ui/installer/lib/manual-problems.ts; then
-            echo "::error::the control patched nothing — the Linux-filesystem rule has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/disk-config-probe.ts /tmp/probe-defect-fs.js
-          if gjs -m /tmp/probe-defect-fs.js; then
-            echo "::error::the probe passed with the Linux-filesystem rule deleted — a FAT root is installable again"
-            cp /tmp/manual-problems.bak ui/installer/lib/manual-problems.ts
-            exit 1
-          fi
-          cp /tmp/manual-problems.bak ui/installer/lib/manual-problems.ts
-          git diff --quiet ui/installer/lib/manual-problems.ts
-
-      # The medium's own disk must not be offered as a target. This rule is the
-      # one no VM run can check — the harness boots the ISO as a CD-ROM, which
-      # lsblk calls `rom`; on real hardware it is a `disk` — so the control is
-      # the only thing standing behind it.
-      - name: The live-medium probe can fail (control, must be caught)
-        run: |
-          cp ui/installer/lib/live-medium.ts /tmp/live-medium.bak
-          sed -i 's|^    if (carries(top) \&\& top.path) return top.path$|    if (false) return "" // deliberately removed|' \
-            ui/installer/lib/live-medium.ts
-          if git diff --quiet ui/installer/lib/live-medium.ts; then
-            echo "::error::the control patched nothing — the live-medium detection has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/disk-config-probe.ts /tmp/probe-defect-live.js
-          if gjs -m /tmp/probe-defect-live.js; then
-            echo "::error::the probe passed with the live-medium detection broken — the stick is installable again"
-            cp /tmp/live-medium.bak ui/installer/lib/live-medium.ts
-            exit 1
-          fi
-          cp /tmp/live-medium.bak ui/installer/lib/live-medium.ts
-          git diff --quiet ui/installer/lib/live-medium.ts
-
-      # The retry release (lib/release-target.ts) runs swapoff/umount/cryptsetup
-      # close as root on a live medium. Its worst possible defect is reaching past
-      # the target disks — somebody's mounted USB stick — so that is the rule this
-      # control deletes.
-      - name: The retry-release probe can fail (control, must be caught)
-        run: |
-          cp ui/installer/lib/release-target.ts /tmp/release-target.bak
-          sed -i 's|if (targets.includes(disk.path)) walk(disk, 0)|walk(disk, 0)|' \
-            ui/installer/lib/release-target.ts
-          if ! git diff --quiet ui/installer/lib/release-target.ts; then
-            echo "control: the target-disk scope was removed"
-          else
-            echo "::error::the control patched nothing — the rule it deletes has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/disk-config-probe.ts /tmp/probe-defect-release.js
-          if gjs -m /tmp/probe-defect-release.js; then
-            echo "::error::the probe passed with the disk scope removed — it is not checking what it releases"
-            cp /tmp/release-target.bak ui/installer/lib/release-target.ts
-            exit 1
-          fi
-          cp /tmp/release-target.bak ui/installer/lib/release-target.ts
-          git diff --quiet ui/installer/lib/release-target.ts
-
-      - name: The layouts we emit and the ones we refuse (must succeed)
-        run: |
-          ./scripts/bundle.sh --js scripts/dev/disk-config-probe.ts /tmp/probe.js
-          gjs -m /tmp/probe.js
-
-      # Same shape, same reason: `accountProblems` is the only thing standing
-      # between a capitalised username and a `useradd` failure inside the chroot,
-      # after pacstrap, with the log folded shut.
-      - name: The account probe can fail (control, must be caught)
-        run: |
-          cp ui/installer/lib/account-problems.ts /tmp/account-problems.bak
-          sed -i 's|^    && f.password === f.confirm$|    \&\& true // deliberately removed|' \
-            ui/installer/lib/account-problems.ts
-          if ! git diff --quiet ui/installer/lib/account-problems.ts; then
-            echo "control: valid no longer checks that the passwords match"
-          else
-            echo "::error::the control patched nothing — the term it deletes has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/account-rules-probe.ts /tmp/account-defect.js
-          if gjs -m /tmp/account-defect.js; then
-            echo "::error::the probe passed with a completeness term deleted — it is not checking what it prints"
-            cp /tmp/account-problems.bak ui/installer/lib/account-problems.ts
-            exit 1
-          fi
-          cp /tmp/account-problems.bak ui/installer/lib/account-problems.ts
-          git diff --quiet ui/installer/lib/account-problems.ts
-
-      # A second control, for the rule the page shipped for months: a machine name
-      # that is the same string on every install. A table of expected strings would
-      # still pass a function that ignored its argument, so the probe checks the
-      # DISTINCTNESS property as well — and this is what proves that check is live.
-      - name: The hostname suggestion cannot be a constant (control, must be caught)
-        run: |
-          cp ui/installer/lib/account-problems.ts /tmp/account-problems-host.bak
-          sed -i 's|^  return stem ?.*|  return "nidara" // deliberately constant|' \
-            ui/installer/lib/account-problems.ts
-          if ! git diff --quiet ui/installer/lib/account-problems.ts; then
-            echo "control: deriveHostname now hands every account the same machine name"
-          else
-            echo "::error::the control patched nothing — deriveHostname's return has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/account-rules-probe.ts /tmp/account-host-defect.js
-          if gjs -m /tmp/account-host-defect.js; then
-            echo "::error::the probe passed with the hostname suggestion turned back into a constant"
-            cp /tmp/account-problems-host.bak ui/installer/lib/account-problems.ts
-            exit 1
-          fi
-          cp /tmp/account-problems-host.bak ui/installer/lib/account-problems.ts
-          git diff --quiet ui/installer/lib/account-problems.ts
-
-      # A third control, for the seam with nidara-iso (#523): base.json leaves a
-      # placeholder SUDO_USER token, and assemblePlan rewrites it to the chosen
-      # username. Delete the rewrite and first-boot setup runs against a user
-      # that does not exist.
-      - name: The SUDO_USER rewrite can fail (control, must be caught)
-        run: |
-          cp ui/installer/lib/plan.ts /tmp/plan.bak
-          sed -i 's|return cmd.replace(/\\bSUDO_USER=.*|return cmd // deliberately removed|' ui/installer/lib/plan.ts
-          if ! git diff --quiet ui/installer/lib/plan.ts; then
-            echo "control: the SUDO_USER rewrite was removed"
-          else
-            echo "::error::the control patched nothing — the rewrite in plan.ts has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/account-rules-probe.ts /tmp/account-sudo-defect.js
-          if gjs -m /tmp/account-sudo-defect.js; then
-            echo "::error::the probe passed with the SUDO_USER rewrite deleted"
-            cp /tmp/plan.bak ui/installer/lib/plan.ts
-            exit 1
-          fi
-          cp /tmp/plan.bak ui/installer/lib/plan.ts
-          git diff --quiet ui/installer/lib/plan.ts
-
-      # A fourth, for tech-debt #101: archinstall discards what a successful custom
-      # command prints, and the wrap in lib/command-log.ts is the only reason any of
-      # nidara-setup's warnings survive an install. Losing it is silent by nature —
-      # nothing fails, the output just goes back to going nowhere.
-      - name: The custom-command output wrap can fail (control, must be caught)
-        run: |
-          cp ui/installer/lib/plan.ts /tmp/plan.bak
-          sed -i 's|}).map(wrapCommandForLog)|}) // wrap deliberately removed|' ui/installer/lib/plan.ts
-          if ! git diff --quiet ui/installer/lib/plan.ts; then
-            echo "control: the output wrap was removed"
-          else
-            echo "::error::the control patched nothing — the wrap in plan.ts has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/account-rules-probe.ts /tmp/account-wrap-defect.js
-          if gjs -m /tmp/account-wrap-defect.js; then
-            echo "::error::the probe passed with the custom-command output wrap deleted"
-            cp /tmp/plan.bak ui/installer/lib/plan.ts
-            exit 1
-          fi
-          cp /tmp/plan.bak ui/installer/lib/plan.ts
-          git diff --quiet ui/installer/lib/plan.ts
-
-      - name: What the account form accepts and refuses (must succeed)
-        run: |
-          ./scripts/bundle.sh --js scripts/dev/account-rules-probe.ts /tmp/account-probe.js
-          gjs -m /tmp/account-probe.js
-
-      # The run page's numbers (lib/run-progress.ts), fed lines excerpted from a
-      # real install. The control removes the guard that keeps pacstrap's later,
-      # smaller passes (zram-generator 1/1…) from dragging the base count back to
-      # the start — a bar that ran to 100 % and fell to 5 % reads as the install
-      # starting over, and nothing but this probe would notice before a person did.
-      - name: The run-progress probe can fail (control, must be caught)
-        run: |
-          cp ui/installer/lib/run-progress.ts /tmp/run-progress.bak
-          sed -i 's|      if (of === this.total) { this.installed = n; this.downloaded = this.total }|      { this.installed = n; this.downloaded = this.total }|' \
-            ui/installer/lib/run-progress.ts
-          if ! git diff --quiet ui/installer/lib/run-progress.ts; then
-            echo "control: the first-transaction guard was removed"
-          else
-            echo "::error::the control patched nothing — the guard it deletes has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/run-progress-probe.ts /tmp/run-progress-defect.js
-          if gjs -m /tmp/run-progress-defect.js; then
-            echo "::error::the probe passed with the guard deleted — it is not checking what it prints"
-            cp /tmp/run-progress.bak ui/installer/lib/run-progress.ts
-            exit 1
-          fi
-          cp /tmp/run-progress.bak ui/installer/lib/run-progress.ts
-          git diff --quiet ui/installer/lib/run-progress.ts
-
-      - name: What the run page counts (must succeed)
-        run: |
-          ./scripts/bundle.sh --js scripts/dev/run-progress-probe.ts /tmp/run-progress.js
-          gjs -m /tmp/run-progress.js
-
-      # Third of the same shape, and the one whose damage lands OUTSIDE the
-      # machine we installed: an EFI system partition can be shared, and every
-      # edit `lib/bootloader.ts` makes to it used to run over `*.conf` and over
-      # `loader.conf` flat — retitling a neighbouring Arch's entry, appending our
-      # kernel command line to somebody else's, and overwriting the `loader.conf`
-      # that belonged to whoever installed first (#443, #444, #445). None of that
-      # is reachable from this repo: it needs a machine with another system
-      # already on it, and the person who finds out is the one whose Windows or
-      # Ubuntu has gone from the menu.
-      - name: The bootloader probe can fail (control, must be caught)
-        run: |
-          cp ui/installer/lib/bootloader.ts /tmp/bootloader.bak
-          sed -i 's|^  return stamp >= startedAt$|  return true // deliberately removed|' \
-            ui/installer/lib/bootloader.ts
-          if ! git diff --quiet ui/installer/lib/bootloader.ts; then
-            echo "control: an entry is no longer dated against the run that wrote it"
-          else
-            echo "::error::the control patched nothing — the rule it deletes has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/bootloader-rules-probe.ts /tmp/bootloader-defect.js
-          if gjs -m /tmp/bootloader-defect.js; then
-            echo "::error::the probe passed while every foreign entry counted as ours — it is not checking what it prints"
-            cp /tmp/bootloader.bak ui/installer/lib/bootloader.ts
-            exit 1
-          fi
-          cp /tmp/bootloader.bak ui/installer/lib/bootloader.ts
-          git diff --quiet ui/installer/lib/bootloader.ts
-
-      # The stale-entry rule HIDES loader entries. Its worst defect is hiding one
-      # that is not an earlier Nidara — a neighbouring Arch carries archinstall's
-      # header too — so the title condition is the one this control deletes.
-      - name: The stale-entry rule can fail (control, must be caught)
-        run: |
-          cp ui/installer/lib/bootloader.ts /tmp/bootloader-stale.bak
-          sed -i 's|^  if (!/^title\\s+Nidara\\b/m.test(text)) return false$|  // deliberately removed|' \
-            ui/installer/lib/bootloader.ts
-          if ! git diff --quiet ui/installer/lib/bootloader.ts; then
-            echo "control: any archinstall entry whose root is absent now counts as an earlier Nidara"
-          else
-            echo "::error::the control patched nothing — the rule it deletes has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/bootloader-rules-probe.ts /tmp/bootloader-stale-defect.js
-          if gjs -m /tmp/bootloader-stale-defect.js; then
-            echo "::error::the probe passed while another Arch's entry could be hidden — it is not checking what it prints"
-            cp /tmp/bootloader-stale.bak ui/installer/lib/bootloader.ts
-            exit 1
-          fi
-          cp /tmp/bootloader-stale.bak ui/installer/lib/bootloader.ts
-          git diff --quiet ui/installer/lib/bootloader.ts
-
-      # A saved network carried into the installed system (lib/network-connections.ts)
-      # is a copy with ONE edit: the live user becomes the new account. The defect
-      # worth a control is that edit reaching the rest of the file — an SSID, a
-      # password — so the control turns it into a blind replace over the whole text.
-      - name: The network-connections probe can fail (control, must be caught)
-        run: |
-          cp ui/installer/lib/network-connections.ts /tmp/network-connections.bak
-          sed -i 's|^  let section = ""$|  return text.split(liveUser).join(newUser) // deliberately blind\n  let section = ""|' \
-            ui/installer/lib/network-connections.ts
-          if ! git diff --quiet ui/installer/lib/network-connections.ts; then
-            echo "control: the owner rewrite now replaces the user name anywhere in the file"
-          else
-            echo "::error::the control patched nothing — the line it rewrites has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/network-connections-probe.ts /tmp/network-defect.js
-          if gjs -m /tmp/network-defect.js; then
-            echo "::error::the probe passed while a password could be rewritten — it is not checking what it prints"
-            cp /tmp/network-connections.bak ui/installer/lib/network-connections.ts
-            exit 1
-          fi
-          cp /tmp/network-connections.bak ui/installer/lib/network-connections.ts
-          git diff --quiet ui/installer/lib/network-connections.ts
-
-      - name: Saved networks carried into the installed system (must succeed)
-        run: |
-          ./scripts/bundle.sh --js scripts/dev/network-connections-probe.ts /tmp/network-probe.js
-          gjs -m /tmp/network-probe.js
-      # The battery warning on the welcome page (lib/power.ts). Its costly defect is
-      # firing on a machine that is plugged in — above all a desktop, whose UPower
-      # DisplayDevice exists and reports is_present = false — so that is the rule
-      # the control deletes.
-      - name: The battery rule can fail (control, must be caught)
-        run: |
-          cp ui/installer/lib/power.ts /tmp/power.bak
-          sed -i 's|^  if (!device \|\| !device.present) return false$|  if (!device) return false // deliberately removed|' \
-            ui/installer/lib/power.ts
-          if ! git diff --quiet ui/installer/lib/power.ts; then
-            echo "control: a desktop with no battery now counts as on battery"
-          else
-            echo "::error::the control patched nothing — the rule it deletes has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/power-probe.ts /tmp/power-defect.js
-          if gjs -m /tmp/power-defect.js; then
-            echo "::error::the probe passed with is_present ignored — it is not checking what it prints"
-            cp /tmp/power.bak ui/installer/lib/power.ts
-            exit 1
-          fi
-          cp /tmp/power.bak ui/installer/lib/power.ts
-          git diff --quiet ui/installer/lib/power.ts
-
-      - name: When the welcome page warns about the battery (must succeed)
-        run: |
-          ./scripts/bundle.sh --js scripts/dev/power-probe.ts /tmp/power-probe.js
-          gjs -m /tmp/power-probe.js
-
-      # The install page's network-stall warning and its download-failure text
-      # (lib/stall.ts). Two defects cost the most: warning during the desktop
-      # download, which prints nothing for minutes while it moves gigabytes — the
-      # first control drops the traffic half of the rule — and blaming the network
-      # for a failure that was not the network, which the second one does.
-      - name: The stall rules can fail (controls, must be caught)
-        run: |
-          cp ui/installer/lib/stall.ts /tmp/stall.bak
-          sed -i 's|^  return s.sinceLastLineMs >= STALL_QUIET_MS && s.downloadedInWindow < STALL_IDLE_BYTES$|  return s.sinceLastLineMs >= STALL_QUIET_MS // deliberately removed|' \
-            ui/installer/lib/stall.ts
-          if git diff --quiet ui/installer/lib/stall.ts; then
-            echo "::error::the control patched nothing — looksStalled has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/stall-probe.ts /tmp/stall-defect-1.js
-          if gjs -m /tmp/stall-defect-1.js; then
-            echo "::error::the probe passed with download progress ignored"
-            cp /tmp/stall.bak ui/installer/lib/stall.ts
-            exit 1
-          fi
-          cp /tmp/stall.bak ui/installer/lib/stall.ts
-
-          sed -i 's|^  return lines.some(l => DOWNLOAD_FAILURE.some(re => re.test(l)))$|  return lines.length > 0 // deliberately removed|' \
-            ui/installer/lib/stall.ts
-          if git diff --quiet ui/installer/lib/stall.ts; then
-            echo "::error::the control patched nothing — failedDownloading has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/stall-probe.ts /tmp/stall-defect-2.js
-          if gjs -m /tmp/stall-defect-2.js; then
-            echo "::error::the probe passed with every failure blamed on the network"
-            cp /tmp/stall.bak ui/installer/lib/stall.ts
-            exit 1
-          fi
-          cp /tmp/stall.bak ui/installer/lib/stall.ts
-
-          # And a full disk or a full live overlay is not the network (2026-10-13):
-          # without the write rule the probe must catch the page blaming the network.
-          sed -i 's|^  return lines.some(l => WRITE_FAILURE.some(re => re.test(l)))$|  return false // deliberately removed|' \
-            ui/installer/lib/stall.ts
-          if git diff --quiet ui/installer/lib/stall.ts; then
-            echo "::error::the control patched nothing — failedWriting has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/stall-probe.ts /tmp/stall-defect-3.js
-          if gjs -m /tmp/stall-defect-3.js; then
-            echo "::error::the probe passed with a full disk blamed on the network"
-            cp /tmp/stall.bak ui/installer/lib/stall.ts
-            exit 1
-          fi
-          cp /tmp/stall.bak ui/installer/lib/stall.ts
-          git diff --quiet ui/installer/lib/stall.ts
-
-      - name: When the install page says the network is the problem (must succeed)
-        run: |
-          ./scripts/bundle.sh --js scripts/dev/stall-probe.ts /tmp/stall-probe.js
-          gjs -m /tmp/stall-probe.js
-
-      - name: What we may touch on somebody else's ESP (must succeed)
-        run: |
-          ./scripts/bundle.sh --js scripts/dev/bootloader-rules-probe.ts /tmp/bootloader-probe.js
-          gjs -m /tmp/bootloader-probe.js
-
-      # Fourth of the same shape. `lib/mirrors.ts` decides what gets prepended to
-      # `/etc/pacman.d/mirrorlist` on the machine being installed, and its parse
-      # is the half that fails silently: a regex that also matched commented
-      # lines would read a stock `pacman-mirrorlist` — every server present,
-      # every one commented out — as four hundred measured servers. That looks
-      # exactly like a successful measurement and is the opposite of one.
-      - name: The mirror probe can fail (control, must be caught)
-        run: |
-          cp ui/installer/lib/mirrors.ts /tmp/mirrors.bak
-          sed -i 's|const m = /\^\\s\*Server|const m = /^\\s*#?\\s*Server|' ui/installer/lib/mirrors.ts
-          if ! git diff --quiet ui/installer/lib/mirrors.ts; then
-            echo "control: the parse now accepts commented-out servers"
-          else
-            echo "::error::the control patched nothing — the expression it loosens has moved or been rewritten"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/mirror-probe.ts /tmp/mirror-defect.js
-          if gjs -m /tmp/mirror-defect.js; then
-            echo "::error::the probe passed while a commented mirrorlist parsed as servers — it is not checking what it prints"
-            cp /tmp/mirrors.bak ui/installer/lib/mirrors.ts
-            exit 1
-          fi
-          cp /tmp/mirrors.bak ui/installer/lib/mirrors.ts
-          git diff --quiet ui/installer/lib/mirrors.ts
-
-      # archinstall prepends the measured servers to the LIVE mirrorlist every run
-      # and never takes them out, so each retry stacked another block (and pacstrap
-      # copied the stack into the installed system). This control makes the cleanup
-      # a no-op and requires the probe to notice.
-      - name: The mirrorlist cleanup can fail (control, must be caught)
-        run: |
-          cp ui/installer/lib/mirrors.ts /tmp/mirrors.bak
-          sed -i 's|^  return i === 0 ? text : lines.slice(i).join("\\n")$|  return text // deliberately removed|' ui/installer/lib/mirrors.ts
-          if git diff --quiet ui/installer/lib/mirrors.ts; then
-            echo "::error::the control patched nothing — withoutCustomServers has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/mirror-probe.ts /tmp/mirror-defect-cleanup.js
-          if gjs -m /tmp/mirror-defect-cleanup.js; then
-            echo "::error::the probe passed with the stacked Custom Servers blocks left in place"
-            cp /tmp/mirrors.bak ui/installer/lib/mirrors.ts
-            exit 1
-          fi
-          cp /tmp/mirrors.bak ui/installer/lib/mirrors.ts
-          git diff --quiet ui/installer/lib/mirrors.ts
-
-      # The fallback cap is a DEADLINE: the medium ships 431 servers and pacman
-      # tries them one at a time, which is why a stalled download took past 20
-      # minutes to fail. This control makes the cap a no-op.
-      - name: The mirrorlist cap can fail (control, must be caught)
-        run: |
-          cp ui/installer/lib/mirrors.ts /tmp/mirrors.bak
-          sed -i 's|^  if (servers.length <= max) return text$|  return text // deliberately removed|' \
-            ui/installer/lib/mirrors.ts
-          if git diff --quiet ui/installer/lib/mirrors.ts; then
-            echo "::error::the control patched nothing — cappedMirrorlist has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/mirror-probe.ts /tmp/mirror-defect-cap.js
-          if gjs -m /tmp/mirror-defect-cap.js; then
-            echo "::error::the probe passed with the fallback never shortened"
-            cp /tmp/mirrors.bak ui/installer/lib/mirrors.ts
-            exit 1
-          fi
-          cp /tmp/mirrors.bak ui/installer/lib/mirrors.ts
-          git diff --quiet ui/installer/lib/mirrors.ts
-
-      - name: The reflector call, and what its answer means (must succeed)
-        run: |
-          ./scripts/bundle.sh --js scripts/dev/mirror-probe.ts /tmp/mirror-probe.js
-          gjs -m /tmp/mirror-probe.js
-
-      # Fifth of the same shape (#311, #495). `lib/graphics.ts` detects GPU
-      # hardware and maps the kernel to the correct NVIDIA driver packages.
-      # `lib/plan.ts` injects the chosen kernel and packages while stripping
-      # archinstall's inert `profile_config.gfx_driver`.
-      - name: The graphics and kernel probe can fail (control, must be caught)
-        run: |
-          cp ui/installer/lib/plan.ts /tmp/plan.bak
-          sed -i 's|config.kernels = \[kernel\]|config.kernels = ["linux"]|' ui/installer/lib/plan.ts
-          if ! git diff --quiet ui/installer/lib/plan.ts; then
-            echo "control: plan assembly now forces linux kernel regardless of choice"
-          else
-            echo "::error::the control patched nothing — the kernel assignment has moved or been rewritten"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/graphics-kernel-probe.ts /tmp/graphics-kernel-defect.js
-          if gjs -m /tmp/graphics-kernel-defect.js; then
-            echo "::error::the probe passed while kernel choice was ignored — it is not checking what it prints"
-            cp /tmp/plan.bak ui/installer/lib/plan.ts
-            exit 1
-          fi
-          cp /tmp/plan.bak ui/installer/lib/plan.ts
-          git diff --quiet ui/installer/lib/plan.ts
-
-      - name: Kernel and graphics package resolution (must succeed)
-        run: |
-          ./scripts/bundle.sh --js scripts/dev/graphics-kernel-probe.ts /tmp/graphics-kernel-probe.js
-          gjs -m /tmp/graphics-kernel-probe.js
-
-      # GeoIP timezone mapping (#491). The probe checks that IANA timezones map
-      # to the ISO country code. A broken lookup or deleted countryForTimezone
-      # mapping must fail the probe.
-      - name: The geoip probe can fail (control, must be caught)
-        run: |
-          cp ui/installer/lib/region.ts /tmp/region.bak
-          sed -i 's|return row.codes\[0\]|return null // deliberately broken|' ui/installer/lib/region.ts
-          if ! git diff --quiet ui/installer/lib/region.ts; then
-            echo "control: countryForTimezone fallback removed"
-          else
-            echo "::error::the control patched nothing — the return statement has moved or been rewritten"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/geoip-probe.ts /tmp/geoip-defect.js
-          if gjs -m /tmp/geoip-defect.js; then
-            echo "::error::the probe passed while countryForTimezone returned null — it is not checking what it prints"
-            cp /tmp/region.bak ui/installer/lib/region.ts
-            exit 1
-          fi
-          cp /tmp/region.bak ui/installer/lib/region.ts
-          git diff --quiet ui/installer/lib/region.ts
-
-      - name: GeoIP timezone suggestion and IANA mapping (must succeed)
-        run: |
-          ./scripts/bundle.sh --js scripts/dev/geoip-probe.ts /tmp/geoip-probe.js
-          gjs -m /tmp/geoip-probe.js
-
-      # The welcome page's low-RAM advisory (#604). Two halves, one control each:
-      # the READ (/proc/meminfo is in kB and the rule is in MiB — a unit mixup here
-      # warns every machine or none, and both look calm on the developer's box) and
-      # the THRESHOLD. The probe shipped with the feature and nothing ran it; a
-      # sonda nobody runs is a file, not a test.
-      - name: The low-RAM rules can fail (controls, must be caught)
-        run: |
-          cp ui/installer/lib/memory.ts /tmp/memory.bak
-          sed -i 's|^    return Math.round(kib / 1024)$|    return kib // deliberately broken|' \
-            ui/installer/lib/memory.ts
-          if git diff --quiet ui/installer/lib/memory.ts; then
-            echo "::error::the control patched nothing — the kB→MiB conversion has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/memory-probe.ts /tmp/memory-defect-unit.js
-          if gjs -m /tmp/memory-defect-unit.js; then
-            echo "::error::the probe passed while MemTotal was read in kB as MiB — it is not checking the unit"
-            cp /tmp/memory.bak ui/installer/lib/memory.ts
-            exit 1
-          fi
-          cp /tmp/memory.bak ui/installer/lib/memory.ts
-
-          sed -i 's|^  return memMib < thresholdMib$|  return false // deliberately removed|' \
-            ui/installer/lib/memory.ts
-          if git diff --quiet ui/installer/lib/memory.ts; then
-            echo "::error::the control patched nothing — the isLowMemory comparison has moved or been reworded"
-            exit 1
-          fi
-          ./scripts/bundle.sh --js scripts/dev/memory-probe.ts /tmp/memory-defect-threshold.js
-          if gjs -m /tmp/memory-defect-threshold.js; then
-            echo "::error::the probe passed with the threshold deleted — it is not checking what it prints"
-            cp /tmp/memory.bak ui/installer/lib/memory.ts
-            exit 1
-          fi
-          cp /tmp/memory.bak ui/installer/lib/memory.ts
-          git diff --quiet ui/installer/lib/memory.ts
-
-      - name: Total RAM is read and judged against the floor (must succeed)
-        run: |
-          ./scripts/bundle.sh --js scripts/dev/memory-probe.ts /tmp/memory-probe.js
-          gjs -m /tmp/memory-probe.js
-
-      # ⚠️ And the bundle itself, which nothing was building. The probes above
-      # reach `lib/`, so a syntax error THERE has always been caught on the way
-      # in — but `steps/` and `app.ts` are in no job at all, and the installer is
-      # a bundle whose `tsconfig` cannot be fully typechecked (the names-only
-      # step in the Typecheck job greps for TS2304/TS2552, and a parse error is
-      # neither). A stray quote inside a translated string would have shipped a
-      # medium whose installer does not start, with every check green. Twelve
-      # seconds, and it is the cheapest gate in this file.
-      - name: The installer bundle builds (must succeed)
-        run: ./scripts/bundle.sh ui/installer/app.ts /tmp/nidara-installer
-
   # The nightly run's result, where the owner sees it: one issue, opened (or commented on)
   # when the night fails, closed when it is green again. Only on the schedule.
   nightly-report:
     name: Nightly report
-    needs: [scope, styles, pkgbuild, typecheck, smoke, hyalo, hyalo-real, widgets-gen, hypr-config, skill-docs, icons, agent-loop, toolkit, sessiond, installer-logic]
+    needs: [scope, styles, pkgbuild, typecheck, smoke, hyalo, hyalo-real, widgets-gen, hypr-config, skill-docs, icons, agent-loop, toolkit, sessiond]
     if: ${{ always() && github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

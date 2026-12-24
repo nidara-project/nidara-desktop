@@ -15,8 +15,7 @@ and fails if the committed small variant is not exactly what `sync` would write 
 CI runs that, so a drawing changed in one size and forgotten in the other cannot
 land.
 
-`add` converts a stroke SVG (a Lucide icon, typically: `ui/lib/node_modules/
-lucide-static/icons/<name>.svg`) into both sizes under an `nd-` name. Then add the
+`add` converts a stroke SVG (a Lucide icon, typically) into both sizes under an `nd-` name. Then add the
 name's row to the theme's `SPEC.md`, the list —
 `scripts/ci/icon-registry-check.mjs` fails until the row and the drawing agree. A
 drawing can be edited by hand afterwards; `sync` keeps its classes.
@@ -252,8 +251,7 @@ def convert(src_path, size):
         if tag not in SHAPES:
             continue
         # GTK's state/animation attributes (`gpa:`) stay in the scalable drawing,
-        # which is the one `common/StatefulIcon.ts` plays. The small variant is the
-        # STATIC drawing of the initial state: the `<animate>` elements are not
+        # where the animation is. The small variant is the STATIC drawing of the initial state: the `<animate>` elements are not
         # shapes and are already left out above, and a `gpa:` attribute left on a
         # shape would come out under an `ns0:` prefix ElementTree invents.
         attrs = {k: v for k, v in child.attrib.items() if not k.startswith(f"{{{GPA_NS}}}")}

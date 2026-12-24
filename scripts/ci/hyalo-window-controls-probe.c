@@ -1,7 +1,6 @@
 /* hyalo-window-controls-probe.c — a window that leaves room for Hyalo's window controls
  * (nidara-window-controls-v1, hyalo/compositor/src/protocols/window_controls.rs), as the kit
- * does (ui/lib/nidara-kit/platform/window-controls.ts): it reserves the box the compositor
- * gives, 12 px from its top corner on the side the compositor says, and moves it when the side
+ * does: it reserves the box the compositor gives, 12 px from its top corner on the side the compositor says, and moves it when the side
  * changes. For scripts/ci/hyalo-window-controls-check.sh and hyalo-minimize-check.sh.
  *
  * SIGUSR1: it asks for close alone (set_buttons), as an About window does.

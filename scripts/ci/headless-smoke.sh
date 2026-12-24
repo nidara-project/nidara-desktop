@@ -1,22 +1,16 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-# headless-smoke.sh — CI boot smoke test for the Nidara UI.
+# headless-smoke.sh — what the package builds outside Cargo, from plain Arch packages.
 #
 # What this proves on every PR, with no GPU and no display:
 #   1. The desktop's gsettings schemas compile, strictly.
-#   2. The in-repo C libraries build from PLAIN ARCH PACKAGES: libnidara-wl,
-#      libnidara-auth (and the eight signals the lock screen connects to are in
-#      its GIR), and the native hosts.
-#   3. scripts/bundle.sh still produces the kit's modules and the installer
-#      bundle, and their SCSS compiles (CI's other jobs don't bundle).
+#   2. libnidara-auth builds, with the eight signals the lock screen connects to in its GIR.
+#   3. The native runners of bin/'s programs build and behave as gjs does
+#      (native-host-check.py).
 #
-# ⚠️ WHAT IT NO LONGER PROVES (2026-11-16, owner's decision). It used to boot
-# Hyprland on vkms with the shipped config/hypr/hyprland.lua, boot the TS shell
-# on it, ask its IPC door, run the config store's assertions and fail on a GTK
-# CRITICAL in the boot log. Nothing has to boot on Hyprland any more, and no
-# session starts the TS shell: the boot that counts is hyalo-smoke.sh's. The
-# job keeps its name ("Headless boot smoke") because it is a REQUIRED check:
-# renaming it means changing the branch protection in the same move.
+# It boots nothing: the boot that counts is hyalo-smoke.sh's. The job keeps its name
+# ("Headless boot smoke") because it is a REQUIRED check: renaming it means changing the
+# branch protection in the same move.
 #
 # Runs INSIDE an archlinux:latest container (docker run, see the `smoke` job in
 # ci.yml), as root.
@@ -34,56 +28,25 @@ log() { echo "[smoke] $*"; }
 phase_deps() {
     log "pacman deps…"
     # -Syu (never bare -Sy): same partial-upgrade rationale as install.sh.
-    # wlr-protocols is for libnidara-wl, not for a wlr feature: see the PROTOCOLS
-    # list in lib/nidara-wl/build.sh for why the wlr XML has to be scanned too.
     pacman -Syu --needed --noconfirm \
-        base-devel git gobject-introspection glib2-devel esbuild \
-        gtk3 gtk4 gtk4-layer-shell pam \
-        libpulse networkmanager libnma-gtk4 bluez-libs upower libnotify \
-        pipewire wireplumber libwireplumber \
-        nodejs npm gjs python \
-        mesa dbus systemd \
-        wayland-protocols hyprland-protocols wlr-protocols \
-        jq librsvg dconf \
-        ttf-jetbrains-mono ttf-nerd-fonts-symbols-mono inter-font noto-fonts-emoji
+        base-devel gobject-introspection glib2-devel pam gjs python dbus
 
     ldconfig
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Phase: bundle — SCSS + scripts/bundle.sh of the COMMITTED tree (as root)
+# Phase: build — of the COMMITTED tree (as root)
 # ─────────────────────────────────────────────────────────────────────────────
-phase_bundle() {
+phase_build() {
     # The desktop's settings schemas (#573), where the package puts them. Without
     # them every settings store falls back to memory.
     install -Dm644 -t /usr/share/glib-2.0/schemas "$REPO"/config/gsettings/*.gschema.xml
     glib-compile-schemas --strict /usr/share/glib-2.0/schemas
     log "gsettings schemas OK"
 
-    # libnidara-wl first. The shell TOLERATES it missing (VisibleRegion.ts imports
-    # it lazily and falls back to full surfaces), so this is not about booting —
-    # it is so the smoke exercises the real path, and so a broken build.sh fails
-    # CI here instead of silently degrading every user's session.
-    log "libnidara-wl…"
-    local wl_build="$REPO/build/nidara-wl"
-    "$REPO/lib/nidara-wl/build.sh" "$wl_build" >/dev/null
-    install -Dm755 "$wl_build/libnidara-wl.so.0.0.0" /usr/lib/libnidara-wl.so.0.0.0
-    ln -sf libnidara-wl.so.0.0.0 /usr/lib/libnidara-wl.so.0
-    ln -sf libnidara-wl.so.0     /usr/lib/libnidara-wl.so
-    install -Dm644 "$wl_build/NidaraWl-1.0.typelib" \
-        /usr/lib/girepository-1.0/NidaraWl-1.0.typelib
-    ldconfig
-    log "libnidara-wl OK"
-
-    # libnidara-auth. The shell never loads it, the LOCKSCREEN does. It is here
-    # because until 2026-08-23 it was the ONLY C library in the repo that no CI
-    # job compiled, and it is the one that authenticates: a C error or a broken
-    # build.sh reached people at `install.sh` time instead of failing here.
-    #
-    # The signal list is the second half of the gate. GJS resolves a signal name
-    # at `connect()` time, so a renamed or dropped signal is not a compile error
-    # anywhere — it is an exception thrown the first time someone locks their
-    # screen, on a surface no automated boot visits. These eight are the ones
+    # libnidara-auth authenticates the lock screen. A signal is looked up by name when the
+    # lock connects to it, so one renamed or dropped is not a compile error anywhere: it
+    # fails the first time someone locks their screen. These eight are the ones
     # the lock screen connects to (apps/lockscreen/src/auth.rs).
     log "libnidara-auth…"
     local auth_build="$REPO/build/nidara-auth"
@@ -100,24 +63,10 @@ phase_bundle() {
 
     "$REPO/lib/nidara-host/build.sh" "$REPO/build/nidara-host"
     python "$REPO/scripts/ci/native-host-check.py" "$REPO/build/nidara-host"
-    for host in "$REPO"/build/nidara-host/nidara-*; do
-        install -Dm755 "$host" "/usr/lib/nidara/${host##*/}"
-    done
-    cd "$REPO/ui/lib"
-    log "npm install…"
-    npm install
-    log "sass…"
-    npx sass --no-charset nidara-kit/styles/kit.scss nidara-kit/kit.css && sed -i '/@charset/d' nidara-kit/kit.css
-    log "bundle…"
-    node "$REPO/scripts/bundle.mjs" kit "$REPO/ui/lib/nidara-kit/build/js"
-    "$REPO/ui/lib/node_modules/.bin/sass" --no-charset ../installer/style.scss ../installer/style.css
-    cd "$REPO/ui/installer"
-    mkdir -p build
-    "$REPO/scripts/bundle.sh" app.ts build/nidara-installer --native-host=nidara-installer
-    log "bundle OK: $(du -h build/nidara-installer | cut -f1)"
+    log "native runners OK"
 }
 
 case "${1:-all}" in
-    all) phase_deps; phase_bundle; log "SMOKE PASSED" ;;
+    all) phase_deps; phase_build; log "SMOKE PASSED" ;;
     *)   echo "usage: $0 [all]" >&2; exit 2 ;;
 esac
