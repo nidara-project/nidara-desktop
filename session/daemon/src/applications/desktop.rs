@@ -77,14 +77,21 @@ impl Desktop {
         let words = tokenize(&command)?;
         let file_codes = words
             .iter()
-            .flat_map(|(s, _)| codes(s))
+            .flat_map(|s| codes(s))
             .filter(|c| ['f', 'F', 'u', 'U'].contains(c))
             .collect::<Vec<_>>();
-        if file_codes.len() > 1 {
-            return Err(Error::Invalid("multiple desktop file fields".into()));
-        }
-        if !uris.is_empty() && file_codes.is_empty() {
-            return Err(Error::Unsupported("app does not accept files/URIs".into()));
+        if !uris.is_empty() {
+            if file_codes.len() > 1 {
+                return Err(Error::Invalid("multiple desktop file fields".into()));
+            }
+            if file_codes.is_empty() {
+                return Err(Error::Unsupported("app does not accept files/URIs".into()));
+            }
+            if !words.iter().any(|w| takes_files(w)) {
+                return Err(Error::Unsupported(
+                    "the file field is inside a script".into(),
+                ));
+            }
         }
         let field = file_codes.first().copied();
         let schemes = catalogue::strv(&self.key, GROUP, "MimeType");
@@ -114,25 +121,10 @@ impl Desktop {
             .into_iter()
             .map(|batch| {
                 let mut argv = Vec::new();
-                for (word, quoted) in &words {
-                    let fields = codes(word);
-                    if *quoted && fields.iter().any(|c| *c != '%') {
-                        return Err(Error::Invalid(
-                            "field code in quoted desktop argument".into(),
-                        ));
-                    }
+                for word in &words {
                     if ["%f", "%F", "%u", "%U"].contains(&word.as_str()) {
                         for uri in batch {
-                            argv.push(if word.contains('f') || word.contains('F') {
-                                local_file(uri)?
-                                    .to_str()
-                                    .ok_or_else(|| {
-                                        Error::Unsupported("non-UTF-8 local filename".into())
-                                    })?
-                                    .to_owned()
-                            } else {
-                                uri.clone()
-                            });
+                            argv.push(argument(word.chars().nth(1), uri)?);
                         }
                     } else if word == "%i" {
                         if !icon.is_empty() {
@@ -152,17 +144,14 @@ impl Desktop {
                                 Some('k') => out.push_str(self.path.to_str().ok_or_else(|| {
                                     Error::Unsupported("non-UTF-8 desktop path".into())
                                 })?),
-                                Some('d' | 'D' | 'n' | 'N' | 'v' | 'm') => {}
-                                Some('f' | 'F' | 'u' | 'U' | 'i') => {
-                                    return Err(Error::Invalid(
-                                        "file/icon field must be a separate argument".into(),
-                                    ));
+                                // `--file=%f`: the first one, or nothing.
+                                code @ Some('f' | 'F' | 'u' | 'U') => {
+                                    if let Some(uri) = batch.first() {
+                                        out.push_str(&argument(code, uri)?);
+                                    }
                                 }
-                                _ => {
-                                    return Err(Error::Invalid(
-                                        "unknown desktop field code".into(),
-                                    ));
-                                }
+                                // Retired or unknown: the specification has them removed.
+                                _ => {}
                             }
                         }
                         if !out.is_empty() || word.is_empty() {
@@ -170,7 +159,7 @@ impl Desktop {
                         }
                     }
                 }
-                if argv.is_empty() || argv[0].contains('=') || argv[0].is_empty() {
+                if argv.first().is_none_or(String::is_empty) {
                     return Err(Error::Invalid("invalid desktop executable".into()));
                 }
                 let program = glib::find_program_in_path(&argv[0])
@@ -183,19 +172,15 @@ impl Desktop {
             })
             .collect()
     }
-    pub fn cwd(&self) -> Result<PathBuf, Error> {
+    pub fn cwd(&self) -> PathBuf {
         let p = self.string("Path");
-        let p = if p.is_empty() {
-            catalogue::home()
+        let p = PathBuf::from(p.trim_matches('"'));
+        // Where to start is a wish: an app whose folder went away still opens.
+        if p.is_absolute() && p.is_dir() {
+            p
         } else {
-            PathBuf::from(p)
-        };
-        if !p.is_absolute() || !p.is_dir() {
-            return Err(Error::Invalid(
-                "desktop working directory unavailable".into(),
-            ));
+            catalogue::home()
         }
-        Ok(p)
     }
 }
 fn codes(s: &str) -> Vec<char> {
@@ -208,76 +193,75 @@ fn codes(s: &str) -> Vec<char> {
     }
     v
 }
-/// Desktop quoting, not shell grammar. General key-file escapes were decoded by GLib.
-fn tokenize(s: &str) -> Result<Vec<(String, bool)>, Error> {
+/// The arguments of an Exec line, read as GLib reads it, since that is what entries are
+/// tested against: quotes of both kinds, and anything a shell would act on (`$`, `;`, `~`)
+/// is only text. There is no shell.
+fn tokenize(s: &str) -> Result<Vec<String>, Error> {
     if s.len() > 64 * 1024 || s.contains('\0') {
         return Err(Error::Invalid("Exec budget/encoding".into()));
     }
     let mut v = vec![];
-    let mut word = String::new();
-    let (mut quote, mut had_quote, mut used) = (false, false, false);
+    let mut word: Option<String> = None;
+    let mut quote = None;
     let mut chars = s.chars();
     while let Some(c) = chars.next() {
-        match c {
-            '"' => {
-                quote = !quote;
-                had_quote = true;
-                used = true;
+        match (quote, c) {
+            (_, '\n' | '\r') => return Err(Error::Invalid("Exec newline".into())),
+            (Some(q), c) if c == q => quote = None,
+            (Some('\''), c) => word.get_or_insert_default().push(c),
+            (None, '"' | '\'') => {
+                quote = Some(c);
+                word.get_or_insert_default();
             }
-            '\\' => {
+            (_, '\\') => {
                 let n = chars
                     .next()
                     .ok_or_else(|| Error::Invalid("trailing Exec escape".into()))?;
-                if quote && !['"', '`', '$', '\\'].contains(&n) {
+                let word = word.get_or_insert_default();
+                if quote.is_some() && !['"', '`', '$', '\\'].contains(&n) {
                     word.push('\\');
                 }
                 word.push(n);
-                used = true;
             }
-            ' ' | '\t' if !quote => {
-                if used {
-                    v.push((std::mem::take(&mut word), had_quote));
-                    had_quote = false;
-                    used = false;
-                }
-            }
-            '\n' | '\r' => return Err(Error::Invalid("Exec newline".into())),
-            '\'' | '`' | '$' | '>' | '<' | '~' | '|' | '&' | ';' | '*' | '?' | '#' | '(' | ')'
-                if !quote =>
-            {
-                return Err(Error::Invalid("unquoted reserved Exec character".into()));
-            }
-            _ => {
-                word.push(c);
-                used = true;
-            }
+            (None, ' ' | '\t') => v.extend(word.take()),
+            (_, c) => word.get_or_insert_default().push(c),
         }
     }
-    if quote {
+    if quote.is_some() {
         return Err(Error::Invalid("unclosed Exec quote".into()));
     }
-    if used {
-        v.push((word, had_quote));
-    }
+    v.extend(word);
     if v.is_empty() || v.len() > 1024 {
         return Err(Error::Invalid("Exec argument budget".into()));
     }
     Ok(v)
 }
-/// A drop needs a real standalone file field; D-Bus Open is a separate capability.
+/// Whether the files given can go in this argument: alone (`%U`) or as its value
+/// (`--file=%f`). A text with spaces is a script, and a file's name is not put in one.
+fn takes_files(word: &str) -> bool {
+    codes(word).iter().any(|c| ['f', 'F', 'u', 'U'].contains(c))
+        && !word.contains([' ', '\t', '"', '\'', '`', '$', ';'])
+}
+fn argument(code: Option<char>, uri: &str) -> Result<String, Error> {
+    if !matches!(code, Some('f' | 'F')) {
+        return Ok(uri.to_owned());
+    }
+    local_file(uri)?
+        .into_os_string()
+        .into_string()
+        .map_err(|_| Error::Unsupported("non-UTF-8 local filename".into()))
+}
+/// A drop needs one file field; D-Bus Open is a separate capability.
 pub fn supports_file_drop(exec: &str) -> bool {
     let Ok(words) = tokenize(exec) else {
         return false;
     };
     let fields = words
         .iter()
-        .flat_map(|(word, _)| codes(word))
+        .flat_map(|word| codes(word))
         .filter(|c| ['f', 'F', 'u', 'U'].contains(c))
         .count();
-    fields == 1
-        && words
-            .iter()
-            .any(|(word, quoted)| !quoted && ["%f", "%F", "%u", "%U"].contains(&word.as_str()))
+    fields == 1 && words.iter().any(|word| takes_files(word))
 }
 
 /// GIO's content-type relation includes aliases, parent types and wildcards.
@@ -515,7 +499,16 @@ mod tests {
             tokenize(r#"/bin/echo "a b" "\\$x" %% %U"#).unwrap().len(),
             5
         );
-        assert!(tokenize("echo ;rm").is_err());
+        assert_eq!(tokenize("echo ;rm").unwrap(), ["echo", ";rm"]);
+        assert_eq!(
+            tokenize(r#"env WINEPREFIX="/home/a b/.wine" wine C:\\\\a\ b.lnk"#).unwrap(),
+            ["env", "WINEPREFIX=/home/a b/.wine", "wine", r"C:\\a b.lnk"]
+        );
+        assert_eq!(
+            tokenize("sh -c 'cd ~/x && ./run \"$1\"' ''").unwrap(),
+            ["sh", "-c", "cd ~/x && ./run \"$1\"", ""]
+        );
+        assert!(tokenize("echo 'no").is_err());
         assert!(tokenize("echo \"no").is_err());
         assert_eq!(codes("%%f %U"), vec!['%', 'U']);
     }
@@ -542,7 +535,9 @@ mod tests {
         assert!(!supports_file_drop("kitty"));
         assert!(!supports_file_drop("nidara-settings"));
         assert!(!supports_file_drop("/bin/echo %%U"));
-        assert!(!supports_file_drop("/bin/echo \"%U\""));
+        assert!(supports_file_drop("/bin/echo \"%U\""));
+        assert!(supports_file_drop("/bin/echo --file=%f"));
+        assert!(!supports_file_drop("sh -c \"cat %f\""));
         assert!(!supports_file_drop("/bin/echo %U %F"));
     }
     #[test]
@@ -604,15 +599,33 @@ mod expansion_tests {
         assert!(d.argv(None, &["strange://host/".into()]).is_err());
     }
     #[test]
-    fn invalid_fields_and_undefined_quoting_fail_closed() {
-        for exec in [
-            "/usr/bin/echo %Z",
-            "/usr/bin/echo %f %U",
-            "/usr/bin/echo \"%U\"",
-            "/usr/bin/echo prefix%F",
-            "/usr/bin/echo %",
+    fn an_app_opens_whatever_its_unused_fields_say() {
+        for (exec, args) in [
+            ("/usr/bin/echo a%Z", vec!["a"]),
+            ("/usr/bin/echo %f %U", vec![]),
+            ("/usr/bin/echo \"%U\"", vec![]),
+            ("/usr/bin/echo --file=%F", vec!["--file="]),
+            ("/usr/bin/echo a%", vec!["a"]),
+            (
+                "/usr/bin/echo --icon=%i ~ $HOME",
+                vec!["--icon=", "~", "$HOME"],
+            ),
         ] {
-            assert!(desktop(exec).argv(None, &[]).is_err(), "{exec}");
+            assert_eq!(
+                &desktop(exec).argv(None, &[]).unwrap()[0][1..],
+                args,
+                "{exec}"
+            );
+        }
+        let file = ["file:///tmp/a%20b".to_string()];
+        for (exec, arg) in [
+            ("/usr/bin/echo \"%f\"", "/tmp/a b"),
+            ("/usr/bin/echo --file=%f", "--file=/tmp/a b"),
+        ] {
+            assert_eq!(desktop(exec).argv(None, &file).unwrap()[0][1], arg);
+        }
+        for exec in ["/usr/bin/echo %f %U", "sh -c \"cat %f\""] {
+            assert!(desktop(exec).argv(None, &file).is_err(), "{exec}");
         }
         assert!(
             desktop("/usr/bin/echo")

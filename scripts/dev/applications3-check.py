@@ -130,8 +130,8 @@ def inside(binary,out):
         h.focus(1,5)
         wait(lambda:snap()[3]['Used.desktop']['ForegroundScore']>0,'foreground seconds')
         # Degraded roots preserve the last healthy baseline, not reinstall all old apps.
-        root=out/'system/share/applications';saved=root.with_name('temporarily-away');root.rename(saved)
-        wait(lambda:not snap()[2]['CatalogueComplete'],'degraded root');saved.rename(root);wait(lambda:snap()[2]['CatalogueComplete'],'root recovery')
+        root=out/'system/share/applications';root.chmod(0)
+        wait(lambda:not snap()[2]['CatalogueComplete'],'degraded root');root.chmod(0o755);wait(lambda:snap()[2]['CatalogueComplete'],'root recovery')
         assert not snap()[3]['Files.desktop']['IsNew'] and not snap()[3]['New.desktop']['IsNew']
         # Unity: actual signal senders; latest WHOLE entry, partial own updates, loss fallback.
         a=sender();b=sender();update(a,{'count':GLib.Variant('x',3),'count-visible':GLib.Variant('b',True)});wait(lambda:launcher()['Count']==3,'sender A')

@@ -70,7 +70,7 @@ pub struct Store {
     written: Arc<std::sync::Mutex<Option<Vec<String>>>>,
     pub settings: super::super::config::registry::Store,
     monitors: BTreeMap<PathBuf, refresh::Monitor>,
-    dirty: Arc<refresh::Dirty>,
+    pub(super) dirty: Arc<refresh::Dirty>,
     monitor_failed: u32,
     /// Apps and icons an update may be replacing right now.
     missing_apps: refresh::Missing,
@@ -423,17 +423,10 @@ impl Store {
             let previous = self.present.clone();
             self.present = present;
             if previous != self.present
-                && catalogue::root_history_valid()
                 && let Err(e) = catalogue::save_root_history(&self.present)
             {
-                scan.healthy = false;
                 scan.diagnostics.push(format!("root history: {e}"));
                 self.present = previous;
-            }
-            if !catalogue::root_history_valid() {
-                scan.healthy = false;
-                scan.diagnostics
-                    .push("root history corrupt or unreadable; pruning disabled".into());
             }
             self.apply_catalogue(scan);
         }
@@ -546,20 +539,24 @@ impl Store {
             .filter_map(refresh::Missing::check_at)
             .min();
     }
-    fn apply_catalogue(&mut self, scan: catalogue::Scan) {
+    fn apply_catalogue(&mut self, mut scan: catalogue::Scan) {
         let previous_health = self.healthy;
         let previous_diagnostics = self.diagnostics.clone();
         self.healthy = scan.healthy;
-        self.diagnostics = scan.diagnostics;
-        // Preserve the last good catalogue on partial/unreadable roots. First boot
-        // can publish partial metadata explicitly degraded, but never prune it.
-        let mut apps = if self.healthy || self.apps.is_empty() {
-            scan.apps
-        } else {
-            self.apps.clone()
-        };
-        let lost = self.apps.keys().filter(|id| !apps.contains_key(*id));
-        let lost = lost.cloned().collect();
+        self.diagnostics = std::mem::take(&mut scan.diagnostics);
+        let mut kept = vec![];
+        // What was read is always taken. Only what is missing is in doubt: an app of a folder
+        // that could not be read stays until it can, and any other for a moment.
+        let mut apps = std::mem::take(&mut scan.apps);
+        let mut lost = BTreeSet::new();
+        for (id, app) in self.apps.iter().filter(|(id, _)| !apps.contains_key(*id)) {
+            if scan.may_hold(app) {
+                kept.push((id.clone(), app.clone()));
+            } else {
+                lost.insert(id.clone());
+            }
+        }
+        apps.extend(kept);
         for id in self.missing_apps.hold(lost, Instant::now()) {
             let kept = self.apps[&id].clone();
             apps.insert(id, kept);

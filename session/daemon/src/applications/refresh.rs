@@ -193,7 +193,6 @@ pub fn read(input: Input) -> Output {
     let apps = out
         .catalogue
         .as_ref()
-        .filter(|(s, _, _)| s.healthy || before.is_empty())
         .map(|(s, _, _)| &s.apps)
         .unwrap_or(before);
     if input.domains & ICONS != 0 {

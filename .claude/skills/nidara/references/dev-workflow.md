@@ -3528,6 +3528,13 @@ the same for `{ output = 'WAYLAND-1', disabled = true }`, and then **block until
 spawning anything. A bench that does not assert its own setup is a bench that reports confidently
 about a screen you never configured.
 
+🔴 **A real app in a test writes in the person's home unless `HOME` is another.** Chrome with only
+`--user-data-dir=<temporary>` still rewrites every installed web app's entry in
+`~/.local/share/applications` (and `~/Desktop`) with that folder in its `Exec`: they open a blank
+Chrome once it is gone. Telegram registers itself with its `-workdir` too. Start any real app of a
+test with its own `HOME`, `XDG_DATA_HOME`, `XDG_CONFIG_HOME` and session bus, never with the app's
+own profile option alone, and afterwards `grep -rl` the test's folder in `~/.local/share/applications`.
+
 🔴 **Trap 0 — a nested Hyprland WRITES THE LIVE DESKTOP'S GSETTINGS.** `cursor:sync_gsettings_theme`
 is ON by default (`src/config/values/ConfigValues.cpp:611`), and at startup Hyprland calls
 `g_settings_set_string("cursor-theme", …)` + `cursor-size` (`src/managers/XCursorManager.cpp`). A nested

@@ -98,17 +98,23 @@ cache beyond those bounds is still seen only at a subsequent real event. Install
 watches remain capped at 8192. Actual monitor failures or degraded catalogue roots use
 recovery backoff from 1 to 60 seconds, scoped to affected domains; ordinary jobs do not
 reset its deadline. The history-file watch ignores usage checkpoints and their temporary
-files. AppInfo/volume notices preserve defaults and mount recovery. A failed/partial scan
-keeps the previous complete in-process catalogue; initial partial data is explicitly
-incomplete, never empty success or evidence to prune pins.
+files. AppInfo/volume notices preserve defaults and mount recovery. What a scan
+reads is always applied. Only what it could not read is in doubt: the apps of an unreadable
+folder stay as they were, with `CatalogueComplete` false, while every other folder's apps
+come, change and go. One file that is not an entry is a diagnostic and nothing more.
 
 A bounded, atomically replaced 0600 root-history map at
-`$XDG_STATE_HOME/nidara/applications-roots-v1.json` records previously observed
-roots and their mount provenance. Mount disappearance/change, unreadable history
-or a known root disappearing stays degraded across daemon restart; root recovery
-on its prior mount restores normal scanning. This map stores no privilege.
-Genuinely changing the catalogue's mount configuration requires reviewing that
-profile's history rather than treating a different filesystem as uninstall.
+`$XDG_STATE_HOME/nidara/applications-roots-v1.json` records where the disk of each known
+root was mounted, so a disk that is not there is told from an uninstall: the root is missing
+(or an empty folder) and its mount point is no longer mounted. It records the mount point
+and nothing else. Device numbers and names change from one start to the next (btrfs numbers
+its volumes as it mounts them), and comparing them froze the catalogue at every start: no
+app installed after login appeared. A root that has entries, or whose disk is mounted, is
+believed as it is. An unreadable map counts as none.
+
+The Flatpak export folders are always roots: the session's `XDG_DATA_DIRS` only names them
+when Flatpak was installed at login. An app whose launch finds its program missing has the
+catalogue read again, so it stops being offered.
 
 GetSnapshot returns `(t epoch, t revision, a{sv} state)`. State includes independent
 CatalogueRevision/LayoutRevision, zero UsageRevision/LauncherRevision, IconRevision,

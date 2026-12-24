@@ -192,16 +192,59 @@ def inside(binary, out):
             ctx.iteration(False);time.sleep(.002)
         bus.signal_unsubscribe(sub)
         assert got and got[0]-t0<.09,f'Changed {(got[0]-t0)*1000 if got else -1:.0f} ms after an edit: held behind a refresh'
-        # A lost root preserves a pin, including restart.
-        saved=appdir.with_name('applications-offline');appdir.rename(saved)
+        # One file that is not an entry says nothing about the others: apps still come and go.
+        (appdir/'Broken.desktop').write_text('not an entry')
+        desktop(appdir,'Late.desktop','Late')
+        wait(lambda:'Late.desktop' in all_apps()[3],'an app installed beside a broken entry')
+        assert snap()[2]['CatalogueComplete']
+        # A folder that cannot be read keeps its apps and a pin, including restart, and the
+        # other folders go on.
+        appdir.chmod(0);desktop(user,'Elsewhere.desktop','Elsewhere')
+        wait(lambda:'Elsewhere.desktop' in all_apps()[3],'an app installed while another folder is unreadable')
+        time.sleep(2.5);assert 'Added.desktop' in all_apps()[3],'an unreadable folder lost its apps'
         wait(lambda:not snap()[2]['CatalogueComplete'],'provider/root outage degrades catalogue')
         assert 'app:Added.desktop' in [x['Key'] for x in snap()[2]['Layout']]
         stop();start('--applications');wait(snap,'restart during outage')
         e2,_,s2,_=all_apps();assert e2!=e and not s2['CatalogueComplete']
         assert 'app:Added.desktop' in [x['Key'] for x in s2['Layout']]
         fail('EditLayout','(tta{sv})',(e,s2['LayoutRevision'],edit),'Stale')
-        saved.rename(appdir)
+        appdir.chmod(0o755)
         wait(lambda:snap()[2]['CatalogueComplete'],'root recovery')
+        for gone in [appdir/'Late.desktop',appdir/'Broken.desktop',user/'Elsewhere.desktop']:gone.unlink()
+        wait(lambda:not {'Late.desktop','Elsewhere.desktop'}&set(all_apps()[3]),'uninstalled apps leave')
+        # Every way an app arrives, changes and goes, without a new session. Flatpak: the
+        # first one ever creates its folders; entries are links, replaced on an update.
+        def there(id,name=None):
+            wait(lambda:(a:=all_apps()[3].get(id)) and a['Visible'] and name in (None,a['Name']),f'{id} {name or ""} appears')
+        store=Path(os.environ['XDG_DATA_HOME'])/'flatpak'
+        def export(version,name):
+            deployed=desktop(store/'app/org.example.Flat'/version,'org.example.Flat.desktop',name,'X-Flatpak=org.example.Flat\n')
+            link=store/'exports/share/applications/org.example.Flat.desktop';link.parent.mkdir(parents=True,exist_ok=True)
+            fresh=link.with_name('.new');fresh.symlink_to(os.path.relpath(deployed,link.parent));fresh.replace(link)
+            return link
+        link=export('1','Flat');there('org.example.Flat.desktop','Flat')
+        assert all_apps()[3]['org.example.Flat.desktop']['Origin']=='flatpak'
+        export('2','Flat two');there('org.example.Flat.desktop','Flat two')
+        # A web app or an AppImage (an entry of the person's own), and one in a folder of its
+        # own (Wine): written, rewritten in place and replaced.
+        program=out/'Tool.AppImage';program.write_text('#!/bin/sh\n');program.chmod(0o755)
+        own=user/'tool.desktop';text='[Desktop Entry]\nType=Application\nName=%s\nExec="'+str(program)+'" %%F\n'
+        own.write_text(text%'Tool');there('tool.desktop','Tool')
+        own.write_text(text%'Tool two');there('tool.desktop','Tool two')
+        fresh=own.with_suffix('.new');fresh.write_text(text%'Tool three');fresh.replace(own);there('tool.desktop','Tool three')
+        nested=desktop(user,'wine/Programs/Game.desktop','Game');there('wine-Programs-Game.desktop','Game')
+        # The person's copy hides the package's; without it the package's is back.
+        desktop(appdir,'Both.desktop','Package');there('Both.desktop','Package')
+        copy=desktop(user,'Both.desktop','Copy');there('Both.desktop','Copy')
+        copy.unlink();there('Both.desktop','Package')
+        # Its program deleted and nothing else: found out when it is opened, then it leaves.
+        program.unlink();e,_,s,apps=all_apps();settings('allow-computer-control',True)
+        fail('Launch','(tsta{sv})',(e,'tool.desktop',apps['tool.desktop']['Generation'],{}),'NotFound')
+        wait(lambda:not all_apps()[3]['tool.desktop']['Visible'],'an app without its program leaves')
+        for gone in [link,own,appdir/'Both.desktop']:gone.unlink()
+        shutil.rmtree(user/'wine')
+        wait(lambda:not {'org.example.Flat.desktop','tool.desktop','Both.desktop','wine-Programs-Game.desktop'}&set(all_apps()[3]),'every kind leaves when uninstalled')
+        assert snap()[2]['CatalogueComplete']
         previous_gen=all_apps()[3]['Added.desktop']['Generation']
         # An update that takes the entry away and writes it again never takes the app away:
         # the dock would lose its slot and get it back.

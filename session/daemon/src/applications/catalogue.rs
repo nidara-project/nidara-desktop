@@ -41,7 +41,11 @@ impl App {
 pub struct Scan {
     pub apps: BTreeMap<String, App>,
     pub diagnostics: Vec<String>,
+    /// Everything could be read. False says that apps may be missing, never that the ones
+    /// read are not good.
     pub healthy: bool,
+    /// The folders that could not be read: what they held may still be there.
+    pub unread: BTreeSet<PathBuf>,
     pub watches: BTreeSet<PathBuf>,
     metadata_bytes: usize,
     inspected: usize,
@@ -66,6 +70,12 @@ pub fn data_dirs() -> Vec<PathBuf> {
                 .filter(|p| p.starts_with('/'))
                 .map(PathBuf::from),
         )
+        // The session only names them when Flatpak was there at login: installed since, its
+        // apps would not appear until the next one.
+        .chain([
+            data_home().join("flatpak/exports/share"),
+            "/var/lib/flatpak/exports/share".into(),
+        ])
         .filter(|p| seen.insert(p.clone()))
         .collect()
 }
@@ -114,25 +124,26 @@ pub fn scan(roots: &[PathBuf], ever_present: &mut BTreeMap<PathBuf, String>) -> 
     };
     let mut seen = BTreeSet::new();
     if roots.len() > 64 {
-        result.healthy = false;
-        result.diagnostics.push("catalogue root limit".into());
+        result.unread(Path::new("/"), "catalogue root limit");
     }
     for root in roots.iter().take(64) {
+        let mount = mount_point(root);
+        let was = ever_present.get(root);
         if root.is_dir() {
-            let key = mount_key(root);
-            if ever_present.get(root).is_some_and(|old| *old != key) {
-                result.healthy = false;
-                result
-                    .diagnostics
-                    .push(format!("root mount changed/unmounted: {}", root.display()));
+            // An empty folder where another disk's used to be mounted is that disk missing.
+            // With something in it, it is where the apps are now.
+            if was.is_some_and(|old| *old != mount)
+                && fs::read_dir(root).is_ok_and(|mut d| d.next().is_none())
+            {
+                result.unread(root, "its disk is not mounted");
             } else {
-                ever_present.insert(root.clone(), key);
+                ever_present.insert(root.clone(), mount);
             }
-        } else if ever_present.contains_key(root) || root.try_exists().unwrap_or(true) {
-            result.healthy = false;
-            result
-                .diagnostics
-                .push(format!("catalogue root unavailable: {}", root.display()));
+        } else if root.try_exists().is_err() || was.is_some_and(|old| *old != mount) {
+            result.unread(root, "unavailable");
+        } else {
+            // Not there, and its disk is: whoever installed it took it away.
+            ever_present.remove(root);
         }
         let mut ancestor = root.clone();
         while !ancestor.is_dir() {
@@ -145,18 +156,31 @@ pub fn scan(roots: &[PathBuf], ever_present: &mut BTreeMap<PathBuf, String>) -> 
     }
     result
 }
+impl Scan {
+    fn unread(&mut self, folder: &Path, why: &str) {
+        self.healthy = false;
+        self.unread.insert(folder.into());
+        if self.diagnostics.len() < 256 {
+            self.diagnostics
+                .push(format!("{}: {why}", folder.display()));
+        }
+    }
+    /// Whether an app this scan did not find may still be installed.
+    pub fn may_hold(&self, app: &App) -> bool {
+        let path = Path::new(app.record["DesktopPath"].as_str().unwrap_or_default());
+        self.unread.iter().any(|folder| path.starts_with(folder))
+    }
+}
 fn walk(root: &Path, dir: &Path, depth: usize, seen: &mut BTreeSet<String>, out: &mut Scan) {
     if depth > 16 || out.watches.len() > 4096 {
-        out.healthy = false;
-        out.diagnostics.push("desktop directory depth limit".into());
+        out.unread(dir, "desktop directory depth limit");
         return;
     }
     let files = match fs::read_dir(dir) {
         Ok(v) => v,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound && dir == root => return,
         Err(e) => {
-            out.healthy = false;
-            out.diagnostics.push(format!("{}: {e}", dir.display()));
+            out.unread(dir, &e.to_string());
             return;
         }
     };
@@ -165,18 +189,13 @@ fn walk(root: &Path, dir: &Path, depth: usize, seen: &mut BTreeSet<String>, out:
     for f in files {
         out.inspected += 1;
         if out.inspected > 65536 {
-            out.healthy = false;
-            if out.diagnostics.len() < 256 {
-                out.diagnostics
-                    .push("catalogue directory-entry budget".into());
-            }
+            out.unread(Path::new("/"), "catalogue directory-entry budget");
             break;
         }
         match f {
             Ok(f) => paths.push(f.path()),
             Err(e) => {
-                out.healthy = false;
-                out.diagnostics.push(e.to_string());
+                out.unread(dir, &e.to_string());
             }
         }
     }
@@ -195,7 +214,7 @@ fn walk(root: &Path, dir: &Path, depth: usize, seen: &mut BTreeSet<String>, out:
             .and_then(|p| p.to_str())
             .map(|s| s.to_string())
         else {
-            out.healthy = false;
+            // Not a name an app can have.
             continue;
         };
         let id = id.replace('/', "-");
@@ -203,12 +222,10 @@ fn walk(root: &Path, dir: &Path, depth: usize, seen: &mut BTreeSet<String>, out:
             continue;
         }
         if seen.len() > 16384 {
-            out.healthy = false;
-            out.diagnostics.push("catalogue admission limit".into());
+            out.unread(Path::new("/"), "catalogue admission limit");
             return;
         }
         if id.len() > 1024 {
-            out.healthy = false;
             out.diagnostics.push("desktop ID exceeds bound".into());
             continue;
         }
@@ -216,18 +233,15 @@ fn walk(root: &Path, dir: &Path, depth: usize, seen: &mut BTreeSet<String>, out:
             Ok(Some(app)) => {
                 let bytes = app.record.to_string().len();
                 if out.metadata_bytes + bytes > 32 * 1024 * 1024 {
-                    out.healthy = false;
-                    if out.diagnostics.len() < 256 {
-                        out.diagnostics.push("catalogue metadata budget".into());
-                    }
+                    out.unread(Path::new("/"), "catalogue metadata budget");
                     return;
                 }
                 out.metadata_bytes += bytes;
                 out.apps.insert(id, app);
             }
             Ok(None) => {}
+            // One bad file is that file's problem: it is no app, and the others are.
             Err(e) => {
-                out.healthy = false;
                 if out.diagnostics.len() < 256 {
                     out.diagnostics.push(format!("{}: {e}", path.display()));
                 }
@@ -359,28 +373,22 @@ fn parse(path: &Path, id: &str) -> Result<Option<App>, String> {
     }))
 }
 
-pub fn mount_key(root: &Path) -> String {
+/// Where the disk that holds `path` is mounted. Only the place: a disk's numbers and its
+/// device's name change from one start to the next (btrfs numbers its volumes as it mounts
+/// them, and a second NVMe can come up first).
+pub fn mount_point(path: &Path) -> String {
     let text = fs::read_to_string("/proc/self/mountinfo").unwrap_or_default();
-    let mut best = (0, String::new());
-    for line in text.lines() {
-        let fields: Vec<_> = line.split_whitespace().collect();
-        if fields.len() < 10 {
-            continue;
-        }
-        let mount = fields[4]
-            .replace("\\040", " ")
-            .replace("\\011", "\t")
-            .replace("\\134", "\\");
-        if root.starts_with(&mount) && mount.len() >= best.0 {
-            let source = fields
-                .iter()
-                .position(|s| *s == "-")
-                .and_then(|i| fields.get(i + 2))
-                .unwrap_or(&"");
-            best = (mount.len(), format!("{}:{}:{}", fields[2], mount, source));
-        }
-    }
-    best.1
+    text.lines()
+        .filter_map(|line| line.split_whitespace().nth(4))
+        .map(|mount| {
+            mount
+                .replace("\\040", " ")
+                .replace("\\011", "\t")
+                .replace("\\134", "\\")
+        })
+        .filter(|mount| path.starts_with(mount))
+        .max_by_key(String::len)
+        .unwrap_or_default()
 }
 pub fn root_history_path() -> PathBuf {
     std::env::var_os("XDG_STATE_HOME")
@@ -389,23 +397,28 @@ pub fn root_history_path() -> PathBuf {
         .unwrap_or_else(|| home().join(".local/state"))
         .join("nidara/applications-roots-v1.json")
 }
+/// Which folders had apps, and where their disk was mounted. An unreadable file is none: it
+/// is written again after the first read.
 pub fn root_history() -> BTreeMap<PathBuf, String> {
-    bounded(&root_history_path(), 64 * 1024)
+    let kept: BTreeMap<PathBuf, String> = bounded(&root_history_path(), 64 * 1024)
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    kept.into_iter()
+        .filter(|(root, _)| root.is_absolute())
+        .take(256)
+        .map(|(root, at)| (root, recorded_mount(&at)))
+        .collect()
 }
-pub fn root_history_valid() -> bool {
-    let p = root_history_path();
-    match fs::symlink_metadata(&p) {
-        Ok(m) if m.is_file() && !m.file_type().is_symlink() => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return true,
-        _ => return false,
+/// `major:minor:mount:source` was written until 0.15; only the mount is comparable.
+fn recorded_mount(at: &str) -> String {
+    if at.starts_with('/') {
+        return at.into();
     }
-    bounded(&p, 64 * 1024)
-        .ok()
-        .and_then(|b| serde_json::from_slice::<BTreeMap<PathBuf, String>>(&b).ok())
-        .is_some_and(|h| h.len() <= 256 && h.keys().all(|p| p.is_absolute()))
+    at.splitn(3, ':')
+        .nth(2)
+        .and_then(|rest| rest.rsplit_once(':'))
+        .map_or(String::new(), |(mount, _)| mount.into())
 }
 
 pub fn save_root_history(history: &BTreeMap<PathBuf, String>) -> Result<(), String> {
@@ -489,7 +502,7 @@ mod tests {
     }
 
     #[test]
-    fn real_roots_and_mount_loss_never_look_like_uninstall() {
+    fn a_missing_disk_never_looks_like_an_uninstall() {
         let dir = std::env::current_dir()
             .unwrap()
             .join(format!("target/a1-root-{}", super::super::unique()));
@@ -498,14 +511,78 @@ mod tests {
         fs::create_dir(&root).unwrap();
         let mut history = BTreeMap::new();
         assert!(scan(std::slice::from_ref(&root), &mut history).healthy);
-        assert!(!history[&root].is_empty());
+        assert_eq!(history[&root], mount_point(&root));
+        // Taken away by whoever installed it: its disk is still there.
         let renamed = dir.join("offline");
         fs::rename(&root, &renamed).unwrap();
+        assert!(scan(std::slice::from_ref(&root), &mut history).healthy);
+        assert!(history.is_empty());
+        // Gone with its disk: unknown, not uninstalled.
+        history.insert(root.clone(), "/elsewhere".into());
         assert!(!scan(std::slice::from_ref(&root), &mut history).healthy);
         fs::rename(&renamed, &root).unwrap();
+        entry(&root, "app.desktop");
         assert!(scan(std::slice::from_ref(&root), &mut history).healthy);
-        history.insert(root.clone(), "previous-mounted-export".into());
-        assert!(!scan(std::slice::from_ref(&root), &mut history).healthy);
+        fs::remove_dir_all(dir).unwrap();
+    }
+    fn entry(root: &Path, id: &str) {
+        fs::write(
+            root.join(id),
+            "[Desktop Entry]\nType=Application\nName=App\nExec=/usr/bin/true\n",
+        )
+        .unwrap();
+    }
+    #[test]
+    fn a_disk_with_another_number_is_the_same_disk() {
+        let dir = std::env::current_dir()
+            .unwrap()
+            .join(format!("target/a1-disk-{}", super::super::unique()));
+        let root = dir.join("applications");
+        fs::create_dir_all(&root).unwrap();
+        entry(&root, "app.desktop");
+        let mount = mount_point(&root);
+        // As it was written before, with numbers and a device of another start.
+        let old = recorded_mount(&format!("0:9999:{mount}:/dev/nvme9n1p7"));
+        assert_eq!(old, mount);
+        let mut history = BTreeMap::from([(root.clone(), old)]);
+        assert!(scan(std::slice::from_ref(&root), &mut history).healthy);
+        // Moved to a disk of its own: its apps are there, so that is where they are.
+        history.insert(root.clone(), "/elsewhere".into());
+        let moved = scan(std::slice::from_ref(&root), &mut history);
+        assert!(moved.healthy && moved.apps.contains_key("app.desktop"));
+        assert_eq!(history[&root], mount);
+        // Its disk is not mounted: the folder under it is empty.
+        fs::remove_file(root.join("app.desktop")).unwrap();
+        history.insert(root.clone(), "/elsewhere".into());
+        let unmounted = scan(std::slice::from_ref(&root), &mut history);
+        assert!(!unmounted.healthy && unmounted.may_hold(&moved.apps["app.desktop"]));
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn a_broken_entry_or_folder_does_not_hold_the_others_back() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::current_dir()
+            .unwrap()
+            .join(format!("target/a1-broken-{}", super::super::unique()));
+        let roots = [dir.join("a"), dir.join("b")];
+        for root in &roots {
+            fs::create_dir_all(root).unwrap();
+        }
+        entry(&roots[0], "one.desktop");
+        entry(&roots[1], "two.desktop");
+        let whole = scan(&roots, &mut BTreeMap::new());
+        fs::write(roots[0].join("broken.desktop"), "not an entry").unwrap();
+        std::os::unix::fs::symlink("/nowhere", roots[0].join("dangling.desktop")).unwrap();
+        let broken = scan(&roots, &mut BTreeMap::new());
+        assert!(broken.healthy, "{:?}", broken.diagnostics);
+        assert_eq!(broken.apps.len(), 2);
+        // An unreadable folder may still hold its own apps, and nobody else's.
+        fs::set_permissions(&roots[0], fs::Permissions::from_mode(0o000)).unwrap();
+        let shut = scan(&roots, &mut BTreeMap::new());
+        fs::set_permissions(&roots[0], fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(shut.apps.contains_key("two.desktop"));
+        assert!(shut.may_hold(&whole.apps["one.desktop"]));
+        assert!(!shut.may_hold(&whole.apps["two.desktop"]));
         fs::remove_dir_all(dir).unwrap();
     }
     #[test]
