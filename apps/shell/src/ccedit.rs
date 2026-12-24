@@ -7,7 +7,7 @@
 use super::*;
 use nk::prelude::*;
 use nk::shell::ScrollBy;
-use nk::{Corner, Key, Node, Role, Space, Wash};
+use nk::{Corner, Key, Node, Space, Wash};
 
 const SEMANTIC_BASE: u64 = 1 << 48;
 /// Where the panel's and the menu's washes start: past the detail's, the grid's and the
@@ -390,8 +390,6 @@ impl Editor {
                 vec![
                     nk::Button::new(DONE, toggle, "toggle")
                         .corner(Corner::Pill)
-                        .role(Role::Toggle)
-                        .marked(self.active)
                         .enabled(!self.pending)
                         .glass()
                         .into(),
@@ -1092,11 +1090,7 @@ impl Editor {
             };
             let mut n = Node::new(
                 first + SEMANTIC_BASE + 20000 + ordinal,
-                if target == Target::Toggle {
-                    Role::ToggleButton
-                } else {
-                    Role::Button
-                },
+                Role::Button,
                 self.label(target, look),
             );
             n.bounds = bounds(r);

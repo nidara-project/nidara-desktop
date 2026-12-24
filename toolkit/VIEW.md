@@ -2477,8 +2477,9 @@ the same rows on the same glass, but it holds one choice and the window owns it;
 commands and the host owns it.
 
 - **Its rows** are `nk::MenuItem`s and `nk::MenuSeparator`s. `MenuItem::action(key, label,
-  action)` is a plain command, `check(…, on)` carries the tick while on, `radio(…, on)` a dot
-  half the tick's size while on (GTK's radio item; the TS menus drew a tick for both). They are
+  action)` is a plain command; `check(…, on)` and `radio(…, on)` carry the tick while on, as a
+  dropdown's chosen row does. The two differ for a reader, who hears one of a group in a radio
+  item. Every menu says "this one" with the tick, never with a dot. They are
   the dropdown's rows (`Part::MenuRow`, `dropdown.menu`), so the row under the pointer or the
   keyboard is filled with the accent; a disabled row is drawn in `look.disabled` and is never
   lit. A separator is a 1 px rule with `S1` above and below it.
