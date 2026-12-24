@@ -193,6 +193,8 @@ accepts IME commits and consumes copy and cut locally. See `toolkit/VIEW.md` →
 
 Before doing anything that touches code:
 
+- **Seeing the whole: the areas and where they meet** → `docs/map/README.md`, and the area's sheet
+  beside it. A decision, or something one part gives another, is updated there in the same change.
 - **Writing or changing a WIDGET** (a bar item / CC tile) → in the Rust shell, `apps/shell/BAR.md`
   → "Sources" and `apps/shell/CC.md` (the tile registry). `references/writing-a-widget.md` is the
   old TS shell's page; its rule still holds.
