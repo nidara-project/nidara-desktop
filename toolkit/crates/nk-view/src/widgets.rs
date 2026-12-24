@@ -1032,10 +1032,28 @@ impl Button {
         glyph: impl Into<String>,
         action: impl Into<String>,
     ) -> Self {
-        let key = key.into();
+        Self::glyph(key.into(), name, glyph, action, Space::S2)
+    }
+    /// A smaller `icon`, for what stands on a corner or inside a header: a card's close, the
+    /// badge that takes a tile away.
+    pub fn small_icon(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        glyph: impl Into<String>,
+        action: impl Into<String>,
+    ) -> Self {
+        Self::glyph(key.into(), name, glyph, action, Space::S1)
+    }
+    fn glyph(
+        key: Key,
+        name: impl Into<String>,
+        glyph: impl Into<String>,
+        action: impl Into<String>,
+        room: Space,
+    ) -> Self {
         let glyph = Node::icon(format!("{}/glyph", key.0), glyph, 16.);
         let content =
-            Node::row(format!("{}/inside", key.0), vec![glyph]).padding(Padding::all(Space::S2));
+            Node::row(format!("{}/inside", key.0), vec![glyph]).padding(Padding::all(room));
         Self::with_child(key, name, action, content)
     }
     /// `name` is what a reader calls it; `action` is reported when it is pressed.
@@ -1063,7 +1081,8 @@ impl Button {
     }
     /// In a page's content: `Default` for the action the page is for, in the accent (Save,
     /// Open; `.suggested-action`, AppKit's default button), `Destructive` for one that
-    /// deletes or discards, in red (`.destructive-action`). `Normal` otherwise (#1156).
+    /// deletes or discards, in red (`.destructive-action`), `Flat` for one that draws nothing
+    /// until the pointer is on it (`.flat`). `Normal` otherwise (#1156).
     pub fn appearance(self, appearance: ButtonAppearance) -> Self {
         Self(self.0.button_appearance(appearance))
     }
@@ -2952,7 +2971,8 @@ pub mod prelude {
     pub use super::Widget;
 }
 
-/// A single Gregorian date. The owner rebuilds with the ISO date reported as Value::Text.
+/// A single Gregorian date, chosen (`new`), or a month to look at (`month`). The owner rebuilds
+/// with the ISO date reported as Value::Text.
 #[must_use]
 pub struct Calendar {
     key: Key,
@@ -2965,6 +2985,8 @@ pub struct Calendar {
     previous: String,
     next: String,
     today_name: String,
+    back: Option<String>,
+    chooses: bool,
     enabled: bool,
 }
 impl Calendar {
@@ -2984,7 +3006,21 @@ impl Calendar {
             previous: "Previous".into(),
             next: "Next".into(),
             today_name: "Today".into(),
+            back: None,
+            chooses: true,
             enabled: true,
+        }
+    }
+    /// The month of `date`, to look at: its days are numbers and none is chosen, today's
+    /// (`today`) is filled, and only the month buttons act.
+    pub fn month(
+        key: impl Into<Key>,
+        action: impl Into<String>,
+        date: crate::calendar::Date,
+    ) -> Self {
+        Self {
+            chooses: false,
+            ..Self::new(key, action, date)
         }
     }
     /// Weekday labels in display order, starting at first.
@@ -3011,6 +3047,11 @@ impl Calendar {
         self.today_name = name.into();
         self
     }
+    /// A button between the month's that goes back to `today`; the title then leads the row.
+    pub fn today_button(mut self, label: impl Into<String>) -> Self {
+        self.back = Some(label.into());
+        self
+    }
     pub fn enabled(mut self, on: bool) -> Self {
         self.enabled = on;
         self
@@ -3028,19 +3069,27 @@ impl From<Calendar> for Node {
                 .value(Value::Text(date.unwrap_or(c.date).to_string()))
                 .enabled(c.enabled && date.is_some())
         };
+        let heading = |justify| {
+            let title = Node::text(key("title"), c.title.clone(), TypeStyle::BODY);
+            Node::row(key("heading"), vec![title])
+                .justify(justify)
+                .grow()
+        };
+        let previous = month("previous", &c.previous, "nd-pan-start", -1);
+        let next = month("next", &c.next, "nd-pan-end", 1);
+        let back = c.back.as_ref().zip(c.today).map(|(label, today)| {
+            Node::from(Button::new(key("back"), label, &c.action))
+                .button_appearance(ButtonAppearance::Flat)
+                .value(Value::Text(today.to_string()))
+                .enabled(c.enabled)
+        });
         let mut rows = vec![
             Node::row(
                 key("header"),
-                vec![
-                    month("previous", &c.previous, "nd-pan-start", -1),
-                    Node::row(
-                        key("heading"),
-                        vec![Node::text(key("title"), c.title.clone(), TypeStyle::BODY)],
-                    )
-                    .justify(Justify::Center)
-                    .grow(),
-                    month("next", &c.next, "nd-pan-end", 1),
-                ],
+                match back {
+                    None => vec![previous, heading(Justify::Center), next],
+                    Some(back) => vec![heading(Justify::Start), previous, back, next],
+                },
             )
             .align(Align::Center)
             .gap(Space::S1),
@@ -3073,9 +3122,16 @@ impl From<Calendar> for Node {
                 let slot = 7 * week + col;
                 let day = slot + 1 - offset;
                 if !(1..=c.date.days_in_month()).contains(&day) {
-                    // A Spacer would take all extra width away from the days
-                    // when the parent stretches the calendar after measurement.
-                    cells.push(Node::row(key(&format!("blank/{slot}")), vec![]).grow());
+                    // Room as tall as a day: a month of five weeks is as tall as one of six.
+                    let mut room =
+                        Node::button(key(&format!("blank/{slot}")), "", "", TypeStyle::BODY);
+                    crate::components::calendar::Day::attach(
+                        &mut room,
+                        c.date,
+                        String::new(),
+                        false,
+                    );
+                    cells.push(room.presentational().grow());
                     continue;
                 }
                 let date = c
@@ -3084,8 +3140,8 @@ impl From<Calendar> for Node {
                     .day(day)
                     .build()
                     .expect("day in displayed month");
-                let selected = date == c.date;
                 let today = Some(date) == c.today;
+                let selected = if c.chooses { date == c.date } else { today };
                 let weight = if today {
                     crate::Weight::Bold
                 } else {
@@ -3108,10 +3164,12 @@ impl From<Calendar> for Node {
                 }
                 let name = if today {
                     format!("{}, {date}", c.today_name)
-                } else {
+                } else if c.chooses {
                     date.to_string()
+                } else {
+                    day.to_string()
                 };
-                crate::components::calendar::Day::attach(&mut node, date, name);
+                crate::components::calendar::Day::attach(&mut node, date, name, c.chooses);
                 cells.push(node.grow());
             }
             rows.push(Node::equal_row(key(&format!("week/{week}")), cells).gap(Space::S1));

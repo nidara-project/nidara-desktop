@@ -1164,7 +1164,6 @@
     "shell.nc.previous-month": "46a29921",
     "shell.nc.next-month": "8abf7cf1",
     "shell.nc.today": "24345a14",
-    "shell.nc.today-date": "82646c54",
     "shell.nc.collapse": "e893b1ad",
     "shell.nc.expand": "5c70899d",
     "shell.nc.clear-app": "9e44d71b",
@@ -1465,7 +1464,7 @@
   "locales": {
     "de": {
       "translated": 1139,
-      "of": 1460,
+      "of": 1459,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1763,7 +1762,6 @@
         "shell.nc.previous-month",
         "shell.nc.title",
         "shell.nc.today",
-        "shell.nc.today-date",
         "shell.notification.activation-failed",
         "shell.notification.focus-failed",
         "shell.prompt.bluetooth.accept-file",
@@ -1792,14 +1790,14 @@
       "stale": []
     },
     "es": {
-      "translated": 1460,
-      "of": 1460,
+      "translated": 1459,
+      "of": 1459,
       "untranslated": [],
       "stale": []
     },
     "fr": {
       "translated": 1139,
-      "of": 1460,
+      "of": 1459,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2097,7 +2095,6 @@
         "shell.nc.previous-month",
         "shell.nc.title",
         "shell.nc.today",
-        "shell.nc.today-date",
         "shell.notification.activation-failed",
         "shell.notification.focus-failed",
         "shell.prompt.bluetooth.accept-file",
@@ -2127,7 +2124,7 @@
     },
     "it": {
       "translated": 1139,
-      "of": 1460,
+      "of": 1459,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2425,7 +2422,6 @@
         "shell.nc.previous-month",
         "shell.nc.title",
         "shell.nc.today",
-        "shell.nc.today-date",
         "shell.notification.activation-failed",
         "shell.notification.focus-failed",
         "shell.prompt.bluetooth.accept-file",
@@ -2455,7 +2451,7 @@
     },
     "ja": {
       "translated": 1139,
-      "of": 1460,
+      "of": 1459,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2753,7 +2749,6 @@
         "shell.nc.previous-month",
         "shell.nc.title",
         "shell.nc.today",
-        "shell.nc.today-date",
         "shell.notification.activation-failed",
         "shell.notification.focus-failed",
         "shell.prompt.bluetooth.accept-file",
@@ -2783,7 +2778,7 @@
     },
     "nl": {
       "translated": 1139,
-      "of": 1460,
+      "of": 1459,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3081,7 +3076,6 @@
         "shell.nc.previous-month",
         "shell.nc.title",
         "shell.nc.today",
-        "shell.nc.today-date",
         "shell.notification.activation-failed",
         "shell.notification.focus-failed",
         "shell.prompt.bluetooth.accept-file",
@@ -3111,7 +3105,7 @@
     },
     "pl": {
       "translated": 1139,
-      "of": 1460,
+      "of": 1459,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3409,7 +3403,6 @@
         "shell.nc.previous-month",
         "shell.nc.title",
         "shell.nc.today",
-        "shell.nc.today-date",
         "shell.notification.activation-failed",
         "shell.notification.focus-failed",
         "shell.prompt.bluetooth.accept-file",
@@ -3439,7 +3432,7 @@
     },
     "pt-BR": {
       "translated": 1139,
-      "of": 1460,
+      "of": 1459,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3737,7 +3730,6 @@
         "shell.nc.previous-month",
         "shell.nc.title",
         "shell.nc.today",
-        "shell.nc.today-date",
         "shell.notification.activation-failed",
         "shell.notification.focus-failed",
         "shell.prompt.bluetooth.accept-file",
@@ -3767,7 +3759,7 @@
     },
     "pt-PT": {
       "translated": 1139,
-      "of": 1460,
+      "of": 1459,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4065,7 +4057,6 @@
         "shell.nc.previous-month",
         "shell.nc.title",
         "shell.nc.today",
-        "shell.nc.today-date",
         "shell.notification.activation-failed",
         "shell.notification.focus-failed",
         "shell.prompt.bluetooth.accept-file",
@@ -4095,7 +4086,7 @@
     },
     "ru": {
       "translated": 1139,
-      "of": 1460,
+      "of": 1459,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4393,7 +4384,6 @@
         "shell.nc.previous-month",
         "shell.nc.title",
         "shell.nc.today",
-        "shell.nc.today-date",
         "shell.notification.activation-failed",
         "shell.notification.focus-failed",
         "shell.prompt.bluetooth.accept-file",
@@ -4423,7 +4413,7 @@
     },
     "zh-CN": {
       "translated": 1139,
-      "of": 1460,
+      "of": 1459,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4721,7 +4711,6 @@
         "shell.nc.previous-month",
         "shell.nc.title",
         "shell.nc.today",
-        "shell.nc.today-date",
         "shell.notification.activation-failed",
         "shell.notification.focus-failed",
         "shell.prompt.bluetooth.accept-file",

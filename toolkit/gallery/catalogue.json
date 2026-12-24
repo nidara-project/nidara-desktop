@@ -49,7 +49,7 @@
         {"name": "Dropdown", "nk": ["nk::DropDown"], "gtk": "Gtk.DropDown", "appkit": "NSPopUpButton", "swiftui": "Picker with .pickerStyle(.menu)", "status": "view", "users": "Settings", "page": "dropdown"},
         {"name": "Editable combo", "nk": ["nk::ComboBox"], "gtk": "Gtk.ComboBox (entry)", "appkit": "NSComboBox", "swiftui": "TextField + .searchSuggestions", "status": "view", "users": "this gallery", "page": "dropdown"},
         {"name": "Time of day", "nk": ["nk::TimeField"], "gtk": "two Gtk.SpinButton", "appkit": "NSDatePicker (hour and minute)", "swiftui": "DatePicker(displayedComponents: .hourAndMinute)", "status": "view", "users": "Settings night light (#1103 8c)", "page": "time"},
-        {"name": "Date", "nk": ["nk::Calendar"], "gtk": "Gtk.Calendar", "appkit": "NSDatePicker", "swiftui": "DatePicker with .datePickerStyle(.graphical)", "status": "view", "users": "", "page": "time"},
+        {"name": "Date", "nk": ["nk::Calendar"], "gtk": "Gtk.Calendar", "appkit": "NSDatePicker", "swiftui": "DatePicker with .datePickerStyle(.graphical)", "status": "view", "users": "NC", "page": "time"},
         {"name": "Colour swatch", "nk": ["nk::ColorSwatches"], "gtk": "composite button", "appkit": "NSColorWell", "swiftui": "Picker of colours", "status": "view", "users": "Settings, Appearance", "page": "swatches"}
       ]
     },

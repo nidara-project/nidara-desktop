@@ -1829,6 +1829,15 @@ impl Host {
         true
     }
 
+    /// The view whose tooltip is due, for a surface with several: the uppermost one shown that
+    /// has something to say.
+    pub fn tooltip_view(&self) -> Option<ViewId> {
+        (0..self.views.len())
+            .rev()
+            .find(|&i| self.views[i].shown && self.views[i].view.state().tooltip().is_some())
+            .map(ViewId)
+    }
+
     /// Opens, moves, paints or closes the tooltip of what the pointer rests on, or the
     /// keyboard reached, in the view `id` (VIEW.md §27). The tooltip gives way: there is none
     /// while the view is hidden, a list or a popover is open, or the surface says it may not

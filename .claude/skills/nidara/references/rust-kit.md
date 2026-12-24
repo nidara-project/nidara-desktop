@@ -812,7 +812,8 @@ ships as `/usr/share/doc/nidara-kit/examples.rs`; read it first to learn how a p
 Use `nk::Calendar` for a single civil date. Rebuild with the returned ISO
 `Value::Text` parsed as `nk::calendar::Date`. Supply the local weekday order,
 heading, navigation labels and today's date from the app. The kit handles month
-lengths, keyboard navigation and a reader's checked day.
+lengths, keyboard navigation and a reader's checked day. A month only to look at, as the
+notification centre's, is `nk::Calendar::month`: never build a second calendar.
 
 ### Plain documents (VIEW.md §39)
 

@@ -210,3 +210,41 @@ fn calendar_partial_weeks_align_with_full_weeks_when_stretched() {
         );
     }
 }
+
+#[test]
+fn a_month_to_look_at_marks_today_and_only_its_month_buttons_act() {
+    use KeyInput::*;
+    let mut s = ViewState::new(100);
+    let calendar = Calendar::month("cal", "month", Date::constant(2024, 2, 1))
+        .today(Date::constant(2024, 2, 14), "Today")
+        .today_button("Today");
+    s.layout(
+        &calendar.into(),
+        (400., 500.),
+        1.,
+        crate::tests::tokens().with_types(&crate::tests::types()),
+        &mut crate::tests::backend(),
+        Instant::now(),
+    );
+    assert!(s.component_errors().is_empty());
+    for id in ["cal/previous", "cal/back", "cal/next", "cal/previous"] {
+        s.key(Tab);
+        assert_eq!(s.focus(), Some(&id.into()), "Tab passes the days by");
+    }
+    s.request(&"cal/back".into(), false);
+    let back = s.key(Activate).expect("back to today");
+    assert_eq!(back.value, Some(Value::Text("2024-02-14".into())));
+    let r = s.rect(&"cal/selected".into()).unwrap();
+    assert_eq!(s.control_at((r[0] + r[2] / 2., r[1] + r[3] / 2.)), None);
+    let tree = s.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "w"), 2);
+    let today = tree
+        .nodes
+        .values()
+        .find(|n| n.name == "Today, 2024-02-14")
+        .expect("today says which day it is");
+    assert_eq!(today.role, nk_a11y::Role::Label);
+    assert!(today.actions.is_empty(), "{:?}", today.actions);
+    // Five weeks or six, today's or not: every week is as tall.
+    let week = |n: usize| s.rect(&format!("cal/week/{n}").as_str().into()).unwrap()[3];
+    assert!(week(0) >= 32. && (1..6).all(|n| week(n) == week(0)));
+}

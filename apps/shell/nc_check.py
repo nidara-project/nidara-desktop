@@ -60,7 +60,7 @@ try:
     activate('Next month');until('calendar navigates',lambda:month()!=date)
     activate('Previous month');until('calendar returns',lambda:month()==date)
     selected=named('Today, ')
-    oracle('calendar marks today',lambda v:len(v)==1 and not v[0].get_state_set().contains(Atspi.StateType.ENABLED),selected,[])
+    oracle('calendar marks today, and it is only a label',lambda v:len(v)==1 and v[0].get_role()==Atspi.Role.LABEL,selected,[])
     def today_ink():
         msg('screenshot',LOG/'nc-calendar.png')
         pix=GdkPixbuf.Pixbuf.new_from_file(str(LOG/'nc-calendar.png'));data=pix.get_pixels();stride=pix.get_rowstride();channels=pix.get_n_channels()

@@ -1162,7 +1162,6 @@
     "shell.nc.previous-month": "Mes anterior",
     "shell.nc.next-month": "Mes siguiente",
     "shell.nc.today": "Hoy",
-    "shell.nc.today-date": "Hoy, {date}",
     "shell.nc.collapse": "{name}, {count} notificaciones, contraer",
     "shell.nc.expand": "{name}, {count} notificaciones, ampliar",
     "shell.nc.clear-app": "Borrar avisos de {name}",

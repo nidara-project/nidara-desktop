@@ -6,6 +6,8 @@ pub enum ButtonAppearance {
     Normal,
     Default,
     Destructive,
+    /// Nothing drawn until the pointer is on it (`.flat`): one among other things of a row.
+    Flat,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Button {
@@ -26,16 +28,22 @@ impl Button {
     /// What it is drawn as: one that is on takes the accent, as a chosen segment does.
     fn drawn(&self) -> ButtonAppearance {
         match self.appearance {
-            ButtonAppearance::Normal if self.selected => ButtonAppearance::Default,
+            ButtonAppearance::Normal | ButtonAppearance::Flat if self.selected => {
+                ButtonAppearance::Default
+            }
             other => other,
         }
+    }
+    /// A flat one draws nothing of itself until it answers.
+    fn at_rest_bare(&self, i: Interaction) -> bool {
+        self.drawn() == ButtonAppearance::Flat && !(i.enabled && (i.hover || i.pressed))
     }
     fn colours<'a>(
         &self,
         b: &'a crate::ButtonStyle,
     ) -> Option<&'a crate::tokens::ButtonPaintStyle> {
         match self.drawn() {
-            ButtonAppearance::Normal => None,
+            ButtonAppearance::Normal | ButtonAppearance::Flat => None,
             ButtonAppearance::Default => Some(&b.primary),
             ButtonAppearance::Destructive => Some(&b.destructive),
         }
@@ -88,7 +96,7 @@ impl Component for Button {
     }
     fn ink(&self, look: ComponentContext<'_>, _: Interaction, _: bool) -> Option<Color> {
         match self.drawn() {
-            ButtonAppearance::Normal => None,
+            ButtonAppearance::Normal | ButtonAppearance::Flat => None,
             ButtonAppearance::Default => Some(look.tokens.button.primary.text),
             ButtonAppearance::Destructive => Some(look.tokens.button.destructive.text),
         }
@@ -117,8 +125,13 @@ impl Component for Button {
                 ButtonAppearance::Destructive => {
                     return answer(cx, washes.destructive_hover, washes.destructive_press);
                 }
-                ButtonAppearance::Normal => return answer(cx, washes.hover, washes.press),
+                ButtonAppearance::Normal | ButtonAppearance::Flat => {
+                    return answer(cx, washes.hover, washes.press);
+                }
             }
+        }
+        if self.at_rest_bare(cx.interaction) {
+            return Glass::default();
         }
         let priority = match (cx.interaction, self.drawn()) {
             (i, _) if i.enabled && i.pressed => 0,
@@ -185,6 +198,9 @@ impl Component for Button {
         if cx.read.is_glass() {
             return;
         }
+        if self.at_rest_bare(interaction) {
+            return;
+        }
         let fill = (!cx.read.over_glass()).then(|| ink(self.fill(&cx.read)));
         let faded = |colour: nk_render::Color| {
             let a = if interaction.enabled {
@@ -200,7 +216,7 @@ impl Component for Button {
         if let Some(fill) = fill {
             canvas.rounded_rect(rect(&r), radius, fill);
         }
-        if b.border > 0. {
+        if b.border > 0. && self.drawn() != ButtonAppearance::Flat {
             canvas.rounded_ring(
                 rect(&r),
                 radius,
