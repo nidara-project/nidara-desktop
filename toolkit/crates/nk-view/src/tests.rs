@@ -6814,6 +6814,25 @@ fn arrangement_has_pointer_states_and_a_keyboard_choice_group() {
 }
 
 #[test]
+fn the_room_around_a_glass_component_is_outside_its_glass() {
+    let field = || crate::PasswordEntry::new("f", "Password", "edit").submit("Unlock", "go");
+    let button = || crate::Button::new("f", "Go", "go");
+    for node in [Node::from(field().glass()), button().glass().into()] {
+        let placed = node.width(280.).margin_resolved(20., 0., 0., 8.);
+        let mut s = laid(&Node::column("c", vec![placed]), (400., 120.), 1.);
+        let f = s.frame(&tokens(), Instant::now());
+        let p = &f.panes[0].pane;
+        assert_eq!(
+            [p.x, p.y, p.width, p.height],
+            rect(&s, "f"),
+            "the glass has the component's outline"
+        );
+        assert_eq!(p.y, 20., "the room is above both");
+        assert!(f.states.iter().all(|s| s.wash[3] == 0.), "no second field");
+    }
+}
+
+#[test]
 fn a_glass_button_is_glass_in_its_own_shape_and_paints_no_rest_of_its_own() {
     // The same button twice: made of glass, and for content.
     let view = Node::row(
