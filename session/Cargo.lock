@@ -874,6 +874,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "nidara-actions"
+version = "0.1.0"
+
+[[package]]
 name = "nidara-agent-broker"
 version = "0.1.0"
 dependencies = [
@@ -900,6 +904,7 @@ name = "nidara-ipc"
 version = "0.1.0"
 dependencies = [
  "gio",
+ "nidara-actions",
  "nidara-hyalo-ipc",
  "nidara-shell-ipc",
  "serde_json",

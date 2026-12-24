@@ -101,6 +101,19 @@ pub struct Fixture {
 
 impl Fixture {
     pub async fn start(offers: Vec<Value>, policy: u8, lifetime_ms: u64) -> Self {
+        Self::task(json!({"offers":offers}), policy, lifetime_ms).await
+    }
+
+    /// A worker that may ask for one action by name.
+    pub async fn proposing(declared: &Value, policy: u8) -> Self {
+        Self::task(json!({"proposals":[declared]}), policy, 15000).await
+    }
+
+    async fn task(mut task: Value, policy: u8, lifetime_ms: u64) -> Self {
+        task["agent"] = json!(41);
+        task["task"] = json!(63);
+        task["lifetime_ms"] = json!(lifetime_ms);
+        task["program"] = json!(std::env::current_exe().unwrap());
         let nonce = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
@@ -148,16 +161,7 @@ impl Fixture {
             .kill_on_drop(true)
             .spawn()
             .unwrap();
-        writer
-            .write_all(
-                &line(&json!({
-                    "agent": 41,"task": 63, "lifetime_ms": lifetime_ms,
-                    "program":std::env::current_exe().unwrap(), "offers":offers
-                }))
-                .unwrap(),
-            )
-            .await
-            .unwrap();
+        writer.write_all(&line(&task).unwrap()).await.unwrap();
         let session = timeout(LIMIT, snapshot(&listener))
             .await
             .expect("initial subscription");
@@ -191,6 +195,21 @@ impl Fixture {
     }
 
     pub async fn next(&mut self, kind: &str, expected: &Value) -> Value {
+        let message = self.message(kind).await;
+        assert_eq!(&message["offer"], expected);
+        message
+    }
+
+    /// What the worker proposed reaches the host whole, and this offer answers it.
+    pub async fn offered(&mut self, action: &str, value: &str, offer: &Value) {
+        let asked = self.message("propose").await;
+        assert_eq!(asked["action"], action);
+        assert_eq!(asked["values"], json!([value]));
+        self.send(json!({"type":"offered", "serial":asked["serial"], "offer":offer}))
+            .await;
+    }
+
+    pub async fn message(&mut self, kind: &str) -> Value {
         let mut item = String::new();
         let size = timeout(LIMIT, self.reader.read_line(&mut item))
             .await
@@ -201,7 +220,6 @@ impl Fixture {
         }
         let message: Value = serde_json::from_str(&item).unwrap();
         assert_eq!(message["type"], kind);
-        assert_eq!(&message["offer"], expected);
         message
     }
 

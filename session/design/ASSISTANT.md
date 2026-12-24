@@ -113,12 +113,12 @@ into the kit first. The look is settled with a picture, in the design review.
 
 ## What has to change first
 
-1. **The broker takes a request that develops.** Today it gets a fixed list of at most 64 exact
-   actions and lives five minutes. A model chooses values as it goes ("brightness to 40"). The
-   worker would *propose* an action with values; the service checks it against the declaration and
+1. **The broker takes a request that develops** (step 1, done; a task still lives five minutes,
+   to be decided with step 2). A model chooses values as it goes ("brightness to 40"). The
+   worker *proposes* an action with values; the service checks it against the declaration and
    turns it into an exact offer. The worker still names no object the service did not give it.
 2. **Every action declares** its arguments, effect, risk and whether it can be undone. This was
-   decided in #1069; the actions of `nidara-ipc` do not carry it yet.
+   decided in #1069; `crates/nidara-actions/` holds it (step 1, done).
 3. **The worker's way to the model.** One more message on the same channel: the worker hands over
    the conversation and gets the reply. It never learns the address or the key.
 4. **`allow-file-read` and `allow-file-write` are served by Config1**, or Settings cannot offer them.
@@ -127,7 +127,8 @@ into the kit first. The look is settled with a picture, in the design review.
 
 Each one is a pull request that can be judged alone.
 
-1. The declarations on the actions, and the broker's developing request, with invented data.
+1. The declarations on the actions (`crates/nidara-actions/`), and the broker's developing
+   request, with invented data. **Done.**
 2. `nidara-assistant` with the mock provider, then Claude and the compatible client. No screen: it
    is driven by a test.
 3. Settings → AI: provider, key, model, and the permissions given.

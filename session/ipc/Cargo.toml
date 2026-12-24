@@ -8,6 +8,8 @@ publish.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+# What each action declares for the Assistant (#1070).
+nidara-actions = { path = "../../crates/nidara-actions" }
 nidara-shell-ipc = { path = "../../crates/nidara-shell-ipc", default-features = false, features = ["tokio"] }
 # Hyalo's IPC types and client, shared with Hyalo, sessiond and the shell (#1071).
 nidara-hyalo-ipc = { path = "../../crates/nidara-hyalo-ipc" }
