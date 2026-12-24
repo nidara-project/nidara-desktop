@@ -6,7 +6,14 @@ reply=$(gdbus call --session --timeout 10 --dest org.nidara.Session \
     --object-path /org/nidara/DisplayBrightness \
     --method org.nidara.DisplayBrightness1.StepBrightness -- "$direction" 2>&1)
 status=$?
-[ "$status" -eq 0 ] && exit 0
+if [ "$status" -eq 0 ]; then
+    # The device as it was read back: (id, output, provider, min, max, current, …).
+    value=$(printf '%s\n' "$reply" | LC_ALL=C awk '{
+        gsub(/uint32 /, ""); n = split($0, f, /, /)
+        if (n == 9 && f[5] > f[4]) printf "%.3f", (f[6] - f[4]) / (f[5] - f[4]) }')
+    [ -z "$value" ] || nidara-indicate brightness "$value"
+    exit 0
+fi
 case "$reply" in
     *org.nidara.DisplayBrightness1.Error.Superseded:*) exit 0 ;;
     *org.freedesktop.DBus.Error.ServiceUnknown:*)

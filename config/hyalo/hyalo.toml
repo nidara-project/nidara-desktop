@@ -233,14 +233,14 @@ inactive = { range = 12, offset = 2, color = "#00000033" }
 "Super+Ctrl+Left" = "workspace e-1"
 "Super+Ctrl+Shift+Right" = "move-to-workspace e+1"
 "Super+Ctrl+Shift+Left" = "move-to-workspace e-1"
-# Screenshots.
-"Print" = "spawn grim -g \"$(slurp -d)\" - | wl-copy --type image/png"
-"Shift+Print" = "spawn grim -g \"$(slurp -d)\" ~/Pictures/Screenshot_$(date +'%Y-%m-%d_%H-%M-%S').png && notify-send \"Captura\" \"Guardada en Imágenes\""
+# Screenshots of an area: to the clipboard, or to a file in Pictures.
+"Print" = "spawn nidara-ipc captureArea copy"
+"Shift+Print" = "spawn nidara-ipc captureArea save"
 # Hardware and media keys; `locked` = they keep working on the lock screen.
-"XF86AudioRaiseVolume" = { action = "spawn wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+", locked = true, repeat = true }
-"XF86AudioLowerVolume" = { action = "spawn wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-", locked = true, repeat = true }
-"XF86AudioMute" = { action = "spawn wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle", locked = true }
-"XF86AudioMicMute" = { action = "spawn wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle", locked = true }
+"XF86AudioRaiseVolume" = { action = "spawn nidara-volume-key up", locked = true, repeat = true }
+"XF86AudioLowerVolume" = { action = "spawn nidara-volume-key down", locked = true, repeat = true }
+"XF86AudioMute" = { action = "spawn nidara-volume-key mute", locked = true }
+"XF86AudioMicMute" = { action = "spawn nidara-volume-key mic-mute", locked = true }
 "XF86PowerOff" = { action = "spawn nidara-power-key", locked = true, repeat = false, dont_inhibit = true }
 "XF86KbdBrightnessUp" = { action = "spawn nidara-kbd-light up", locked = true, repeat = true }
 "XF86KbdBrightnessDown" = { action = "spawn nidara-kbd-light down", locked = true, repeat = true }

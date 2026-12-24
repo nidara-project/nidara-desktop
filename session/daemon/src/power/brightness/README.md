@@ -124,7 +124,7 @@ Factory Hyalo bindings invoke `nidara-display-brightness up|down`, including whi
 locked. It calls StepBrightness; it uses brightnessctl only after ServiceUnknown
 and a separate confirmation that org.nidara.Session has no owner. Permission,
 timeout, NoReply, NameHasNoOwner and missing interfaces never cause fallback.
-Superseded is a normal coalescing result. No optimistic brightness OSD is added.
+Superseded is a normal coalescing result. The indicator (`Shell1.ShowOsd`) is told by the key helper after the change, never by this service.
 
 The existing sessiond unit suite contains pure range/parser/association checks,
 private-bus logind and compositor fixtures, fake DDC executables, real process

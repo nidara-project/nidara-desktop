@@ -92,6 +92,7 @@ pub(super) fn run() -> Result<(), String> {
             },
             dark: true,
             bus: None,
+            wake: None,
         },
         |_| {
             Ok(Panel {

@@ -109,7 +109,7 @@ pointer toggles and Tab and readers still reach the detail.
 | Media | Media1 `Selected` → its player's title, artists, status, cover | `SetSelection`, selected transport and track-revision seek |
 | Dark mode, Night Light | GSettings | Config1 `Apply` |
 | Focus | GSettings DND | the key |
-| Screenshot, Recording | owned capture state and recording preferences | grim / slurp / wl-copy, one owned wf-recorder |
+| Screenshot, Recording | owned capture state and recording preferences | area.rs / grim / wl-copy, one owned wf-recorder |
 
 Writes run on one worker thread; a slider sends only its latest value. Covers are decoded
 by their bytes, not their name: Media1 caches them as `.img`.
@@ -251,7 +251,7 @@ dialog takes focus with the activation grant and has its translated title at map
 ### Screenshot and recording
 
 Screenshot chooses area/screen/window and Save/Copy. It closes the panel before
-capture, passes literal argv to grim/slurp, saves under the XDG Pictures directory,
+capture (the area is chosen on `area.rs`'s layer), passes literal argv to grim, saves under the XDG Pictures directory,
 and offers PNG explicitly through wl-copy. A missing focused window is an error,
 not an accidental full-screen capture. Temporary files are only owned files and
 are removed after copying/failure. File names reserve a new path without clobbering.

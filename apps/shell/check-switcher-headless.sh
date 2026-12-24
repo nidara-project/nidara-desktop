@@ -11,7 +11,7 @@ export NK_SETTINGS_DATA=${NK_SETTINGS_DATA:-$repo/build/settings-data}
 export NK_HARNESS_HYALO_CONFIG=${NK_HARNESS_HYALO_CONFIG:-$repo/config/hyalo/hyalo.toml}
 export NK_HARNESS_LOG=${NK_HARNESS_LOG:-$repo/toolkit/target/switcher-evidence-$(date +%s)}
 mkdir -p "$NK_HARNESS_LOG" "$repo/toolkit/target/popup-runtime-tmp"
-export NK_HARNESS_CHECK="../../apps/shell/switcher_check.py"
+export NK_HARNESS_CHECK=${NK_HARNESS_CHECK:-../../apps/shell/switcher_check.py}
 exec bwrap --die-with-parent --unshare-pid --bind / / --dev-bind /dev /dev --proc /proc \
     --tmpfs "/run/user/$(id -u)" \
     --setenv TMPDIR "$repo/toolkit/target/popup-runtime-tmp" \

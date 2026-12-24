@@ -98,7 +98,7 @@ installed path becomes active only when D4 ships nidara-apps.
 compatibility is unchanged. `NIDARA_SESSION=rust` / `--session=rust` routes directly
 to Config1, Hyalo and the typed contract in `crates/nidara-shell-ipc`; there is no
 fallback, broker or TS bridge. B runs no Shell1 renderer: visual actions are
-Unavailable until their renderer exists (C is OSD only). A2 routes listApps/launchApp
+Unavailable until their renderer exists (the OSD has one: "The indicator"). A2 routes listApps/launchApp
 to Applications1 as External and waits only for dispatch. Wallpaper preview remains
 Unavailable. Start at `references/state-and-ipc.md` → "The native Rust
 routes" and `session/ipc/README.md` before extending a route. The CLI grants no
@@ -324,3 +324,25 @@ Dropping an app pin among running apps removes the pin and puts its surviving gr
 at the dropped position in the hub's shared session order; no windows means it goes.
 Folders/files dropped over apps return. Keep count changes on relayout (#1024),
 including hold expiry, and check Rust alone. See `apps/shell/DOCK.md` §4/Reorder.
+
+## The indicator
+
+`apps/shell/src/indicator.rs`: what a hardware key changed, for a moment (`HOLD`), under the bar's
+centre on the output in use. The bar draws it as one of its views (`Takes::Nothing`), on a float
+layer of its own with no input. A key's helper changes the thing first and then calls
+`nidara-indicate <kind> <value> <muted>`, which is `Shell1.ShowOsd`: `nidara-volume-key`,
+`nidara-display-brightness`, `nidara-kbd-light`, `nidara-game-mode`. A new kind is an entry of
+`indicator::Kind` and a capability `osd:<kind>` in `shell1.rs`; what is only on or off says it in
+words, the rest as a level. Nothing shows while the session is locked.
+
+## Choosing the area of a picture
+
+`apps/shell/src/area.rs`: the layer a screenshot's or a recording's area is chosen on, in place
+of an outside tool. `area::pick(purpose)` runs it on the caller's thread and returns once Hyalo no
+longer lists the layer, so `grim` and `wf-recorder` never find it in the picture. The box is drawn,
+moved and resized with the pointer or the arrows (Shift resizes, Ctrl by one pixel) and keeps the
+proportion chosen in its bar (free, square, 16:9, 9:16), which is remembered until the shell ends.
+Enter does what was asked (`captureArea copy` from Print, `save` from Shift+Print); Escape lets go.
+The rules are pure (`Area`) and tested there. `Shell1.CaptureArea` only opens it: it takes the
+person's hand, so a caller never gets a picture unseen (that is Hyalo's `screenshot`, gated).
+Both have a private walk: `apps/shell/check-indicator-headless.sh [indicator|area]`.

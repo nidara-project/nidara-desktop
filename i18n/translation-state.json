@@ -1187,6 +1187,18 @@
     "shell.nc.clear-failed": "fc2759c9",
     "shell.cc.action-failed": "14de564a",
     "shell.cc.screenshot-failed": "c54a0083",
+    "shell.indicator.microphone-off": "ef195cb9",
+    "shell.indicator.microphone-on": "bf86d8a4",
+    "shell.indicator.game-mode-on": "7e03c9da",
+    "shell.indicator.game-mode-off": "f075e351",
+    "shell.capture.area": "16968ca9",
+    "shell.capture.hint": "9befd2d5",
+    "shell.capture.shape": "f545d619",
+    "shell.capture.free": "75f52718",
+    "shell.capture.square": "82810cb9",
+    "shell.capture.wide": "adc34396",
+    "shell.capture.vertical": "4b937cc8",
+    "shell.screenshot.copied": "d852581c",
     "shell.prompt.pin": "3adadd31",
     "shell.bar.workspace-short": "2f8856c9",
     "lock.title": "6e2b667a",
@@ -1464,8 +1476,8 @@
   },
   "locales": {
     "de": {
-      "translated": 1140,
-      "of": 1460,
+      "translated": 1153,
+      "of": 1472,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1732,7 +1744,6 @@
         "shell.cc.network-status",
         "shell.cc.ram",
         "shell.cc.resources",
-        "shell.cc.screenshot-failed",
         "shell.dock.attention",
         "shell.dock.has-minimized",
         "shell.dock.minimized",
@@ -1791,14 +1802,14 @@
       "stale": []
     },
     "es": {
-      "translated": 1460,
-      "of": 1460,
+      "translated": 1472,
+      "of": 1472,
       "untranslated": [],
       "stale": []
     },
     "fr": {
-      "translated": 1140,
-      "of": 1460,
+      "translated": 1153,
+      "of": 1472,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2065,7 +2076,6 @@
         "shell.cc.network-status",
         "shell.cc.ram",
         "shell.cc.resources",
-        "shell.cc.screenshot-failed",
         "shell.dock.attention",
         "shell.dock.has-minimized",
         "shell.dock.minimized",
@@ -2124,8 +2134,8 @@
       "stale": []
     },
     "it": {
-      "translated": 1140,
-      "of": 1460,
+      "translated": 1153,
+      "of": 1472,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2392,7 +2402,6 @@
         "shell.cc.network-status",
         "shell.cc.ram",
         "shell.cc.resources",
-        "shell.cc.screenshot-failed",
         "shell.dock.attention",
         "shell.dock.has-minimized",
         "shell.dock.minimized",
@@ -2451,8 +2460,8 @@
       "stale": []
     },
     "ja": {
-      "translated": 1140,
-      "of": 1460,
+      "translated": 1153,
+      "of": 1472,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2719,7 +2728,6 @@
         "shell.cc.network-status",
         "shell.cc.ram",
         "shell.cc.resources",
-        "shell.cc.screenshot-failed",
         "shell.dock.attention",
         "shell.dock.has-minimized",
         "shell.dock.minimized",
@@ -2778,8 +2786,8 @@
       "stale": []
     },
     "nl": {
-      "translated": 1140,
-      "of": 1460,
+      "translated": 1153,
+      "of": 1472,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3046,7 +3054,6 @@
         "shell.cc.network-status",
         "shell.cc.ram",
         "shell.cc.resources",
-        "shell.cc.screenshot-failed",
         "shell.dock.attention",
         "shell.dock.has-minimized",
         "shell.dock.minimized",
@@ -3105,8 +3112,8 @@
       "stale": []
     },
     "pl": {
-      "translated": 1140,
-      "of": 1460,
+      "translated": 1153,
+      "of": 1472,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3373,7 +3380,6 @@
         "shell.cc.network-status",
         "shell.cc.ram",
         "shell.cc.resources",
-        "shell.cc.screenshot-failed",
         "shell.dock.attention",
         "shell.dock.has-minimized",
         "shell.dock.minimized",
@@ -3432,8 +3438,8 @@
       "stale": []
     },
     "pt-BR": {
-      "translated": 1140,
-      "of": 1460,
+      "translated": 1153,
+      "of": 1472,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3700,7 +3706,6 @@
         "shell.cc.network-status",
         "shell.cc.ram",
         "shell.cc.resources",
-        "shell.cc.screenshot-failed",
         "shell.dock.attention",
         "shell.dock.has-minimized",
         "shell.dock.minimized",
@@ -3759,8 +3764,8 @@
       "stale": []
     },
     "pt-PT": {
-      "translated": 1140,
-      "of": 1460,
+      "translated": 1153,
+      "of": 1472,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4027,7 +4032,6 @@
         "shell.cc.network-status",
         "shell.cc.ram",
         "shell.cc.resources",
-        "shell.cc.screenshot-failed",
         "shell.dock.attention",
         "shell.dock.has-minimized",
         "shell.dock.minimized",
@@ -4086,8 +4090,8 @@
       "stale": []
     },
     "ru": {
-      "translated": 1140,
-      "of": 1460,
+      "translated": 1153,
+      "of": 1472,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4354,7 +4358,6 @@
         "shell.cc.network-status",
         "shell.cc.ram",
         "shell.cc.resources",
-        "shell.cc.screenshot-failed",
         "shell.dock.attention",
         "shell.dock.has-minimized",
         "shell.dock.minimized",
@@ -4413,8 +4416,8 @@
       "stale": []
     },
     "zh-CN": {
-      "translated": 1140,
-      "of": 1460,
+      "translated": 1153,
+      "of": 1472,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4681,7 +4684,6 @@
         "shell.cc.network-status",
         "shell.cc.ram",
         "shell.cc.resources",
-        "shell.cc.screenshot-failed",
         "shell.dock.attention",
         "shell.dock.has-minimized",
         "shell.dock.minimized",

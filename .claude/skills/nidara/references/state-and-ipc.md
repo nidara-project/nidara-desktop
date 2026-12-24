@@ -99,7 +99,8 @@ allow-computer-control GSettings and syncs, even without a renderer.
 The typed `org.nidara.Shell1` contract lives in `crates/nidara-shell-ipc/`: its renderer owns
 Available, per-function Capabilities and authoritative state, surface toggles/focus, Settings
 presentation and ShowOSD. The Rust shell serves Shell1 for its implemented surfaces; absent renderers return
-Unavailable. C may implement only volume/brightness OSD; no OSD over ext-session-lock.
+Unavailable. `ShowOsd` draws the indicator for volume, brightness, the keyboard light, the microphone
+and game mode (`rust-shell.md` → "The indicator"); no OSD over ext-session-lock.
 No broker, sessiond mirror, renderer registration, ACK or TS bridge. Applications1 is a
 separate service, enabled by default in sessiond (#1017); A2 routes listApps/launchApp directly to it, as External,
 with dispatch-only confirmation (never window/focus success). Native helper,

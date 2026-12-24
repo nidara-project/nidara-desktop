@@ -116,7 +116,7 @@ depends=(
   # The screen shared in a call, in the Nidara session (Hyalo): config/portal/nidara-portals.conf.
   xdg-desktop-portal-wlr
   # tools the shell/keybinds shell out to
-  brightnessctl ddcutil playerctl jq curl slurp grim wf-recorder
+  brightnessctl ddcutil playerctl jq curl grim wf-recorder
   wl-clipboard cliphist wtype at-spi2-core python-gobject libnotify
   xdg-utils gsettings-desktop-schemas awww mesa pam
   # `dconf` — the BINARY, not the library. nidara-setup reads through it and the
@@ -366,7 +366,7 @@ package_nidara-desktop() {
   # /usr/bin — session launchers, helpers, agent toolkit (install.sh §5 list)
   local b
   for b in nidara-lock \
-           nidara-display-brightness nidara-power-key nidara-kbd-light nidara-media-key nidara-game-mode nidara-doctor nidara-portal nidara-share-chooser \
+           nidara-display-brightness nidara-power-key nidara-kbd-light nidara-volume-key nidara-indicate nidara-media-key nidara-game-mode nidara-doctor nidara-portal nidara-share-chooser \
            nidara-mcp nidara-agent nidara-a11y nidara-act nidara-type nidara-click nidara-wm \
            nidara-hook nidara-update nidara-setup nidara-migrate nidara-language; do
     install -Dm755 "bin/$b" "$pkgdir/usr/bin/$b"

@@ -1,0 +1,10 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# nidara-indicate <kind> <value 0..1> [muted]: the key helpers' report to the shell's
+# momentary indicator (apps/shell/src/indicator.rs). Kinds: volume, brightness,
+# keyboard-light, microphone, game-mode. The change is already done and the value read back:
+# with no shell, or on the lock screen, nothing is shown and nothing fails.
+[ $# -ge 2 ] || { echo "usage: nidara-indicate <kind> <value 0..1> [true|false]" >&2; exit 2; }
+gdbus call --session --timeout 2 --dest org.nidara.Shell --object-path /org/nidara/Shell \
+    --method org.nidara.Shell1.ShowOsd "$1" "$2" "${3:-false}" '' >/dev/null 2>&1
+exit 0

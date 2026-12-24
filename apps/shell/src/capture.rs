@@ -32,6 +32,8 @@ pub enum Job {
         mode: &'static str,
         copy: bool,
         output: String,
+        /// Asked from a panel, which has to be gone from the picture first.
+        panel: bool,
     },
     Record {
         mode: &'static str,
@@ -66,7 +68,12 @@ pub fn state() -> State {
 pub fn send(job: Job) -> Result<(), String> {
     let service = service();
     match job {
-        Job::Screenshot { mode, copy, output } => {
+        Job::Screenshot {
+            mode,
+            copy,
+            output,
+            panel,
+        } => {
             {
                 let mut state = service.state.lock().unwrap_or_else(|p| p.into_inner());
                 if state.screenshot.busy || state.starting {
@@ -80,8 +87,18 @@ pub fn send(job: Job) -> Result<(), String> {
             let result = std::thread::Builder::new()
                 .name("cc-screenshot".into())
                 .spawn(move || {
-                    std::thread::sleep(Duration::from_millis(600));
+                    if panel {
+                        std::thread::sleep(Duration::from_millis(600));
+                    }
                     let result = screenshot(mode, copy, &output);
+                    if let Err(e) = &result
+                        && !e.is_empty()
+                    {
+                        eprintln!("nidara-shell: no screenshot: {e}");
+                    }
+                    if let Err(e) = announce(&result) {
+                        eprintln!("nidara-shell: the screenshot was not announced: {e}");
+                    }
                     update(&state, |s| {
                         s.screenshot.busy = false;
                         match result {
@@ -287,10 +304,11 @@ fn checked(cmd: &mut Command, deadline: Duration) -> Result<String, String> {
         Err("capture helper failed or selection cancelled".into())
     }
 }
-fn select_region() -> Result<String, String> {
-    let s = checked(command("slurp").arg("-d"), Duration::from_secs(120))?;
-    validate_geometry(&s)?;
-    Ok(s)
+/// The area the person chooses (area.rs). None chosen: an empty reason, for nothing failed.
+fn select_region(purpose: crate::area::Purpose) -> Result<crate::area::Picked, String> {
+    let picked = crate::area::pick(purpose)?.ok_or_else(String::new)?;
+    validate_geometry(&picked.geometry)?;
+    Ok(picked)
 }
 fn validate_geometry(s: &str) -> Result<(), String> {
     let Some((xy, wh)) = s.split_once(' ') else {
@@ -332,7 +350,53 @@ fn file(dir: &Path, prefix: &str, extension: &str) -> Result<PathBuf, String> {
 fn user_dir(kind: glib::UserDirectory, fallback: &str) -> PathBuf {
     glib::user_special_dir(kind).unwrap_or_else(|| glib::home_dir().join(fallback))
 }
+/// The notification of a screenshot: where it went, or that there is none. Nothing when the
+/// person let the area go. A copy leaves no record: it is already gone from anywhere to open.
+fn announce(result: &Result<String, String>) -> Result<(), String> {
+    use zbus::zvariant::Value;
+    let mut hints = std::collections::HashMap::new();
+    let (key, body) = match result {
+        Err(e) if e.is_empty() => return Ok(()),
+        Err(e) => ("shell.cc.screenshot-failed", e.clone()),
+        Ok(path) if path.is_empty() => {
+            hints.insert("transient", Value::from(true));
+            ("shell.screenshot.copied", String::new())
+        }
+        Ok(path) => {
+            hints.insert("image-path", Value::from(path.as_str()));
+            let name = Path::new(path).file_name().unwrap_or_default();
+            ("widget.screenshot.saved", name.to_string_lossy().into())
+        }
+    };
+    zbus::blocking::Connection::session()
+        .and_then(|bus| {
+            bus.call_method(
+                Some("org.freedesktop.Notifications"),
+                "/org/freedesktop/Notifications",
+                Some("org.freedesktop.Notifications"),
+                "Notify",
+                &(
+                    "Nidara",
+                    0u32,
+                    "nd-screenshot-symbolic",
+                    crate::i18n::text(key),
+                    body,
+                    Vec::<&str>::new(),
+                    hints,
+                    -1i32,
+                ),
+            )
+        })
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
 fn screenshot(mode: &str, copy: bool, output: &str) -> Result<String, String> {
+    // The area's own bar says whether it is copied or saved.
+    let picked = match mode {
+        "area" => Some(select_region(crate::area::Purpose::Picture { copy })?),
+        _ => None,
+    };
+    let copy = picked.as_ref().map_or(copy, |p| p.copy);
     let dir = if copy {
         std::env::var_os("XDG_RUNTIME_DIR")
             .map(PathBuf::from)
@@ -345,7 +409,7 @@ fn screenshot(mode: &str, copy: bool, output: &str) -> Result<String, String> {
         let mut cmd = command("grim");
         match mode {
             "area" => {
-                cmd.args(["-g", &select_region()?]);
+                cmd.args(["-g", &picked.ok_or_else(String::new)?.geometry]);
             }
             "window" => {
                 let windows = nidara_hyalo_ipc::client::windows().map_err(|e| e.to_string())?;
@@ -447,7 +511,8 @@ fn start_recording(mode: &str, audio: bool, output: &str) -> Result<Recorder, St
         cmd.stdin(Stdio::null());
         match mode {
             "region" => {
-                cmd.args(["-g", &select_region()?]);
+                let picked = select_region(crate::area::Purpose::Recording)?;
+                cmd.args(["-g", &picked.geometry]);
             }
             "screen" => {
                 cmd.args(["-o", output]);

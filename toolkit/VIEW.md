@@ -396,7 +396,10 @@ icons, dragging, launching, the grid's arrow keys, its blur layer). Apps runs on
 ✅ **`nk::shell::run_shell_surface`** is the loop over `ShellSurface`, as `run_window` is over `Window`:
 the app gives `ShellSurfaceOptions` (the reader's name, the `ShellSurfaceSpec` saying where the surface goes,
 whether it stays dark) and a `ShellSurfaceModel` (its tree, laid across the whole surface; what an
-activation means; `poll` for background results; `done` to close). The kit loads the look and
+activation means; `poll` for background results and for what a `DrawingArea` was sent; `resized`
+for its size and scale; `key` for a key of its own before the tree has it; `lifted` for a pane that
+stands over what the tree paints, on a layer of its own; `done` to close). `wake` is what other
+threads wake it with. The shell's area picker (`apps/shell/src/area.rs`) uses all of them. The kit loads the look and
 follows the appearance, routes the events, answers the reader, and paints. Glass is the model's,
 as anywhere: a glass `Frame` in its tree. The gallery's window page opens one ("Open a layer panel").
 Configure `ShellSurfaceOptions::layer` with `nk::shell::layer::ShellSurfaceSpec`. Import

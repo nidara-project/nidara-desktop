@@ -53,6 +53,8 @@ pub struct BarFrame {
     pub cc_keyboard: bool,
     /// Alt+Tab, when this is the output in use.
     pub switcher: Option<Arc<crate::switcher::Switcher>>,
+    /// What a hardware key last changed, when this is the output in use.
+    pub indicator: Option<Arc<crate::indicator::Indicator>>,
     /// The desktops' overview, when Hyalo has it open on this output.
     pub overview: Option<Arc<crate::overview::Open>>,
     /// When it last opened or closed: Hyalo's zoom and the strip move from there.
@@ -216,6 +218,13 @@ pub struct Bar {
     /// Alt+Tab's panel (switcher.rs), on a layer of its own; it paints next.
     switcher: crate::switcher::Panel,
     switcher_due: bool,
+    indicator_id: nk::shell::ViewId,
+    /// The momentary indicator (indicator.rs), on a layer of its own; it paints next.
+    indicator: crate::indicator::Panel,
+    indicator_appear: nk::Transition,
+    indicator_on: bool,
+    indicator_moved: bool,
+    indicator_due: bool,
     /// The overview's strip, its windows' titles, the button that closes one and the desktop's
     /// mode (overview.rs).
     overview: crate::overview::Panel,
@@ -395,6 +404,12 @@ impl Bar {
             nk::shell::Takes::Bounds,
         );
         host.show(switcher_id, false);
+        // Over everything, and never under the pointer.
+        let indicator_id = host.add(
+            nk::shell::HostView::new(crate::indicator::REGIONS),
+            nk::shell::Takes::Nothing,
+        );
+        host.show(indicator_id, false);
         Self {
             locale_generation: crate::i18n::generation(),
             host,
@@ -411,6 +426,12 @@ impl Bar {
             switcher_id,
             switcher: Default::default(),
             switcher_due: false,
+            indicator_id,
+            indicator: Default::default(),
+            indicator_appear: nk::Transition::new(nk::TransitionStyle::POP, false),
+            indicator_on: false,
+            indicator_moved: false,
+            indicator_due: false,
             overview: Default::default(),
             strip_id,
             titles_id,
@@ -1016,6 +1037,9 @@ impl Bar {
         if self.switcher.shown.is_some() && self.host.float_layer(self.switcher_id).is_none() {
             lowest = lowest.max(bottom(self.host.view(self.switcher_id).bounds()));
         }
+        if self.indicator.any() && self.host.float_layer(self.indicator_id).is_none() {
+            lowest = lowest.max(bottom(self.host.view(self.indicator_id).bounds()));
+        }
         if cards {
             let view = self.host.view(self.banner_id);
             for (_, r) in self.banners.cards(view) {
@@ -1150,6 +1174,98 @@ impl Bar {
         }
     }
 
+    /// The indicator as the hub and the clock have it: shown at a change, gone a moment after
+    /// the last one. True when there is something to lay out again.
+    fn follow_indicator(&mut self, w: &mut Surface) -> bool {
+        use crate::indicator::Panel;
+        let Some(look) = &self.look else { return false };
+        let reduced = look.appearance.reduced_motion;
+        if self.frame.locked {
+            let was = self.indicator.any();
+            self.indicator.clear();
+            self.indicator_on = false;
+            self.indicator_appear = nk::Transition::new(nk::TransitionStyle::POP, false);
+            self.host.show(self.indicator_id, false);
+            return was;
+        }
+        let mut changed = self.indicator.follow(self.frame.indicator.as_ref());
+        let on = self.indicator.any() && Panel::left(self.frame.indicator.as_ref()).is_some();
+        if on != self.indicator_on {
+            if on && let Err(e) = self.host.float(w, self.indicator_id) {
+                eprintln!("nidara-shell: the indicator stays on the bar: {e}");
+            }
+            self.indicator_on = on;
+            self.indicator_appear.set(on, Instant::now(), reduced);
+            self.host.show(self.indicator_id, on);
+            changed = true;
+        }
+        if !on && self.indicator.any() && !self.indicator_appear.visible(Instant::now()) {
+            self.indicator.clear();
+            changed = true;
+        }
+        self.indicator_due |= changed;
+        changed
+    }
+
+    /// Where it hangs from: under the middle of the bar, or of the overview's strip.
+    fn indicator_at(&self) -> (f64, f64) {
+        let top = if self.overview.is_open() {
+            let strip = self.host.view(self.strip_id).bounds();
+            strip[1] + strip[3] + m::MENU_TOP - m::BAR_H
+        } else {
+            m::MENU_TOP
+        };
+        (self.width / 2., top)
+    }
+
+    fn lay_indicator(&mut self, scale: f64) {
+        let at = self.indicator_at();
+        if let (true, Some(look)) = (self.indicator.any(), self.look.as_mut()) {
+            let view = self.host.view_mut(self.indicator_id);
+            self.indicator.lay(view, look, at, self.width, scale);
+            self.indicator_due = true;
+        }
+    }
+
+    fn sync_indicator_layer(&mut self, w: &mut Surface) {
+        let (Some(look), Some(tokens)) = (&self.look, &self.frame.tokens) else {
+            return;
+        };
+        let view = self.host.view(self.indicator_id);
+        let rect = self.indicator.any().then(|| {
+            let (b, room) = (view.bounds(), SHADOW_ROOM);
+            let y = (b[1] - room).max(0.);
+            [b[0] - room, y, b[2] + 2. * room, b[1] + b[3] + room - y]
+        });
+        let reduce = self.frame.reduce_transparency;
+        let glass = self
+            .indicator
+            .glass(view, tokens, reduce)
+            .and_then(|(groups, states)| {
+                let pane = *groups.first()?.shapes.first()?;
+                let base = crate::material::piece(tokens, "controlCenter", true, reduce, pane)?;
+                Some(Material {
+                    shapes: vec![],
+                    groups,
+                    states,
+                    ..base
+                })
+            });
+        let fallback = (!self.root_material).then_some(look.window.tokens.dropdown.menu.background);
+        let panel = &mut self.indicator;
+        // It takes no input: a press on it is the window's under it.
+        let painted = self
+            .host
+            .sync_float(w, self.indicator_id, rect, &[], glass, |view, c| {
+                panel.paint(view, c, fallback)
+            });
+        match painted {
+            Ok(true) => {}
+            Ok(false) => self.indicator_due = true,
+            Err(e) => eprintln!("nidara-shell: the indicator cannot be drawn: {e}"),
+        }
+    }
+
     /// The window chosen in the switcher with the pointer or by a reader.
     fn switcher_act(&mut self, a: Option<nk::Activated>) {
         if let (Some(s), Some(a)) = (&self.switcher.shown, a)
@@ -1170,7 +1286,8 @@ impl Bar {
         let focus = self.card_focus.is_some() || self.card_keyboard;
         let open = self.cc_visible() || self.nc_visible() || self.widget_visible();
         let overview = self.overview.visible(Instant::now());
-        let height = if open || banners || focus || overview || self.switcher.shown.is_some() {
+        let over = self.switcher.shown.is_some() || self.indicator.any();
+        let height = if open || banners || focus || overview || over {
             self.reach(banners || focus, w.capabilities().focus_grab)
         } else {
             HEIGHT
@@ -1181,7 +1298,7 @@ impl Bar {
             placement.keyboard = KeyboardMode::Exclusive;
         }
         // Over a fullscreen window too.
-        let level = if banners || overview || self.nc_open() || self.switcher.shown.is_some() {
+        let level = if banners || overview || self.nc_open() || over {
             ShellSurfaceLevel::Overlay
         } else {
             ShellSurfaceLevel::Top
@@ -1310,6 +1427,7 @@ impl Bar {
         self.host.clip(self.cc_id, self.cc.view_clip());
         self.host
             .show(self.switcher_id, self.switcher.shown.is_some());
+        self.host.show(self.indicator_id, self.indicator_on);
         let overview = self.overview.is_open() && !self.frame.hidden;
         self.host.show(self.strip_id, overview);
         // Between desktops they are gone: shown with no motion is drawn whole.
@@ -2118,6 +2236,7 @@ impl Bar {
                     mode,
                     copy,
                     output: self.name.clone(),
+                    panel: true,
                 };
                 if let Err(e) = crate::capture::send(job) {
                     eprintln!("nidara-shell: capture: {e}");
@@ -2364,6 +2483,7 @@ impl Bar {
         self.cc.detail_scale = w.scale();
         self.relayout();
         self.lay_switcher(w);
+        self.lay_indicator(w.scale());
         self.relayout_nc_view(w.scale());
         self.relayout_banners(w.scale());
         let viewport = self.cc.editor.viewport;
@@ -2867,10 +2987,13 @@ impl Application for Bar {
             || self.cc_appear.moving(std::time::Instant::now())
             || self.nc_appear.moving(std::time::Instant::now())
             || self.panel_appear.moving(std::time::Instant::now())
+            || self.indicator_appear.moving(std::time::Instant::now())
         {
             8
         } else if self.switcher.waiting || self.overview.waiting {
             50
+        } else if let Some(left) = crate::indicator::Panel::left(self.frame.indicator.as_ref()) {
+            left.as_millis() as u32 + 1
         } else {
             self.look
                 .as_ref()
@@ -3520,6 +3643,24 @@ impl Application for Bar {
         if std::mem::take(&mut self.switcher_due) {
             self.sync_switcher_layer(w);
         }
+        if self.follow_indicator(w) {
+            self.refresh(w);
+        }
+        if self.host.view(self.indicator_id).animating()
+            && let Some(look) = self.look.as_mut()
+        {
+            let view = self.host.view_mut(self.indicator_id);
+            self.indicator_due |= view.tick(&mut look.text).is_some();
+        }
+        if std::mem::take(&mut self.indicator_due) {
+            self.sync_indicator_layer(w);
+        }
+        if self.indicator_appear.moving(now) {
+            w.redraw();
+            self.indicator_moved = true;
+        } else if std::mem::take(&mut self.indicator_moved) {
+            self.refresh(w);
+        }
         if self.menu.is_none() && self.look.as_mut().is_some_and(Look::refresh) {
             self.refresh(w);
         }
@@ -3637,6 +3778,7 @@ impl Application for Bar {
         // What the bar painted, its panel's layer paints next (`idle`).
         self.panel_due |= self.host.float_layer(self.panel_id).is_some();
         self.switcher_due |= self.switcher.shown.is_some();
+        self.indicator_due |= self.indicator.any();
         self.root_material = f.material;
         if self.frame.locked || self.look.is_none() {
             self.raster.reset();
@@ -3654,6 +3796,11 @@ impl Application for Bar {
             .widget_visible()
             .then(|| (self.panel_appear.frame(now), self.widget_pivot()));
         self.host.set_appear(self.panel_id, panel);
+        let indicator = self
+            .indicator
+            .any()
+            .then(|| (self.indicator_appear.frame(now), self.indicator_at()));
+        self.host.set_appear(self.indicator_id, indicator);
         let nc = self
             .nc_visible()
             .then(|| (self.nc_appear.frame(now), self.panel_pivot()));
@@ -3680,6 +3827,7 @@ impl Application for Bar {
         }
         let (row_id, cc_id, panel_id, nc_id) = (self.row_id, self.cc_id, self.panel_id, self.nc_id);
         let (switcher_id, switcher) = (self.switcher_id, &mut self.switcher);
+        let (indicator_id, indicator) = (self.indicator_id, &mut self.indicator);
         let (strip_id, titles_id, close_id) = (self.strip_id, self.titles_id, self.close_id);
         let mode_id = self.mode_id;
         let overview = &mut self.overview;
@@ -3744,6 +3892,8 @@ impl Application for Bar {
                             overview.paint(view, c, None, fallback)
                         } else if id == switcher_id {
                             switcher.paint(view, c, fallback)
+                        } else if id == indicator_id {
+                            indicator.paint(view, c, fallback)
                         } else if id == panel_id {
                             if let Some(p) = widget_panel.as_mut() {
                                 p.paint(view, c, &mut look.glyphs, fallback);
@@ -3782,6 +3932,7 @@ impl Application for Bar {
                 ("cc", self.host.inspection_view(self.cc_id)),
                 ("panel", self.host.inspection_view(self.panel_id)),
                 ("switcher", self.host.inspection_view(self.switcher_id)),
+                ("indicator", self.host.inspection_view(self.indicator_id)),
                 ("overview", self.host.inspection_view(self.strip_id)),
                 ("titles", self.host.inspection_view(self.titles_id)),
                 ("mode", self.host.inspection_view(self.mode_id)),
@@ -3907,6 +4058,10 @@ impl Application for Bar {
             }
             if id == self.switcher_id {
                 let (groups, states) = self.switcher.glass(view, tokens, reduce)?;
+                return Some(nk::shell::ViewGlass::new(groups, states));
+            }
+            if id == self.indicator_id {
+                let (groups, states) = self.indicator.glass(view, tokens, reduce)?;
                 return Some(nk::shell::ViewGlass::new(groups, states));
             }
             if id == self.nc_id {
