@@ -2,6 +2,7 @@
 //! Exact GPU port + EDID, plus the explicitly bounded firmware/platform fallback.
 use super::{Error, hardware};
 use std::{
+    ffi::OsStr,
     fs,
     path::{Path, PathBuf},
 };
@@ -123,6 +124,22 @@ fn platform_panel(backlights: &Path, connector: &Path, gpu: &str) -> Option<Chan
     }
     panel(&candidates[0])
 }
+/// The I2C bus that reaches the monitor on this connector. A DisplayPort connector owns its
+/// adapter, over the AUX channel, as a child `i2c-N`; there amdgpu's `ddc` link names the
+/// GPU's legacy I2C line, which no monitor answers on. Any other connector has only the link.
+fn ddc_bus(connector: &Path) -> Option<u32> {
+    let number = |name: &OsStr| name.to_str()?.strip_prefix("i2c-")?.parse::<u32>().ok();
+    let mut own = fs::read_dir(connector)
+        .ok()?
+        .flatten()
+        .filter_map(|entry| number(&entry.file_name()));
+    match (own.next(), own.next()) {
+        (Some(bus), None) => Some(bus),
+        // Two of its own: neither is guessed.
+        (Some(_), Some(_)) => None,
+        _ => number(connector.join("ddc").canonicalize().ok()?.file_name()?),
+    }
+}
 pub fn discover(paths: &Paths, outputs: &[hardware::Output]) -> Vec<Link> {
     let mut links = Vec::new();
     for output in outputs {
@@ -168,13 +185,7 @@ pub fn discover(paths: &Paths, outputs: &[hardware::Output]) -> Vec<Link> {
                     platform_backlights,
                 });
             }
-        } else if let Ok(ddc) = connector.join("ddc").canonicalize()
-            && let Some(bus) = ddc
-                .file_name()
-                .and_then(|n| n.to_str())
-                .and_then(|s| s.strip_prefix("i2c-"))
-                .and_then(|n| n.parse::<u32>().ok())
-        {
+        } else if let Some(bus) = ddc_bus(&connector) {
             let node = paths.dev.join(format!("i2c-{bus}"));
             // Keep an exact candidate even if udev permissions are not ready yet.
             // verify() checks access before every probe; only a successful read can
@@ -214,15 +225,7 @@ pub fn verify(link: &Link) -> Result<(), Error> {
         Channel::Panel { path, max, .. } if number(&path.join("max_brightness"))? != *max => {
             Err(Error::Stale("backlight range changed".into()))
         }
-        Channel::Ddc { bus, .. }
-            if link
-                .connector
-                .join("ddc")
-                .canonicalize()
-                .ok()
-                .and_then(|p| p.file_name().map(|s| s.to_string_lossy().into_owned()))
-                != Some(format!("i2c-{bus}")) =>
-        {
+        Channel::Ddc { bus, .. } if ddc_bus(&link.connector) != Some(*bus) => {
             Err(Error::Stale("DDC bus changed".into()))
         }
         Channel::Ddc { node, .. } => fs::OpenOptions::new()
