@@ -12,6 +12,7 @@ use std::{
         Arc,
         atomic::{AtomicU32, Ordering},
     },
+    time::{Duration, Instant},
 };
 use tokio::sync::Notify;
 pub const CATALOGUE: u32 = 1;
@@ -22,6 +23,44 @@ pub const LAYOUT: u32 = 16;
 pub const THEME: u32 = 32;
 pub const READ: u32 = CATALOGUE | ICONS | AUTOSTART | DEFAULTS;
 pub const ASSETS: u32 = 64; // watch-plan group, not an invalidation domain
+/// How long something known may be missing before it counts as gone. An update removes a
+/// file and writes it again; published in between, the app or its icon would vanish from
+/// the dock and come back.
+pub const GONE: Duration = Duration::from_secs(2);
+/// Older than this, a package lock was left behind by a transaction that never finished.
+const STALE_LOCK: Duration = Duration::from_secs(600);
+
+/// Whether pacman is replacing files now: a read would see some packages half written.
+pub fn package_transaction() -> bool {
+    transaction(Path::new("/var/lib/pacman/db.lck"))
+}
+fn transaction(lock: &Path) -> bool {
+    lock.metadata()
+        .and_then(|m| m.modified())
+        .is_ok_and(|at| at.elapsed().map_or(true, |age| age < STALE_LOCK))
+}
+
+/// What is missing from the last read and not yet believed gone.
+#[derive(Default)]
+pub struct Missing(BTreeMap<String, Instant>);
+impl Missing {
+    /// Takes everything `lost` by this read; returns what to keep as it was for now.
+    pub fn hold(&mut self, lost: BTreeSet<String>, now: Instant) -> BTreeSet<String> {
+        self.0.retain(|id, _| lost.contains(id));
+        for id in lost {
+            self.0.entry(id).or_insert(now);
+        }
+        self.0.retain(|_, since| now < *since + GONE);
+        self.0.keys().cloned().collect()
+    }
+    /// When to look again.
+    pub fn check_at(&self) -> Option<Instant> {
+        self.0.values().min().map(|since| *since + GONE)
+    }
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
 #[derive(Default)]
 pub struct Dirty {
     pub wake: Notify,
@@ -96,6 +135,8 @@ pub struct Assets {
     pub apps: Vec<(String, String)>,
     /// The apps whose icon is an override of their own (`icons::app_override`).
     pub overrides: BTreeSet<String>,
+    /// The apps whose icon was found.
+    pub found: BTreeSet<String>,
 }
 pub struct Output {
     pub icon_revision: u64,
@@ -174,8 +215,10 @@ pub fn read(input: Input) -> Output {
         let mut signatures = String::new();
         let mut plan = Plan::new();
         let mut overrides = BTreeSet::new();
+        let mut found = BTreeSet::new();
         for app in apps.values() {
             if let Some(path) = icons::resolve(app, &input.theme, 64) {
+                found.insert(app.id.clone());
                 if path == icons::app_override(&app.id) {
                     overrides.insert(app.id.clone());
                 }
@@ -200,6 +243,7 @@ pub fn read(input: Input) -> Output {
             watches: plan,
             apps: icon_ids(apps),
             overrides,
+            found,
         });
     }
     if input.domains & AUTOSTART != 0 {
@@ -341,6 +385,32 @@ fn sync_with_limit(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn what_an_update_takes_away_is_kept_until_it_is_surely_gone() {
+        let ids = |ids: &[&str]| ids.iter().map(|s| s.to_string()).collect::<BTreeSet<_>>();
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let mut missing = Missing::default();
+        assert_eq!(missing.hold(ids(&["a", "b"]), at(0)), ids(&["a", "b"]));
+        // One is back; the other one's time goes on counting from when it left.
+        assert_eq!(missing.hold(ids(&["b"]), at(500)), ids(&["b"]));
+        assert_eq!(missing.check_at(), Some(at(0) + GONE));
+        assert!(missing.hold(ids(&["b"]), at(0) + GONE).is_empty());
+        assert!(missing.is_empty() && missing.check_at().is_none());
+        // Missing again later is a new absence.
+        assert_eq!(missing.hold(ids(&["a"]), at(9000)), ids(&["a"]));
+    }
+    #[test]
+    fn a_package_transaction_holds_the_reads_unless_its_lock_was_left_behind() {
+        let dir = Directory::new();
+        let lock = dir.0.join("db.lck");
+        assert!(!transaction(&lock));
+        let file = std::fs::File::create(&lock).unwrap();
+        assert!(transaction(&lock));
+        file.set_modified(std::time::SystemTime::now() - STALE_LOCK)
+            .unwrap();
+        assert!(!transaction(&lock));
+    }
     struct Directory(PathBuf);
     impl Directory {
         fn new() -> Self {

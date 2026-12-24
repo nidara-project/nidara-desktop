@@ -334,82 +334,144 @@ fn themed(
     if depth > 8 || seen.len() > 32 || !safe_name(theme) || !seen.insert(theme.into()) {
         return None;
     }
-    let text = roots
+    let index = roots
         .iter()
-        .find_map(|r| catalogue::bounded(&r.join(theme).join("index.theme"), 256 * 1024).ok())?;
-    let k = glib::KeyFile::new();
-    k.load_from_data(std::str::from_utf8(&text).ok()?, glib::KeyFileFlags::NONE)
-        .ok()?;
-    let list = |key| {
-        k.string("Icon Theme", key)
-            .unwrap_or_default()
-            .split(',')
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_owned)
-            .collect::<Vec<_>>()
-    };
-    let mut candidates = vec![];
-    for dir in list("Directories")
-        .into_iter()
-        .chain(list("ScaledDirectories"))
-        .take(2048)
-    {
-        if Path::new(&dir)
-            .components()
-            .any(|c| !matches!(c, std::path::Component::Normal(_)))
-        {
-            continue;
-        }
-        let scale = k.integer(&dir, "Scale").unwrap_or(1).clamp(1, 8) as u32;
-        let logical = k.integer(&dir, "Size").unwrap_or(48).clamp(1, 4096) as u32;
-        let nominal = logical * scale;
-        let kind = k.string(&dir, "Type").unwrap_or_default();
-        let (lo, hi) = match kind.as_str() {
-            "Scalable" => (
-                k.integer(&dir, "MinSize")
-                    .unwrap_or(logical as i32)
-                    .clamp(1, 4096) as u32
-                    * scale,
-                k.integer(&dir, "MaxSize")
-                    .unwrap_or(logical as i32)
-                    .clamp(1, 4096) as u32
-                    * scale,
-            ),
-            "Fixed" => (nominal, nominal),
-            _ => (
-                nominal.saturating_sub(
-                    k.integer(&dir, "Threshold").unwrap_or(2).clamp(0, 4096) as u32 * scale,
-                ),
-                nominal.saturating_add(
-                    k.integer(&dir, "Threshold").unwrap_or(2).clamp(0, 4096) as u32 * scale,
-                ),
-            ),
-        };
-        let distance = if size < lo {
-            lo - size
-        } else {
-            size.saturating_sub(hi)
-        };
-        for base in roots {
+        .find_map(|r| Index::of(&r.join(theme).join("index.theme")))??;
+    // Only the roots that have this theme can have its files: a theme names hundreds of
+    // directories, and each would be tried in every root.
+    let bases: Vec<PathBuf> = roots
+        .iter()
+        .map(|r| r.join(theme))
+        .filter(|p| p.is_dir())
+        .collect();
+    let mut dirs: Vec<(u32, &str)> = index
+        .dirs
+        .iter()
+        .map(|d| {
+            let distance = if size < d.lo {
+                d.lo - size
+            } else {
+                size.saturating_sub(d.hi)
+            };
+            (distance, d.name.as_str())
+        })
+        .collect();
+    // Nearest size first, in the theme's own order between equals: the first file wins.
+    dirs.sort_by_key(|(distance, _)| *distance);
+    for (_, dir) in dirs {
+        for base in &bases {
             for ext in ["svg", "png", "xpm"] {
-                let p = base.join(theme).join(&dir).join(format!("{name}.{ext}"));
+                let p = base.join(dir).join(format!("{name}.{ext}"));
                 if p.is_file() {
-                    candidates.push((distance, p));
+                    return Some(p);
                 }
             }
         }
     }
-    candidates.sort_by_key(|(d, _)| *d);
-    if let Some((_, p)) = candidates.first() {
-        return Some(p.clone());
-    }
-    for parent in list("Inherits") {
-        if let Some(p) = themed(name, &parent, size, roots, seen, depth + 1) {
+    for parent in &index.inherits {
+        if let Some(p) = themed(name, parent, size, roots, seen, depth + 1) {
             return Some(p);
         }
     }
     None
+}
+/// A theme's `index.theme`, parsed once for as long as the file is the same: every app's icon
+/// is looked up in it, and the large themes' take milliseconds to parse.
+struct Index {
+    dirs: Vec<IndexDir>,
+    inherits: Vec<String>,
+}
+struct IndexDir {
+    name: String,
+    lo: u32,
+    hi: u32,
+}
+/// What tells one version of a file from another: device, inode, size and change times.
+type Stamp = (u64, u64, u64, i64, i64, i64, i64);
+type Indexes = std::collections::HashMap<PathBuf, (Stamp, Option<Arc<Index>>)>;
+impl Index {
+    /// None when the file cannot be read; `Some(None)` when it is not an index.
+    fn of(path: &Path) -> Option<Option<Arc<Self>>> {
+        use std::os::unix::fs::MetadataExt;
+        static KEPT: OnceLock<std::sync::Mutex<Indexes>> = OnceLock::new();
+        let m = path.metadata().ok()?;
+        let stamp = (
+            m.dev(),
+            m.ino(),
+            m.len(),
+            m.mtime(),
+            m.mtime_nsec(),
+            m.ctime(),
+            m.ctime_nsec(),
+        );
+        let kept = KEPT.get_or_init(Default::default);
+        if let Some((at, index)) = kept.lock().unwrap_or_else(|p| p.into_inner()).get(path)
+            && *at == stamp
+        {
+            return Some(index.clone());
+        }
+        let text = catalogue::bounded(path, 256 * 1024).ok()?;
+        let index = Self::parse(&text).map(Arc::new);
+        let mut kept = kept.lock().unwrap_or_else(|p| p.into_inner());
+        if kept.len() >= 64 {
+            kept.clear();
+        }
+        kept.insert(path.to_owned(), (stamp, index.clone()));
+        Some(index)
+    }
+    fn parse(text: &[u8]) -> Option<Self> {
+        let k = glib::KeyFile::new();
+        k.load_from_data(std::str::from_utf8(text).ok()?, glib::KeyFileFlags::NONE)
+            .ok()?;
+        let list = |key| {
+            k.string("Icon Theme", key)
+                .unwrap_or_default()
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        };
+        let mut dirs = vec![];
+        for name in list("Directories")
+            .into_iter()
+            .chain(list("ScaledDirectories"))
+            .take(2048)
+        {
+            if Path::new(&name)
+                .components()
+                .any(|c| !matches!(c, std::path::Component::Normal(_)))
+            {
+                continue;
+            }
+            let number = |key, default: i32, least| {
+                k.integer(&name, key).unwrap_or(default).clamp(least, 4096) as u32
+            };
+            let scale = k.integer(&name, "Scale").unwrap_or(1).clamp(1, 8) as u32;
+            let logical = number("Size", 48, 1);
+            let nominal = logical * scale;
+            let kind = k.string(&name, "Type").unwrap_or_default();
+            let (lo, hi) = match kind.as_str() {
+                "Scalable" => (
+                    number("MinSize", logical as i32, 1) * scale,
+                    number("MaxSize", logical as i32, 1) * scale,
+                ),
+                "Fixed" => (nominal, nominal),
+                _ => {
+                    let threshold = number("Threshold", 2, 0) * scale;
+                    (
+                        nominal.saturating_sub(threshold),
+                        nominal.saturating_add(threshold),
+                    )
+                }
+            };
+            dirs.push(IndexDir { name, lo, hi });
+        }
+        Some(Self {
+            dirs,
+            inherits: list("Inherits"),
+        })
+    }
 }
 pub fn decode(bytes: &[u8], side: u32) -> Result<Pixels, Error> {
     if bytes.len() > 16 * 1024 * 1024 || !(1..=1024).contains(&side) {

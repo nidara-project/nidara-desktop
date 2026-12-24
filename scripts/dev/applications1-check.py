@@ -203,6 +203,18 @@ def inside(binary, out):
         saved.rename(appdir)
         wait(lambda:snap()[2]['CatalogueComplete'],'root recovery')
         previous_gen=all_apps()[3]['Added.desktop']['Generation']
+        # An update that takes the entry away and writes it again never takes the app away:
+        # the dock would lose its slot and get it back.
+        entry=(appdir/'Added.desktop').read_bytes();(appdir/'Added.desktop').unlink()
+        until=time.monotonic()+1
+        while time.monotonic()<until:
+            assert 'Added.desktop' in all_apps()[3],'an app being updated left the catalogue'
+            time.sleep(.05)
+        (appdir/'Added.desktop').write_bytes(entry)
+        until=time.monotonic()+3
+        while time.monotonic()<until:
+            assert 'Added.desktop' in all_apps()[3],'an updated app left the catalogue'
+            time.sleep(.1)
         # An uninstall, or an upgrade that unlinks and rewrites the entry, keeps the pin;
         # it is only unavailable until the entry is back (#1053).
         added=lambda:[x for x in snap()[2]['Layout'] if x['Key']=='app:Added.desktop']

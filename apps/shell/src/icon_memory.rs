@@ -13,7 +13,9 @@ const ENTRIES: usize = 4096;
 const QUEUED: usize = 256;
 const WORKERS: usize = 8;
 const INTEREST: Duration = Duration::from_secs(30);
-pub const STARTUP_WAIT: Duration = Duration::from_secs(2);
+/// The dock's first picture is the whole dock. It waits for Applications1, which gives its own
+/// first read ten seconds; past this it shows what there is.
+pub const STARTUP_WAIT: Duration = Duration::from_secs(12);
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Key {
     /// Versioned file art (notification replacements can overwrite the same path).

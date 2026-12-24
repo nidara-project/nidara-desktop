@@ -6,7 +6,7 @@ use crate::apps::{AppsState, AppsUpdate, TRASH_EMPTY, TRASH_FULL};
 use crate::geometry::BAR_RESERVATION;
 use crate::hyalo::{HyaloUpdate, HyaloWindow};
 use crate::menu::{Command, Launch};
-use crate::model::{App, Inputs, Model, View, Window};
+use crate::model::{App, Inputs, Item, Kind, Model, View, Window};
 use crate::prefs::Prefs;
 use crate::shell1::{self, Status};
 use nidara_hyalo_ipc::SwitchStep;
@@ -275,6 +275,9 @@ struct PendingUnpin {
 /// dock shows it as an unknown app: as long as the shell waits for any answer about a
 /// window. Answers measured between 18 and 309 ms (#1127).
 const IDENTITY_WAIT: std::time::Duration = crate::hyalo::DEADLINE;
+/// How long an app drawn with its own icon keeps it while the answer is that it has none:
+/// an update takes the file away and writes it again.
+const LOST_ICON: std::time::Duration = std::time::Duration::from_secs(3);
 
 pub struct Hub {
     history: crate::notifications::History,
@@ -301,6 +304,13 @@ pub struct Hub {
     // Presentation references only; decoded ownership and freshness live in Memory.
     icons: HashMap<String, Arc<Raster>>,
     large_icons: HashMap<String, Arc<Raster>>,
+    /// The entries drawn with an icon of their own, and since when the service says that
+    /// one of them has none ([`LOST_ICON`]).
+    own_icons: HashMap<String, Option<std::time::Instant>>,
+    /// Hyalo and the Trash have said how they are, or that they cannot: what the dock's
+    /// first picture needs besides the applications.
+    windows_heard: bool,
+    trash_heard: bool,
     memory: Option<Arc<crate::icon_memory::Memory>>,
     /// The glyphs drawn for our own entries in the dock's ink (`inked_fallback`), by dock id,
     /// kept with what each was made from, so the same picture is handed out until the theme,
@@ -458,6 +468,9 @@ impl Hub {
             docks: HashMap::new(),
             icons: HashMap::new(),
             large_icons: HashMap::new(),
+            own_icons: HashMap::new(),
+            windows_heard: false,
+            trash_heard: false,
             trash: None,
             memory: crate::icon_memory::global(),
             inked: Default::default(),
@@ -540,6 +553,10 @@ impl Hub {
             if self.identity_give_up() {
                 self.publish();
             }
+            if self.lost_icons_give_up() {
+                self.request_icons();
+                self.publish();
+            }
             let notice = self.notifications.next_deadline().map(|at| {
                 std::time::Duration::from_millis(at.saturating_sub(self.notification_now()))
             });
@@ -549,10 +566,13 @@ impl Hub {
                 .flatten()
                 .map(|at| IDENTITY_WAIT.saturating_sub(at.elapsed()))
                 .min();
-            let wait = match (notice, identity) {
-                (Some(a), Some(b)) => Some(a.min(b)),
-                (a, b) => a.or(b),
-            };
+            let icons = self
+                .own_icons
+                .values()
+                .flatten()
+                .map(|at| LOST_ICON.saturating_sub(at.elapsed()))
+                .min();
+            let wait = [notice, identity, icons].into_iter().flatten().min();
             let event = match wait {
                 Some(wait) => match rx.recv_timeout(wait) {
                     Ok(e) => e,
@@ -866,12 +886,16 @@ impl Hub {
                 self.apply_window_matches();
                 self.icons.clear();
                 self.large_icons.clear();
+                self.own_icons.clear();
                 if let Some(memory) = self.memory.clone() {
                     memory.update(None);
                 }
                 self.pending_unpins.clear();
             }
-            HubEvent::Trash(trash) => self.trash = trash,
+            HubEvent::Trash(trash) => {
+                self.trash = trash;
+                self.trash_heard = true;
+            }
             HubEvent::Hyalo(HyaloUpdate::Windows {
                 epoch,
                 run,
@@ -881,6 +905,7 @@ impl Hub {
                 self.hyalo_epoch = epoch;
                 self.hyalo_run = run;
                 self.windows = windows;
+                self.windows_heard = true;
                 self.apply_window_matches();
                 self.workspaces = Arc::new(workspaces);
                 if let Some(s) = &mut self.switcher {
@@ -924,6 +949,7 @@ impl Hub {
                 self.overview_turned = None;
                 eprintln!("nidara-shell: Hyalo unavailable: {why}");
                 self.windows.clear();
+                self.windows_heard = true;
             }
             HubEvent::Prefs(p) => {
                 self.prefs = p;
@@ -1220,6 +1246,26 @@ impl Hub {
                     memory.request(key.clone());
                     let answer = memory.get(&key);
                     let glyph = inked_fallback(&id, &self.notification_prefs.icon_theme);
+                    let kept = if large {
+                        &self.large_icons
+                    } else {
+                        &self.icons
+                    };
+                    let kept = kept.get(&id).cloned();
+                    let lacks = answer
+                        .as_ref()
+                        .map_or_else(|| memory.unavailable(&key), |a| a.raw.generic);
+                    if answer.is_some() || lacks {
+                        if !lacks {
+                            self.own_icons.insert(id.clone(), None);
+                        } else if let Some(since) = self.own_icons.get_mut(&id) {
+                            since.get_or_insert_with(std::time::Instant::now);
+                            if let Some(art) = kept {
+                                view.insert(id, art);
+                            }
+                            continue;
+                        }
+                    }
                     let pick = dock_art(
                         answer.as_ref().map(|a| a.raw.generic),
                         memory.unavailable(&key),
@@ -1234,7 +1280,8 @@ impl Hub {
                         (DockArt::Generic, _) => Some(crate::icon_memory::generic().raster.clone()),
                         _ => None,
                     };
-                    if let Some(art) = art {
+                    // What is drawn stays until what replaces it is ready to be drawn.
+                    if let Some(art) = art.or(kept) {
                         view.insert(id, art);
                     }
                 }
@@ -1292,10 +1339,41 @@ impl Hub {
         self.widgets.dark
     }
 
+    /// True when an icon has been missing for [`LOST_ICON`]: its app has none now.
+    fn lost_icons_give_up(&mut self) -> bool {
+        let before = self.own_icons.len();
+        self.own_icons
+            .retain(|_, since| since.is_none_or(|at| at.elapsed() < LOST_ICON));
+        self.own_icons.len() != before
+    }
+
+    /// An item whose art is still being read has no slot yet: it enters the dock with its
+    /// own icon, never with a stand-in that changes.
+    fn has_its_art(&self, item: &Item) -> bool {
+        let Some(apps) = self.apps.as_ref().filter(|_| self.memory.is_some()) else {
+            return true;
+        };
+        match &item.kind {
+            Kind::App { id, .. } => self.icons.contains_key(id),
+            Kind::Folder { .. } | Kind::File { .. } => {
+                !apps.can("layout-icon") || self.icons.contains_key(&item.key)
+            }
+            _ => true,
+        }
+    }
+
+    /// Whether everything the dock shows at first is known, so that its first picture is
+    /// the whole of it: the apps, the open windows and whose they are, the Trash, the icons.
     fn icons_are_ready(&self) -> bool {
         let Some(apps) = &self.apps else {
             return false;
         };
+        if !self.windows_heard
+            || !self.trash_heard
+            || self.identity_wait.values().any(Option::is_some)
+        {
+            return false;
+        }
         let Some(memory) = &self.memory else {
             return true;
         };
@@ -1515,13 +1593,15 @@ impl Hub {
             None => (&[][..], &[][..], None),
         };
         let windows = self.dock_windows();
-        let view = self.model.view(&Inputs {
+        let mut view = self.model.view(&Inputs {
             apps,
             pins,
             default_directory: default,
             windows: &windows,
             hyalo_epoch: self.hyalo_epoch,
         });
+        view.items.retain(|item| self.has_its_art(item));
+        view.normalize_sections();
         let (icons, large_icons) = (self.icons.clone(), self.large_icons.clone());
         let names: Vec<String> = self.docks.values().map(|d| d.name.clone()).collect();
         let owners = target_owners(&self.windows, &names);
@@ -2287,6 +2367,145 @@ mod tests {
         hub.handle(step(SwitchStep::NextWindow));
         hub.handle(HubEvent::Hyalo(HyaloUpdate::Lock(true)));
         assert!(hub.switcher.is_none() && !hub.handle(step(SwitchStep::NextApp)));
+    }
+    /// What the service answers for an icon, changed by a test as an update goes on.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Answer {
+        Own,
+        Generic,
+        NotYet,
+    }
+    /// A hub whose dock has `a.desktop` pinned, and the answer its icon gets.
+    fn hub_with_a_pin() -> (Hub, Arc<std::sync::Mutex<Answer>>) {
+        let answer = Arc::new(std::sync::Mutex::new(Answer::NotYet));
+        let said = answer.clone();
+        let mut hub = Hub::new(
+            Prefs::default(),
+            None,
+            None,
+            Arc::new(Status::default()),
+            None,
+        );
+        hub.memory = Some(crate::icon_memory::Memory::new(move |_| {
+            let said = *said.lock().unwrap();
+            if said == Answer::NotYet {
+                return Err(crate::icon_memory::FetchError::Busy);
+            }
+            Ok(crate::apps::Icon {
+                width: 8,
+                height: 8,
+                rgba: vec![255; 8 * 8 * 4],
+                generic: said == Answer::Generic,
+            })
+        }));
+        hub.handle(HubEvent::Apps(AppsUpdate::State(pinned(1))));
+        (hub, answer)
+    }
+    fn pinned(icon_revision: u64) -> AppsState {
+        AppsState {
+            epoch: 1,
+            revision: icon_revision,
+            icon_revision,
+            apps: vec![App {
+                id: "a.desktop".into(),
+                generation: 1,
+                ..Default::default()
+            }],
+            pins: vec![crate::model::Pin::App {
+                key: "app:a.desktop".into(),
+                id: "a.desktop".into(),
+            }],
+            ..Default::default()
+        }
+    }
+    /// Lets the icon workers answer, as their wake does in the running shell.
+    fn until(hub: &mut Hub, what: &str, done: impl Fn(&Hub) -> bool) {
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !done(hub) {
+            assert!(std::time::Instant::now() < end, "{what}");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            hub.handle(HubEvent::IconsChanged);
+        }
+    }
+    #[test]
+    fn the_docks_first_picture_waits_for_all_of_it() {
+        let (mut hub, answer) = hub_with_a_pin();
+        *answer.lock().unwrap() = Answer::Own;
+        until(&mut hub, "its icon", |h| h.icons.contains_key("a.desktop"));
+        assert!(
+            !hub.icons_are_ready(),
+            "the windows and the Trash are missing"
+        );
+        hub.handle(HubEvent::Hyalo(HyaloUpdate::Windows {
+            epoch: 1,
+            run: 77,
+            windows: vec![],
+            workspaces: vec![],
+        }));
+        assert!(!hub.icons_are_ready(), "the Trash is missing");
+        hub.handle(HubEvent::Trash(None));
+        assert!(hub.icons_are_ready());
+    }
+    #[test]
+    fn an_update_never_takes_an_icon_off_the_dock() {
+        let (mut hub, answer) = hub_with_a_pin();
+        *answer.lock().unwrap() = Answer::Own;
+        until(&mut hub, "its icon", |h| h.icons.contains_key("a.desktop"));
+        let first = hub.icons["a.desktop"].clone();
+        // Every icon is asked for again, and the answers take their time.
+        *answer.lock().unwrap() = Answer::NotYet;
+        hub.handle(HubEvent::Apps(AppsUpdate::State(pinned(2))));
+        assert!(Arc::ptr_eq(&hub.icons["a.desktop"], &first));
+        // Its file is away for a moment: still its own icon.
+        *answer.lock().unwrap() = Answer::Generic;
+        until(&mut hub, "an answer", |h| {
+            h.own_icons.get("a.desktop").is_some_and(Option::is_some)
+        });
+        assert!(Arc::ptr_eq(&hub.icons["a.desktop"], &first));
+        assert!(!hub.lost_icons_give_up(), "not yet");
+        // The file is back.
+        *answer.lock().unwrap() = Answer::Own;
+        hub.handle(HubEvent::Apps(AppsUpdate::State(pinned(3))));
+        assert!(Arc::ptr_eq(&hub.icons["a.desktop"], &first));
+        until(&mut hub, "the new icon", |h| {
+            !Arc::ptr_eq(&h.icons["a.desktop"], &first)
+        });
+        assert_eq!(hub.own_icons["a.desktop"], None);
+        // An app that really lost its icon takes the generic one in the end.
+        let last = hub.icons["a.desktop"].clone();
+        *answer.lock().unwrap() = Answer::Generic;
+        hub.handle(HubEvent::Apps(AppsUpdate::State(pinned(4))));
+        until(&mut hub, "an answer", |h| {
+            h.own_icons.get("a.desktop").is_some_and(Option::is_some)
+        });
+        hub.own_icons.insert(
+            "a.desktop".into(),
+            Some(std::time::Instant::now() - super::LOST_ICON),
+        );
+        assert!(hub.lost_icons_give_up());
+        hub.request_icons();
+        assert!(!Arc::ptr_eq(&hub.icons["a.desktop"], &last));
+    }
+    #[test]
+    fn an_app_enters_the_dock_with_its_icon() {
+        let (mut hub, answer) = hub_with_a_pin();
+        let item = crate::model::Item {
+            key: "app:a.desktop".into(),
+            kind: crate::model::Kind::App {
+                id: "a.desktop".into(),
+                generation: 1,
+                launchable: true,
+                pinned: true,
+            },
+            label: String::new(),
+            windows: vec![],
+            minimized: vec![],
+            signal: Default::default(),
+        };
+        assert!(!hub.has_its_art(&item), "still being read");
+        *answer.lock().unwrap() = Answer::Generic;
+        until(&mut hub, "an answer", |h| h.icons.contains_key("a.desktop"));
+        assert!(hub.has_its_art(&item), "no icon of its own is an answer");
     }
     #[test]
     fn a_new_window_of_an_unpinned_app_fetches_its_icon() {

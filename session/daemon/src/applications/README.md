@@ -20,13 +20,15 @@ and the `launch` capability; neither implies observed window/focus success.
 
 ## Not part of the session's readiness
 
-The name is claimed only after the first catalogue and icon read (store.rs waits up
-to ten seconds for it). In the full daemon that read runs beside the other services
+The name is claimed after the first read of the catalogue and of each app's own icon
+(store.rs waits up to ten seconds for it). The dock shows nothing until then, so nothing
+else belongs before it: the walk over the whole icon themes (it only finds later changes)
+and the package index (it only names windows) come after. In the full daemon that read runs beside the other services
 and is not part of `org.nidara.Session`'s readiness: systemd starts the bar and the
 dock without waiting for it, and a read that times out is logged
 (`[applications] not serving: …`) instead of ending the daemon. Clients hydrate on the
 name's NameOwnerChanged and retry with backoff (`nk_platform::applications`), so the
-dock fills in when the catalogue arrives; a client never takes the missing name as an
+dock appears when the catalogue and its icons arrive; a client never takes the missing name as an
 empty catalogue that may unpin. `scripts/dev/rust-startup-check.py` waits for the name
 after readiness.
 
@@ -63,8 +65,8 @@ captured theme/revision and selected app→icon map, rescheduling only their dom
 metadata, never the Store, GSettings, monitors or mutable usage/launch/window state.
 The owner merges current usage/Unity/generations and publishes in a short step. H1/jobs
 continue during the read. Each effect still yields to consent notifications first.
-A separate exclusive identity collector prepares the pacman index before service
-publication/H1 connection and reloads on package invalidation even without windows.
+A separate exclusive identity collector prepares the pacman index beside service
+publication (seconds from a cold disk; a window is `pending` until then) and reloads on package invalidation even without windows.
 Windows share its prepared version; collect/process never load it. Pending preparation
 waits off actor/H1 for the transaction lock and rechecks version/lock after reading.
 A stale lock delays preparation, never triggers deletion. An unavailable package database
@@ -77,6 +79,14 @@ This prevents a delayed monitor of the acknowledged write from staling its first
 external changes during a decode still invalidate it.
 Changing a real app can update its selected-asset watches; a generic catalogue/default
 notice does not walk icon trees. Unchanged metadata does not rebuild the identity index.
+
+**An update is not an uninstall.** Updating an app removes its entry and icon and writes
+them again. While pacman holds its lock (`refresh::package_transaction`; a lock older than ten
+minutes was left behind and holds nothing) no catalogue or icon read starts. Whatever else
+rewrites an entry: an app or an icon that was there and is missing from a read is kept as it
+was for two seconds (`refresh::Missing`, `GONE`) and only then believed gone. An icon that
+went and came back renews the icon revision even if it is the same file, because whoever asked
+meanwhile was told there was none. An icon override waits for none of this.
 
 Monitors are reused; only changed target/rule sets are installed or removed. A retired
 directory monitor is rearmed even if a quick replacement leaves the same pathname. Icon

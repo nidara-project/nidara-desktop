@@ -72,6 +72,12 @@ pub struct Store {
     monitors: BTreeMap<PathBuf, refresh::Monitor>,
     dirty: Arc<refresh::Dirty>,
     monitor_failed: u32,
+    /// Apps and icons an update may be replacing right now.
+    missing_apps: refresh::Missing,
+    missing_icons: refresh::Missing,
+    icons_found: BTreeSet<String>,
+    icons_missed: bool,
+    check_at: Option<Instant>,
     _app_monitor: gio::AppInfoMonitor,
     _volumes: gio::VolumeMonitor,
     pub notify: Arc<Notify>,
@@ -195,6 +201,11 @@ impl Store {
             dirty,
             written,
             monitor_failed: 0,
+            missing_apps: refresh::Missing::default(),
+            missing_icons: refresh::Missing::default(),
+            icons_found: BTreeSet::new(),
+            icons_missed: false,
+            check_at: None,
             _app_monitor: app_monitor,
             _volumes: volumes,
             notify,
@@ -428,7 +439,10 @@ impl Store {
         }
         let mut icons_changed = false;
         let mut settled = false;
-        if icon_context {
+        let replaced = icon_context && self.icons_being_replaced(result.assets.as_ref());
+        if replaced {
+            // Nothing of this audit is taken: the icons stay as they are until the next.
+        } else if icon_context {
             if let Some((signature, watches)) = result.artwork {
                 icons_changed |=
                     !self.icon_fingerprint.is_empty() && self.icon_fingerprint != signature;
@@ -441,12 +455,17 @@ impl Store {
                 watches,
                 apps,
                 overrides,
+                found,
             }) = result.assets
             {
                 if apps == refresh::icon_ids(&self.apps) {
                     icons_changed |=
                         !self.asset_fingerprint.is_empty() && self.asset_fingerprint != signature;
                     self.asset_fingerprint = signature;
+                    self.icons_found = found;
+                    // An icon that went and came back may be the same file: whoever asked
+                    // for it meanwhile was told there was none.
+                    icons_changed |= std::mem::take(&mut self.icons_missed);
                     plan(&mut self.monitor_plans, refresh::ASSETS, watches);
                     // Committed with the audit that answers a Set/ResetIconOverride, so the
                     // reply's snapshot already says whether the app's icon is its own.
@@ -501,6 +520,32 @@ impl Store {
             }
         }
     }
+    /// True while an icon this audit did not find may still be on its way back.
+    fn icons_being_replaced(&mut self, assets: Option<&refresh::Assets>) -> bool {
+        let Some(assets) = assets.filter(|a| a.apps == refresh::icon_ids(&self.apps)) else {
+            return false;
+        };
+        // Someone waits for this audit's answer: what it found is the answer.
+        let lost = if self.icon_waiters.is_empty() {
+            self.icons_found
+                .iter()
+                .filter(|id| self.apps.contains_key(*id) && !assets.found.contains(*id))
+                .cloned()
+                .collect()
+        } else {
+            BTreeSet::new()
+        };
+        self.missing_icons.hold(lost, Instant::now());
+        self.look_again();
+        self.icons_missed |= !self.missing_icons.is_empty();
+        !self.missing_icons.is_empty()
+    }
+    fn look_again(&mut self) {
+        self.check_at = [&self.missing_apps, &self.missing_icons]
+            .into_iter()
+            .filter_map(refresh::Missing::check_at)
+            .min();
+    }
     fn apply_catalogue(&mut self, scan: catalogue::Scan) {
         let previous_health = self.healthy;
         let previous_diagnostics = self.diagnostics.clone();
@@ -513,6 +558,13 @@ impl Store {
         } else {
             self.apps.clone()
         };
+        let lost = self.apps.keys().filter(|id| !apps.contains_key(*id));
+        let lost = lost.cloned().collect();
+        for id in self.missing_apps.hold(lost, Instant::now()) {
+            let kept = self.apps[&id].clone();
+            apps.insert(id, kept);
+        }
+        self.look_again();
         let ids = apps.keys().cloned().collect::<BTreeSet<_>>();
         if self.usage.catalogue(ids.clone(), self.healthy, wall()) {
             let _ = self.usage.save();
@@ -694,9 +746,12 @@ pub async fn spawn() -> Result<(Handle, Arc<Notify>), Error> {
                 store.apply_theme();
                 // The initial read already includes the just-selected theme.
                 store.dirty.take();
-                let first=refresh::read(store.read_input(refresh::READ));
+                // Every app and its icon, which is what the dock waits for. The walk over the
+                // whole of the icon themes, which only watches for changes, comes after.
+                let first=refresh::read(store.read_input(refresh::READ&!refresh::ICONS));
                 store.apply_read(first);
                 store.publish_icons();
+                store.dirty.mark(refresh::ICONS);
                 let _ = ready_tx.send(());
                 let main_loop = glib::MainLoop::new(Some(&ctx), false);
                 let stop = main_loop.clone();
@@ -723,7 +778,10 @@ pub async fn spawn() -> Result<(Handle, Arc<Notify>), Error> {
                                 if pending&refresh::LAYOUT!=0 {store.refresh_layout();store.publish_icons();pending&=!refresh::LAYOUT;}
                             }
                             _=timer=>{
-                                let domains=std::mem::take(&mut pending)&refresh::READ;debounce=None;
+                                let held=if store.icon_waiters.is_empty() && refresh::package_transaction() {refresh::CATALOGUE|refresh::ICONS} else {0};
+                                let domains=pending&refresh::READ&!held;
+                                pending&=held;
+                                debounce=(pending!=0).then(||Instant::now()+Duration::from_millis(500));
                                 if domains!=0 {
                                     let input=store.read_input(domains);
                                     let (tx,rx)=oneshot::channel();
@@ -772,7 +830,7 @@ pub async fn spawn() -> Result<(Handle, Arc<Notify>), Error> {
         identity_dirty,
         package_revision,
     };
-    super::identity::spawn(handle.clone()).await?;
+    super::identity::spawn(handle.clone());
     Ok((handle, notify))
 }
 
@@ -1024,11 +1082,16 @@ impl Store {
         self.unity_publish_at
             .into_iter()
             .chain(self.persist_at)
+            .chain(self.check_at)
             .chain(self.usage.needs_decay().then_some(self.decay_at))
             .min()
     }
     fn tracking_tick(&mut self) {
         let now = Instant::now();
+        if self.check_at.is_some_and(|at| at <= now) {
+            self.check_at = None;
+            self.dirty.mark(refresh::CATALOGUE | refresh::ICONS);
+        }
         if self.unity_publish_at.is_some_and(|at| at <= now) {
             self.unity_publish_at = None;
             let ids = self.unity.flush();
