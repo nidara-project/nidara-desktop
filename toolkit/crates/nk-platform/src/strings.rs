@@ -18,6 +18,16 @@ struct Heard {
 thread_local! {
     static HEARD: RefCell<Option<Heard>> = const { RefCell::new(None) };
 }
+thread_local! {
+    static SPOKEN: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
+}
+/// Goes on in the language `code` (`"es"`), for an app whose person chooses it while it is open:
+/// the next view says everything in it. It is the calling thread's language, the window's, so
+/// keep what another thread has to say as a key. The kit's own words stay the system's.
+pub fn speak(code: &'static str) {
+    SPOKEN.set(Some(code));
+}
+
 /// Runs `f` with this thread's texts in the language `lang`, and gives the texts it used:
 /// how `nk::check` tries an app in each of its languages. An empty `lang` is the first one.
 #[doc(hidden)]
@@ -56,6 +66,22 @@ impl Strings {
         let chosen = choose(&codes, lang.unwrap_or(""));
         Self { languages, chosen }
     }
+    /// Only the texts whose key starts with `prefix`, asked for without it: a program's part of
+    /// a catalogue several share.
+    pub fn under(mut self, prefix: &str) -> Self {
+        for language in &mut self.languages {
+            let all = std::mem::take(&mut language.words);
+            language.words = all
+                .into_iter()
+                .filter_map(|(key, text)| Some((key.strip_prefix(prefix)?.to_owned(), text)))
+                .collect();
+        }
+        self
+    }
+    /// The keys of its texts, in the language it is written in.
+    pub fn keys(&self) -> impl Iterator<Item = &str> {
+        self.languages[0].words.keys().map(String::as_str)
+    }
     /// The code of the language spoken.
     pub fn language(&self) -> &'static str {
         self.languages[self.chosen()].code
@@ -67,6 +93,7 @@ impl Strings {
     fn chosen(&self) -> usize {
         HEARD
             .with_borrow(|h| h.as_ref().map(|h| h.lang))
+            .or(SPOKEN.get())
             .and_then(|lang| match lang {
                 "" => Some(0),
                 lang => self.languages.iter().position(|l| l.code == lang),
@@ -263,6 +290,19 @@ mod tests {
         assert_eq!(choose(&["en", "pt-PT", "pt-BR"], "pt_BR.UTF-8"), 2);
         assert_eq!(choose(&["en", "es"], "es_MX"), 1);
         assert_eq!(choose(&["en", "es"], ""), 0);
+    }
+
+    #[test]
+    fn the_language_can_change_while_the_app_is_open() {
+        let words = Strings::speaking(&[("en", EN), ("pl", PL)], Some("en")).under("notes.");
+        assert_eq!(words.keys().count(), 2);
+        assert_eq!(words.text("one"), "{n} note");
+        speak("pl");
+        assert_eq!(words.text("one"), "{n} notatka");
+        assert_eq!(heard("en", || words.text("one")).0, "{n} note");
+        speak("none");
+        assert_eq!(words.text("one"), "{n} note");
+        SPOKEN.set(None);
     }
 
     #[test]

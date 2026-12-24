@@ -281,6 +281,7 @@ fn xkb_pairs_are_unique_and_console_fallback_preserves_the_graphical_choice() {
         for kb in &layout.choices {
             assert!(pairs.insert((kb.layout, kb.variant)));
             assert!(!kb.console.is_empty());
+            assert!(kb.away.chars().all(|c| matches!(c, ' '..='~')));
         }
     }
     assert!(pairs.len() >= 590);
@@ -292,6 +293,17 @@ fn xkb_pairs_are_unique_and_console_fallback_preserves_the_graphical_choice() {
         ("jp", "OADG109A"),
     ] {
         assert!(pairs.contains(&pair));
+    }
+    // The same keys type the same passphrase in the installer and at startup.
+    for (layout, variant, console) in [
+        ("ch", "", "sg-latin1"),
+        ("at", "", "de-latin1"),
+        ("us", "colemak", "colemak"),
+        ("de", "us", "us"),
+    ] {
+        let layout = KEYBOARDS.iter().find(|l| l.code == layout).unwrap();
+        let kb = layout.choices.iter().find(|k| k.variant == variant);
+        assert_eq!(kb.unwrap().console, console);
     }
     assert!(Keyboard::new("bogus", 0).is_none());
     assert!(Keyboard::new("es", usize::MAX).is_none());

@@ -176,6 +176,9 @@ pub struct Keyboard {
     pub layout: &'static str,
     pub variant: &'static str,
     pub console: &'static str,
+    /// The characters that map puts on other keys: the disk's passphrase, typed here with the
+    /// layout and at startup with the map, cannot have them.
+    pub away: &'static str,
     /// Whether it writes a to z, which a user name needs.
     pub latin: bool,
 }
@@ -200,8 +203,8 @@ pub static KEYBOARDS: std::sync::LazyLock<Vec<Layout>> = std::sync::LazyLock::ne
     for row in include_str!("../data/keyboards.tsv").lines() {
         let mut fields = row.split('\t');
         let mut field = || fields.next().expect("generated XKB table");
-        let (layout, variant, console, companion, regions) =
-            (field(), field(), field(), field(), field());
+        let (layout, variant, console, companion, away, regions) =
+            (field(), field(), field(), field(), field(), field());
         if variant.is_empty() {
             list.push(Layout {
                 code: layout,
@@ -215,6 +218,7 @@ pub static KEYBOARDS: std::sync::LazyLock<Vec<Layout>> = std::sync::LazyLock::ne
             layout,
             variant,
             console,
+            away,
             latin: companion == "latin",
         });
     }

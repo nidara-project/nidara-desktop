@@ -266,11 +266,11 @@ impl Screen<'_> {
         )
         .gap(Space::S4)
         .align(Align::Center);
-        nk::Column::new("meter", vec![bar.into(), metrics.into()])
+        let meter = nk::Column::new("meter", vec![bar.into(), metrics.into()])
             .gap(Space::S2)
-            .width(self.room.scale(420., 560.))
-            .margin_resolved(12., 0., 8., 0.)
-            .into()
+            .centered_width(self.room.scale(420., 560.))
+            .margin_resolved(12., 0., 8., 0.);
+        Node::from(meter).across(Align::Stretch)
     }
     fn details(&self, m: &Model) -> Vec<Node> {
         let s = self.status;
@@ -326,7 +326,9 @@ impl Screen<'_> {
         };
         vec![
             nk::Label::new("title", t("details"))
-                .style((Type::Title1, Weight::Semibold))
+                .style((Type::Title1, Weight::Bold))
+                .centered()
+                .wrap()
                 .into(),
             self.label(
                 "device",
@@ -340,9 +342,14 @@ impl Screen<'_> {
             )
             .ink(Ink::Secondary)
             .into(),
-            nk::Group::new("timings", nk::Column::new("phases", rows))
-                .width(self.room.scale(510., 640.))
-                .into(),
+            Node::from(
+                nk::Column::new(
+                    "timings/width",
+                    vec![nk::Group::new("timings", nk::Column::new("phases", rows)).into()],
+                )
+                .centered_width(self.room.scale(510., 640.)),
+            )
+            .across(Align::Stretch),
             self.label("status", status, Type::Small)
                 .ink(Ink::Secondary)
                 .wrap()
@@ -413,10 +420,13 @@ impl Screen<'_> {
         let mut nodes = vec![
             icon,
             nk::Label::new("heading", title)
-                .style((Type::Title1, Weight::Semibold))
+                .style((Type::Title1, Weight::Bold))
+                .centered()
+                .wrap()
                 .margin_resolved(10., 0., 0., 0.)
                 .into(),
             self.label("phase", t(phase), Type::Body)
+                .centered()
                 .ink(Ink::Secondary)
                 .wrap()
                 .into(),
@@ -429,18 +439,15 @@ impl Screen<'_> {
                     "advice-box",
                     vec![
                         nk::Label::new("advice", t(advice))
-                            .style({
-                                let mut style = self.look.types.style(Type::Small, Weight::Regular);
-                                style.alignment = nk_text::Alignment::Center;
-                                style
-                            })
+                            .style(Type::Small)
+                            .centered()
                             .ink(Ink::Secondary)
                             .wrap()
                             .into(),
                     ],
                 )
                 .align(Align::Center)
-                .width(m.room.scale(470., 600.))
+                .centered_width(m.room.scale(470., 600.))
                 .into(),
             );
             let timing = if success {
@@ -530,13 +537,10 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Node {
             }
         })
         .collect();
-    let controls = nk::Row::new(
+    let controls = nk::FlowBox::new(
         "preview-actions",
         vec![
             ui.button("summary", t("to-summary")).into(),
-            ui.label("preview-label", "Example", Type::Small)
-                .ink(Ink::Secondary)
-                .into(),
             nk::DropDown::new(
                 "simulation",
                 "Simulated scenario",
@@ -549,7 +553,6 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Node {
             ui.button("repeat-preview", "Repeat").into(),
         ],
     )
-    .align(Align::Center)
     .gap(Space::S3);
     let mut nodes: Vec<Node> = vec![
         nk::PageDeck::new("run-states", visible, pages)

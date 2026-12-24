@@ -189,12 +189,17 @@ impl Profile {
     }
 }
 
+/// In the middle of the form, whose fields take its whole width.
+fn middle(n: impl Into<Node>) -> Node {
+    n.into().across(nk::Align::Center)
+}
 /// The person as the desktop will show them until they choose a picture.
 fn avatar(p: &Profile, size: f64) -> Node {
     let name = [&p.name, &p.username]
         .into_iter()
         .find(|n| !n.trim().is_empty());
-    nk::Avatar::new("avatar", name.map_or("", |n| n.as_str()), size).into()
+    let face = nk::Avatar::new("avatar", name.map_or("", |n| n.as_str()), size);
+    middle(face)
 }
 fn password(p: &Profile, i: usize) -> Node {
     credentials::field(credentials::Field {
@@ -212,29 +217,29 @@ pub fn view(
     compact: bool,
     encrypted: bool,
 ) -> Vec<Node> {
-    let width = room.scale(370., 460.);
     let body = look.types.style(Type::Body, Weight::Regular);
     let title = look.types.style(
         if compact { Type::Title2 } else { Type::Title1 },
         Weight::Semibold,
     );
     let mut nodes = vec![
-        nk::Label::new("heading", t("account.title"))
-            .style((Type::Title3, Weight::Semibold))
-            .into(),
+        middle(
+            nk::Label::new("heading", t("account.title"))
+                .style((Type::Title3, Weight::Semibold))
+                .centered()
+                .wrap(),
+        ),
         avatar(p, if compact { 92. } else { room.scale(112., 144.) }),
         nk::Entry::new("name", t("account.name"), "name", &p.name)
             .placeholder(t("account.name"))
             .bare()
             .centered(title)
-            .width(width)
             .height(40.)
             .into(),
         nk::Entry::new("username", t("account.login"), "username", &p.username)
             .placeholder(t("account.login"))
             .bare()
             .centered(body.clone())
-            .width(width)
             .into(),
     ];
     if p.hash.is_some() {
@@ -247,7 +252,6 @@ pub fn view(
                     "change-password",
                 )),
             )
-            .width(width)
             .into(),
         );
     } else {
@@ -256,7 +260,6 @@ pub fn view(
                 "passwords",
                 nk::Column::new("password-fields", vec![password(p, 0), password(p, 1)]),
             )
-            .width(width)
             .into(),
         );
     }
@@ -275,20 +278,22 @@ pub fn view(
     nodes.push(match ink {
         Ink::Danger => nk::InlineFeedback::error("feedback", t(hint)).into(),
         Ink::Warning => nk::InlineFeedback::warning("feedback", t(hint)).into(),
-        _ => nk::Label::new("feedback", t(hint))
-            .style(Type::Small)
-            .ink(ink)
-            .wrap()
-            .into(),
+        _ => middle(
+            nk::Label::new("feedback", t(hint))
+                .style(Type::Small)
+                .centered()
+                .ink(ink)
+                .wrap(),
+        ),
     });
     if encrypted {
-        nodes.push(
+        nodes.push(middle(
             nk::Label::new("encryption-note", t("account.crypt-note"))
                 .style(Type::Small)
+                .centered()
                 .ink(Ink::Secondary)
-                .wrap()
-                .into(),
-        );
+                .wrap(),
+        ));
     }
     let host = nk::ListRow::new("host-row", t("account.host")).trailing(nk::Entry::new(
         "hostname",
@@ -297,10 +302,9 @@ pub fn view(
         &p.hostname,
     ));
     nodes.push(
-        Node::from(
-            nk::Expander::new("options", t("account.more"), "options", p.expanded).child(host),
-        )
-        .width(width),
+        nk::Expander::new("options", t("account.more"), "options", p.expanded)
+            .child(host)
+            .into(),
     );
     nodes
 }

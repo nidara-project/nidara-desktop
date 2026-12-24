@@ -106,7 +106,9 @@ beside the app's `Cargo.toml`, flat objects of key and text, the first being the
 written in. It gives the module `t("key")`, `tf("key", &[("name", value)])` for a text with
 `{name}` in it and `tn("key", n)` for a count, whose forms are `key.one`, `key.few`, `key.many` and
 `key.other` with `{n}`. The language is `LANG`'s; a text it lacks is the first language's. The
-macro adds a test that fails when a language lacks a text or fills other names.
+macro adds a test that fails when a language lacks a text or fills other names. An app whose person
+chooses the language while it is open calls `nk::strings::speak("es")`; `Strings::under(prefix)`
+takes one program's part of a catalogue several share.
 
 **Checking an app.** `nk::check_app!(window(), { "empty" => App::default(), … })`, after
 `nk::strings!`, adds two tests; `nidara-new-app` leaves it in place. `the_code_follows_the_kit`
@@ -114,7 +116,7 @@ reads `src/`, `i18n/` and `Cargo.toml`: a text a person reads written in the cod
 language has or nobody uses, an emoji, a colour of the app's own, `fs::write` and `File::create`,
 waiting on the window's thread, `nk::shell`, another toolkit. `// check: allow, <why>` on a line or
 over it lets it be. `every_window_works` lays out each model named, with no desktop: in every
-language, no text of the app's is cut; as asked and 360 px wide, nothing falls out, no key is
+language, no text of the app's is cut; as asked and 360 px wide, told to the model's `update_window`, nothing falls out, no key is
 twice, every control has a name and every `nd-` icon exists; then `nk::audit` (§13.4) uses each
 control. A `dialog` of the app's own that is open is tried too; the kit's own (About, a colour) are
 the kit's to try. Name a model for each page and state. It does not say whether the app is right
@@ -237,7 +239,8 @@ the same in every program:
   (`TypeStyle::BODY`, `SMALL`, `CAPTION`). It is looked up in the window's type scale when the
   text is laid out, so a view needs no scale to be written and follows the user's font size.
 - **`nk::Label` is the one piece that asks**: what a text is for is the app's to say. It takes
-  an `nk::TypeStyle` or a whole `TextStyle`.
+  an `nk::TypeStyle` or a whole `TextStyle`. `Label::centered` centres its lines on each other,
+  for a wrapped text in the middle of a page; where the text's box goes is still its `Place`.
 - **An exception is asked for by name**, after the piece is made:
   `ListRow::title_style`, `InlineFeedback::style`. Where a piece has no such setter, its step is not the app's to change.
 - **`FileList` still takes a whole style**, which also sizes its columns. The desktop's tiles,
@@ -552,6 +555,10 @@ The parent decides the slot. The child's `Place` decides where the child sits in
 | `BodyPlacement::Inset` and `FrameSpec::inset` | the body's `margin` |
 | `fn visible` rects | the widget's body says where things go with `Place`; the widget computes nothing |
 | `nk_text::Alignment` | unchanged: how lines sit **inside** a text's own box, like `GtkLabel`'s `xalign`. Never where the text's box goes |
+
+**A row that does not fit** narrows what it can: a wrapped text down to its longest word and a
+button down to its whole label, while something beside them still has room to give. Only when
+nothing has are words broken and labels cut.
 
 **Rule, for review:** a widget never computes where its own content goes. A rect computed
 inside `components/` is a defect. `FrameSpec` keeps only `least`, the widget's minimum size.

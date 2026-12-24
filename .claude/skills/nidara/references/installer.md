@@ -55,7 +55,10 @@ Preview never calls archinstall, even for validation.
 at build time by `apps/installer/src/i18n.rs`. It starts in the session's language and the Welcome
 choice changes every text at once, the installed system's locale, and the proposed region and keyboard
 until the person picks those by hand. `t`/`tf` take the key; its tests fail on a key that is unused,
-missing in a language or with other placeholders. Text only the preview shows stays in English,
+missing in a language or with other placeholders. The words are the kit's (`nk::strings`): choosing
+one is `nk::strings::speak`. `every_step_works_in_every_language` builds every step and state in all
+12, at the window's size and 360 wide, and fails on what falls out or does not fit; a new state goes
+in its `STATES`. `NK_PICTURES=DIR` leaves the pictures, at NIDARA_INSTALLER_SIZE. Text only the preview shows stays in English,
 outside the catalogue. Names of countries, cities, layouts and variants are data, not catalogue:
 `data/names/<locale>.tsv`, each sorted in its own language, written by `data/names.py`. A model index
 always refers to the tables sorted by code; `region.rs` maps the dropdown's order. Look at every page
@@ -82,9 +85,12 @@ the session's keyboard. A layout without Latin letters (`us` in keyboards.tsv) i
 after `us`, with Alt+Shift to switch (`Keyboard::xkb`): names and passwords need Latin letters. The
 page says so, and the login screen offers both. On the Arch builder refresh keyboards.tsv
 with apps/installer/data/keyboards.py, then names.py. It joins xkeyboard-config base.lst,
-the systemd bridge and installed kbd keymaps. Region and InstallPlan share
-the same table, preserving case in XKB codes and falling back to the base
-layout or us only for the console. Keep the offline helper in nidara-iso in
+the systemd bridge and installed kbd keymaps, and compares each layout with the console maps key by
+key: the passphrase of an encrypted disk is typed with the layout here and with the console map at
+startup. A layout the bridge has no close map for (Swiss, Dvorak, Colemak) gets the one that types
+most like it. The fifth column holds the characters that map still moves (`Keyboard::away`), and the
+Disk page refuses a passphrase with one of them, showing the whole list and never which of them the
+hidden text has. Region and InstallPlan share the same table, preserving case in XKB codes. Keep the offline helper in nidara-iso in
 sync with these identifiers. The map queues DrawingArea::on_input
 events for update_window. Wheel zoom anchors at the pointer. A captured drag
 must never change the selected country. Respect reduced motion on recenter.

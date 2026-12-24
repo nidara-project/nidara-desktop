@@ -996,6 +996,7 @@
     "installer.crypt.phrase": "Clé du disque",
     "installer.crypt.again": "Répéter la clé",
     "installer.crypt.need": "Saisissez une clé pour le disque.",
+    "installer.crypt.moved": "Au démarrage, ces caractères se trouvent sur d’autres touches : {keys}. Utilisez-en d’autres.",
     "installer.crypt.plain": "Utilisez des lettres sans accent, des chiffres et des symboles de base : la clé est saisie avant le chargement du bureau.",
     "installer.crypt.short": "Utilisez au moins 8 caractères.",
     "installer.crypt.need-again": "Répétez la clé du disque.",
@@ -1136,7 +1137,6 @@
     "installer.size.gb": "{n} Go",
     "installer.size.tb": "{n} To",
     "installer.size.mb": "{n} Mo",
-    "installer.size.mib": "{n} Mio",
     "installer.percent": "{n} %",
     "installer.seconds": "{n} s"
 }

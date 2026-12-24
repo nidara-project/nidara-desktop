@@ -134,7 +134,7 @@ impl Page<'_> {
         // the two panels and their spacing.
         let (h, room) = (m.room.height(), m.room);
         let reserved = if room.wide() {
-            445. + ((h - 680.) * 0.30).clamp(0., 120.)
+            470. + ((h - 680.) * 0.30).clamp(0., 120.)
         } else {
             625.
         };
@@ -158,28 +158,9 @@ impl Page<'_> {
         let c = &COUNTRIES[m.region];
         let zone = &c.zones[m.zone];
         let row = |id: &str, title: &str, end: Node| -> Node {
-            nk::Row::new(
-                format!("row/{id}"),
-                vec![
-                    nk::Label::new(format!("label/{id}"), title)
-                        .style(self.style(Type::Body))
-                        .grow()
-                        .into(),
-                    end,
-                ],
-            )
-            .align(nk::Align::Center)
-            .padding(Padding::symmetric(
-                if m.compact {
-                    Space::S1
-                } else if m.room.large() {
-                    Space::S3
-                } else {
-                    Space::S2
-                },
-                Space::S3,
-            ))
-            .into()
+            nk::ListRow::new(format!("row/{id}"), title)
+                .trailing(end)
+                .into()
         };
         let field = if m.room.wide() {
             ((m.room.width() - 2. * m.room.padding()) * 0.26).clamp(190., 410.)
@@ -366,7 +347,7 @@ impl Page<'_> {
         let body = match model.step {
             Welcome => unreachable!("welcome has its own page"),
             Region => p.region(),
-            Disk => super::disk::view(look, &model.storage, model.room, model.keymap()),
+            Disk => super::disk::view(look, &model.storage, model.room, model.startup_keys()),
             Account => super::account::view(
                 look,
                 &model.account,
@@ -463,7 +444,7 @@ impl Page<'_> {
         } else if model.step == Account {
             form(
                 "account-center",
-                body.align(nk::Align::Center),
+                body,
                 room.scale(402., 500.),
                 if model.compact {
                     Space::S1

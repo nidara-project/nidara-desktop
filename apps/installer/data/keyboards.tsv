@@ -1,600 +1,600 @@
-af		us	us	-
-af	ps	us	us	-
-af	uz	us	us	-
-af	fa-olpc	us	us	-
-af	ps-olpc	us	us	-
-af	uz-olpc	us	us	-
-al		us	latin	-
-al	plisi	us	latin	-
-al	veqilharxhi	us	us	-
-am		us	us	-
-am	phonetic	us	us	-
-am	phonetic-alt	us	us	-
-am	eastern	us	us	-
-am	eastern-alt	us	us	-
-am	western	us	us	-
-ara		us	us	SA
-ara	digits	us	us	SA
-ara	azerty	us	us	SA
-ara	azerty_digits	us	us	SA
-ara	buckwalter	us	us	SA
-ara	mac	us	us	SA
-ara	mac-phonetic	us	us	SA
-ara	olpc	us	us	SA
-at		us	latin	-
-at	nodeadkeys	us	latin	-
-at	mac	us	latin	-
-au		us	latin	-
-az		us	latin	-
-az	cyrillic	us	us	-
-az	standard	us	latin	-
-ba		us	latin	-
-ba	alternatequotes	us	latin	-
-ba	unicode	us	latin	-
-ba	unicodeus	us	latin	-
-ba	us	us	latin	-
-bd		us	us	-
-bd	probhat	us	us	-
-be		be-latin1	latin	BE
-be	oss	be-latin1	latin	BE
-be	oss_latin9	be-latin1	latin	BE
-be	iso-alternate	be-latin1	latin	BE
-be	nodeadkeys	be-latin1	latin	BE
-be	wang	be-latin1	latin	BE
-bg		bg_pho-utf8	us	BG
-bg	phonetic	bg_pho-utf8	us	BG
-bg	bas_phonetic	bg_pho-utf8	us	BG
-bg	bekl	bg_pho-utf8	us	BG
-br		br-abnt2	latin	BR
-br	nodeadkeys	br-abnt2	latin	BR
-br	dvorak	br-abnt2	latin	BR
-br	nativo	br-abnt2	latin	BR
-br	nativo-us	br-abnt2	latin	BR
-br	thinkpad	br-abnt2	latin	BR
-br	thinkpad_nodeadkeys	br-abnt2	latin	BR
-br	nativo-epo	br-abnt2	latin	BR
-br	rus	br-abnt2	us	BR
-brai		us	us	-
-brai	left_hand	us	us	-
-brai	left_hand_invert	us	us	-
-brai	right_hand	us	us	-
-brai	right_hand_invert	us	us	-
-bt		us	us	-
-bw		us	latin	-
-by		by	us	BY
-by	legacy	by	us	BY
-by	latin	by	latin	BY
-by	intl	by	us	BY
-by	phonetic	by	us	BY
-by	typographic	by	us	BY
-by	ru	by	us	BY
-ca		cf	latin	CA
-ca	fr-dvorak	cf	latin	CA
-ca	fr-legacy	cf	latin	CA
-ca	multix	cf	latin	CA
-ca	eng	cf	latin	CA
-ca	ike	cf	us	CA
-cd		us	latin	-
-ch		us	latin	CH
-ch	de_nodeadkeys	sg	latin	CH
-ch	de_mac	us	latin	CH
-ch	legacy	us	latin	CH
-ch	fr	fr_CH	latin	CH
-ch	fr_nodeadkeys	us	latin	CH
-ch	fr_mac	us	latin	CH
-cm		us	latin	-
-cm	french	us	latin	-
-cm	qwerty	us	latin	-
-cm	azerty	us	latin	-
-cm	dvorak	us	latin	-
-cm	mmuock	us	latin	-
-cn		us	latin	-
-cn	altgr-pinyin	us	latin	-
-cn	mon_trad	us	us	-
-cn	mon_trad_todo	us	us	-
-cn	mon_trad_xibe	us	us	-
-cn	mon_trad_manchu	us	us	-
-cn	mon_trad_galik	us	us	-
-cn	mon_todo_galik	us	us	-
-cn	mon_manchu_galik	us	us	-
-cn	tib	us	us	-
-cn	tib_asciinum	us	us	-
-cn	ug	us	us	-
-cz		cz-us-qwertz	latin	CZ
-cz	bksl	cz-us-qwertz	latin	CZ
-cz	qwerty	cz-lat2	latin	CZ
-cz	qwerty_bksl	cz-us-qwertz	latin	CZ
-cz	winkeys	cz-us-qwertz	latin	CZ
-cz	winkeys-qwerty	cz-us-qwertz	latin	CZ
-cz	qwerty-mac	cz-us-qwertz	latin	CZ
-cz	ucw	cz-us-qwertz	us	CZ
-cz	dvorak-ucw	cz-us-qwertz	latin	CZ
-cz	rus	cz-us-qwertz	us	CZ
-de		de	latin	AT,DE
-de	deadacute	de	latin	AT,DE
-de	deadgraveacute	de	latin	AT,DE
-de	deadtilde	de	latin	AT,DE
-de	nodeadkeys	de-latin1-nodeadkeys	latin	AT,DE
-de	e1	de	latin	AT,DE
-de	e2	de	latin	AT,DE
-de	T3	de	latin	AT,DE
-de	us	de	latin	AT,DE
-de	dvorak	de	latin	AT,DE
-de	mac	de	latin	AT,DE
-de	mac_nodeadkeys	de	latin	AT,DE
-de	neo	de	latin	AT,DE
-de	qwerty	de	latin	AT,DE
-de	dsb	de	latin	AT,DE
-de	dsb_qwertz	de	latin	AT,DE
-de	ro	de	latin	AT,DE
-de	ro_nodeadkeys	de	latin	AT,DE
-de	ru	de	us	AT,DE
-de	tr	de	latin	AT,DE
-dk		dk-latin1	latin	DK
-dk	nodeadkeys	dk-latin1	latin	DK
-dk	winkeys	dk-latin1	latin	DK
-dk	mac	dk-latin1	latin	DK
-dk	mac_nodeadkeys	dk-latin1	latin	DK
-dk	dvorak	dk-latin1	latin	DK
-dz		us	latin	-
-dz	ber	us	us	-
-dz	azerty-deadkeys	us	latin	-
-dz	qwerty-gb-deadkeys	us	latin	-
-dz	qwerty-us-deadkeys	us	latin	-
-dz	ar	us	us	-
-ee		et	latin	EE
-ee	nodeadkeys	et	latin	EE
-ee	dvorak	et	latin	EE
-ee	us	et	latin	EE
-eg		us	us	-
-epo		us	latin	-
-epo	legacy	us	latin	-
-es		es	latin	ES
-es	nodeadkeys	es	latin	ES
-es	deadtilde	es	latin	ES
-es	winkeys	es	latin	ES
-es	dvorak	dvorak-es	latin	ES
-es	ast	es	latin	ES
-es	cat	es	latin	ES
-et		us	us	-
-fi		fi	latin	FI
-fi	winkeys	fi	latin	FI
-fi	classic	fi	latin	FI
-fi	nodeadkeys	fi	latin	FI
-fi	mac	fi	latin	FI
-fi	smi	fi	latin	FI
-fo		us	latin	-
-fo	nodeadkeys	us	latin	-
-fr		fr	latin	FR
-fr	nodeadkeys	fr	latin	FR
-fr	oss	fr	latin	FR
-fr	oss_nodeadkeys	fr	latin	FR
-fr	oss_latin9	fr	latin	FR
-fr	latin9	fr-latin9	latin	FR
-fr	latin9_nodeadkeys	fr	latin	FR
-fr	azerty	fr	latin	FR
-fr	afnor	fr	latin	FR
-fr	bepo	fr	latin	FR
-fr	bepo_latin9	fr	latin	FR
-fr	bepo_afnor	fr	latin	FR
-fr	dvorak	fr	latin	FR
-fr	ergol	fr	latin	FR
-fr	ergol_iso	fr	latin	FR
-fr	mac	fr	latin	FR
-fr	us	fr	latin	FR
-fr	bre	fr	latin	FR
-fr	oci	fr	latin	FR
-fr	geo	fr	us	FR
-gb		uk	latin	GB
-gb	extd	uk	latin	GB
-gb	intl	uk	latin	GB
-gb	dvorak	uk	latin	GB
-gb	dvorakukp	uk	latin	GB
-gb	mac	uk	latin	GB
-gb	mac_intl	uk	latin	GB
-gb	colemak	uk	latin	GB
-gb	colemak_dh	uk	latin	GB
-gb	gla	uk	latin	GB
-gb	pl	uk	latin	GB
-ge		ge	us	GE
-ge	ergonomic	ge	us	GE
-ge	mess	ge	us	GE
-ge	os	ge	us	GE
-ge	ru	ge	us	GE
-gh		us	latin	-
-gh	generic	us	latin	-
-gh	gillbt	us	latin	-
-gh	akan	us	latin	-
-gh	avn	us	latin	-
-gh	ewe	us	latin	-
-gh	fula	us	latin	-
-gh	ga	us	latin	-
-gh	hausa	us	latin	-
-gn		us	us	-
-gr		gr	us	GR
-gr	simple	gr	us	GR
-gr	nodeadkeys	gr	us	GR
-gr	polytonic	gr	us	GR
-hr		croat	latin	HR
-hr	alternatequotes	croat	latin	HR
-hr	unicode	croat	latin	HR
-hr	unicodeus	croat	latin	HR
-hr	us	croat	latin	HR
-hu		hu	latin	HU
-hu	standard	hu	latin	HU
-hu	nodeadkeys	hu	latin	HU
-hu	qwerty	hu101	latin	HU
-hu	101_qwertz_comma_dead	hu	latin	HU
-hu	101_qwertz_comma_nodead	hu	latin	HU
-hu	101_qwertz_dot_dead	hu	latin	HU
-hu	101_qwertz_dot_nodead	hu	latin	HU
-hu	101_qwerty_comma_dead	hu	latin	HU
-hu	101_qwerty_comma_nodead	hu	latin	HU
-hu	101_qwerty_dot_dead	hu	latin	HU
-hu	101_qwerty_dot_nodead	hu	latin	HU
-hu	102_qwertz_comma_dead	hu	latin	HU
-hu	102_qwertz_comma_nodead	hu	latin	HU
-hu	102_qwertz_dot_dead	hu	latin	HU
-hu	102_qwertz_dot_nodead	hu	latin	HU
-hu	102_qwerty_comma_dead	hu	latin	HU
-hu	102_qwerty_comma_nodead	hu	latin	HU
-hu	102_qwerty_dot_dead	hu	latin	HU
-hu	102_qwerty_dot_nodead	hu	latin	HU
-id		us	latin	-
-id	melayu-phonetic	us	us	-
-id	melayu-phoneticx	us	us	-
-id	pegon-phonetic	us	us	-
-id	javanese	us	us	-
-ie		ie	latin	IE
-ie	UnicodeExpert	ie	latin	IE
-ie	CloGaelach	ie	latin	IE
-ie	ogam	ie	us	IE
-ie	ogam_is434	ie	latin	IE
-il		il	us	IL
-il	si2	il	us	IL
-il	lyx	il	us	IL
-il	phonetic	il	us	IL
-il	biblical	il	us	IL
-in		us	us	-
-in	asm-kagapa	us	us	-
-in	ben	us	us	-
-in	ben_probhat	us	us	-
-in	ben_baishakhi	us	us	-
-in	ben_bornona	us	us	-
-in	ben-kagapa	us	us	-
-in	ben_gitanjali	us	us	-
-in	ben_inscript	us	us	-
-in	eng	us	latin	-
-in	guj	us	us	-
-in	guj-kagapa	us	us	-
-in	bolnagri	us	us	-
-in	hin-wx	us	us	-
-in	hin-kagapa	us	us	-
-in	kan	us	us	-
-in	kan-kagapa	us	us	-
-in	mal	us	us	-
-in	mal_lalitha	us	us	-
-in	mal_enhanced	us	us	-
-in	mal_poorna	us	us	-
-in	mara	us	latin	-
-in	mni	us	us	-
-in	mar-kagapa	us	us	-
-in	marathi	us	us	-
-in	ori	us	us	-
-in	ori-bolnagri	us	us	-
-in	ori-wx	us	us	-
-in	guru	us	us	-
-in	jhelum	us	us	-
-in	san-kagapa	us	us	-
-in	sat	us	us	-
-in	tamilnet	us	us	-
-in	tamilnet_tamilnumbers	us	us	-
-in	tamilnet_TAB	us	us	-
-in	tamilnet_TSCII	us	us	-
-in	tam	us	us	-
-in	tam_tamilnumbers	us	us	-
-in	tel	us	us	-
-in	tel-kagapa	us	us	-
-in	tel-sarala	us	us	-
-in	urd-phonetic	us	us	-
-in	urd-phonetic3	us	us	-
-in	urd-winkeys	us	us	-
-in	iipa	us	latin	-
-iq		us	us	-
-iq	ku	us	latin	-
-iq	ku_alt	us	latin	-
-iq	ku_f	us	latin	-
-iq	ku_ara	us	us	-
-ir		us	us	-
-ir	pes_keypad	us	us	-
-ir	winkeys	us	us	-
-ir	azb	us	us	-
-ir	ku	us	latin	-
-ir	ku_alt	us	latin	-
-ir	ku_f	us	latin	-
-ir	ku_ara	us	us	-
-is		is-latin1	latin	IS
-is	mac_legacy	is-latin1	latin	IS
-is	mac	is-latin1	latin	IS
-is	dvorak	is-latin1	latin	IS
-it		it2	latin	CH,IT
-it	nodeadkeys	it2	latin	CH,IT
-it	winkeys	it2	latin	CH,IT
-it	mac	it2	latin	CH,IT
-it	us	it2	latin	CH,IT
-it	ibm	it2	latin	CH,IT
-it	fur	it2	latin	CH,IT
-it	scn	it2	latin	CH,IT
-it	geo	it2	us	CH,IT
-jp		jp106	latin	JP
-jp	kana	jp106	us	JP
-jp	OADG109A	jp106	latin	JP
-jp	mac	jp106	us	JP
-jp	dvorak	jp106	latin	JP
-ke		us	latin	-
-ke	kik	us	latin	-
-kg		us	us	-
-kg	phonetic	us	us	-
-kh		us	us	KH
-kr		us	latin	KR
-kr	kr104	us	latin	KR
-kz		kazakh	us	KZ
-kz	kazrus	kazakh	us	KZ
-kz	ext	kazakh	us	KZ
-kz	latin	kazakh	latin	KZ
-kz	ruskaz	kazakh	us	KZ
-la		us	us	-
-la	stea	us	us	-
-latam		la-latin1	latin	419,AR,CL,CO,MX,PE,VE
-latam	nodeadkeys	la-latin1	latin	419,AR,CL,CO,MX,PE,VE
-latam	deadtilde	la-latin1	latin	419,AR,CL,CO,MX,PE,VE
-latam	dvorak	la-latin1	latin	419,AR,CL,CO,MX,PE,VE
-latam	colemak	la-latin1	latin	419,AR,CL,CO,MX,PE,VE
-lk		us	us	-
-lk	us	us	latin	-
-lk	tam_unicode	us	us	-
-lk	tam_TAB	us	us	-
-lt		lt.baltic	latin	LT
-lt	std	lt.baltic	latin	LT
-lt	us	lt.baltic	latin	LT
-lt	ibm	lt.baltic	latin	LT
-lt	lekp	lt.baltic	latin	LT
-lt	lekpa	lt.baltic	latin	LT
-lt	ratise	lt.baltic	latin	LT
-lt	sgs	lt.baltic	latin	LT
-lv		us	latin	LV
-lv	apostrophe	lv	latin	LV
-lv	tilde	lv-tilde	latin	LV
-lv	fkey	us	latin	LV
-lv	modern	us	latin	LV
-lv	modern-cyr	us	us	LV
-lv	ergonomic	us	latin	LV
-lv	adapted	us	latin	LV
-ma		us	us	-
-ma	tifinagh	us	us	-
-ma	tifinagh-alt	us	us	-
-ma	tifinagh-alt-phonetic	us	us	-
-ma	tifinagh-extended	us	us	-
-ma	tifinagh-phonetic	us	us	-
-ma	tifinagh-extended-phonetic	us	us	-
-ma	french	us	latin	-
-ma	rif	us	latin	-
-md		us	latin	-
-md	gag	us	latin	-
-me		us	latin	-
-me	cyrillic	us	us	-
-me	cyrillicyz	us	us	-
-me	cyrillicalternatequotes	us	us	-
-me	latinunicode	us	latin	-
-me	latinyz	us	latin	-
-me	latinunicodeyz	us	latin	-
-me	latinalternatequotes	us	latin	-
-mk		mk-utf	us	MK
-mk	nodeadkeys	mk-utf	us	MK
-ml		us	latin	-
-ml	fr-oss	us	latin	-
-ml	us-mac	us	latin	-
-ml	us-intl	us	latin	-
-mm		us	us	-
-mm	zawgyi	us	us	-
-mm	mara	us	latin	-
-mm	mnw	us	us	-
-mm	mnw-a1	us	us	-
-mm	shn	us	us	-
-mm	zgt	us	us	-
-mn		us	us	-
-mt		us	latin	-
-mt	us	us	latin	-
-mt	alt-us	us	latin	-
-mt	alt-gb	us	latin	-
-mv		us	us	-
-my		us	us	-
-my	phonetic	us	us	-
-ng		us	latin	-
-ng	hausa	us	latin	-
-ng	igbo	us	latin	-
-ng	yoruba	us	latin	-
-nl		nl	latin	NL
-nl	us	nl	latin	NL
-nl	mac	nl	latin	NL
-nl	std	nl	latin	NL
-no		no	latin	NO
-no	nodeadkeys	no	latin	NO
-no	winkeys	no	latin	NO
-no	mac	no	latin	NO
-no	mac_nodeadkeys	no	latin	NO
-no	colemak	no	latin	NO
-no	colemak_dh	no	latin	NO
-no	colemak_dh_wide	no	latin	NO
-no	dvorak	no	latin	NO
-no	smi	no	latin	NO
-no	smi_nodeadkeys	no	latin	NO
-np		us	us	-
-nz		us	latin	-
-nz	mao	us	latin	-
-ph		us	latin	-
-ph	qwerty-bay	us	us	-
-ph	capewell-dvorak	us	latin	-
-ph	capewell-dvorak-bay	us	us	-
-ph	capewell-qwerf2k6	us	latin	-
-ph	capewell-qwerf2k6-bay	us	us	-
-ph	colemak	us	latin	-
-ph	colemak-bay	us	us	-
-ph	dvorak	us	latin	-
-ph	dvorak-bay	us	us	-
-pk		us	us	-
-pk	urd-crulp	us	us	-
-pk	urd-nla	us	us	-
-pk	pak_urdu_phonetic	us	us	-
-pk	ara	us	us	-
-pk	snd	us	us	-
-pk	brahui	us	us	-
-pl		pl2	latin	PL
-pl	legacy	pl2	latin	PL
-pl	qwertz	pl2	latin	PL
-pl	dvorak	pl2	latin	PL
-pl	dvorak_quotes	pl2	latin	PL
-pl	dvorak_altquotes	pl2	latin	PL
-pl	dvp	pl2	latin	PL
-pl	csb	pl2	latin	PL
-pl	szl	pl2	latin	PL
-pl	ru_phonetic_dvorak	pl2	us	PL
-pt		pt-latin1	latin	PT
-pt	nodeadkeys	pt-latin1	latin	PT
-pt	mac	pt-latin1	latin	PT
-pt	mac_nodeadkeys	pt-latin1	latin	PT
-pt	nativo	pt-latin1	latin	PT
-pt	nativo-us	pt-latin1	latin	PT
-pt	nativo-epo	pt-latin1	latin	PT
-ro		ro	latin	RO
-ro	std	ro_std	latin	RO
-ro	winkeys	ro	latin	RO
-rs		sr-cy	us	CYRL,LATN,RS
-rs	alternatequotes	sr-cy	us	CYRL,LATN,RS
-rs	yz	sr-cy	us	CYRL,LATN,RS
-rs	latin	sr-latin	latin	CYRL,LATN,RS
-rs	latinalternatequotes	sr-cy	latin	CYRL,LATN,RS
-rs	latinunicode	sr-cy	latin	CYRL,LATN,RS
-rs	latinyz	sr-cy	latin	CYRL,LATN,RS
-rs	latinunicodeyz	sr-cy	latin	CYRL,LATN,RS
-rs	rue	sr-cy	us	CYRL,LATN,RS
-ru		ru	us	RU
-ru	phonetic	ru	us	RU
-ru	phonetic_winkeys	ru	us	RU
-ru	phonetic_YAZHERTY	ru	us	RU
-ru	phonetic_azerty	ru	us	RU
-ru	phonetic_dvorak	ru	us	RU
-ru	typewriter	ru	us	RU
-ru	ruchey_ru	ru	us	RU
-ru	ruchey_en	ru	latin	RU
-ru	legacy	ru	us	RU
-ru	typewriter-legacy	ru	us	RU
-ru	dos	ru	us	RU
-ru	mac	ru	us	RU
-ru	ab	ru	us	RU
-ru	bak	ru	us	RU
-ru	cv	ru	us	RU
-ru	cv_latin	ru	latin	RU
-ru	xal	ru	us	RU
-ru	kom	ru	us	RU
-ru	chm	ru	us	RU
-ru	os_legacy	ru	us	RU
-ru	os_winkeys	ru	us	RU
-ru	srp	ru	us	RU
-ru	tt	ru	us	RU
-ru	udm	ru	us	RU
-ru	sah	ru	us	RU
-se		sv-latin1	latin	SE
-se	nodeadkeys	sv-latin1	latin	SE
-se	dvorak	sv-latin1	latin	SE
-se	us_dvorak	sv-latin1	latin	SE
-se	svdvorak	sv-latin1	latin	SE
-se	colemak	sv-latin1	latin	SE
-se	mac	sv-latin1	latin	SE
-se	us	sv-latin1	latin	SE
-se	swl	sv-latin1	us	SE
-se	smi	sv-latin1	latin	SE
-se	rus	sv-latin1	us	SE
-si		slovene	latin	SI
-si	alternatequotes	slovene	latin	SI
-si	us	slovene	latin	SI
-sk		sk-qwertz	latin	SK
-sk	bksl	sk-qwertz	latin	SK
-sk	qwerty	sk-qwerty	latin	SK
-sk	qwerty_bksl	sk-qwertz	latin	SK
-sn		us	latin	-
-sy		us	us	-
-sy	syc	us	us	-
-sy	syc_phonetic	us	us	-
-sy	ku	us	latin	-
-sy	ku_alt	us	latin	-
-sy	ku_f	us	latin	-
-tg		us	latin	-
-th		us	us	-
-th	tis	us	us	-
-th	pat	us	us	-
-th	mnc	us	us	-
-tj		tj_alt-UTF8	us	TJ
-tj	legacy	tj_alt-UTF8	us	TJ
-tm		us	latin	-
-tm	alt	us	latin	-
-tr		trq	latin	TR
-tr	f	trq	latin	TR
-tr	e	trq	latin	TR
-tr	alt	trq	latin	TR
-tr	intl	trq	latin	TR
-tr	ku	trq	latin	TR
-tr	ku_f	trq	latin	TR
-tr	ku_alt	trq	latin	TR
-tw		us	latin	-
-tw	indigenous	us	latin	-
-tw	saisiyat	us	latin	-
-tz		us	us	-
-ua		ua-utf	us	UA
-ua	phonetic	ua-utf	us	UA
-ua	typewriter	ua-utf	us	UA
-ua	winkeys	ua-utf	us	UA
-ua	winkeysenhanced	ua-utf	us	UA
-ua	macOS	ua-utf	us	UA
-ua	legacy	ua-utf	us	UA
-ua	homophonic	ua-utf	us	UA
-ua	crh	ua-utf	latin	UA
-ua	crh_f	ua-utf	latin	UA
-ua	crh_alt	ua-utf	latin	UA
-us		us	latin	US
-us	euro	us	latin	US
-us	intl	us-acentos	latin	US
-us	alt-intl	us	latin	US
-us	altgr-intl	us	latin	US
-us	mac	us	latin	US
-us	mac-iso	us	latin	US
-us	colemak	us	latin	US
-us	colemak_dh	us	latin	US
-us	colemak_dh_wide	us	latin	US
-us	colemak_dh_ortho	us	latin	US
-us	colemak_dh_iso	us	latin	US
-us	colemak_dh_wide_iso	us	latin	US
-us	dvorak	dvorak	latin	US
-us	dvorak-intl	us	latin	US
-us	dvorak-alt-intl	dvorak	latin	US
-us	dvorak-l	us	latin	US
-us	dvorak-r	us	latin	US
-us	dvorak-classic	us	latin	US
-us	dvp	us	latin	US
-us	dvorak-mac	us	latin	US
-us	dvorak-mac-iso	us	latin	US
-us	norman	us	latin	US
-us	symbolic	us	latin	US
-us	workman	us	latin	US
-us	workman-intl	us	latin	US
-us	olpc2	us	latin	US
-us	chr	us	us	US
-us	haw	us	latin	US
-us	rus	us	us	US
-us	hbs	us	latin	US
-uz		us	us	-
-uz	latin	us	latin	-
-vn		us	latin	-
-vn	us	us	latin	-
-vn	fr	us	latin	-
-za		us	latin	-
+af		us	us		-
+af	ps	us	us		-
+af	uz	us	us		-
+af	fa-olpc	us	us		-
+af	ps-olpc	us	us		-
+af	uz-olpc	us	us		-
+al		us	latin	"':;@YZ[\]`yz{}~	-
+al	plisi	us	latin	:;[]}	-
+al	veqilharxhi	us	us		-
+am		us	us		-
+am	phonetic	us	us		-
+am	phonetic-alt	us	us		-
+am	eastern	us	us		-
+am	eastern-alt	us	us		-
+am	western	us	us		-
+ara		us	us		SA
+ara	digits	us	us		SA
+ara	azerty	us	us		SA
+ara	azerty_digits	us	us		SA
+ara	buckwalter	us	us		SA
+ara	mac	us	us		SA
+ara	mac-phonetic	us	us		SA
+ara	olpc	us	us		SA
+at		de-latin1	latin	~	-
+at	nodeadkeys	de-latin1-nodeadkeys	latin		-
+at	mac	sg-mac	latin	!#$'*+@	-
+au		us	latin		-
+az		us	latin	"#$&',./:;?IW[]^w{}	-
+az	cyrillic	us	us		-
+az	standard	us	latin	"#$&',./:;?ABCDEFGHIJKLMNPQRSTUVWXYZ[]^`abcdefghijklmnpqrstuvwxyz{}	-
+ba		croat	latin	^`~	-
+ba	alternatequotes	croat	latin	^`~	-
+ba	unicode	croat	latin	QWXY^`qwxy~	-
+ba	unicodeus	croat	latin	QWXYZ^`qwxyz~	-
+ba	us	croat	latin	YZ^`yz~	-
+bd		us	us		-
+bd	probhat	us	us		-
+be		be-latin1	latin		BE
+be	oss	be-latin1	latin	`~	BE
+be	oss_latin9	be-latin1	latin	`~	BE
+be	iso-alternate	be-latin1	latin		BE
+be	nodeadkeys	be-latin1	latin	`~	BE
+be	wang	be-latin1	latin		BE
+bg		bg_pho-utf8	us		BG
+bg	phonetic	bg_pho-utf8	us		BG
+bg	bas_phonetic	bg_pho-utf8	us		BG
+bg	bekl	bg_pho-utf8	us		BG
+br		br-abnt2	latin	~	BR
+br	nodeadkeys	br-abnt2	latin	^`~	BR
+br	dvorak	dvorak	latin	"'-/?\^_`|~	BR
+br	nativo	dvorak	latin	"'+-/:;=?ABCDEFGHIKLMNOPQRSTUVWXY\^_`abcdefghiklmnopqrstuvwxy|~	BR
+br	nativo-us	dvorak	latin	"'+-/:;=?ABCDEFGHIKLMNOPQRSTUVWXY\^_`abcdefghiklmnopqrstuvwxy|~	BR
+br	thinkpad	br-abnt2	latin	~	BR
+br	thinkpad_nodeadkeys	br-abnt2	latin	^`~	BR
+br	nativo-epo	dvorak	latin	"'+-/:;=?ABCDEFGHIKLMNOPQRSTUVWXY\^_`abcdefghiklmnopqrstuvwxy|~	BR
+br	rus	us	us		BR
+brai		us	us		-
+brai	left_hand	us	us		-
+brai	left_hand_invert	us	us		-
+brai	right_hand	us	us		-
+brai	right_hand_invert	us	us		-
+bt		us	us		-
+bw		us	latin		-
+by		by	us		BY
+by	legacy	by	us		BY
+by	latin	by	latin		BY
+by	intl	by	us		BY
+by	phonetic	by	us		BY
+by	typographic	by	us		BY
+by	ru	by	us		BY
+ca		cf	latin		CA
+ca	fr-dvorak	dvorak-ca-fr	latin		CA
+ca	fr-legacy	cf	latin	#/<>[\]|}~	CA
+ca	multix	cf	latin	"#/<>[\]|~	CA
+ca	eng	us	latin		CA
+ca	ike	us	us		CA
+cd		fr	latin	"#$%'()*-<>[\]^_`{}	-
+ch		sg-latin1	latin		CH
+ch	de_nodeadkeys	sg	latin		CH
+ch	de_mac	sg-mac	latin	`	CH
+ch	legacy	sg-latin1	latin		CH
+ch	fr	fr_CH-latin1	latin		CH
+ch	fr_nodeadkeys	sg	latin		CH
+ch	fr_mac	sg-mac	latin	`	CH
+cm		us	latin		-
+cm	french	fr	latin		-
+cm	qwerty	ro_std	latin	:\~	-
+cm	azerty	fr-latin9	latin	!#$%*0123456789	-
+cm	dvorak	dvorak	latin	"';[]`{}~	-
+cm	mmuock	ro_std	latin	"-:HR~	-
+cn		us	latin		-
+cn	altgr-pinyin	us	latin		-
+cn	mon_trad	us	us		-
+cn	mon_trad_todo	us	us		-
+cn	mon_trad_xibe	us	us		-
+cn	mon_trad_manchu	us	us		-
+cn	mon_trad_galik	us	us		-
+cn	mon_todo_galik	us	us		-
+cn	mon_manchu_galik	us	us		-
+cn	tib	us	us		-
+cn	tib_asciinum	us	us		-
+cn	ug	us	us		-
+cz		cz-us-qwertz	latin	#$&*;<>@^{|}~	CZ
+cz	bksl	cz-us-qwertz	latin	#$&*;<>@^{}~	CZ
+cz	qwerty	cz-us-qwertz	latin	#$&*<>@YZ^yz{|}~	CZ
+cz	qwerty_bksl	cz-us-qwertz	latin	#$&*<>@YZ^yz{}~	CZ
+cz	winkeys	cz-us-qwertz	latin	#$&*<>@^{|}~	CZ
+cz	winkeys-qwerty	cz-us-qwertz	latin	#$&*<>@YZ^yz{|}~	CZ
+cz	qwerty-mac	cz-us-qwertz	latin	#$&*<>@YZ\^`yz{|}~	CZ
+cz	ucw	cz-lat2	us		CZ
+cz	dvorak-ucw	dvorak	latin		CZ
+cz	rus	cz-lat2	us		CZ
+de		de-latin1	latin	~	AT,DE
+de	deadacute	de	latin	\	AT,DE
+de	deadgraveacute	de	latin	\`	AT,DE
+de	deadtilde	de-latin1	latin		AT,DE
+de	nodeadkeys	de-latin1-nodeadkeys	latin		AT,DE
+de	e1	de-latin1	latin	~	AT,DE
+de	e2	de-latin1	latin	<>|~	AT,DE
+de	T3	de-latin1	latin	~	AT,DE
+de	us	us	latin		AT,DE
+de	dvorak	dvorak-de	latin	`	AT,DE
+de	mac	de-latin1	latin	@[\]{|}	AT,DE
+de	mac_nodeadkeys	de	latin	@[\]{|}	AT,DE
+de	neo	neo	latin		AT,DE
+de	qwerty	de-latin1	latin	YZyz~	AT,DE
+de	dsb	us	latin		AT,DE
+de	dsb_qwertz	de-latin1	latin	~	AT,DE
+de	ro	de-latin1	latin	~	AT,DE
+de	ro_nodeadkeys	de	latin	\	AT,DE
+de	ru	us	us		AT,DE
+de	tr	de-latin1	latin	~	AT,DE
+dk		dk-latin1	latin		DK
+dk	nodeadkeys	dk	latin		DK
+dk	winkeys	dk-latin1	latin		DK
+dk	mac	dk-latin1	latin		DK
+dk	mac_nodeadkeys	dk	latin		DK
+dk	dvorak	dvorak-no	latin		DK
+dz		fr	latin		-
+dz	ber	us	us		-
+dz	azerty-deadkeys	fr	latin		-
+dz	qwerty-gb-deadkeys	us	latin	"#'@^`~	-
+dz	qwerty-us-deadkeys	us	latin	"'^`~	-
+dz	ar	us	us		-
+ee		et	latin	`	EE
+ee	nodeadkeys	et	latin	`~	EE
+ee	dvorak	dvorak	latin		EE
+ee	us	us	latin		EE
+eg		us	us		-
+epo		us	latin	QWXY[]{}	-
+epo	legacy	us	latin	"':;@QWXY^qwxy	-
+es		es	latin		ES
+es	nodeadkeys	es	latin	^`	ES
+es	deadtilde	es	latin	~	ES
+es	winkeys	es	latin		ES
+es	dvorak	dvorak-es	latin	^`	ES
+es	ast	es	latin		ES
+es	cat	es	latin		ES
+et		us	us		-
+fi		fi	latin		FI
+fi	winkeys	fi	latin		FI
+fi	classic	fi	latin		FI
+fi	nodeadkeys	fi	latin	^`~	FI
+fi	mac	fi	latin	^`{~	FI
+fi	smi	fi	latin	'*<>QWXY\^`x|	FI
+fo		dk-latin1	latin		-
+fo	nodeadkeys	dk	latin		-
+fr		fr	latin		FR
+fr	nodeadkeys	fr	latin		FR
+fr	oss	fr	latin		FR
+fr	oss_nodeadkeys	fr	latin		FR
+fr	oss_latin9	fr	latin		FR
+fr	latin9	fr-latin9	latin		FR
+fr	latin9_nodeadkeys	fr	latin		FR
+fr	azerty	fr	latin		FR
+fr	afnor	fr-afnor	latin		FR
+fr	bepo	fr-bepo	latin		FR
+fr	bepo_latin9	fr-bepo	latin		FR
+fr	bepo_afnor	fr-bepo	latin	'	FR
+fr	dvorak	dvorak-fr	latin	#$%&'*+/;<=>@Z\^_`z{|}~	FR
+fr	ergol	colemak	latin	!#(),-./:;<>?@CDEFGHKLMNORSTUWYcdefghklmnorstuwy	FR
+fr	ergol_iso	mod-dh-iso-us	latin	!#(),-./:;<>?@BCDEFGKLMNORSTUVWY\bcdefgklmnorstuvwy|	FR
+fr	mac	fr-latin1	latin	!#*+-=@[\]_{|}	FR
+fr	us	us	latin		FR
+fr	bre	fr-latin1	latin	!$%*,./:;<>?AQWZaqwz~	FR
+fr	oci	fr	latin		FR
+fr	geo	us	us		FR
+gb		uk	latin		GB
+gb	extd	uk	latin	`	GB
+gb	intl	uk	latin	"'^`~	GB
+gb	dvorak	dvorak-uk	latin		GB
+gb	dvorakukp	dvorak-ukp	latin		GB
+gb	mac	uk	latin	"#@`~	GB
+gb	mac_intl	us-acentos	latin	#~	GB
+gb	colemak	colemak	latin	"#@\|	GB
+gb	colemak_dh	mod-dh-iso-uk	latin		GB
+gb	gla	uk	latin		GB
+gb	pl	uk	latin		GB
+ge		ge	us		GE
+ge	ergonomic	ge	us		GE
+ge	mess	ge	us		GE
+ge	os	ge	us		GE
+ge	ru	ge	us		GE
+gh		us	latin		-
+gh	generic	us	latin		-
+gh	gillbt	us	latin	+=QX[]{}	-
+gh	akan	us	latin	QX	-
+gh	avn	us	latin	CJQ[cjq{	-
+gh	ewe	us	latin	CJQ[\]c{}	-
+gh	fula	us	latin	"'./:;?DMWZ[]{}	-
+gh	ga	us	latin	CQXc	-
+gh	hausa	us	latin	"'./:;?DMWZ[]{}	-
+gn		us	us		-
+gr		gr	us		GR
+gr	simple	gr	us		GR
+gr	nodeadkeys	gr	us		GR
+gr	polytonic	gr	us		GR
+hr		croat	latin		HR
+hr	alternatequotes	croat	latin	^`~	HR
+hr	unicode	croat	latin	QWXY^`qwxy~	HR
+hr	unicodeus	croat	latin	QWXYZ^`qwxyz~	HR
+hr	us	us	latin		HR
+hu		hu	latin		HU
+hu	standard	hu	latin		HU
+hu	nodeadkeys	hu	latin		HU
+hu	qwerty	hu101	latin		HU
+hu	101_qwertz_comma_dead	hu	latin	0<	HU
+hu	101_qwertz_comma_nodead	hu	latin	0<	HU
+hu	101_qwertz_dot_dead	hu	latin	0<	HU
+hu	101_qwertz_dot_nodead	hu	latin	0<	HU
+hu	101_qwerty_comma_dead	hu101	latin		HU
+hu	101_qwerty_comma_nodead	hu101	latin		HU
+hu	101_qwerty_dot_dead	hu101	latin		HU
+hu	101_qwerty_dot_nodead	hu101	latin		HU
+hu	102_qwertz_comma_dead	hu	latin		HU
+hu	102_qwertz_comma_nodead	hu	latin		HU
+hu	102_qwertz_dot_dead	hu	latin		HU
+hu	102_qwertz_dot_nodead	hu	latin		HU
+hu	102_qwerty_comma_dead	hu	latin	YZyz	HU
+hu	102_qwerty_comma_nodead	hu	latin	YZyz	HU
+hu	102_qwerty_dot_dead	hu	latin	YZyz	HU
+hu	102_qwerty_dot_nodead	hu	latin	YZyz	HU
+id		us	latin		-
+id	melayu-phonetic	us	us		-
+id	melayu-phoneticx	us	us		-
+id	pegon-phonetic	us	us		-
+id	javanese	us	us		-
+ie		ie	latin		IE
+ie	UnicodeExpert	ie	latin		IE
+ie	CloGaelach	ie	latin		IE
+ie	ogam	us	us		IE
+ie	ogam_is434	ie	latin	':;@[]{}	IE
+il		il	us		IL
+il	si2	il	us		IL
+il	lyx	il	us		IL
+il	phonetic	il	us		IL
+il	biblical	il	us		IL
+in		us	us		-
+in	asm-kagapa	us	us		-
+in	ben	us	us		-
+in	ben_probhat	us	us		-
+in	ben_baishakhi	us	us		-
+in	ben_bornona	us	us		-
+in	ben-kagapa	us	us		-
+in	ben_gitanjali	us	us		-
+in	ben_inscript	us	us		-
+in	eng	us	latin		-
+in	guj	us	us		-
+in	guj-kagapa	us	us		-
+in	bolnagri	us	us		-
+in	hin-wx	us	us		-
+in	hin-kagapa	us	us		-
+in	kan	us	us		-
+in	kan-kagapa	us	us		-
+in	mal	us	us		-
+in	mal_lalitha	us	us		-
+in	mal_enhanced	us	us		-
+in	mal_poorna	us	us		-
+in	mara	us	latin	QXqx	-
+in	mni	us	us		-
+in	mar-kagapa	us	us		-
+in	marathi	us	us		-
+in	ori	us	us		-
+in	ori-bolnagri	us	us		-
+in	ori-wx	us	us		-
+in	guru	us	us		-
+in	jhelum	us	us		-
+in	san-kagapa	us	us		-
+in	sat	us	us		-
+in	tamilnet	us	us		-
+in	tamilnet_tamilnumbers	us	us		-
+in	tamilnet_TAB	us	us		-
+in	tamilnet_TSCII	us	us		-
+in	tam	us	us		-
+in	tam_tamilnumbers	us	us		-
+in	tel	us	us		-
+in	tel-kagapa	us	us		-
+in	tel-sarala	us	us		-
+in	urd-phonetic	us	us		-
+in	urd-phonetic3	us	us		-
+in	urd-winkeys	us	us		-
+in	iipa	us	latin	$'/:;?ABCDEFGHIJKLMNOPQRSTUVWZ[]abcdefghijlmnopqrstuvwxyz{}	-
+iq		us	us		-
+iq	ku	trq	latin	i	-
+iq	ku_alt	us	latin		-
+iq	ku_f	is-latin1	latin	#'*+,/;?ABCDEFGHIJKMNOQRSTUVWXYZ^abcdefghijkmnoqrstuvwxyz	-
+iq	ku_ara	us	us		-
+ir		us	us		-
+ir	pes_keypad	us	us		-
+ir	winkeys	us	us		-
+ir	azb	us	us		-
+ir	ku	trq	latin	i	-
+ir	ku_alt	us	latin		-
+ir	ku_f	is-latin1	latin	#'*+,/;?ABCDEFGHIJKMNOQRSTUVWXYZ^abcdefghijkmnoqrstuvwxyz	-
+ir	ku_ara	us	us		-
+is		is-latin1	latin	^	IS
+is	mac_legacy	is-latin1	latin	@\^`{|}~	IS
+is	mac	is-latin1	latin		IS
+is	dvorak	dvorak	latin		IS
+it		it	latin	{}~	CH,IT
+it	nodeadkeys	it-ibm	latin	#~	CH,IT
+it	winkeys	it	latin	{}~	CH,IT
+it	mac	fr-latin1	latin	!"#'()*-@AQ[\]^_`aq}	CH,IT
+it	us	us	latin		CH,IT
+it	ibm	it-ibm	latin		CH,IT
+it	fur	it	latin	{}~	CH,IT
+it	scn	it	latin	{}~	CH,IT
+it	geo	us	us		CH,IT
+jp		jp106	latin		JP
+jp	kana	us	us		JP
+jp	OADG109A	jp106	latin		JP
+jp	mac	us	us		JP
+jp	dvorak	dvorak	latin	"&'()*+:=@[\]^_`{}~	JP
+ke		us	latin		-
+ke	kik	us	latin	QXx	-
+kg		us	us		-
+kg	phonetic	us	us		-
+kh		us	us		KH
+kr		us	latin		KR
+kr	kr104	us	latin		KR
+kz		kazakh	us		KZ
+kz	kazrus	kazakh	us		KZ
+kz	ext	kazakh	us		KZ
+kz	latin	lt.baltic	latin	!"#$%&'()*+,-./09:;@V[]^_`{}~	KZ
+kz	ruskaz	kazakh	us		KZ
+la		us	us		-
+la	stea	us	us		-
+latam		la-latin1	latin		419,AR,CL,CO,MX,PE,VE
+latam	nodeadkeys	la-latin1	latin	[]^`{}~	419,AR,CL,CO,MX,PE,VE
+latam	deadtilde	la-latin1	latin	~	419,AR,CL,CO,MX,PE,VE
+latam	dvorak	dvorak-es	latin	#	419,AR,CL,CO,MX,PE,VE
+latam	colemak	colemak	latin	"&'()*+-/:;<=>?@[\]^_`{|}~	419,AR,CL,CO,MX,PE,VE
+lk		us	us		-
+lk	us	us	latin	ACDEFHIJKMOPQRSTUVWXYZdfw	-
+lk	tam_unicode	us	us		-
+lk	tam_TAB	us	us		-
+lt		ie	latin	!"#$%&*+4@\^|~	LT
+lt	std	lt.baltic	latin	!"%'()+,-./0123456789:;=?@FQWX[\]_fqwx{}	LT
+lt	us	lt.l4	latin		LT
+lt	ibm	lt.baltic	latin	!"'()+,-./0123456789:;=?QWX[]_{}	LT
+lt	lekp	colemak	latin	!"#$%&'()*+,-./0123456789:;<=>?BDFGHJKLMPRWY[\]^_bdfghjklmprwy{|}	LT
+lt	lekpa	colemak	latin	!"#$%&'()*+,-./0123456789:;<=>?BDFGHJKLMPRWY[\]^_bdfghjklmprwy{|}	LT
+lt	ratise	lt.l4	latin	!"'()*+,-./0123456789:;<=>?ABCDEFGHIJKLNOPQRSTUVWXYZ[\]^_abcdefghijklnopqrstuvwxyz{|}~	LT
+lt	sgs	lt.l4	latin	!#$%&*+0123456789=@^	LT
+lv		us	latin		LV
+lv	apostrophe	lv	latin	'	LV
+lv	tilde	lv-tilde	latin		LV
+lv	fkey	us	latin	F	LV
+lv	modern	us	latin	"',./:;<>?ABDEFGHIJKLMNOPQRSTUWXYZabdefghijklmnopqrstuwxyz|	LV
+lv	modern-cyr	us	us		LV
+lv	ergonomic	us	latin	'+/:;<=>?ABCDEFGHIJKLMNOPQSTUVWXYZ\abcdefghijklmnopstuvwyz|	LV
+lv	adapted	us	latin	#%/:;?QWXY	LV
+ma		us	us		-
+ma	tifinagh	us	us		-
+ma	tifinagh-alt	us	us		-
+ma	tifinagh-alt-phonetic	us	us		-
+ma	tifinagh-extended	us	us		-
+ma	tifinagh-phonetic	us	us		-
+ma	tifinagh-extended-phonetic	us	us		-
+ma	french	fr	latin		-
+ma	rif	us	latin		-
+md		us	latin		-
+md	gag	us	latin	"&',./:;?IQWX[]^{}	-
+me		croat	latin	^`~	-
+me	cyrillic	us	us		-
+me	cyrillicyz	us	us		-
+me	cyrillicalternatequotes	us	us		-
+me	latinunicode	croat	latin	QWXY^`qwxy~	-
+me	latinyz	croat	latin	YZ^`yz~	-
+me	latinunicodeyz	croat	latin	QWXYZ^`qwxyz~	-
+me	latinalternatequotes	croat	latin	^`~	-
+mk		mk-utf	us		MK
+mk	nodeadkeys	mk-utf	us		MK
+ml		fr	latin		-
+ml	fr-oss	fr	latin		-
+ml	us-mac	us	latin		-
+ml	us-intl	us	latin	"'^`~	-
+mm		us	us		-
+mm	zawgyi	us	us		-
+mm	mara	us	latin	QXqx	-
+mm	mnw	us	us		-
+mm	mnw-a1	us	us		-
+mm	shn	us	us		-
+mm	zgt	us	us		-
+mn		us	us		-
+mt		us	latin	"#@`|~	-
+mt	us	us	latin	#`|~	-
+mt	alt-us	us	latin		-
+mt	alt-gb	us	latin	"#@~	-
+mv		us	us		-
+my		us	us		-
+my	phonetic	us	us		-
+ng		us	latin		-
+ng	hausa	us	latin	"'./:;?DMWZ[]{}	-
+ng	igbo	us	latin	:;QX[{	-
+ng	yoruba	us	latin	QVX	-
+nl		nl	latin	^~	NL
+nl	us	us	latin		NL
+nl	mac	us	latin		NL
+nl	std	nl	latin	^~	NL
+no		no	latin	^`~	NO
+no	nodeadkeys	no	latin		NO
+no	winkeys	no	latin	^`~	NO
+no	mac	no	latin	'\`{|	NO
+no	mac_nodeadkeys	no	latin	'\`{|	NO
+no	colemak	colemak	latin	"$&'()*+-/:;<=>?@[\]^_`{|}~	NO
+no	colemak_dh	mod-dh-iso-us	latin		NO
+no	colemak_dh_wide	mod-dh-iso-us-wide	latin		NO
+no	dvorak	dvorak-no	latin	^~	NO
+no	smi	no	latin	'*<>QWXY^`~	NO
+no	smi_nodeadkeys	no	latin	'*<>QWXY^~	NO
+np		us	us		-
+nz		us	latin		-
+nz	mao	us	latin		-
+ph		us	latin		-
+ph	qwerty-bay	us	us		-
+ph	capewell-dvorak	dvorak	latin	:;ABCFGIJKLOQUVXZabcfgijkloquvxz	-
+ph	capewell-dvorak-bay	us	us		-
+ph	capewell-qwerf2k6	us	latin	:;FIJKLOPTUYfijkloptuy	-
+ph	capewell-qwerf2k6-bay	us	us		-
+ph	colemak	colemak	latin		-
+ph	colemak-bay	us	us		-
+ph	dvorak	dvorak	latin		-
+ph	dvorak-bay	us	us		-
+pk		us	us		-
+pk	urd-crulp	us	us		-
+pk	urd-nla	us	us		-
+pk	pak_urdu_phonetic	us	us		-
+pk	ara	us	us		-
+pk	snd	us	us		-
+pk	brahui	us	us		-
+pl		pl2	latin		PL
+pl	legacy	pl2	latin		PL
+pl	qwertz	croat	latin	'+^`	PL
+pl	dvorak	dvorak	latin		PL
+pl	dvorak_quotes	dvorak	latin		PL
+pl	dvorak_altquotes	dvorak	latin		PL
+pl	dvp	dvorak-programmer	latin		PL
+pl	csb	pl2	latin		PL
+pl	szl	pl2	latin		PL
+pl	ru_phonetic_dvorak	pl2	us		PL
+pt		pt-latin1	latin	~	PT
+pt	nodeadkeys	pt-latin1	latin	^`~	PT
+pt	mac	pt-latin1	latin	*+`|~	PT
+pt	mac_nodeadkeys	pt-latin1	latin	*+^`|~	PT
+pt	nativo	dvorak-de	latin	#'*+-?@ABCEFGHIKLMNOPQRSTVWXYZ\^_`abcefghiklmnopqrstvwxyz|~	PT
+pt	nativo-us	dvorak-de	latin	#'*+-?@ABCEFGHIKLMNOPQRSTVWXYZ\^_`abcefghiklmnopqrstvwxyz|~	PT
+pt	nativo-epo	dvorak-de	latin	#'*+-?@ABCEFGHIKLMNOPQRSTVWXYZ\^_`abcefghiklmnopqrstvwxyz|~	PT
+ro		ro	latin		RO
+ro	std	ro_std	latin	~	RO
+ro	winkeys	croat	latin	$'+[]^`	RO
+rs		sr-cy	us		CYRL,LATN,RS
+rs	alternatequotes	sr-cy	us		CYRL,LATN,RS
+rs	yz	sr-cy	us		CYRL,LATN,RS
+rs	latin	sr-latin	latin	^`~	CYRL,LATN,RS
+rs	latinalternatequotes	croat	latin	^`~	CYRL,LATN,RS
+rs	latinunicode	croat	latin	QWXY^`qwxy~	CYRL,LATN,RS
+rs	latinyz	croat	latin	YZ^`yz~	CYRL,LATN,RS
+rs	latinunicodeyz	croat	latin	QWXYZ^`qwxyz~	CYRL,LATN,RS
+rs	rue	sr-cy	us		CYRL,LATN,RS
+ru		ru	us		RU
+ru	phonetic	ru	us		RU
+ru	phonetic_winkeys	ru	us		RU
+ru	phonetic_YAZHERTY	ru	us		RU
+ru	phonetic_azerty	ru	us		RU
+ru	phonetic_dvorak	ru	us		RU
+ru	typewriter	ru	us		RU
+ru	ruchey_ru	ru	us		RU
+ru	ruchey_en	ru	latin	"#$&',./:;<>?@[\]^`{}~	RU
+ru	legacy	ru	us		RU
+ru	typewriter-legacy	ru	us		RU
+ru	dos	ru	us		RU
+ru	mac	ru	us		RU
+ru	ab	ru	us		RU
+ru	bak	ru	us		RU
+ru	cv	ru	us		RU
+ru	cv_latin	ru	latin	"'^`~	RU
+ru	xal	ru	us		RU
+ru	kom	ru	us		RU
+ru	chm	ru	us		RU
+ru	os_legacy	ru	us		RU
+ru	os_winkeys	ru	us		RU
+ru	srp	ru	us		RU
+ru	tt	ru	us		RU
+ru	udm	ru	us		RU
+ru	sah	ru	us		RU
+se		sv-latin1	latin	^~	SE
+se	nodeadkeys	sv-latin1	latin	`	SE
+se	dvorak	dvorak-sv-a1	latin	^~	SE
+se	us_dvorak	dvorak	latin	"':;\`|	SE
+se	svdvorak	dvorak-no	latin	\^`|~	SE
+se	colemak	colemak	latin	"$&'()*+-/:;<=>?@[\]^_`{|}~	SE
+se	mac	sv-latin1	latin	`{	SE
+se	us	us	latin		SE
+se	swl	us	us		SE
+se	smi	sv-latin1	latin	'*<>QWXY\^`|~	SE
+se	rus	us	us		SE
+si		slovene	latin	^`~	SI
+si	alternatequotes	slovene	latin	^`~	SI
+si	us	slovene	latin	YZ^`yz~	SI
+sk		cz-us-qwertz	latin	#$&)*;<>@^{|}~	SK
+sk	bksl	cz-us-qwertz	latin	#$&)*;<>@^{}~	SK
+sk	qwerty	cz-us-qwertz	latin	#$&)*;<>@YZ^yz{|}~	SK
+sk	qwerty_bksl	cz-us-qwertz	latin	#$&)*;<>@YZ^yz{}~	SK
+sn		fr	latin	%*`	-
+sy		us	us		-
+sy	syc	us	us		-
+sy	syc_phonetic	us	us		-
+sy	ku	trq	latin	i	-
+sy	ku_alt	us	latin		-
+sy	ku_f	is-latin1	latin	#'*+,/;?ABCDEFGHIJKMNOQRSTUVWXYZ^abcdefghijkmnoqrstuvwxyz	-
+tg		fr	latin		-
+th		us	us		-
+th	tis	us	us		-
+th	pat	us	us		-
+th	mnc	us	us		-
+tj		tj_alt-UTF8	us	+-=_	TJ
+tj	legacy	tj_alt-UTF8	us	+-=_	TJ
+tm		us	latin	CQVX[\]`c{}~	-
+tm	alt	us	latin		-
+tr		trq	latin		TR
+tr	f	trq	latin	"$'*+,./:;ABCDEFGHIJKMNOQRSTUVWXYZabcdefghijkmnoqrstuvwxyz	TR
+tr	e	trq	latin	"$'*+/@ABCDEFHIJKLMNOPRSTUVWXYZ`abcdefhijklmnoprstuvwxyz~	TR
+tr	alt	us	latin		TR
+tr	intl	trq	latin	^`~	TR
+tr	ku	trq	latin	i	TR
+tr	ku_f	trq	latin	"$'*+,./:;ABCDEFGHIJKMNOQRSTUVWXYZabcdefghijkmnoqrstuvwxyz	TR
+tr	ku_alt	us	latin		TR
+tw		us	latin		-
+tw	indigenous	us	latin	'	-
+tw	saisiyat	us	latin	';	-
+tz		us	us		-
+ua		ua-utf	us		UA
+ua	phonetic	ua-utf	us		UA
+ua	typewriter	ua-utf	us		UA
+ua	winkeys	ua-utf	us		UA
+ua	winkeysenhanced	ua-utf	us		UA
+ua	macOS	ua-utf	us		UA
+ua	legacy	ua-utf	us		UA
+ua	homophonic	ua-utf	us		UA
+ua	crh	trq	latin	*?X\x	UA
+ua	crh_f	is-latin1	latin	#'*+,/;?ABCDEFGHIJKMNOQRSTUVWXYZ\^abcdefghijkmnoqrstuvwxyz	UA
+ua	crh_alt	ua-utf	latin		UA
+us		us	latin		US
+us	euro	us	latin		US
+us	intl	us-acentos	latin	'`~	US
+us	alt-intl	us	latin	"'^`~	US
+us	altgr-intl	us	latin		US
+us	mac	us	latin		US
+us	mac-iso	us	latin	`~	US
+us	colemak	colemak	latin		US
+us	colemak_dh	mod-dh-ansi-us	latin		US
+us	colemak_dh_wide	mod-dh-ansi-us-wide	latin		US
+us	colemak_dh_ortho	mod-dh-matrix-us	latin		US
+us	colemak_dh_iso	mod-dh-iso-us	latin		US
+us	colemak_dh_wide_iso	mod-dh-iso-us-wide	latin		US
+us	dvorak	dvorak	latin		US
+us	dvorak-intl	dvorak	latin	"'^`~	US
+us	dvorak-alt-intl	dvorak	latin		US
+us	dvorak-l	dvorak-l	latin		US
+us	dvorak-r	dvorak-r	latin		US
+us	dvorak-classic	dvorak	latin	!"#$%&'()*/0123456789?@[^{	US
+us	dvp	dvorak-programmer	latin		US
+us	dvorak-mac	dvorak	latin		US
+us	dvorak-mac-iso	dvorak	latin	`~	US
+us	norman	us	latin	:;DEFHIJKLNOPRTYdefhijklnoprty	US
+us	symbolic	us	latin		US
+us	workman	mod-dh-matrix-us	latin	CDFHILMOPRSWYcdfhilmoprswy	US
+us	workman-intl	mod-dh-matrix-us	latin	"'CDFHILMOPRSWY^`cdfhilmoprswy~	US
+us	olpc2	us	latin		US
+us	chr	us	us		US
+us	haw	us	latin	'	US
+us	rus	us	us		US
+us	hbs	us	latin	'^	US
+uz		us	us		-
+uz	latin	us	latin	'	-
+vn		us	latin	!#$)0123456789=@[]{}	-
+vn	us	us	latin	'./`~	-
+vn	fr	fr	latin	',;`{	-
+za		us	latin		-

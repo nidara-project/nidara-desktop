@@ -189,7 +189,7 @@ fn disk_requires_an_explicit_plan_even_with_sidebar_and_shortcuts() {
         assert_eq!(m.step, Step::Disk);
     }
     m.act("choose-disk", Some(Value::Index(1)), now);
-    assert!(!m.storage.ready());
+    assert!(!m.storage.ready(""));
     m.act("choose-disk", Some(Value::Index(2)), now);
     m.act("whole", None, now);
     let p = m.storage.plan().unwrap();
@@ -418,6 +418,106 @@ fn the_language_answers_until_the_person_does() {
     m.act("language", Some(Value::Index(2)), now);
     assert_eq!(at(&m), "Europe/Lisbon");
     assert_eq!(KEYBOARDS[m.keyboard].code, "pt");
+}
+
+/// The sample answers up to `step`, over the preview's eight disks.
+fn at(step: Step) -> Model {
+    let now = Instant::now();
+    let mut m = Model::sample();
+    m.storage.drives = super::disk::drives(8);
+    if step.index() > Step::Disk.index() {
+        m.step = Step::Disk;
+        m.act("choose-disk", Some(Value::Index(1)), now);
+        m.act("whole", None, now);
+    }
+    m.step = step;
+    m
+}
+fn running(outcome: usize, share: u32) -> Model {
+    let now = Instant::now();
+    let mut m = at(Step::Run);
+    m.act("simulation", Some(Value::Index(outcome)), now);
+    m.installation.start(now);
+    m.installation.tick(now + DURATION * share / 100);
+    m
+}
+type State = (&'static str, fn() -> Model);
+/// The window at each step, and in each state a step has.
+const STATES: [State; 14] = [
+    ("1 welcome", || at(Step::Welcome)),
+    ("2 region", || at(Step::Region)),
+    ("3 disk", || at(Step::Disk)),
+    ("3 disk whole and encrypted", || {
+        let now = Instant::now();
+        let mut m = at(Step::Disk);
+        m.act("choose-disk", Some(Value::Index(1)), now);
+        m.act("whole", None, now);
+        m.act("encryption", None, now);
+        m.keyboard = nidara_installer::KEYBOARDS
+            .iter()
+            .position(|l| l.code == "cz")
+            .unwrap();
+        for (key, text) in [("phrase", "clave; prueba"), ("phrase-confirm", "otra")] {
+            m.act(key, Some(Value::Secret(text.to_owned().into())), now);
+        }
+        m
+    }),
+    ("4 account", || at(Step::Account)),
+    ("4 account empty", || {
+        let mut m = at(Step::Account);
+        m.account = Default::default();
+        m
+    }),
+    ("4 account more", || {
+        let now = Instant::now();
+        let mut m = at(Step::Account);
+        m.act("change-password", None, now);
+        m.act("options", None, now);
+        fill_password(&mut m, "corta", "otra", now);
+        m
+    }),
+    ("5 system", || at(Step::System)),
+    ("6 summary", || at(Step::Summary)),
+    ("6 summary details", || {
+        let mut m = at(Step::Summary);
+        m.act("details", None, Instant::now());
+        m
+    }),
+    ("7 installing", || running(0, 50)),
+    ("7 done", || running(0, 200)),
+    ("7 failed", || running(1, 200)),
+    ("7 details", || {
+        let mut m = running(0, 50);
+        m.installation.details = true;
+        m
+    }),
+];
+
+/// Every step and state, in every language, at the window's own size and in a narrow one.
+/// `NK_PICTURES=<folder>` leaves pictures, at NIDARA_INSTALLER_SIZE.
+#[test]
+fn every_step_works_in_every_language() {
+    let codes: Vec<_> = LANGUAGES.iter().map(|l| l.code).collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let work = || {
+        let mut broken = vec![];
+        let options = nk::WindowOptions::new("nidara-installer", "Nidara", super::preview_size());
+        while let Some((what, state)) =
+            STATES.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+        {
+            let mut window = super::Installer::new(state()).unwrap();
+            broken.extend(nk::check::window(what, &options, &mut window, &codes));
+        }
+        broken
+    };
+    let broken = std::thread::scope(|s| {
+        let threads: Vec<_> = (0..4).map(|_| s.spawn(work)).collect();
+        threads
+            .into_iter()
+            .flat_map(|t| t.join().unwrap())
+            .collect()
+    });
+    nk::check::none(broken);
 }
 
 /// The focus and pointer rules (`nk::audit`) on every control of every step, plain and encrypted.

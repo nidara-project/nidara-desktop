@@ -41,6 +41,20 @@ struct Installer {
     /// The keyboard the live session types with.
     typing: (usize, usize),
 }
+impl Installer {
+    fn new(model: Model) -> Result<Self, String> {
+        let typing = (model.keyboard, model.variant);
+        Ok(Self {
+            model,
+            worker: Default::default(),
+            location: Default::default(),
+            mark: nk_icons::Icon::parse(include_bytes!("../../../assets/brand/nidara-logo.svg"))?,
+            reset_scroll: true,
+            relabel: false,
+            typing,
+        })
+    }
+}
 impl WindowModel for Installer {
     fn configure_window(&self, host: Window) -> Window {
         let mut host = host
@@ -191,7 +205,6 @@ fn preview_size() -> (u32, u32) {
 }
 fn main() -> Result<(), String> {
     let live = backend::armed();
-    i18n::set(i18n::system());
     let mut title = t("install").to_owned();
     if !live {
         title.push_str(" · Preview");
@@ -205,19 +218,7 @@ fn main() -> Result<(), String> {
         &title,
         if live { SIZE } else { preview_size() },
     );
-    nk::run_window(options, |_| {
-        let model = Model::new(live);
-        let typing = (model.keyboard, model.variant);
-        Ok(Installer {
-            model,
-            worker: Default::default(),
-            location: Default::default(),
-            mark: nk_icons::Icon::parse(include_bytes!("../../../assets/brand/nidara-logo.svg"))?,
-            reset_scroll: false,
-            relabel: false,
-            typing,
-        })
-    })
+    nk::run_window(options, |_| Installer::new(Model::new(live)))
 }
 #[cfg(test)]
 mod tests;

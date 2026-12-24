@@ -441,6 +441,7 @@ nk::Key: From<T>
 nk::Label (struct)
 nk::Label: From<Label>
 nk::Label: Widget
+nk::Label::fn centered(self) -> Self
 nk::Label::fn hidden_with(self, pane: impl Into<Key>) -> Self
 nk::Label::fn ink(self, ink: Ink) -> Self
 nk::Label::fn lines(self, n: usize) -> Self
@@ -1200,6 +1201,7 @@ nk::TypeStyle: From<TextStyle>
 nk::TypeStyle: From<Type>
 nk::TypeStyle::BODY: Self
 nk::TypeStyle::CAPTION: Self
+nk::TypeStyle::Centred(Type, Weight)
 nk::TypeStyle::Given(Box<TextStyle>)
 nk::TypeStyle::SMALL: Self
 nk::TypeStyle::Scale(Type, Weight)
@@ -1613,7 +1615,7 @@ nk::check::Story::fn until(self, done: impl Fn(&M) -> bool) -> Self
 nk::check::Story::fn write(self, key: impl Into<Key>, text: &str) -> Self
 nk::check::none = fn none(found: Vec<String>)
 nk::check::source = fn source(dir: &str, language: &str) -> Vec<String>
-nk::check::window = fn window(what: &str, options: &WindowOptions<'_>, model: &impl WindowModel, languages: &[&'static str]) -> Vec<String>
+nk::check::window = fn window(what: &str, options: &WindowOptions<'_>, model: &mut impl WindowModel, languages: &[&'static str]) -> Vec<String>
 nk::check_app!
 nk::column!
 nk::constraint::Item (struct)
@@ -1760,9 +1762,12 @@ nk::strings::Strings::fn codes(&self) -> Vec<&'static str>
 nk::strings::Strings::fn count(&self, key: &str, n: u64) -> String
 nk::strings::Strings::fn fill(&self, key: &str, values: &[(&str, &str)]) -> String
 nk::strings::Strings::fn gaps(&self) -> Vec<String>
+nk::strings::Strings::fn keys(&self) -> impl Iterator<Item = &str>
 nk::strings::Strings::fn language(&self) -> &'static str
 nk::strings::Strings::fn new(languages: &[(&'static str, &str)]) -> Self
 nk::strings::Strings::fn speaking(languages: &[(&'static str, &str)], lang: Option<&str>) -> Self
 nk::strings::Strings::fn text<'a>(self: &'a Self, key: &'a str) -> &'a str
+nk::strings::Strings::fn under(self, prefix: &str) -> Self
 nk::strings::decimal_mark = fn decimal_mark() -> char
+nk::strings::speak = fn speak(code: &'static str)
 nk::text = fn text(text: impl Into<String>) -> Label

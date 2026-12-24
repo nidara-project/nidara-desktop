@@ -996,6 +996,7 @@
     "installer.crypt.phrase": "Datenträgerkennwort",
     "installer.crypt.again": "Kennwort wiederholen",
     "installer.crypt.need": "Gib ein Kennwort für den Datenträger ein.",
+    "installer.crypt.moved": "Beim Start liegen diese Zeichen auf anderen Tasten: {keys}. Verwende andere.",
     "installer.crypt.plain": "Verwende Buchstaben ohne Umlaute und Akzente, Ziffern und einfache Symbole: Das Kennwort wird vor dem Laden des Desktops eingegeben.",
     "installer.crypt.short": "Verwende mindestens 8 Zeichen.",
     "installer.crypt.need-again": "Wiederhole das Datenträgerkennwort.",
@@ -1136,7 +1137,6 @@
     "installer.size.gb": "{n} GB",
     "installer.size.tb": "{n} TB",
     "installer.size.mb": "{n} MB",
-    "installer.size.mib": "{n} MiB",
     "installer.percent": "{n} %",
     "installer.seconds": "{n} s"
 }

@@ -646,7 +646,19 @@ impl Label {
     /// Weight::Semibold))`.
     pub fn style(mut self, style: impl Into<TypeStyle>) -> Self {
         if let Kind::Text(t) = &mut self.0.kind {
+            let centered = t.style.is_centered();
             t.style = style.into();
+            if centered {
+                t.style = t.style.clone().centered();
+            }
+        }
+        self
+    }
+    /// Its lines centred on each other, for a text that stands in the middle of a page: with
+    /// `wrap`, its second line is not left at the side.
+    pub fn centered(mut self) -> Self {
+        if let Kind::Text(t) = &mut self.0.kind {
+            t.style = t.style.clone().centered();
         }
         self
     }

@@ -297,6 +297,8 @@ impl Weight {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum TypeStyle {
     Scale(Type, Weight),
+    /// The step with its lines centred on each other (`nk::Label::centered`).
+    Centred(Type, Weight),
     Given(Box<nk_text::TextStyle>),
 }
 impl TypeStyle {
@@ -306,7 +308,24 @@ impl TypeStyle {
     pub fn of<'a>(&'a self, types: &'a TypeScale) -> &'a nk_text::TextStyle {
         match self {
             Self::Scale(t, w) => types.step(*t, *w),
+            Self::Centred(t, w) => types.centred(*t, *w),
             Self::Given(style) => style,
+        }
+    }
+    pub(crate) fn centered(self) -> Self {
+        match self {
+            Self::Scale(t, w) | Self::Centred(t, w) => Self::Centred(t, w),
+            Self::Given(mut style) => {
+                style.alignment = nk_text::Alignment::Center;
+                Self::Given(style)
+            }
+        }
+    }
+    pub(crate) fn is_centered(&self) -> bool {
+        match self {
+            Self::Scale(..) => false,
+            Self::Centred(..) => true,
+            Self::Given(style) => style.alignment == nk_text::Alignment::Center,
         }
     }
 }
@@ -332,7 +351,7 @@ impl From<(Type, Weight)> for TypeStyle {
 #[derive(Clone, Debug, PartialEq)]
 pub struct TypeScale {
     base: nk_text::TextStyle,
-    /// Every step at every weight.
+    /// Every step at every weight, then all of them centred.
     steps: Vec<nk_text::TextStyle>,
     /// `$fs-display` (px) and `$fw-display`: the hero clock's register, outside the ramp.
     display: (f32, f32),
@@ -378,7 +397,7 @@ impl TypeScale {
             weights[i] = read(w.token(), "")?;
         }
         let display = (read("fs-display", "px")?, read("fw-display", "")?);
-        let steps = sizes
+        let mut steps: Vec<_> = sizes
             .iter()
             .flat_map(|size| weights.iter().map(move |weight| (size, weight)))
             .map(|(size, weight)| nk_text::TextStyle {
@@ -387,6 +406,10 @@ impl TypeScale {
                 ..base.clone()
             })
             .collect();
+        steps.extend(steps.clone().into_iter().map(|style| nk_text::TextStyle {
+            alignment: nk_text::Alignment::Center,
+            ..style
+        }));
         Ok(Self {
             base,
             steps,
@@ -418,5 +441,8 @@ impl TypeScale {
     }
     fn step(&self, t: Type, w: Weight) -> &nk_text::TextStyle {
         &self.steps[t as usize * Weight::ALL.len() + w as usize]
+    }
+    fn centred(&self, t: Type, w: Weight) -> &nk_text::TextStyle {
+        &self.steps[self.steps.len() / 2 + t as usize * Weight::ALL.len() + w as usize]
     }
 }

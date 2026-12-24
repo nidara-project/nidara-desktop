@@ -38,10 +38,12 @@ pub fn view(look: &WindowStyle, m: &Model, mark: &nk_icons::Icon) -> Vec<Node> {
             )
             .into(),
             nk::Label::new("heading", t("summary.title"))
-                .style((Type::Title1, Weight::Semibold))
+                .style((Type::Title1, Weight::Bold))
+                .centered()
                 .wrap()
                 .into(),
             nk::Label::new("intro", t("summary.hint"))
+                .centered()
                 .ink(Ink::Secondary)
                 .wrap()
                 .into(),
@@ -167,7 +169,7 @@ pub fn question(m: &Model) -> Option<Alert> {
 }
 
 fn details(m: &Model, plan: &disk::Plan, install: &nidara_installer::InstallPlan) -> Vec<Node> {
-    let new = disk::mib(nidara_installer::ESP_MIB);
+    let new = disk::capacity(nidara_installer::ESP_MIB * 1024 * 1024);
     let mut efi = tf("fact.efi-new", &[("size", &new)]) + " · /boot";
     if install.mode == Mode::Alongside {
         efi = format!("{efi} · {}", t("fact.efi-kept"));
@@ -219,7 +221,9 @@ fn details(m: &Model, plan: &disk::Plan, install: &nidara_installer::InstallPlan
             "detail-header",
             vec![
                 nk::Label::new("detail-title", t("details"))
-                    .style((Type::Title3, Weight::Semibold))
+                    .style((Type::Title1, Weight::Bold))
+                    .centered()
+                    .wrap()
                     .into(),
             ],
         )

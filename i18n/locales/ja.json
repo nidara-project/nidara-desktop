@@ -996,6 +996,7 @@
     "installer.crypt.phrase": "ディスクのパスフレーズ",
     "installer.crypt.again": "パスフレーズを再入力",
     "installer.crypt.need": "ディスクのパスフレーズを入力してください。",
+    "installer.crypt.moved": "起動時、これらの文字は別のキーに割り当てられています: {keys}。ほかの文字を使ってください。",
     "installer.crypt.plain": "英字、数字、基本的な記号を使ってください。パスフレーズはデスクトップの読み込み前に入力します。",
     "installer.crypt.short": "8 文字以上にしてください。",
     "installer.crypt.need-again": "ディスクのパスフレーズをもう一度入力してください。",
@@ -1136,7 +1137,6 @@
     "installer.size.gb": "{n} GB",
     "installer.size.tb": "{n} TB",
     "installer.size.mb": "{n} MB",
-    "installer.size.mib": "{n} MiB",
     "installer.percent": "{n}%",
     "installer.seconds": "{n} 秒"
 }

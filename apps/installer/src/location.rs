@@ -20,7 +20,7 @@ pub enum Detection {
 }
 /// The preview can be looked at as if the computer had no network.
 pub fn offline() -> bool {
-    std::env::var_os("NIDARA_INSTALLER_OFFLINE").is_some()
+    cfg!(test) || std::env::var_os("NIDARA_INSTALLER_OFFLINE").is_some()
 }
 fn online() -> bool {
     !offline()

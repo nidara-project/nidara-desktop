@@ -50,6 +50,7 @@ struct CachedRoom {
 #[derive(Default)]
 struct CachedText {
     natural: Option<(String, TextStyle, f64)>,
+    word: Option<(String, TextStyle, f64)>,
     fitted: Option<CachedFit>,
     room: Option<CachedRoom>,
 }
@@ -130,6 +131,37 @@ impl TextCache {
             Err(_) => 0.,
         };
         e.natural = Some((text.into(), style.clone(), w));
+        w
+    }
+    /// How wide the longest word of a text is: a row does not make the text narrower than this
+    /// while something else in it can give way. Zero for a script that breaks between any two
+    /// characters.
+    fn word(
+        &mut self,
+        backend: &mut dyn TextBackend,
+        key: &Key,
+        text: &str,
+        style: &TextStyle,
+    ) -> f64 {
+        let e = self.entries.entry(key.clone()).or_default();
+        if let Some((t, s, w)) = &e.word
+            && t == text
+            && s == style
+        {
+            return *w;
+        }
+        let words = text.split_whitespace();
+        let longest = words.max_by_key(|w| w.chars().count()).unwrap_or("");
+        let w = if longest.chars().any(|c| c >= '\u{2e80}') {
+            0.
+        } else {
+            let shaped = backend.layout(longest, style, UNBOUNDED);
+            shaped.map_or(0., |l| {
+                self.shaped += 1;
+                natural_width(&l)
+            })
+        };
+        e.word = Some((text.into(), style.clone(), w));
         w
     }
     fn fit_text(
@@ -708,7 +740,11 @@ impl Layouter<'_> {
             Kind::Placeholder(_) => 0.,
             Kind::Stack(s) => {
                 let pad = self.spacing.of(s.padding.left) + self.spacing.of(s.padding.right);
-                let ws: Vec<f64> = s.children.iter().map(|c| self.natural(c)).collect();
+                let mut ws: Vec<f64> = s.children.iter().map(|c| self.natural(c)).collect();
+                if s.wrap.is_some() {
+                    // As its children are placed, or the last would go on to a line of its own.
+                    ws.iter_mut().for_each(|w| *w = self.up(*w));
+                }
                 pad + self.combine(s, &ws)
             }
         }
@@ -720,33 +756,53 @@ impl Layouter<'_> {
         width
     }
     fn min(&mut self, n: &Node) -> f64 {
-        let w = self.min_unbounded(n);
+        self.least(n, false)
+    }
+    /// The narrowest a node can be; with `whole`, without breaking a word or cutting a
+    /// button's label.
+    fn least(&mut self, n: &Node, whole: bool) -> f64 {
+        let w = self.least_unbounded(n, whole);
         let (l, _, r, _) = self.margins(&n.place);
         n.max_width.map_or(w, |m| w.min(m)) + l + r
     }
-    fn min_unbounded(&mut self, n: &Node) -> f64 {
+    fn least_unbounded(&mut self, n: &Node, whole: bool) -> f64 {
         if let Some(w) = n.width {
             return w;
         }
         match &n.kind {
-            Kind::Group(g) => self.min(&g.child),
+            Kind::Group(g) => self.least(&g.child, whole),
+            Kind::Text(t) if whole && t.lines.is_some_and(|n| n > 1) => {
+                let style = t.style.of(self.look.types);
+                self.cache.word(self.text, &n.key, &t.text, style)
+            }
             Kind::Text(t) if t.lines.is_some() => 0.,
             Kind::Text(_) | Kind::Icon(_) => self.natural_unbounded(n),
             Kind::Spacer => 0.,
             Kind::Drawing(d) => {
                 let f = d.part.component().frame(self.look);
-                self.min(&d.child).max(f.least.0)
+                self.least(&d.child, whole).max(f.least.0)
             }
-            Kind::Frame(p) => self.min(&p.child),
-            Kind::Control(c) => self.min(&c.child).max(self.control_frame(c).least.0),
-            Kind::Reveal(r) => self.min(&r.child),
-            Kind::Scroll(sc) => self.min(&sc.child),
-            Kind::Overlay(o) => self.min(&o.base),
+            Kind::Frame(p) => self.least(&p.child, whole),
+            Kind::Control(c)
+                if whole
+                    && c.part.as_deref().is_some_and(|p| {
+                        let p = p.component();
+                        p.keeps_width(self.look) && p.preferred_width(self.look) == 0.
+                    }) =>
+            {
+                self.natural_unbounded(n)
+            }
+            Kind::Control(c) => self
+                .least(&c.child, whole)
+                .max(self.control_frame(c).least.0),
+            Kind::Reveal(r) => self.least(&r.child, whole),
+            Kind::Scroll(sc) => self.least(&sc.child, whole),
+            Kind::Overlay(o) => self.least(&o.base, whole),
             Kind::Constraints(g) => {
                 let sizes = g
                     .items
                     .iter()
-                    .map(|c| self.min(&c.child))
+                    .map(|c| self.least(&c.child, whole))
                     .collect::<Vec<_>>();
                 g.solve(Direction::Across, self.spacing, &sizes).minimum
             }
@@ -754,7 +810,7 @@ impl Layouter<'_> {
             Kind::Placeholder(_) => 0.,
             Kind::Stack(s) => {
                 let pad = self.spacing.of(s.padding.left) + self.spacing.of(s.padding.right);
-                let ws: Vec<f64> = s.children.iter().map(|c| self.min(c)).collect();
+                let ws: Vec<f64> = s.children.iter().map(|c| self.least(c, whole)).collect();
                 if s.wrap.is_some() && s.axis == Axis::Horizontal {
                     // A row that wraps needs only room for its widest child.
                     return pad + ws.iter().copied().fold(0., f64::max);
@@ -1122,7 +1178,7 @@ impl Layouter<'_> {
                 let total: f64 = nat.iter().sum::<f64>() + gaps;
                 let give: f64 = nat.iter().zip(&min).map(|(n, m)| n - m).sum();
                 let deficit = (total - inner).max(0.);
-                let widths: Vec<f64> = if s.equal && !s.children.is_empty() {
+                let mut widths: Vec<f64> = if s.equal && !s.children.is_empty() {
                     vec![(inner - gaps).max(0.) / s.children.len() as f64; s.children.len()]
                 } else {
                     nat.iter()
@@ -1136,6 +1192,24 @@ impl Layouter<'_> {
                         })
                         .collect()
                 };
+                // No word is broken, nor a button's label cut, while a neighbour has room to give.
+                if deficit > 0. && !s.equal {
+                    let whole = s.children.iter().map(|c| self.least(c, true));
+                    let whole: Vec<f64> = whole.zip(&nat).map(|(w, n)| w.min(*n)).collect();
+                    let gap = |want: fn(f64) -> f64, widths: &[f64]| -> f64 {
+                        let each = whole.iter().zip(widths);
+                        each.map(|(whole, w)| want(whole - w)).sum()
+                    };
+                    let short = gap(|d| d.max(0.), &widths);
+                    let spare = gap(|d| (-d).max(0.), &widths);
+                    if short > 0. && spare > 0. {
+                        let given = short.min(spare);
+                        for (w, whole) in widths.iter_mut().zip(&whole) {
+                            let d = whole - *w;
+                            *w += d * given / if d > 0. { short } else { spare };
+                        }
+                    }
+                }
                 let children: Vec<Measured> = s
                     .children
                     .iter()

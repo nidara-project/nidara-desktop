@@ -996,6 +996,7 @@
     "installer.crypt.phrase": "Chiave del disco",
     "installer.crypt.again": "Ripeti la chiave",
     "installer.crypt.need": "Inserisci una chiave per il disco.",
+    "installer.crypt.moved": "All’avvio questi caratteri si trovano su altri tasti: {keys}. Usane altri.",
     "installer.crypt.plain": "Usa lettere non accentate, numeri e simboli di base: la chiave si inserisce prima del caricamento del desktop.",
     "installer.crypt.short": "Usa almeno 8 caratteri.",
     "installer.crypt.need-again": "Ripeti la chiave del disco.",
@@ -1136,7 +1137,6 @@
     "installer.size.gb": "{n} GB",
     "installer.size.tb": "{n} TB",
     "installer.size.mb": "{n} MB",
-    "installer.size.mib": "{n} MiB",
     "installer.percent": "{n}%",
     "installer.seconds": "{n} s"
 }

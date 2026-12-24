@@ -305,7 +305,7 @@ impl<'a, M: WindowModel> Story<'a, M> {
         let (story, what) = (picture::slug(&self.name), picture::slug(what));
         let file = dir.join(format!("{story}-{}-{what}.png", self.taken));
         strings::heard(self.language, || {
-            let (options, model) = (&self.options, &self.model);
+            let (options, model) = (&self.options, &mut self.model);
             if !self.studio.dialog(&file, options, model)? {
                 self.studio.window(&file, options, model, false, None)?;
             }
@@ -481,6 +481,15 @@ impl<'a, M: WindowModel> Story<'a, M> {
             }
         }
         let look = &self.studio.light;
+        let mut window = self
+            .studio
+            .host(&self.options, look)
+            .map(|host| self.model.configure_window(host))
+            .expect("the kit's data loads");
+        let size = self.options.asked_size();
+        strings::heard(self.language, || {
+            self.model.update_window(&mut window, size, true)
+        });
         let (parts, _) = strings::heard(self.language, || {
             let model = &self.model;
             let page = window_loop::page(self.options.heading(), model, look);

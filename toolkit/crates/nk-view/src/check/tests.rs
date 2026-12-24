@@ -132,7 +132,7 @@ fn a_window_is_tried_in_every_language() {
         super::window(
             "page",
             &options,
-            &Page {
+            &mut Page {
                 words: &words,
                 slip,
             },
@@ -169,13 +169,13 @@ fn a_window_has_its_picture_in_each_look() {
         ("es", r#"{"save": "Guardar", "long": "Corto"}"#),
     ]);
     let options = WindowOptions::new("check", "Check", (500, 400));
-    let page = Page {
+    let mut page = Page {
         words: &words,
         slip: "",
     };
     let dir = std::env::temp_dir().join(format!("nk-pictures-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    super::pictures(&dir, "With notes", &options, &page, &words.codes()).unwrap();
+    super::pictures(&dir, "With notes", &options, &mut page, &words.codes()).unwrap();
     let read = |kind: &str| {
         let file = std::fs::File::open(dir.join(format!("with-notes{kind}.png"))).unwrap();
         let mut png = png::Decoder::new(std::io::BufReader::new(file))

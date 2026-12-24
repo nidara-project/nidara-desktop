@@ -670,7 +670,7 @@ mod tests {
         assert!(m.scanning() && m.storage.drives.is_empty());
         m.inventory(Ok(inventory(blank())), now);
         m.act("choose-disk", Some(Choice::Index(0)), now);
-        assert!(m.storage.ready());
+        assert!(m.storage.ready(""));
         m.act("run", None, now);
         assert_eq!(m.step, Step::Disk);
         finish_review(&mut m, now);
@@ -744,7 +744,7 @@ mod tests {
             }
             m.inventory(if case == 5 { Err(FAILED) } else { Ok(data) }, now);
             assert_eq!(m.step, Step::Disk);
-            assert!(!m.storage.ready() && m.storage.notice.is_some());
+            assert!(!m.storage.ready("") && m.storage.notice.is_some());
         }
         let mut m = review(now);
         m.act("next", None, now);
@@ -776,7 +776,7 @@ mod tests {
         assert_eq!(m.storage.selected, Some(1));
         assert_eq!(m.storage.drive().unwrap().target.path, "/dev/vda");
         m.act("rescan", None, now);
-        assert!(!m.storage.ready());
+        assert!(!m.storage.ready(""));
         m.inventory(Err(ORIGIN), now);
         assert!(m.storage.drives.is_empty() && m.storage.selected.is_none());
     }

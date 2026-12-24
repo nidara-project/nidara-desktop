@@ -39,12 +39,12 @@ fn look(exports: &Exports, dark: bool) -> Result<WindowStyle, String> {
 
 /// Tries the window of `model` in each of `languages`, `what` it is naming it in the findings:
 /// its page, its sidebar, its foot and a dialog of its own, laid out in the size `options` give it and in a narrow
-/// one, and each control clicked, reached with Tab and pressed. Every line of the answer says
+/// one (`update_window` is told each), and each control clicked, reached with Tab and pressed. Every line of the answer says
 /// one thing to mend.
 pub fn window(
     what: &str,
     options: &WindowOptions<'_>,
-    model: &impl WindowModel,
+    model: &mut impl WindowModel,
     languages: &[&'static str],
 ) -> Vec<String> {
     let taken = match picture::folder() {
@@ -69,7 +69,7 @@ fn pictures(
     dir: &Path,
     what: &str,
     options: &WindowOptions<'_>,
-    model: &impl WindowModel,
+    model: &mut impl WindowModel,
     languages: &[&'static str],
 ) -> Result<(), String> {
     let studio = Studio::open(options)?;
@@ -126,16 +126,17 @@ impl Studio {
         &self,
         file: &Path,
         options: &WindowOptions<'_>,
-        model: &impl WindowModel,
+        model: &mut impl WindowModel,
         dark: bool,
         width: Option<u32>,
     ) -> Result<(), String> {
         let look = if dark { &self.dark } else { &self.light };
-        let page = crate::window_loop::page(options.heading(), model, look);
         let mut host = model.configure_window(self.host(options, look)?);
         host.set_menu_bar(model.menu_bar());
         let (asked, height) = options.asked_size();
         let width = width.map_or(asked, |w| w.min(asked));
+        model.update_window(&mut host, (width, height), true);
+        let page = crate::window_loop::page(options.heading(), model, look);
         let height = match height {
             0 => host.fit_height(width, 1., &page.content),
             asked => asked,
@@ -174,7 +175,7 @@ impl Studio {
 
 fn try_window(
     options: &WindowOptions<'_>,
-    model: &impl WindowModel,
+    model: &mut impl WindowModel,
     languages: &[&'static str],
 ) -> Result<Vec<String>, String> {
     let exports = Exports::load(&Exports::root())?;
@@ -191,13 +192,6 @@ fn try_window(
     };
     let height = if height == 0 { 800 } else { height };
     for (n, lang) in languages.iter().enumerate() {
-        let ((mut page, dialog), said) = strings::heard(lang, || {
-            let page = crate::window_loop::page(options.heading(), model, &look);
-            let dialog = model
-                .dialog()
-                .and_then(|d| Some(d.own()?.content?(model, &look)));
-            (page, dialog)
-        });
         let new = Window::new(
             look.clone(),
             options.heading(),
@@ -207,6 +201,14 @@ fn try_window(
         );
         let mut host = model.configure_window(new);
         host.set_menu_bar(model.menu_bar());
+        let ((mut page, dialog), said) = strings::heard(lang, || {
+            model.update_window(&mut host, (width, height), true);
+            let page = crate::window_loop::page(options.heading(), model, &look);
+            let dialog = model
+                .dialog()
+                .and_then(|d| Some(d.own()?.content?(model, &look)));
+            (page, dialog)
+        });
         let state = host.lay_out(page.clone(), (width.into(), height.into()));
         for f in state.audit_layout(&said, width.into()) {
             say(format!("[{lang}] {f}"));
@@ -217,8 +219,12 @@ fn try_window(
             }
         }
         let narrow = NARROW.min(width.into());
+        let small = strings::heard(lang, || {
+            model.update_window(&mut host, (narrow as u32, height), true);
+            crate::window_loop::page(options.heading(), model, &look)
+        });
         for f in host
-            .lay_out(page.clone(), (narrow, height.into()))
+            .lay_out(small.0, (narrow, height.into()))
             .audit_layout(&BTreeSet::new(), narrow)
         {
             say(format!("[{lang}] {f}, in a window {narrow} wide"));
@@ -244,6 +250,7 @@ fn try_window(
         if n > 0 {
             continue;
         }
+        model.update_window(&mut host, (width, height), true);
         let page = crate::window_loop::page(options.heading(), model, &look);
         let mut parts: Vec<(&Node, f64)> = vec![(&page.content, width.into())];
         if model.sidebar(&look).is_some() {
@@ -292,7 +299,7 @@ macro_rules! check_app {
                 $(found.extend($crate::check::window(
                     $what,
                     &$options,
-                    &$model,
+                    &mut $model,
                     &STRINGS.codes(),
                 ));)+
                 $crate::check::none(found);

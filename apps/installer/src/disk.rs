@@ -15,7 +15,9 @@ pub struct Drive {
 /// case a disk can be in.
 pub fn preview() -> Vec<Drive> {
     let n = std::env::var("NIDARA_INSTALLER_DISKS").ok();
-    let n = n.and_then(|n| n.parse().ok()).unwrap_or(3);
+    drives(n.and_then(|n| n.parse().ok()).unwrap_or(3))
+}
+pub fn drives(n: usize) -> Vec<Drive> {
     let mut drives: Vec<_> = std::iter::repeat_with(|| samples().into_iter().chain(cases()))
         .flatten()
         .take(n)
@@ -178,15 +180,16 @@ impl Storage {
             .get(self.selected?)
             .filter(|d| d.blocked.is_none())
     }
-    pub fn ready(&self) -> bool {
-        !self.scanning && self.plan().is_some() && self.phrase_problem().is_none()
+    /// `away` holds the characters the keyboard of the startup puts on other keys.
+    pub fn ready(&self, away: &str) -> bool {
+        !self.scanning && self.plan().is_some() && self.phrase_problem(away).is_none()
     }
     /// Read by the launcher only. Never part of a plan, a report or a log.
     pub fn passphrase(&self) -> Option<&str> {
         self.encrypted.then(|| self.phrase[0].as_str())
     }
     /// It is typed in the boot splash, before any desktop keyboard is loaded.
-    fn phrase_problem(&self) -> Option<(&'static str, Ink)> {
+    fn phrase_problem(&self, away: &str) -> Option<(&'static str, Ink)> {
         let [phrase, again] = [0, 1].map(|i| self.phrase[i].as_str());
         if !self.encrypted {
             None
@@ -194,6 +197,8 @@ impl Storage {
             Some(("crypt.need", Ink::Secondary))
         } else if !phrase.bytes().all(|b| matches!(b, b' '..=b'~')) {
             Some(("crypt.plain", Ink::Danger))
+        } else if phrase.contains(|c| away.contains(c)) {
+            Some(("crypt.moved", Ink::Danger))
         } else if phrase.len() < 8 {
             Some(("crypt.short", Ink::Secondary))
         } else if phrase.len() > super::credentials::MAX_BYTES {
@@ -349,9 +354,6 @@ impl Drive {
             ),
         }
     }
-}
-pub fn mib(n: u64) -> String {
-    tf("size.mib", &[("n", &n.to_string())])
 }
 pub fn capacity(bytes: u64) -> String {
     if bytes < GB {
@@ -517,8 +519,8 @@ struct View<'a> {
     look: &'a WindowStyle,
     storage: &'a Storage,
     room: Room,
-    /// The console keymap that will be active when the passphrase is asked for.
-    keymap: &'a str,
+    /// The console map the passphrase is asked for with, and the characters it moves.
+    startup: [&'a str; 2],
 }
 impl View<'_> {
     fn text(&self, key: &str, text: &str) -> nk::Label {
@@ -738,8 +740,11 @@ impl View<'_> {
             nk::Row::new(
                 k("top"),
                 vec![
-                    self.heading(&k("title"), title).grow().into(),
-                    self.text(&k("note"), &subtitle).ink(Ink::Secondary).into(),
+                    self.heading(&k("title"), title).wrap().grow().into(),
+                    self.text(&k("note"), &subtitle)
+                        .ink(Ink::Secondary)
+                        .wrap()
+                        .into(),
                 ],
             )
             .align(Align::Center)
@@ -751,7 +756,7 @@ impl View<'_> {
             let name = |s: &str| k(&format!("{i}/{s}"));
             let mut cells = vec![
                 nk::CapacityBar::dot(name("dot"), p.ink()),
-                self.text(&name("label"), p.name()).into(),
+                self.text(&name("label"), p.name()).wrap().grow().into(),
             ];
             if large && self.room.width() >= 1400. && !p.path.is_empty() {
                 cells.push(
@@ -760,7 +765,6 @@ impl View<'_> {
                         .into(),
                 );
             }
-            cells.push(nk::Spacer::new(name("space")).grow().into());
             cells.push(
                 self.text(&name("type"), p.format())
                     .ink(Ink::Secondary)
@@ -791,19 +795,17 @@ impl View<'_> {
                 .width(if large { 96. } else { 72. })
                 .into(),
             );
-            rows.push(
-                nk::Row::new(name("row"), cells)
-                    .height(if large {
-                        44.
-                    } else if self.room.height() < 660. {
-                        24.
-                    } else {
-                        26.
-                    })
-                    .gap(Space::S2)
-                    .align(Align::Center)
-                    .into(),
-            );
+            let row = nk::Row::new(name("row"), cells)
+                .gap(Space::S2)
+                .align(Align::Center);
+            rows.push(if large {
+                row.height(44.).into()
+            } else if self.room.wide() {
+                let short = self.room.height() < 660.;
+                row.height(if short { 24. } else { 26. }).into()
+            } else {
+                row.padding(Padding::symmetric(Space::S1, Space::S1)).into()
+            });
         }
         children.push(nk::Column::new(k("parts"), rows).into());
         let inset = self.room.inset();
@@ -837,12 +839,18 @@ impl View<'_> {
                 })
             })
             .collect();
-        let hint = tf("crypt.note", &[("keymap", self.keymap)]);
-        let (note, ink) = s
-            .phrase_problem()
-            .map_or((hint.as_str(), Ink::Secondary), |(key, ink)| (t(key), ink));
+        let [keymap, away] = self.startup;
+        let (note, ink) = match s.phrase_problem(away) {
+            None => (tf("crypt.note", &[("keymap", keymap)]), Ink::Secondary),
+            // The whole list, never which of them the hidden passphrase has.
+            Some((key @ "crypt.moved", ink)) => {
+                let keys: Vec<_> = away.split("").filter(|c| !c.is_empty()).collect();
+                (tf(key, &[("keys", &keys.join(" "))]), ink)
+            }
+            Some((key, ink)) => (t(key).into(), ink),
+        };
         rows.push(
-            self.text("phrase-note", note)
+            self.text("phrase-note", &note)
                 .ink(ink)
                 .wrap()
                 .margin_resolved(4., 12., 12., 12.)
@@ -942,12 +950,12 @@ fn columns(drives: usize, width: f64, gap: f64) -> usize {
     let rows = drives.div_ceil(fit).max(1);
     drives.div_ceil(rows).max(1)
 }
-pub fn view(look: &WindowStyle, storage: &Storage, room: Room, keymap: &str) -> Vec<Node> {
+pub fn view(look: &WindowStyle, storage: &Storage, room: Room, startup: [&str; 2]) -> Vec<Node> {
     let v = View {
         look,
         storage,
         room,
-        keymap,
+        startup,
     };
     let mut body = vec![
         nk::Column::new(
@@ -955,6 +963,7 @@ pub fn view(look: &WindowStyle, storage: &Storage, room: Room, keymap: &str) -> 
             vec![
                 nk::Label::new("heading", t("disk.title"))
                     .style((Type::Title1, Weight::Bold))
+                    .wrap()
                     .into(),
                 nk::Label::new("hint", t("disk.hint"))
                     .ink(Ink::Secondary)
@@ -1053,7 +1062,7 @@ mod tests {
         }
         for i in [0, 1] {
             s.act("choose-disk", Some(Value::Index(i)));
-            assert!(!s.ready(), "a disk with data waits for a decision");
+            assert!(!s.ready(""), "a disk with data waits for a decision");
             s.act("alongside", None);
             let plan = s.plan().unwrap();
             assert!(!plan.erased);
@@ -1077,7 +1086,7 @@ mod tests {
             assert_eq!(slices(plan.drive, Some(&plan)).len(), 2);
         }
         s.act("choose-disk", Some(Value::Index(2)));
-        assert!(s.ready() && !s.plan().unwrap().erased);
+        assert!(s.ready("") && !s.plan().unwrap().erased);
     }
 
     #[test]
@@ -1155,7 +1164,7 @@ mod tests {
             s.act("alongside", None);
             assert!(s.plan().is_none());
             s.act("whole", None);
-            assert!(s.ready());
+            assert!(s.ready(""));
         }
     }
 
@@ -1169,7 +1178,7 @@ mod tests {
         s.act("choose-disk", Some(Value::Index(2)));
         assert_eq!(s.passphrase(), None);
         s.act("encryption", None);
-        assert!(!s.ready());
+        assert!(!s.ready(""));
         for (first, second, ready) in [
             ("corta", "corta", false),
             ("contraseña larga", "contraseña larga", false),
@@ -1179,8 +1188,11 @@ mod tests {
         ] {
             s.act("phrase", secret(first));
             s.act("phrase-confirm", secret(second));
-            assert_eq!(s.ready(), ready, "{first} / {second}");
+            assert_eq!(s.ready(""), ready, "{first} / {second}");
         }
+        // Typed with other keys at startup: the disk would not open.
+        assert!(s.ready("ñ~^"));
+        assert!(!s.ready("^b"));
         for (length, ready) in [(511, true), (512, false)] {
             let mut s = Storage {
                 drives: samples(),
@@ -1190,12 +1202,12 @@ mod tests {
             s.act("encryption", None);
             s.act("phrase", secret(&"a".repeat(length)));
             s.act("phrase-confirm", secret(&"a".repeat(length)));
-            assert_eq!(s.ready(), ready, "{length} bytes");
+            assert_eq!(s.ready(""), ready, "{length} bytes");
         }
         assert_eq!(s.passphrase(), Some("clave de prueba"));
         s.act("encryption", None);
         s.act("encryption", None);
-        assert!(!s.ready(), "turning it off forgets the passphrase");
+        assert!(!s.ready(""), "turning it off forgets the passphrase");
         s.act("phrase", secret("clave de prueba"));
         s.act("choose-disk", Some(Value::Index(1)));
         assert_eq!(s.passphrase(), None);
@@ -1212,7 +1224,7 @@ mod tests {
         d.target.path = "/dev/vda".into();
         d.target.bytes = 32 << 30;
         s.act("choose-disk", Some(Value::Index(2)));
-        assert!(!s.ready(), "a real disk needs an identity");
+        assert!(!s.ready(""), "a real disk needs an identity");
         s.drives[2].target.identity = Some("vm-disk".into());
         let plan = s.plan().unwrap();
         assert_eq!(plan.root_bytes, (32768 - ESP_MIB - 2) * MIB);
