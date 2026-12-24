@@ -1315,8 +1315,11 @@ impl Hyalo {
             self.exclusive_keyboard = Some(layer);
             return;
         }
-        // It stopped asking (or went away) while holding the keyboard: back to the window.
-        if let Some(layer) = self.exclusive_keyboard.take()
+        // It stopped asking (or went away) while holding the keyboard: back to the window. Under
+        // a focus grab it did not: the grab holds the keyboard now, often for that same layer
+        // (a panel asks for both), and what is owed is settled once the grab ends.
+        if self.focus_grab.is_none()
+            && let Some(layer) = self.exclusive_keyboard.take()
             && current.as_ref() == Some(&layer)
         {
             self.focus_window_keyboard();

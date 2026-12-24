@@ -1958,6 +1958,10 @@ impl Bar {
             return;
         };
         w.redraw();
+        if !t.animating {
+            // What was still unrolling was nothing to a reader when the tree went out.
+            self.publish_semantics(w);
+        }
         for a in t.activated {
             self.nc_view_act(a, None, w);
         }

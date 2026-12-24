@@ -51,19 +51,19 @@ try:
     front=until('archive group front card',lambda:find('History 300, 300 notifications'))
     oracle('collapsed group builds only its front card',lambda v:len(v)==0,named('History 299'),[1])
     # Calendar: today is marked and the month navigates.
-    today=until('today marked',lambda:find('Today, '))
-    oracle('today is a disabled marker',lambda s:not s.contains(Atspi.StateType.ENABLED),today.get_state_set(),Atspi.StateSet.new([Atspi.StateType.ENABLED]))
+    today=until('today marked',lambda:find('Today, ',Atspi.Role.LABEL))
+    oracle('today is only read, with nothing to press',lambda n:n==0,today.get_n_actions() if today.get_action_iface() else 0,1)
     month=next(n.get_name() for n in nodes(Atspi.Role.LABEL) if any(ch.isdigit() for ch in n.get_name()) and len(n.get_name())>6)
     act(find('Next month'))
     until('calendar navigates',lambda:month not in [n.get_name() for n in nodes(Atspi.Role.LABEL)])
-    oracle('another month has no today marker',lambda v:not v,named('Today, '),[1])
+    oracle('another month has no today marker',lambda v:not v,named('Today, ',Atspi.Role.LABEL),[1])
     act(find('Today'))
-    until('calendar returns',lambda:named('Today, '))
+    until('calendar returns',lambda:named('Today, ',Atspi.Role.LABEL))
     # The group opens to a header and its cards, built only near the window.
     act(front)
     header=until('group header',lambda:find('Archive, 300 notifications'))
     shot('pilot-group-open.png')
-    built=named('History ')
+    built=until('the unrolled cards reach the reader',lambda:named('History '))
     oracle('300 open cards build a bounded tree',lambda v:0<len(v)<40,built,list(range(300)))
     first=[n.get_name() for n in built]
     # Keyboard: focus the list, then page down far enough to need a rebuild.
@@ -90,7 +90,7 @@ try:
     act(find('Clear notifications'))
     until('history cleared',lambda:history()==[])
     until('empty state',lambda:any(n.get_name()=='No notifications' for n in nodes(Atspi.Role.LABEL)))
-    oracle('cleared centre keeps only the calendar card',lambda v:len(v)==1,cards(),cards()*2)
+    oracle('cleared centre keeps the calendar and no card',lambda v:v==(1,0),(len(named('Next month')),len(cards())),(1,1))
     shot('pilot-empty.png')
     key(1)  # Escape
     until('Escape closes NC',lambda:center() is None)

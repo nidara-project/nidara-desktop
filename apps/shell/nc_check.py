@@ -59,21 +59,23 @@ try:
     date=month()
     activate('Next month');until('calendar navigates',lambda:month()!=date)
     activate('Previous month');until('calendar returns',lambda:month()==date)
-    selected=named('Today, ')
+    selected=named('Today, ',Atspi.Role.LABEL)
     oracle('calendar marks today, and it is only a label',lambda v:len(v)==1 and v[0].get_role()==Atspi.Role.LABEL,selected,[])
     def today_ink():
         msg('screenshot',LOG/'nc-calendar.png')
         pix=GdkPixbuf.Pixbuf.new_from_file(str(LOG/'nc-calendar.png'));data=pix.get_pixels();stride=pix.get_rowstride();channels=pix.get_n_channels()
         x,y,w,h=box(selected[0]);xx=int(x+w/2);yy=int(y+h-3)
         offset=-int(w+2) if x>box(center())[0]+32 else int(w+2)
-        good=data[yy*stride+xx*channels];bad=data[yy*stride+(xx+offset)*channels]
+        good,bad=[list(data[yy*stride+(xx+o)*channels:][:3]) for o in (0,offset)]
         (LOG/'today-colors.json').write_text(json.dumps({'box':[x,y,w,h],'today':good,'other':bad}))
         digit=sum(min(data[yy*stride+xx*channels:yy*stride+xx*channels+3])>200 for yy in range(int(y),int(y+h)) for xx in range(int(x),int(x+w)))
-        return good-bad if digit>5 else 0
+        # The marker is the accent: any channel may be the one that tells it from the glass.
+        return max(abs(a-b) for a,b in zip(good,bad)) if digit>5 else 0
     visible_today=until('today marker paints',lambda:(v:=today_ink())>10 and v)
     oracle('today is visibly marked by compositor',lambda v:v>10,visible_today,0)
     activate(FRONT)
     until('group expands',lambda:find(HEADER))
+    until('the unrolled cards reach the reader',history_cards)
     before=[n.get_name() for n in history_cards()]
     # Only the rows near the window are built: a bounded tree, never 2000 cards.
     oracle('2000 expanded cards have a bounded visible tree',lambda v:0<len(v)<40,history_cards(),list(range(2000)))
