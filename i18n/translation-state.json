@@ -1318,6 +1318,7 @@
     "installer.crypt.phrase": "9169fe6b",
     "installer.crypt.again": "277d3790",
     "installer.crypt.need": "d7106906",
+    "installer.crypt.moved": "0349a9d8",
     "installer.crypt.plain": "4f8f676a",
     "installer.crypt.short": "d76968a1",
     "installer.crypt.need-again": "381a35a2",
@@ -1458,7 +1459,6 @@
     "installer.size.gb": "55f13c54",
     "installer.size.tb": "f7f33fb3",
     "installer.size.mb": "25212404",
-    "installer.size.mib": "ad7977e9",
     "installer.percent": "ee822646",
     "installer.seconds": "a6fb5d1c"
   },

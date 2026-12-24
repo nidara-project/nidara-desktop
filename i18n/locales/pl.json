@@ -996,6 +996,7 @@
     "installer.crypt.phrase": "Hasło dysku",
     "installer.crypt.again": "Powtórz hasło",
     "installer.crypt.need": "Wpisz hasło dysku.",
+    "installer.crypt.moved": "Podczas uruchamiania te znaki są na innych klawiszach: {keys}. Użyj innych.",
     "installer.crypt.plain": "Użyj liter bez znaków diakrytycznych, cyfr i podstawowych symboli: hasło wpisuje się przed uruchomieniem pulpitu.",
     "installer.crypt.short": "Użyj co najmniej 8 znaków.",
     "installer.crypt.need-again": "Powtórz hasło dysku.",
@@ -1136,7 +1137,6 @@
     "installer.size.gb": "{n} GB",
     "installer.size.tb": "{n} TB",
     "installer.size.mb": "{n} MB",
-    "installer.size.mib": "{n} MiB",
     "installer.percent": "{n}%",
     "installer.seconds": "{n} s"
 }

@@ -996,6 +996,7 @@
     "installer.crypt.phrase": "Пароль диска",
     "installer.crypt.again": "Повторите пароль",
     "installer.crypt.need": "Введите пароль для диска.",
+    "installer.crypt.moved": "При запуске эти символы находятся на других клавишах: {keys}. Используйте другие.",
     "installer.crypt.plain": "Используйте латинские буквы, цифры и простые символы: пароль вводится до загрузки рабочего стола.",
     "installer.crypt.short": "Используйте не менее 8 символов.",
     "installer.crypt.need-again": "Повторите пароль диска.",
@@ -1136,7 +1137,6 @@
     "installer.size.gb": "{n} ГБ",
     "installer.size.tb": "{n} ТБ",
     "installer.size.mb": "{n} МБ",
-    "installer.size.mib": "{n} МиБ",
     "installer.percent": "{n} %",
     "installer.seconds": "{n} с"
 }

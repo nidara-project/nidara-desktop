@@ -160,3 +160,44 @@ fn invalid_graphs_fail_even_on_deserialization() {
         valid
     );
 }
+
+#[test]
+fn a_squeezed_row_takes_the_room_from_who_has_it() {
+    let row: Node = Row::new(
+        "row",
+        vec![
+            Label::new("name", "Identification")
+                .style(style(14.))
+                .wrap()
+                .into(),
+            Label::new("text", "many short words that can go on to more lines")
+                .style(style(14.))
+                .wrap()
+                .into(),
+            Button::new("edit", "Edit it", "edit").into(),
+        ],
+    )
+    .into();
+    let whole = laid(&row, (900., 200.), 1.);
+    let s = laid(&row, (rect(&whole, "name")[2] * 2.2 + 60., 200.), 1.);
+    for key in ["name", "edit"] {
+        assert!(rect(&s, key)[2] >= rect(&whole, key)[2] - 1., "{key}");
+    }
+    assert!(rect(&s, "text")[2] < rect(&whole, "text")[2]);
+    // With no room to give anywhere, everything narrows and nothing leaves the row.
+    let s = laid(&row, (150., 200.), 1.);
+    let [x, _, w, _] = rect(&s, "edit");
+    assert!(x + w <= 150.5, "{x} {w}");
+}
+
+#[test]
+fn a_centred_label_keeps_it_whatever_the_order_of_its_setters() {
+    let types = types();
+    let centred = |label: Label| match Node::from(label).kind {
+        crate::view::Kind::Text(t) => t.style.of(&types).alignment == nk_text::Alignment::Center,
+        _ => unreachable!(),
+    };
+    assert!(!centred(Label::new("a", "a")));
+    assert!(centred(Label::new("a", "a").centered().style(Type::Title1)));
+    assert!(centred(Label::new("a", "a").style(style(14.)).centered()));
+}

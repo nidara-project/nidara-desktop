@@ -996,6 +996,7 @@
     "installer.crypt.phrase": "Schijfwachtwoord",
     "installer.crypt.again": "Wachtwoord herhalen",
     "installer.crypt.need": "Voer een wachtwoord voor de schijf in.",
+    "installer.crypt.moved": "Bij het opstarten zitten deze tekens op andere toetsen: {keys}. Gebruik andere.",
     "installer.crypt.plain": "Gebruik letters zonder accenten, cijfers en gewone symbolen: het wachtwoord wordt getypt voordat het bureaublad is geladen.",
     "installer.crypt.short": "Gebruik minstens 8 tekens.",
     "installer.crypt.need-again": "Herhaal het schijfwachtwoord.",
@@ -1136,7 +1137,6 @@
     "installer.size.gb": "{n} GB",
     "installer.size.tb": "{n} TB",
     "installer.size.mb": "{n} MB",
-    "installer.size.mib": "{n} MiB",
     "installer.percent": "{n}%",
     "installer.seconds": "{n} s"
 }

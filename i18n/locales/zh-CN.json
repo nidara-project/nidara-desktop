@@ -996,6 +996,7 @@
     "installer.crypt.phrase": "磁盘密码",
     "installer.crypt.again": "重复密码",
     "installer.crypt.need": "请输入磁盘密码。",
+    "installer.crypt.moved": "启动时，这些字符位于其他按键上：{keys}。请使用其他字符。",
     "installer.crypt.plain": "请使用英文字母、数字和基本符号：密码需在桌面加载之前输入。",
     "installer.crypt.short": "请至少使用 8 个字符。",
     "installer.crypt.need-again": "请再次输入磁盘密码。",
@@ -1136,7 +1137,6 @@
     "installer.size.gb": "{n} GB",
     "installer.size.tb": "{n} TB",
     "installer.size.mb": "{n} MB",
-    "installer.size.mib": "{n} MiB",
     "installer.percent": "{n}%",
     "installer.seconds": "{n} 秒"
 }

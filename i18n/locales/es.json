@@ -1316,6 +1316,7 @@
     "installer.crypt.phrase": "Clave del disco",
     "installer.crypt.again": "Repetir clave",
     "installer.crypt.need": "Escribe una clave para el disco.",
+    "installer.crypt.moved": "En el arranque, estos caracteres están en otras teclas: {keys}. Usa otros distintos.",
     "installer.crypt.plain": "Usa letras sin acentos, números y símbolos básicos: la clave se escribe antes de cargar el escritorio.",
     "installer.crypt.short": "Usa al menos 8 caracteres.",
     "installer.crypt.need-again": "Repite la clave del disco.",
@@ -1456,7 +1457,6 @@
     "installer.size.gb": "{n} GB",
     "installer.size.tb": "{n} TB",
     "installer.size.mb": "{n} MB",
-    "installer.size.mib": "{n} MiB",
     "installer.percent": "{n} %",
     "installer.seconds": "{n} s"
 }

@@ -4,7 +4,7 @@
 //! about it, centred in what it is given (VIEW.md §22). Its measures are the tokens'
 //! (`toolkit/tokens/status.json`), so it is a component, which reads them as it builds.
 use super::*;
-use nk_view::{Align, Ink, Justify, Type, Weight};
+use nk_view::{Align, Ink, Justify, Type, TypeStyle, Weight};
 
 /// What an empty state shows above its title.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -39,11 +39,6 @@ impl Component for EmptyState {
         let gap = |name: &str, space: nk_view::Space| -> Node {
             Node::row(cx.key(name), vec![]).height(tokens.spacing.px(space))
         };
-        let centred = |step, weight| {
-            let mut style = cx.look.types.style(step, weight);
-            style.alignment = nk_text::Alignment::Center;
-            style
-        };
         let mut body = Vec::with_capacity(7);
         match &self.art {
             EmptyArt::Icon(name) => {
@@ -60,7 +55,7 @@ impl Component for EmptyState {
             Node::text(
                 cx.key("title"),
                 self.title.clone(),
-                centred(Type::Title2, Weight::Bold),
+                TypeStyle::Centred(Type::Title2, Weight::Bold),
             )
             .lines(usize::MAX),
         );
@@ -70,7 +65,7 @@ impl Component for EmptyState {
                 Node::text(
                     cx.key("description"),
                     text.clone(),
-                    centred(Type::Body, Weight::Regular),
+                    TypeStyle::Centred(Type::Body, Weight::Regular),
                 )
                 .lines(usize::MAX)
                 .ink(Ink::Dim),

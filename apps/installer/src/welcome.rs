@@ -35,7 +35,6 @@ pub fn logo(look: &WindowStyle, mark: &nk_icons::Icon, edge: f64, shown: f64) ->
     })
 }
 pub fn content(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> nk::Column {
-    let regular = |t| look.types.style(t, Weight::Regular);
     let logo = logo(
         look,
         mark,
@@ -47,10 +46,11 @@ pub fn content(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> nk::
         vec![
             nk::Label::new("title", t("welcome.title"))
                 .style((Type::Title1, Weight::Bold))
+                .centered()
                 .wrap()
                 .into(),
             nk::Label::new("subtitle", t("welcome.subtitle"))
-                .style(regular(Type::Body))
+                .centered()
                 .ink(Ink::Secondary)
                 .wrap()
                 .into(),
@@ -89,7 +89,8 @@ pub fn content(look: &WindowStyle, model: &Model, mark: &nk_icons::Icon) -> nk::
     .justify(Justify::Center)
     .grow();
     let note = nk::Label::new("offline", t("welcome.offline"))
-        .style(regular(Type::Small))
+        .style(Type::Small)
+        .centered()
         .ink(Ink::Secondary)
         .wrap();
     nk::Column::new("welcome", vec![center.into(), note.into()])

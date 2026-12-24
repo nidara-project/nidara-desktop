@@ -95,6 +95,7 @@ impl Model {
     }
     #[cfg(test)]
     pub fn sample() -> Self {
+        i18n::set(0);
         let mut m = Self::new(false);
         m.account = super::account::Profile::sample();
         m
@@ -175,8 +176,9 @@ impl Model {
     }
 
     /// The console map in use while the disk is unlocked, before the desktop's keyboard.
-    pub fn keymap(&self) -> &'static str {
-        self.choice().map_or("us", |k| k.console)
+    /// The console map the passphrase is asked for with, and the characters it moves.
+    pub fn startup_keys(&self) -> [&'static str; 2] {
+        self.choice().map_or(["us", ""], |k| [k.console, k.away])
     }
     pub fn choice(&self) -> Option<nidara_installer::Keyboard> {
         nidara_installer::Keyboard::new(KEYBOARDS.get(self.keyboard)?.code, self.variant)
@@ -220,7 +222,7 @@ impl Model {
     }
     pub fn available(&self, step: Step) -> bool {
         step.index() <= Disk.index()
-            || (self.storage.ready()
+            || (self.storage.ready(self.startup_keys()[1])
                 && (step.index() <= Account.index() || self.account.problem().is_none()))
     }
     pub fn destructive(&self) -> bool {

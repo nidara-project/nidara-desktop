@@ -1316,6 +1316,7 @@
     "installer.crypt.phrase": "Disk passphrase",
     "installer.crypt.again": "Repeat passphrase",
     "installer.crypt.need": "Enter a passphrase for the disk.",
+    "installer.crypt.moved": "At startup these characters are on other keys: {keys}. Use different ones.",
     "installer.crypt.plain": "Use unaccented letters, numbers and basic symbols: the passphrase is typed before the desktop loads.",
     "installer.crypt.short": "Use at least 8 characters.",
     "installer.crypt.need-again": "Repeat the disk passphrase.",
@@ -1456,7 +1457,6 @@
     "installer.size.gb": "{n} GB",
     "installer.size.tb": "{n} TB",
     "installer.size.mb": "{n} MB",
-    "installer.size.mib": "{n} MiB",
     "installer.percent": "{n}%",
     "installer.seconds": "{n} s"
 }

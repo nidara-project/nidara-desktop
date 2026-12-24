@@ -996,6 +996,7 @@
     "installer.crypt.phrase": "Senha do disco",
     "installer.crypt.again": "Repetir a senha",
     "installer.crypt.need": "Digite uma senha para o disco.",
+    "installer.crypt.moved": "Na inicialização, estes caracteres ficam em outras teclas: {keys}. Use outros.",
     "installer.crypt.plain": "Use letras sem acento, números e símbolos básicos: a senha é digitada antes de a área de trabalho carregar.",
     "installer.crypt.short": "Use pelo menos 8 caracteres.",
     "installer.crypt.need-again": "Repita a senha do disco.",
@@ -1136,7 +1137,6 @@
     "installer.size.gb": "{n} GB",
     "installer.size.tb": "{n} TB",
     "installer.size.mb": "{n} MB",
-    "installer.size.mib": "{n} MiB",
     "installer.percent": "{n}%",
     "installer.seconds": "{n} s"
 }

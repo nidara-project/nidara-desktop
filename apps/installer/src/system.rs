@@ -131,9 +131,12 @@ pub fn view(s: &Setup, room: Room, compact: bool) -> Vec<Node> {
             )
             .into(),
             nk::Label::new("heading", t("system.title"))
-                .style((Type::Title1, Weight::Semibold))
+                .style((Type::Title1, Weight::Bold))
+                .centered()
+                .wrap()
                 .into(),
             nk::Label::new("hint", intro)
+                .centered()
                 .ink(Ink::Secondary)
                 .wrap()
                 .into(),
