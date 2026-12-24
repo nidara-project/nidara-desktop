@@ -864,7 +864,8 @@ impl StateStore {
         ) {
             if n.glass {
                 // Its own glass: a pane in its shape, holding it, where it stood in its stack.
-                // The pane takes its place's sizing; the component fills the pane, so the glass,
+                // The pane takes its sizing and its place, margin included: room left inside would
+                // be glass around the component. The component fills the pane, so the glass,
                 // the washes and the focus ring all have one outline. Readers get the
                 // component, not a panel around it.
                 let corner = part(n).map_or(Corner::Pill, |p| p.component().corner());
@@ -877,6 +878,8 @@ impl StateStore {
                 );
                 pane.grow = std::mem::take(&mut inner.grow);
                 pane.width = inner.width.take();
+                pane.max_width = inner.max_width.take();
+                pane.place = std::mem::take(&mut inner.place);
                 pane.height = inner.height.take();
                 pane.height_floor = inner.height_floor.take();
                 pane.row_floor = std::mem::take(&mut inner.row_floor);
