@@ -268,6 +268,9 @@ impl PopupMenu {
             return Ok(None);
         }
         let tokens = look.tokens.with_types(&look.types);
+        // A list that asks for more than the least gap stands that much further off.
+        let more = (list.gap - GAP).max(0.);
+        let r = [r[0], r[1] - more, r[2], r[3] + 2. * more];
         let below = surface.1 - (r[1] + r[3] + GAP);
         let above = r[1] - GAP;
         let mut view = ViewState::new(REGIONS);

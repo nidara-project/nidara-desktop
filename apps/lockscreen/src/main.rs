@@ -54,6 +54,9 @@ pub struct Shared {
     pub language: Option<usize>,
     /// A language was chosen here: logging in makes it the person's.
     pub language_chosen: bool,
+    /// The desktops to log in to, and the one chosen: the first unless another is.
+    pub desktops: Vec<login::Desktop>,
+    pub desktop: usize,
     pub battery: Option<power::Battery>,
     /// The keyboard's layouts as Hyalo has them, and the one the field types with (L4).
     pub layouts: Vec<String>,
@@ -85,6 +88,8 @@ pub enum Msg {
     Typed,
     /// A command of the power menu, Suspend the lock screen's only one (D3).
     Power(power::Power),
+    /// The login screen's session menu: row `n` of `Shared::desktops`.
+    Desktop(usize),
     /// The login screen's language menu: row `n` of `Shared::languages`.
     Language(usize),
     /// What UPower now says of the battery.
@@ -185,6 +190,7 @@ fn run() -> Result<(), String> {
             login,
             languages,
             language,
+            desktops: if login { login::desktops() } else { Vec::new() },
             access: if login { access::offered() } else { Vec::new() },
             ..Default::default()
         }),
@@ -236,14 +242,20 @@ fn run() -> Result<(), String> {
     if login {
         // The manager starts the session once this screen's Hyalo has let go of the screens,
         // which it does when the lock goes (login mode).
-        let language = {
+        let (language, desktop) = {
             let s = world.shared.lock().unwrap();
-            s.language
+            let desktop = (s.desktop > 0)
+                .then(|| s.desktops.get(s.desktop))
+                .flatten()
+                .map(|d| d.id.clone());
+            let language = s
+                .language
                 .filter(|_| s.language_chosen)
                 .and_then(|n| s.languages.get(n))
-                .map(|l| l.locale.clone())
+                .map(|l| l.locale.clone());
+            (language, desktop)
         };
-        login::start(language.as_deref())?;
+        login::start(language.as_deref(), desktop.as_deref())?;
     }
     lock.unlock()?;
     eprintln!("nidara-lock: unlocked");
@@ -352,6 +364,11 @@ fn converse(
             Msg::Power(what) => power::run(what),
             Msg::CanSwitch(there) => world.update(|s| s.can_switch = there),
             Msg::SwitchUser => switch::switch(),
+            Msg::Desktop(n) => world.update(|s| {
+                if n < s.desktops.len() {
+                    s.desktop = n;
+                }
+            }),
             Msg::Language(n) => {
                 let locale = world
                     .shared

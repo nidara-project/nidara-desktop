@@ -112,6 +112,13 @@ pub fn tokens() -> Tokens {
             .unwrap()["default"],
         )
         .unwrap(),
+        bar: crate::tokens::bar_from(
+            &serde_json::from_str::<serde_json::Value>(include_str!(
+                "../../../tokens/bar.json"
+            ))
+            .unwrap()["default"],
+        )
+        .unwrap(),
         color: crate::tokens::color_from(
             &serde_json::from_str::<serde_json::Value>(include_str!("../../../tokens/color.json"))
                 .unwrap()["default"],

@@ -5708,6 +5708,34 @@ fn a_disabled_popover_button_is_in_the_disabled_ink() {
     assert!(on > 200 && off < 120, "on {on}, off {off}");
 }
 
+/// The desktop's bar and the login screen's are one capsule: 32 tall, its items pills 4 in from
+/// its edge and 4 apart, a menu under it a gap away.
+#[test]
+fn a_bars_capsule_holds_its_menu_buttons_in_one_rhythm() {
+    let item = |k: &str| -> Node {
+        crate::MenuButton::new(
+            k,
+            "Power",
+            "power",
+            "nd-system-shutdown",
+            vec!["One".into()],
+        )
+        .in_bar()
+        .into()
+    };
+    let t = tokens();
+    let bar = crate::BarCapsule::new("bar", vec![item("a"), item("b")]);
+    let view = Node::column("c", vec![Node::from(bar).across(Align::Start)]);
+    let s = laid(&view, (200., 60.), 1.);
+    assert_eq!(rect(&s, "bar"), [0., 0., 76., 32.]);
+    assert_eq!(rect(&s, "a"), [4., 4., 32., 24.]);
+    assert_eq!(rect(&s, "b"), [40., 4., 32., 24.]);
+    let glyph = rect(&s, "a/glyph");
+    assert_eq!(glyph, [11., 7., 18., 18.]);
+    let list = s.list(&"a".into()).expect("its list");
+    assert_eq!(list.gap, 4. + t.bar.menu_gap);
+}
+
 #[test]
 fn what_opened_a_list_or_a_popover_shows_as_held_until_it_closes() {
     let t = tokens();

@@ -873,6 +873,7 @@
     "lock.log-in": "登录",
     "lock.session-open": "会话已打开",
     "language.name": "简体中文",
+    "lock.session": "会话",
     "lock.language": "语言",
     "lock.keyboard": "键盘",
     "lock.wifi": "Wi-Fi",

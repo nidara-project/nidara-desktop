@@ -79,6 +79,8 @@ struct Login {
     starting: bool,
     /// The language chosen on the screen, checked (L4).
     language: Option<String>,
+    /// Another desktop chosen there, looked up in what is installed.
+    session: Option<crate::desktops::Session>,
 }
 
 struct Manager {
@@ -392,6 +394,7 @@ impl Manager {
                             open: None,
                             starting: false,
                             language: None,
+                            session: None,
                         })
                     }
                     Err(err) => {
@@ -418,7 +421,7 @@ impl Manager {
                 crate::pam::wipe(&mut text);
             }
             FromGreeter::Cancel => self.drop_login(),
-            FromGreeter::Start { language } => {
+            FromGreeter::Start { language, session } => {
                 let Some(login) = self.login.as_mut().filter(|l| l.authenticated) else {
                     return;
                 };
@@ -430,6 +433,17 @@ impl Manager {
                         eprintln!("nidara-login: the login screen named an unknown language {l:?}");
                     }
                     ok
+                });
+                // Nor with a command: only an installed session, by its id.
+                login.session = session.and_then(|id| {
+                    let default = &self.config.session_command;
+                    let known = crate::desktops::installed(default)
+                        .into_iter()
+                        .find(|s| s.id == id);
+                    if known.is_none() {
+                        eprintln!("nidara-login: the login screen named an unknown session {id:?}");
+                    }
+                    known.filter(|s| s.command != *default)
                 });
                 if self.greeter.is_none() {
                     self.open_login().await;
@@ -588,8 +602,14 @@ impl Manager {
         }
         self.sessions
             .insert(login.worker, (login.user, self.greeter_vt));
-        self.send_worker(login.worker, &ToWorker::Open { env })
-            .await;
+        self.send_worker(
+            login.worker,
+            &ToWorker::Open {
+                env,
+                session: login.session,
+            },
+        )
+        .await;
     }
 
     fn drop_login(&mut self) {
@@ -650,6 +670,10 @@ impl Manager {
                     "NIDARA_LOGIN_SOCKET".into(),
                     socket_path().to_string_lossy().into_owned(),
                 ));
+                let sessions = crate::desktops::installed(&self.config.session_command);
+                if let Some(offer) = crate::desktops::offer(&sessions) {
+                    env.push(("NIDARA_LOGIN_SESSIONS".into(), offer));
+                }
                 env
             },
         };

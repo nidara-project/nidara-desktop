@@ -1,0 +1,13 @@
+{
+  "$comment": [
+    "An item of a bar's capsule (nk::shell::BarCapsule and nk::MenuButton::in_bar): the desktop's bar and the login screen's share it. The item is its hover pill, glyph across the middle; the capsule adds one 4 px step (space s1) all round and between items, so it is 32 tall, and its menus hang menuGap under it. apps/shell/src/barmodel.rs places the desktop's items with the same measures and a test holds the two together.",
+    "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as bar in each components.json mode variant."
+  ],
+  "default": {
+    "itemWidth": 32,
+    "itemHeight": 24,
+    "glyph": 18,
+    "menuGap": 12
+  },
+  "variants": []
+}

@@ -873,6 +873,33 @@ pub(crate) fn popover_from(component: &Value) -> Result<PopoverStyle, String> {
     }
     Ok(style)
 }
+/// An item of a bar's capsule (`components.json` `bar`, from `toolkit/tokens/bar.json`):
+/// `nk::shell::BarCapsule` and `nk::MenuButton::in_bar`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BarStyle {
+    /// The item, which is its hover pill.
+    pub item: (f64, f64),
+    pub glyph: f64,
+    /// Between the capsule and a menu under it.
+    pub menu_gap: f64,
+}
+pub(crate) fn bar_from(component: &Value) -> Result<BarStyle, String> {
+    let n = |k: &str| {
+        component[k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v > 0.)
+            .ok_or_else(|| format!("bar: no {k}"))
+    };
+    let style = BarStyle {
+        item: (n("itemWidth")?, n("itemHeight")?),
+        glyph: n("glyph")?,
+        menu_gap: n("menuGap")?,
+    };
+    if style.glyph > style.item.0.min(style.item.1) {
+        return Err("bar: its glyph is inside its item".into());
+    }
+    Ok(style)
+}
 /// `nk::LevelRing`'s measures, shares of its side unless said.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LevelRingStyle {
@@ -1767,6 +1794,8 @@ pub struct Tokens {
     pub tooltip: TooltipStyle,
     /// The popover's (`toolkit/tokens/popover.json`).
     pub popover: PopoverStyle,
+    /// A bar's items (`toolkit/tokens/bar.json`).
+    pub bar: BarStyle,
     /// The colour editor's (`toolkit/tokens/color.json`).
     pub color: ColorStyle,
     pub check: CheckStyle,

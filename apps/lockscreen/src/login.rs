@@ -23,6 +23,31 @@ pub fn socket() -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+/// A desktop installed beside Nidara, as the manager names it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Desktop {
+    pub id: String,
+    pub name: String,
+}
+
+/// The desktops to choose from, the one a login gets by itself first; none when there is no
+/// choice (`session/login/src/desktops.rs`).
+pub fn desktops() -> Vec<Desktop> {
+    desktops_in(&std::env::var("NIDARA_LOGIN_SESSIONS").unwrap_or_default())
+}
+
+fn desktops_in(offer: &str) -> Vec<Desktop> {
+    let list: Vec<serde_json::Value> = serde_json::from_str(offer).unwrap_or_default();
+    list.iter()
+        .filter_map(|d| {
+            Some(Desktop {
+                id: d["id"].as_str()?.to_owned(),
+                name: d["name"].as_str()?.to_owned(),
+            })
+        })
+        .collect()
+}
+
 fn link() -> Result<UnixStream, String> {
     let mut held = LINK.lock().unwrap();
     if held.is_none() {
@@ -117,12 +142,30 @@ fn run(user: &str, secret: nk::Secret, said: &Sender<Said>) -> Result<(), String
 }
 
 /// After success: the manager may start the session once this screen ends, in `language`
-/// when one was chosen on this screen (L4: it becomes the person's).
-pub fn start(language: Option<&str>) -> Result<(), String> {
+/// when one was chosen on this screen (L4: it becomes the person's), and into `session` when
+/// another desktop was.
+pub fn start(language: Option<&str>, session: Option<&str>) -> Result<(), String> {
     let mut stream = link()?;
     let mut start = serde_json::json!({"type": "start"});
     if let Some(l) = language {
         start["language"] = l.into();
     }
+    if let Some(id) = session {
+        start["session"] = id.into();
+    }
     send(&mut stream, start).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_desktops_are_what_the_manager_offers_and_none_without_an_offer() {
+        let two = desktops_in(r#"[{"id":"nidara-hyalo","name":"Nidara"},{"id":"g","name":"G"}]"#);
+        assert_eq!(two.len(), 2);
+        assert_eq!((two[1].id.as_str(), two[1].name.as_str()), ("g", "G"));
+        assert!(desktops_in("").is_empty());
+        assert!(desktops_in("{").is_empty());
+    }
 }

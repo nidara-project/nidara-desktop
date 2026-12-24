@@ -1255,8 +1255,18 @@ impl MenuButton {
                 options,
                 ticked: None,
                 checks: Vec::new(),
+                in_bar: false,
             },
         ))
+    }
+    /// In a bar's capsule (`nk::shell::BarCapsule`): the bar's pill and glyph.
+    pub fn in_bar(mut self) -> Self {
+        if let Kind::Control(c) = &mut self.0.kind
+            && let Some(Part::MenuButton(b)) = c.part.as_deref_mut()
+        {
+            b.in_bar = true;
+        }
+        self
     }
     pub fn ticked(mut self, n: Option<usize>) -> Self {
         if let Kind::Control(c) = &mut self.0.kind
@@ -1275,6 +1285,25 @@ impl MenuButton {
         self
     }
     control_setters!();
+}
+widget!(
+    /// A bar's capsule: a pill of glass whose items stand one step apart and one step in from
+    /// its edge. The desktop's bar and the login screen's are made of it.
+    BarCapsule
+);
+impl BarCapsule {
+    pub fn new(key: impl Into<Key>, items: Vec<Node>) -> Self {
+        let key = key.into();
+        let row = Row::new(format!("{}/items", key.0), items)
+            .gap(Space::S1)
+            .padding(Padding::all(Space::S1))
+            .align(Align::Center);
+        Self(Frame::new(key, Corner::Pill, row).glass().into())
+    }
+    setters! {
+        /// How shown its glass and content are, 0 to 1.
+        opacity(o: f64);
+    }
 }
 widget!(
     /// A button with a glyph that opens a popover (`Gtk.MenuButton` with a `Gtk.Popover`,

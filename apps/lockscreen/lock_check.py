@@ -103,7 +103,8 @@ def expanded(node):
 result = {}
 try:
     accessibility()
-    start('lock', [os.environ['NK_LOCK_BIN']], NIDARA_LOGIN_SOCKET=str(RUN / 'no-manager.sock'))
+    start('lock', [os.environ['NK_LOCK_BIN']], NIDARA_LOGIN_SOCKET=str(RUN / 'no-manager.sock'),
+          NIDARA_LOGIN_SESSIONS=json.dumps([{'id': 'nidara-hyalo', 'name': 'Nidara'}, {'id': 'gnome', 'name': 'GNOME'}]))
     until('the session locked', lambda: ipc('lock').get('ok', {}).get('locked'))
     power = until('the power menu button', lambda: find('Power') or find('lock.power'), timeout=30)
     time.sleep(1.5)
@@ -138,11 +139,34 @@ try:
         until('a reader opens it', lambda: expanded(power), timeout=5)
         pipe.write('key 1\n')  # Escape
         until('Escape closes what the reader opened', lambda: not expanded(power))
+        # Another desktop is chosen, and its row is the one ticked next time (#1314).
+        session = until('the session menu button', lambda: find('Session'))
+        s = session.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
+        sx, sy = s.x + s.width // 2, s.y + s.height // 2
+        pipe.write(f'move {sx} {sy}\n')
+        time.sleep(.3)
+        pipe.write(f'click {sx} {sy}\n')
+        until('the session menu opens', lambda: expanded(session))
+        pipe.write('key 108\n')  # Down: from Nidara, lit first, to GNOME
+        time.sleep(.3)
+        pipe.write('key 28\n')  # Enter
+        until('choosing closes it', lambda: not expanded(session))
+
+        def chosen():
+            rows = {c.get_name(): c.get_state_set().contains(Atspi.StateType.SELECTED) for c in children(session)}
+            return rows == {'Nidara': False, 'GNOME': True}
+        until('GNOME is the one chosen', chosen)
+        pipe.write(f'click {sx} {sy}\n')
+        until('the session menu opens again', lambda: expanded(session))
+        time.sleep(1)
+        shot(LOG / 'lock-session.png')
+        pipe.write('key 1\n')
+        until('Escape closes it too', lambda: not expanded(session))
     lock_log = (LOG / 'lock.log').read_text()
     assert 'the menu did not open' not in lock_log, lock_log
     assert 'panicked' not in lock_log, lock_log
     result['ok'] = True
-    print('PASS lock menus: opened by click, Escape, reopened, closed by a press outside, opened by a reader', flush=True)
+    print('PASS lock menus: opened by click, Escape, reopened, closed by a press outside, opened by a reader; another desktop chosen', flush=True)
 finally:
     (LOG / 'result.json').write_text(json.dumps(result))
     for p in procs:

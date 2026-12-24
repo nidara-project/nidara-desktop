@@ -334,6 +334,14 @@ greetd. The pieces:
   as the person's setting through Config1 (`region.language`, #1197) and unsets the variable
   in the user manager, so its own restart never undoes a later change in Settings. An open
   session (L3) keeps its own language.
+- **The session (#1314).** The other Wayland sessions installed (`wayland-sessions/*.desktop`,
+  `session/login/src/desktops.rs`), Nidara first; one session: no menu. The manager reads them and
+  hands the screen ids and names (`NIDARA_LOGIN_SESSIONS`); the screen gives back an id, never a
+  command, and only when another than Nidara was chosen. The manager looks it up again and the
+  worker runs its `Exec`, with `XDG_SESSION_DESKTOP` and `XDG_CURRENT_DESKTOP` its own. It is for
+  that login only, not remembered. An open session (L3) is switched to whatever was chosen.
+- **The bar** is the desktop bar's capsule (`nk::shell::BarCapsule`, `MenuButton::in_bar`), at the
+  same distance from the screen's edges.
 - **Wi-Fi (owner, 2026-11-28): status, and the networks saved for EVERY user** (no
   `permissions`), in range, strongest first; choosing one is `ActivateConnection`
   (`wifi.rs`). Joining a NEW network is deliberately not offered: saved for everyone it is a

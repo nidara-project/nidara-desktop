@@ -16,9 +16,7 @@
 use crate::power::Power;
 use crate::{Msg, World};
 use nk::shell::{MenuOutcome, OverlayRequest};
-use nk::{
-    Activated, Align, Corner, Ink, Key, Node, Padding, Space, Type, Weight, Widget, WindowStyle,
-};
+use nk::{Activated, Align, Ink, Key, Node, Padding, Space, Type, Weight, Widget, WindowStyle};
 use nk_platform::clock::{self, Order, Region};
 use nk_platform::exports::Exports;
 use nk_render::{Canvas, Raster};
@@ -37,6 +35,7 @@ const SUSPEND: &str = "suspend";
 const SWITCH_USER: &str = "switch-user";
 const POWER: &str = "power";
 const LANGUAGE: &str = "language";
+const DESKTOP: &str = "desktop";
 const LAYOUT: &str = "layout";
 const WIFI: &str = "wifi";
 const ACCESS: &str = "access";
@@ -582,8 +581,9 @@ impl LockView {
                 .layer(
                     Align::End,
                     Align::Start,
-                    Padding::all(Space::S4),
-                    bar(&shared),
+                    // As far from the screen's edges as the desktop's bar.
+                    Padding::all(Space::S1),
+                    bar(&shared, &self.kit.look().tokens.bar),
                 )
                 .into()
         } else {
@@ -708,6 +708,11 @@ impl LockView {
             LANGUAGE => {
                 if let Some(nk::Value::Index(n)) = a.value {
                     let _ = self.world.tx.send(Msg::Language(n));
+                }
+            }
+            DESKTOP => {
+                if let Some(nk::Value::Index(n)) = a.value {
+                    let _ = self.world.tx.send(Msg::Desktop(n));
                 }
             }
             LAYOUT => {
@@ -1117,8 +1122,22 @@ impl Application for LockView {
 /// The login screen's bar (#1195): the language it speaks, when there is a choice (L4); the
 /// battery, on a machine that has one; and power. One capsule, each a menu button of the kit,
 /// their menus on a layer of the surface.
-fn bar(shared: &crate::Shared) -> Node {
+fn bar(shared: &crate::Shared, style: &nk::shell::BarStyle) -> Node {
     let mut items: Vec<Node> = Vec::new();
+    if shared.desktops.len() > 1 {
+        items.push(
+            nk::MenuButton::new(
+                "lock/bar/desktop",
+                text("lock.session"),
+                DESKTOP,
+                "nd-video-display",
+                shared.desktops.iter().map(|d| d.name.clone()).collect(),
+            )
+            .in_bar()
+            .ticked(Some(shared.desktop))
+            .into(),
+        );
+    }
     if shared.languages.len() > 1 {
         items.push(
             nk::MenuButton::new(
@@ -1128,6 +1147,7 @@ fn bar(shared: &crate::Shared) -> Node {
                 "nd-globe",
                 shared.languages.iter().map(|l| l.name.clone()).collect(),
             )
+            .in_bar()
             .ticked(shared.language)
             .into(),
         );
@@ -1141,6 +1161,7 @@ fn bar(shared: &crate::Shared) -> Node {
                 "nd-input-keyboard",
                 shared.layouts.clone(),
             )
+            .in_bar()
             .ticked(Some(shared.layout))
             .into(),
         );
@@ -1154,6 +1175,7 @@ fn bar(shared: &crate::Shared) -> Node {
         };
         items.push(
             nk::MenuButton::new("lock/bar/wifi", text("lock.wifi"), WIFI, w.glyph, names)
+                .in_bar()
                 .ticked(w.active)
                 .into(),
         );
@@ -1171,6 +1193,7 @@ fn bar(shared: &crate::Shared) -> Node {
                 "nd-preferences-desktop-accessibility",
                 shared.access.iter().map(|r| text(r.key())).collect(),
             )
+            .in_bar()
             .checks(
                 (0..shared.access.len())
                     .filter(|&n| on(shared.access[n]))
@@ -1185,7 +1208,9 @@ fn bar(shared: &crate::Shared) -> Node {
             nk::Row::new(
                 "lock/bar/battery",
                 vec![
-                    nk::Image::new("lock/bar/battery/glyph", "nd-battery", 16.).into(),
+                    nk::BatteryIcon::new("lock/bar/battery/glyph", b.percent / 100., style.glyph)
+                        .charging(b.charging)
+                        .into(),
                     nk::Label::new("lock/bar/battery/level", percent)
                         .style((Type::Small, Weight::Medium))
                         .into(),
@@ -1193,7 +1218,11 @@ fn bar(shared: &crate::Shared) -> Node {
             )
             .gap(Space::S1)
             .align(Align::Center)
-            .padding(Padding::symmetric(Space::S1, Space::S2))
+            .padding(Padding {
+                left: Some(Space::S2),
+                right: Some(Space::S2),
+                ..Default::default()
+            })
             .into(),
         );
     }
@@ -1205,18 +1234,10 @@ fn bar(shared: &crate::Shared) -> Node {
             "nd-system-shutdown",
             Power::MENU.iter().map(|p| text(p.key())).collect(),
         )
+        .in_bar()
         .into(),
     );
-    nk::Frame::new(
-        "lock/bar",
-        Corner::Pill,
-        nk::Row::new("lock/bar/row", items)
-            .gap(Space::S1)
-            .align(Align::Center)
-            .padding(Padding::all(Space::S1)),
-    )
-    .glass()
-    .into()
+    nk::shell::BarCapsule::new("lock/bar", items).into()
 }
 
 /// The login screen's other people (L1): one button each, its picture over its name, in the

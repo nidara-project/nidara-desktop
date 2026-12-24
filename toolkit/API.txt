@@ -571,6 +571,7 @@ nk::MenuButton::fn checks(self, rows: Vec<usize>) -> Self
 nk::MenuButton::fn corner(self, corner: Corner) -> Self
 nk::MenuButton::fn description(self, text: impl Into<String>) -> Self
 nk::MenuButton::fn enabled(self, on: bool) -> Self
+nk::MenuButton::fn in_bar(self) -> Self
 nk::MenuButton::fn keys_only(self) -> Self
 nk::MenuButton::fn new(key: impl Into<Key>, name: impl Into<String>, action: impl Into<String>, glyph: impl Into<String>, options: Vec<String>) -> Self
 nk::MenuButton::fn reader_action(self, name: &'static str, label: impl Into<String>) -> Self
@@ -631,6 +632,7 @@ nk::Node.tooltip_points: bool
 nk::Node.width: Option<f64>
 nk::Node: From<ActionBar>
 nk::Node: From<Adaptive>
+nk::Node: From<BarCapsule>
 nk::Node: From<BatteryIcon>
 nk::Node: From<Button>
 nk::Node: From<Calendar>
@@ -1119,6 +1121,7 @@ nk::ToastOverlay::fn foot(key: impl Into<Key>, toast: Option<Toast>) -> Self
 nk::ToastOverlay::fn new(key: impl Into<Key>, content: impl Into<Node>, toast: Option<Toast>) -> Self
 nk::Tokens (struct)
 nk::Tokens.adaptive: AdaptiveStyle
+nk::Tokens.bar: BarStyle
 nk::Tokens.button: ButtonStyle
 nk::Tokens.card: CardStyle
 nk::Tokens.check: CheckStyle

@@ -132,12 +132,13 @@ fn session(job: &Job, line: &std::rc::Rc<std::cell::RefCell<Line>>) -> Result<i3
     if let Err(rc) = pam.account() {
         return Err(refusal(&pam, rc));
     }
-    // What the login screen chose meanwhile (its language, L4) comes with `open`.
-    let mut chosen = Vec::new();
+    // What the login screen chose meanwhile (its language, L4; another desktop) comes with
+    // `open`.
+    let (mut chosen, mut other) = (Vec::new(), None);
     if job.authenticate {
         line.borrow_mut().send(&FromWorker::Authenticated);
         match line.borrow_mut().recv() {
-            Some(ToWorker::Open { env }) => chosen = env,
+            Some(ToWorker::Open { env, session }) => (chosen, other) = (env, session),
             _ => return Err(("error", "cancelled".into())),
         }
     }
@@ -156,7 +157,8 @@ fn session(job: &Job, line: &std::rc::Rc<std::cell::RefCell<Line>>) -> Result<i3
         pam.putenv(k, v).map_err(|rc| ("error", pam.strerror(rc)))?;
     }
     if job.class == Class::User {
-        pam.putenv("XDG_SESSION_DESKTOP", "nidara")
+        let desktop = other.as_ref().map_or("nidara", |s| s.id.as_str());
+        pam.putenv("XDG_SESSION_DESKTOP", desktop)
             .map_err(|rc| ("error", pam.strerror(rc)))?;
     }
     pam.open_session()
@@ -177,6 +179,9 @@ fn session(job: &Job, line: &std::rc::Rc<std::cell::RefCell<Line>>) -> Result<i3
         ("XDG_SESSION_CLASS".into(), class.into()),
     ];
     env.extend(job.env.iter().cloned());
+    if let Some(s) = other.as_ref().filter(|s| !s.desktops.is_empty()) {
+        env.push(("XDG_CURRENT_DESKTOP".into(), s.desktops.clone()));
+    }
     for (k, v) in chosen {
         env.retain(|(k2, _)| *k2 != k);
         env.push((k, v));
@@ -186,11 +191,13 @@ fn session(job: &Job, line: &std::rc::Rc<std::cell::RefCell<Line>>) -> Result<i3
         env.push((k, v));
     }
 
+    let command = other.as_ref().map_or(&job.command, |s| &s.command);
     let tag = match job.class {
         Class::Greeter => "nidara-greeter",
         Class::User => "nidara-session",
     };
-    let pid = spawn(&user, &tty, tag, &script(job), &env).map_err(|e| ("error", e))?;
+    let pid =
+        spawn(&user, &tty, tag, &script(job.class, command), &env).map_err(|e| ("error", e))?;
     line.borrow_mut().send(&FromWorker::Started { pid });
     let status = wait(pid);
     pam.close_session();
@@ -199,13 +206,12 @@ fn session(job: &Job, line: &std::rc::Rc<std::cell::RefCell<Line>>) -> Result<i3
 
 /// What the session runs: a user's session reads the login profile first, as a login shell
 /// does; the login screen does not.
-fn script(job: &Job) -> String {
-    match job.class {
+fn script(class: Class, command: &str) -> String {
+    match class {
         Class::User => format!(
-            "[ -f /etc/profile ] && . /etc/profile; [ -f \"$HOME/.profile\" ] && . \"$HOME/.profile\"; exec {}",
-            job.command
+            "[ -f /etc/profile ] && . /etc/profile; [ -f \"$HOME/.profile\" ] && . \"$HOME/.profile\"; exec {command}"
         ),
-        Class::Greeter => format!("exec {}", job.command),
+        Class::Greeter => format!("exec {command}"),
     }
 }
 

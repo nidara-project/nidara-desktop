@@ -1195,6 +1195,7 @@
     "lock.log-in": "f7c400ed",
     "lock.session-open": "6c0944b1",
     "language.name": "649df08a",
+    "lock.session": "f7f1997c",
     "lock.language": "89b86ab0",
     "lock.keyboard": "6662c40b",
     "lock.wifi": "780ff71c",
@@ -1463,8 +1464,8 @@
   },
   "locales": {
     "de": {
-      "translated": 1139,
-      "of": 1459,
+      "translated": 1140,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1790,14 +1791,14 @@
       "stale": []
     },
     "es": {
-      "translated": 1459,
-      "of": 1459,
+      "translated": 1460,
+      "of": 1460,
       "untranslated": [],
       "stale": []
     },
     "fr": {
-      "translated": 1139,
-      "of": 1459,
+      "translated": 1140,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2123,8 +2124,8 @@
       "stale": []
     },
     "it": {
-      "translated": 1139,
-      "of": 1459,
+      "translated": 1140,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2450,8 +2451,8 @@
       "stale": []
     },
     "ja": {
-      "translated": 1139,
-      "of": 1459,
+      "translated": 1140,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2777,8 +2778,8 @@
       "stale": []
     },
     "nl": {
-      "translated": 1139,
-      "of": 1459,
+      "translated": 1140,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3104,8 +3105,8 @@
       "stale": []
     },
     "pl": {
-      "translated": 1139,
-      "of": 1459,
+      "translated": 1140,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3431,8 +3432,8 @@
       "stale": []
     },
     "pt-BR": {
-      "translated": 1139,
-      "of": 1459,
+      "translated": 1140,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3758,8 +3759,8 @@
       "stale": []
     },
     "pt-PT": {
-      "translated": 1139,
-      "of": 1459,
+      "translated": 1140,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4085,8 +4086,8 @@
       "stale": []
     },
     "ru": {
-      "translated": 1139,
-      "of": 1459,
+      "translated": 1140,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4412,8 +4413,8 @@
       "stale": []
     },
     "zh-CN": {
-      "translated": 1139,
-      "of": 1459,
+      "translated": 1140,
+      "of": 1460,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",

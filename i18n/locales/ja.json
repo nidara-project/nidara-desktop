@@ -873,6 +873,7 @@
     "lock.log-in": "ログイン",
     "lock.session-open": "セッション使用中",
     "language.name": "日本語",
+    "lock.session": "セッション",
     "lock.language": "言語",
     "lock.keyboard": "キーボード",
     "lock.wifi": "Wi-Fi",

@@ -215,7 +215,7 @@ pub struct ListSpec {
     pub items: Vec<ListItem>,
     pub selected: usize,
     pub scroll: Key,
-    /// Between its owner and it, on a popup.
+    /// Between its owner and it.
     pub gap: f64,
     pub edge: f64,
     pub radius: f64,
