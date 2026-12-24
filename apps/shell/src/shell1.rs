@@ -352,20 +352,15 @@ impl Shell1 {
             .map_err(|e| Error::Failed(format!("Settings: {e}")))?;
         settings_answer(answer)
     }
-    /// A picture of the area the person draws, to the clipboard or to Pictures. Only an area:
-    /// it needs the person's hand, so no caller takes a screenshot unseen (that is Hyalo's
-    /// `screenshot`, behind its permission). A notification says how it went.
+    /// A picture of what the person chooses on the screen, to the clipboard or to Pictures.
+    /// Only that: it takes the person's hand, so no caller gets a screenshot unseen (that is
+    /// Hyalo's `screenshot`, behind its permission). A notification says how it went.
     fn capture_area(&self, copy: bool) -> Result<(), Error> {
         if self.status.locked.load(Ordering::Acquire) {
             return Err(Error::Unavailable("the session is locked".into()));
         }
-        crate::capture::send(crate::capture::Job::Screenshot {
-            mode: "area",
-            copy,
-            output: String::new(),
-            panel: false,
-        })
-        .map_err(Error::Unavailable)
+        crate::capture::send(crate::capture::Job::Screenshot { copy, panel: false })
+            .map_err(Error::Unavailable)
     }
     /// The indicator (indicator.rs). `label` is a renderer's to use; this one names nothing.
     fn show_osd(&self, kind: &str, value: f64, muted: bool, _label: &str) -> Result<(), Error> {

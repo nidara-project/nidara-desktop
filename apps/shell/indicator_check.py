@@ -57,6 +57,7 @@ def show(*args):
 
 
 def desktop():
+    private_folders()
     start('sessiond', [os.environ['NK_SESSIOND_BIN'], '--applications', '--config'])
     time.sleep(1)
     start('shell', [os.environ['NK_DOCK_BIN'], '--bar'])
@@ -122,11 +123,22 @@ def picking():
                for l in ipc('layers').get('ok', {}).get('layers', []))
 
 
-def area():
-    send = desktop()
-    before = shot('empty')
-    pictures = Path(os.environ['HOME']) / 'Pictures'
+# Never the person's own folders.
+PICTURES, VIDEOS = RUN / 'pictures', RUN / 'videos'
 
+
+def private_folders():
+    for folder in (PICTURES, VIDEOS):
+        folder.mkdir(exist_ok=True)
+    config = Path(os.environ['XDG_CONFIG_HOME'])
+    if RUN not in config.resolve().parents:
+        raise RuntimeError('private configuration required')
+    (config / 'user-dirs.dirs').write_text(
+        f'XDG_PICTURES_DIR="{PICTURES}"\nXDG_VIDEOS_DIR="{VIDEOS}"\n')
+
+
+def hands(send):
+    # What a person does with the picker, and what it leaves.
     def ask(*keys):
         send(*keys)
         until('the picker', picking)
@@ -156,6 +168,22 @@ def area():
 
         until('the copied picture', there)
         return size(path)
+
+    def saved(act):
+        had = set(PICTURES.glob('*.png'))
+        act()
+        new = until('the picture', lambda: [p for p in set(PICTURES.glob('*.png')) - had
+                                            if p.stat().st_size])
+        time.sleep(.6)
+        return new[0]
+
+    return ask, gone, drag, pasted, saved
+
+
+def area():
+    send = desktop()
+    ask, gone, drag, pasted, saved = hands(send)
+    before = shot('empty')
 
     # Opened again and again, the shell gives back what each one took.
     def held():
@@ -197,16 +225,11 @@ def area():
         shot(f'{name}-chosen')
         drag((420, 80), (900, 420))
         shot(name)
-        had = set(pictures.glob('*.png'))
-        send(f'key {ENTER}')
-        gone()
-        new = until('the picture', lambda: [p for p in set(pictures.glob('*.png')) - had
-                                            if p.stat().st_size])
-        time.sleep(.6)
-        got = size(new[0])
+        new = saved(lambda: send(f'key {ENTER}'))
+        got = size(new)
         assert abs(got[0] / got[1] - w / h) < .004, (name, got)
         print(name, got)
-        (LOG / f'saved-{name}.png').write_bytes(new[0].read_bytes())
+        (LOG / f'saved-{name}.png').write_bytes(new.read_bytes())
     # Moved by the pointer and by the keys, under the lock nothing.
     ask(f'key {PRINT}')
     drag((300, 60), (500, 400))
@@ -218,8 +241,97 @@ def area():
     gone()
 
 
+CLIENT = """
+import gi, sys
+gi.require_version('Gtk', '4.0')
+from gi.repository import Gtk
+app = Gtk.Application(application_id=sys.argv[1])
+def up(app):
+    w = Gtk.ApplicationWindow(application=app, title=sys.argv[2], default_width=420, default_height=280)
+    w.set_child(Gtk.TextView()); w.present()
+app.connect('activate', up)
+app.run()
+"""
+
+
+def windows():
+    # The screen and a window; and the Control Center, which comes to the same picker.
+    # A shell that is not installed moves the focus only with this gate, off by default: on in
+    # this disposable keyfile, as the harness says.
+    subprocess.run(['gsettings', 'set', 'org.nidara.ai', 'allow-computer-control', 'true'],
+                   check=True, timeout=5)
+    send = desktop()
+    ask, gone, drag, pasted, saved = hands(send)
+
+    def there():
+        return {w['title']: w for w in ipc('windows').get('ok', {}).get('windows', [])}
+
+    for title in ('One', 'Two'):
+        start(title, ['python3', '-I', '-c', CLIENT, f'org.nidara.{title}', title],
+              GDK_BACKEND='wayland', GSK_RENDERER='cairo', GDK_DISABLE='gl,vulkan')
+        until(title, lambda: there().get(title, {}).get('focused'))
+        time.sleep(.6)
+    # The whole screen: Tab reaches the proportions, then what is taken.
+    ask(f'key {PRINT}')
+    send(f'key {TAB}', f'key {TAB}', f'key {RIGHT}', wait=.5)
+    shot('screen')
+    send(f'key {ENTER}')
+    gone()
+    got = pasted()
+    bar = next(l for l in ipc('layers')['ok']['layers'] if l['namespace'] == 'nidara-bar')
+    print('screen', got)
+    assert got[0] == bar['width'], (got, bar)
+    # A window: the one in use is chosen; a click chooses another, which comes forward.
+    ask(f'keydown {SHIFT}', f'key {PRINT}', f'keyup {SHIFT}')
+    send(f'key {TAB}', f'key {RIGHT}', wait=.5)
+    shot('window')
+    one, two = there()['One'], there()['Two']
+    assert two['focused'] and not one['focused']
+    # A side of it that the other does not cover.
+    x = one['x'] + 8 if one['x'] < two['x'] else one['x'] + one['width'] - 8
+    y = one['y'] + 60
+    send(f'move {x} {y}', f'press {x} {y} 272', 'release 272', wait=.4)
+    shot('window-clicked')
+    new = saved(lambda: send(f'key {ENTER}'))
+    got = size(new)
+    (LOG / 'saved-window.png').write_bytes(new.read_bytes())
+    print('window', got)
+    assert got == (one['width'], one['height'] + one['title_bar']), one
+    assert there()['One']['focused']
+    # The Control Center's tile opens it with no page between.
+    subprocess.run(['nidara-ipc', 'toggleCC'], timeout=5)
+    time.sleep(1.2)
+    shot('cc')
+
+    def click(x, y, wait=.6):
+        send(f'move {x} {y}', f'press {x} {y} 272', 'release 272', wait=wait)
+
+    click(1117, 98)
+    until('the picker from the tile', picking)
+    time.sleep(.6)
+    shot('from-cc')
+    send(f'key {ESC}')
+    gone()
+    # A recording's page: only its sound and its button; what it takes is chosen in the picker.
+    subprocess.run(['nidara-ipc', 'toggleCC'], timeout=5)
+    time.sleep(1.2)
+    click(1213, 98, wait=1)
+    shot('record-page')
+    click(1069, 182)
+    until('the picker of a recording', picking)
+    time.sleep(.6)
+    shot('record-picker')
+    send(f'key {ESC}')
+    gone()
+    # Let go: no recording, and nothing said to have failed.
+    subprocess.run(['nidara-ipc', 'toggleCC'], timeout=5)
+    time.sleep(1.2)
+    click(1213, 98, wait=1)
+    shot('record-page-after')
+    assert not list(VIDEOS.glob('*'))
+
 try:
-    {'indicator': indicator, 'area': area}[os.environ.get('NK_WALK', 'indicator')]()
+    {'indicator': indicator, 'area': area, 'windows': windows}[os.environ.get('NK_WALK', 'indicator')]()
     print('PASS')
 finally:
     for p in reversed(children):

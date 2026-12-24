@@ -28,17 +28,15 @@ pub struct State {
 }
 #[derive(Clone, Debug)]
 pub enum Job {
+    /// What is taken is chosen on the screen (area.rs).
     Screenshot {
-        mode: &'static str,
+        /// What Enter does there: to the clipboard, or to Pictures.
         copy: bool,
-        output: String,
         /// Asked from a panel, which has to be gone from the picture first.
         panel: bool,
     },
     Record {
-        mode: &'static str,
         audio: bool,
-        output: String,
     },
     Stop,
 }
@@ -46,6 +44,8 @@ struct Service {
     jobs: mpsc::SyncSender<Job>,
     state: std::sync::Arc<Mutex<State>>,
 }
+/// The panel it was asked from leaves the screen meanwhile.
+const PANEL_LEAVES: Duration = Duration::from_millis(300);
 static SERVICE: OnceLock<Service> = OnceLock::new();
 fn service() -> &'static Service {
     SERVICE.get_or_init(|| {
@@ -68,12 +68,7 @@ pub fn state() -> State {
 pub fn send(job: Job) -> Result<(), String> {
     let service = service();
     match job {
-        Job::Screenshot {
-            mode,
-            copy,
-            output,
-            panel,
-        } => {
+        Job::Screenshot { copy, panel } => {
             {
                 let mut state = service.state.lock().unwrap_or_else(|p| p.into_inner());
                 if state.screenshot.busy || state.starting {
@@ -88,9 +83,9 @@ pub fn send(job: Job) -> Result<(), String> {
                 .name("cc-screenshot".into())
                 .spawn(move || {
                     if panel {
-                        std::thread::sleep(Duration::from_millis(600));
+                        std::thread::sleep(PANEL_LEAVES);
                     }
-                    let result = screenshot(mode, copy, &output);
+                    let result = screenshot(copy);
                     if let Err(e) = &result
                         && !e.is_empty()
                     {
@@ -185,16 +180,12 @@ fn worker(rx: mpsc::Receiver<Job>, state: std::sync::Arc<Mutex<State>>) {
                     s.error.clear();
                 });
                 // The bar commits its closed surface before the tools acquire frames.
-                std::thread::sleep(Duration::from_millis(600));
+                std::thread::sleep(PANEL_LEAVES);
                 let result = match job {
                     Job::Screenshot { .. } => {
                         Err("screenshot must run on its own control lane".into())
                     }
-                    Job::Record {
-                        mode,
-                        audio,
-                        output,
-                    } => start_recording(mode, audio, &output).map(|r| {
+                    Job::Record { audio } => start_recording(audio).map(|r| {
                         update(&state, |s| {
                             s.running = true;
                             s.since = Some(std::time::Instant::now());
@@ -304,11 +295,19 @@ fn checked(cmd: &mut Command, deadline: Duration) -> Result<String, String> {
         Err("capture helper failed or selection cancelled".into())
     }
 }
-/// The area the person chooses (area.rs). None chosen: an empty reason, for nothing failed.
-fn select_region(purpose: crate::area::Purpose) -> Result<crate::area::Picked, String> {
-    let picked = crate::area::pick(purpose)?.ok_or_else(String::new)?;
-    validate_geometry(&picked.geometry)?;
-    Ok(picked)
+/// What the person chooses (area.rs). Nothing chosen: an empty reason, for nothing failed.
+fn choose(purpose: crate::area::Purpose) -> Result<crate::area::Picked, String> {
+    crate::area::pick(purpose)?.ok_or_else(String::new)
+}
+/// How grim and wf-recorder are told what to take.
+fn source_args(source: &crate::area::Source) -> Result<[&str; 2], String> {
+    Ok(match source {
+        crate::area::Source::Output(name) => ["-o", name],
+        crate::area::Source::Geometry(g) => {
+            validate_geometry(g)?;
+            ["-g", g]
+        }
+    })
 }
 fn validate_geometry(s: &str) -> Result<(), String> {
     let Some((xy, wh)) = s.split_once(' ') else {
@@ -390,13 +389,9 @@ fn announce(result: &Result<String, String>) -> Result<(), String> {
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
-fn screenshot(mode: &str, copy: bool, output: &str) -> Result<String, String> {
-    // The area's own bar says whether it is copied or saved.
-    let picked = match mode {
-        "area" => Some(select_region(crate::area::Purpose::Picture { copy })?),
-        _ => None,
-    };
-    let copy = picked.as_ref().map_or(copy, |p| p.copy);
+fn screenshot(copy: bool) -> Result<String, String> {
+    let picked = choose(crate::area::Purpose::Picture { copy })?;
+    let copy = picked.copy;
     let dir = if copy {
         std::env::var_os("XDG_RUNTIME_DIR")
             .map(PathBuf::from)
@@ -407,25 +402,7 @@ fn screenshot(mode: &str, copy: bool, output: &str) -> Result<String, String> {
     let path = file(&dir, "Screenshot", "png")?;
     let work = || -> Result<(), String> {
         let mut cmd = command("grim");
-        match mode {
-            "area" => {
-                cmd.args(["-g", &picked.ok_or_else(String::new)?.geometry]);
-            }
-            "window" => {
-                let windows = nidara_hyalo_ipc::client::windows().map_err(|e| e.to_string())?;
-                let w = windows
-                    .iter()
-                    .find(|w| w.focused)
-                    .ok_or("no focused window")?;
-                let geometry = format!("{},{} {}x{}", w.x, w.y, w.width, w.height);
-                validate_geometry(&geometry)?;
-                cmd.args(["-g", &geometry]);
-            }
-            "screen" => {
-                cmd.args(["-o", output]);
-            }
-            _ => return Err("unknown screenshot mode".into()),
-        }
+        cmd.args(source_args(&picked.source)?);
         cmd.arg(&path);
         checked(&mut cmd, Duration::from_secs(15))?;
         if copy {
@@ -485,7 +462,8 @@ fn audio_device(wanted: &str) -> Result<String, String> {
         Err("selected recording audio source unavailable".into())
     }
 }
-fn start_recording(mode: &str, audio: bool, output: &str) -> Result<Recorder, String> {
+fn start_recording(audio: bool) -> Result<Recorder, String> {
+    let picked = choose(crate::area::Purpose::Recording)?;
     let s = settings();
     let string = |key: &str, default: &str| {
         s.as_ref()
@@ -509,16 +487,7 @@ fn start_recording(mode: &str, audio: bool, output: &str) -> Result<Recorder, St
         cmd.args(["--pdeathsig", "INT", "wf-recorder", "--overwrite"]);
         // Only the freshly create_new-reserved file is passed; no existing user file.
         cmd.stdin(Stdio::null());
-        match mode {
-            "region" => {
-                let picked = select_region(crate::area::Purpose::Recording)?;
-                cmd.args(["-g", &picked.geometry]);
-            }
-            "screen" => {
-                cmd.args(["-o", output]);
-            }
-            _ => return Err("invalid recording mode".into()),
-        }
+        cmd.args(source_args(&picked.source)?);
         let audio_device = if audio {
             audio_device(&string("audio-source", "@system")).ok()
         } else {

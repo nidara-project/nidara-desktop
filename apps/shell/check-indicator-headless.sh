@@ -1,7 +1,8 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Private exercise of the momentary indicator (indicator.rs) or, with `area`, of choosing the
-# area of a screenshot (area.rs, capture.rs).
+# Private exercise of the momentary indicator (indicator.rs), or of choosing what a screenshot
+# takes (area.rs, capture.rs): `area`, or `windows` for the screen, a window and the
+# Control Center's way there.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 export NK_WALK=${1:-indicator}

@@ -2231,11 +2231,9 @@ impl Bar {
                 self.cc.back(self.host.view_mut(self.cc_id));
                 return;
             }
-            crate::cc::Act::Detail(crate::cc::detail::Action::Capture { mode, copy }) => {
+            crate::cc::Act::Detail(crate::cc::detail::Action::Capture) => {
                 let job = crate::capture::Job::Screenshot {
-                    mode,
-                    copy,
-                    output: self.name.clone(),
+                    copy: false,
                     panel: true,
                 };
                 if let Err(e) = crate::capture::send(job) {
@@ -2248,12 +2246,8 @@ impl Bar {
                 }
                 return;
             }
-            crate::cc::Act::Detail(crate::cc::detail::Action::Record { mode, audio }) => {
-                let job = crate::capture::Job::Record {
-                    mode,
-                    audio,
-                    output: self.name.clone(),
-                };
+            crate::cc::Act::Detail(crate::cc::detail::Action::Record { audio }) => {
+                let job = crate::capture::Job::Record { audio };
                 if let Err(e) = crate::capture::send(job) {
                     eprintln!("nidara-shell: capture: {e}");
                     if let Some(d) = &mut self.cc.detail {

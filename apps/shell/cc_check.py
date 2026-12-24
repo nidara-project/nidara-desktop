@@ -444,7 +444,7 @@ def run(ctx):
     click('Automatic');until('automatic selection restored',lambda:pinned()=='s ""')
     back()
     # Every native detail entry opens; Back/Escape restores the grid. Toggles remain quick.
-    for detail in ['Screenshot','Screen recording','Night light']:
+    for detail in ['Screen recording','Night light']:
         entry=next((name for name in names() if name.startswith(detail+' · ')),None)
         click(entry or detail)
         until('Back in '+detail,lambda:any(name=='Back' or name.endswith(' · Back') for name in names()))
@@ -457,8 +457,14 @@ def run(ctx):
         until('Escape returns to grid',lambda:'Screenshot' in tiles())
     video_info=None
     if os.environ.get('NK_CC_CAPTURE') == '1':
-        click('Screenshot');click('Screen');click('Save')
+        # Both are told what to take on the screen (area.rs), here the whole of it.
+        def picker(*codes):
+            until('the capture layer',lambda:'nidara-capture' in [l.get('namespace') for l in json.loads(subprocess.check_output([os.environ['HYALO_BIN'],'msg','layers'],text=True)).get('ok',{}).get('layers',[])])
+            time.sleep(1.)
+            for code in codes:pipe.write(f'key {code}\n');time.sleep(.3)
+        click('Screenshot')
         until('screenshot closes the CC',lambda:not tiles())
+        picker(15,15,106,28)
         picture=until('saved native screenshot',lambda:next((p for p in (run_dir/'Pictures').glob('*.png') if p.stat().st_size>100),None))
         (log/'native-screenshot.png').write_bytes(picture.read_bytes())
         def reopen():
@@ -467,6 +473,8 @@ def run(ctx):
             until('CC reopened',lambda:'Screen recording' in tiles())
         reopen();click('Screen recording');click('Start recording')
         until('recording closes the CC',lambda:not tiles())
+        # The screen is remembered.
+        picker(28)
         time.sleep(2.)
         reopen();click('Screen recording')
         try:
@@ -482,7 +490,7 @@ def run(ctx):
         assert video_info['streams'] and int(video_info['streams'][0].get('nb_frames',0))>0,video_info
         (log/'native-recording.mp4').write_bytes(video.read_bytes())
         back()
-    report={'network_actions':actions(),'credentials_readable':False,'details':['wifi','screenshot','screenrecord','night_light'],'temperature':4500,'bluetooth':[json.loads(line) for line in bt_actions.read_text().splitlines()],'media_selection':True,'screenshot':video_info is not None,'recording':video_info}
+    report={'network_actions':actions(),'credentials_readable':False,'details':['wifi','screenrecord','night_light'],'temperature':4500,'bluetooth':[json.loads(line) for line in bt_actions.read_text().splitlines()],'media_selection':True,'screenshot':video_info is not None,'recording':video_info}
     (log/'cc-details.json').write_text(json.dumps(report,indent=2))
     print('PASS B2.2: Wi-Fi in CC, redacted password, details and Back/Escape',flush=True)
 

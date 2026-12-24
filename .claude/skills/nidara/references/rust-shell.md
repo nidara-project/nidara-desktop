@@ -335,14 +335,23 @@ layer of its own with no input. A key's helper changes the thing first and then 
 `indicator::Kind` and a capability `osd:<kind>` in `shell1.rs`; what is only on or off says it in
 words, the rest as a level. Nothing shows while the session is locked.
 
-## Choosing the area of a picture
+## Choosing what a picture takes
 
-`apps/shell/src/area.rs`: the layer a screenshot's or a recording's area is chosen on, in place
-of an outside tool. `area::pick(purpose)` runs it on the caller's thread and returns once Hyalo no
-longer lists the layer, so `grim` and `wf-recorder` never find it in the picture. The box is drawn,
-moved and resized with the pointer or the arrows (Shift resizes, Ctrl by one pixel) and keeps the
-proportion chosen in its bar (free, square, 16:9, 9:16), which is remembered until the shell ends.
-Enter does what was asked (`captureArea copy` from Print, `save` from Shift+Print); Escape lets go.
-The rules are pure (`Area`) and tested there. `Shell1.CaptureArea` only opens it: it takes the
-person's hand, so a caller never gets a picture unseen (that is Hyalo's `screenshot`, gated).
-Both have a private walk: `apps/shell/check-indicator-headless.sh [indicator|area]`.
+`apps/shell/src/area.rs`: the one place where a screenshot or a recording is told what to take.
+Print, Shift+Print, the Control Center's screenshot tile (it has no page of its own) and the
+recording page's button all open it. `area::pick(purpose)` runs it on the caller's thread and
+returns once Hyalo no longer lists the layer, so `grim` and `wf-recorder` never find it in the
+picture. Its bar chooses:
+
+- **Area**: drawn, moved and resized with the pointer or the arrows (Shift resizes, Ctrl by one
+  pixel), with the proportion chosen above (free, square, 16:9, 9:16). The rules are pure
+  (`Area`) and tested there.
+- **Screen**: the output the layer is on.
+- **Window**: the one in use, or the one clicked (the arrows go through them); it is brought
+  forward before the picture. Not offered to a recording: the window may move.
+
+What was chosen last and the proportion are remembered until the shell ends. Enter does what was
+asked (`captureArea copy` from Print, `save` from Shift+Print and the tile); Escape lets go.
+`Shell1.CaptureArea` only opens it: it takes the person's hand, so a caller never gets a picture
+unseen (that is Hyalo's `screenshot`, gated). The indicator and this have private walks:
+`apps/shell/check-indicator-headless.sh [indicator|area|windows]`.
