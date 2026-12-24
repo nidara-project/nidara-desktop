@@ -31,8 +31,8 @@ No inherited environment marker, title heuristic or Chrome/PWA special rule is
 used. A user override mechanism remains outside this change.
 
 Process and package reads run outside GLib/H1 and painting. Evidence is cached for
-an unchanged window identity and one exclusive collector prepares the package index before Applications1 takes
-its bus name or starts H1. Windows never initiate an index read. The package
+an unchanged window identity and one exclusive collector prepares the package index when Applications1 starts, without
+holding its bus name: a window that arrives first is `pending` until the index is read. Windows never initiate an index read. The package
 monitor schedules the same collector even with zero windows; concurrent arrivals
 share that version's preparation, and a version change during a read discards it.
 No pacman subprocess is used. Only packages that install
@@ -42,8 +42,8 @@ database's `local/` invalidates it: an install or upgrade creates a new package
 directory there. Pending preparation waits outside actor/H1 while `db.lck`
 exists, checking every 100 ms only during that wait, and rejects a read if a
 transaction starts or the version changes before it finishes. This avoids freezing
-a directory-created-but-files-not-yet-written index. A stale lock delays service
-startup (or package identity refresh after startup); we never remove the lock.
+a directory-created-but-files-not-yet-written index. A stale lock delays only
+the naming of windows by package; we never remove the lock.
 An unreadable entry skips only itself. An unavailable database is attempted once
 per version, allowing the remaining resolver tiers to work without per-window retries. Late evidence is accepted
 only for the same compositor connection and window identity. Token bindings live

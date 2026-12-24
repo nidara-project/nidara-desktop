@@ -20,6 +20,13 @@ Themed tray keys include the local theme revision; pixmap keys include unique
 owner, handle, generation and tray snapshot revision. Ambiguous desktop RawIcon
 names do not select an arbitrary application.
 
+**What is drawn stays until its replacement can be drawn.** Retiring a key says the art must be
+asked for again, not that the picture is wrong: the hub keeps each dock icon until the new
+one is decoded (`Hub::request_icons_at`), and an app drawn with its own icon keeps it for
+three more seconds if the answer becomes the generic one (`LOST_ICON`), since an update takes
+the file away and writes it again. A new entry has no slot until its art is known
+(`Hub::has_its_art`). The dock never draws a stand-in that then changes.
+
 The normative limits, retry and first-presentation rules are in
 [`APPLICATIONS1-DOCK.md`](../../session/design/APPLICATIONS1-DOCK.md#3-catalogue-search-and-icons).
 The resident budget is not a whole-process RSS ceiling: current frames can pin
@@ -49,6 +56,10 @@ readers share it by Arc. It is not a usage/window/launch snapshot. Neither layer
 reuse removes reopen traffic without one.
 
 ## Reproduce the measurement
+
+`NK_ICON_UPDATE_PROBE=1` updates a pinned app and then changes the icon theme under a private
+dock, and fails if any committed frame shows an icon less; the fixture also needs `update`
+(a pinned desktop id) and `other_theme`.
 
 Run `check-icons-headless.sh` with `NK_ICON_OWNER_FIXTURE` pointing to JSON with
 `theme` and serialized typed dock `layout`, plus `NK_SESSIOND_BIN`, `NK_DOCK_BIN`,
@@ -128,7 +139,7 @@ After the correction, a 1342.236 ms refresh still runs from 151.003 ms before
 Apps until 1191.233 ms after opening, yet the complete Apps buffer is submitted
 at 191.086 ms while that refresh remains busy. Metadata reads take at most
 0.039 ms and final checks/reply construction 0.030 ms. Reopen remains 125.789 ms,
-zero GetIcon. No shortening of the two-second fallback policy is needed to remove
+zero GetIcon. No shortening of the fallback policy is needed to remove
 this queue delay; the normal visible batch completes well before that limit.
 
 A new shell must still hydrate its catalogue. In the ordinary end-of-scenario
@@ -210,8 +221,8 @@ hold the actor queue unserviced: cached app/place/Trash reads with zero availabl
 decode permits, and a cold decode, must finish before that barrier is released.
 Putting only the final freshness check back on the queue makes both tests fail.
 
-During startup the current policy keeps content and material transparent until
-the visible batch is ready, bounded at two seconds before the generic icon.
+During startup content and material stay transparent until the dock is complete
+(`DOCK.md`, "The first picture is the whole dock").
 It does not guarantee immediate visual feedback if icon acquisition stalls;
 the first complete buffer also costs paint/submission time after that deadline.
 No new partial-batch policy or persistent hidden Apps layer is introduced here.

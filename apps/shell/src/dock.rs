@@ -556,7 +556,9 @@ impl Dock {
         self.reshape(w);
         // The service moved things (a pin from a menu, an unpin, a window): they glide to
         // their new slots instead of jumping there.
+        // Before its first picture there is nothing to move: that picture is the dock at rest.
         if !landing
+            && self.icons_presented
             && self.landing.is_none()
             && !self.frame.prefs.reduce_motion
             && !self
@@ -3126,14 +3128,18 @@ impl Application for Dock {
         Ok(())
     }
     fn paint(&mut self, f: nk_wayland::Frame) -> nk_wayland::Result<nk_wayland::Painted> {
-        if self.waiting_for_icons() {
+        let fits = f.width == self.layout.size.0 && f.height == self.layout.size.1;
+        // Nor is the first picture one of another size, whose strip is not laid out.
+        let resizing = !self.icons_presented
+            && !fits
+            && self.icon_start.elapsed() < crate::icon_memory::STARTUP_WAIT;
+        if self.waiting_for_icons() || resizing {
             self.raster.reset();
             return Ok(Canvas::new(f.pixel_width, f.pixel_height, f.scale)
                 .finish()
                 .into());
         }
         self.icons_presented = true;
-        let fits = f.width == self.layout.size.0 && f.height == self.layout.size.1;
         // The strip, laid out by the kit where the dock's geometry puts it. A frame of the size
         // asked for before the last change (a resize, its configure still on the way) shows the
         // strip as it was laid out at that size: the frame before again, never a blank one.

@@ -75,7 +75,24 @@ def run(ctx):
         ctx['shell1']('ToggleSurface',ctx['GLib'].Variant('(sb)',('app-grid',False)),quiet=False)
         until('Apps closes',lambda:not [l for l in ipc('layers').get('ok',{}).get('layers',[]) if l.get('namespace')=='nidara-apps'])
         return {'get_icon_requests':count,'first_frame_ready':first['ready'],'visible':first['wanted'],'first_visible_ready':visible['ready'],'first_visible_wanted':visible['wanted'],'open_to_last_icon_ms':(last['us']-opened['us'])/1000,'open_to_confirmed_pixels_ms':pixels_ms,'all_icon_rectangles_visible':True if 'rectangles' in last else None,'wall_seconds':time.monotonic()-start}
+    def update_result():
+        """An app updated under the dock, then every icon renewed: no frame may show less."""
+        wanted=ready('dock')[-1]['wanted'];after=time.monotonic_ns()//1000
+        fixture=json.loads(Path(os.environ['NK_ICON_OWNER_FIXTURE']).read_text())
+        entry=ctx['RUN']/'apps/applications'/fixture['update'];text=entry.read_text()
+        entry.unlink();time.sleep(.6)
+        entry.write_text(text.replace('[Desktop Entry]','[Desktop Entry]\nX-Updated=1',1));time.sleep(3)
+        subprocess.run(['gsettings','set','org.gnome.desktop.interface','icon-theme',fixture['other_theme']],check=True)
+        time.sleep(4)
+        frames=[e for e in events() if e['event']=='frame' and e.get('surface')=='dock' and e['us']>=after]
+        asked=len([e for e in events() if e['event']=='request' and e['us']>=after])
+        return {'frames':len(frames),'requests':asked,'wanted':wanted,'less':[(e['ready'],e['wanted']) for e in frames if (e['ready'],e['wanted'])!=(wanted,wanted)]}
     cold_dock=dock_result()
+    if os.environ.get('NK_ICON_UPDATE_PROBE')=='1':
+        # On its own: this one is about the dock while its apps change, not about Apps.
+        updates=update_result();print(json.dumps({'dock_cold':cold_dock,'updates':updates},indent=2),flush=True)
+        assert updates['requests'] and not updates['less'], updates
+        return
     if os.environ.get('NK_ICON_REFRESH_PROBE') == '1':
         # Controlled overlap with a catalogue refresh, private copies only.
         next((ctx['RUN']/'apps/applications').glob('*.desktop')).touch()

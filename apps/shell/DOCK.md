@@ -97,8 +97,8 @@ A source that fails marks its part of the view unavailable; nothing waits foreve
   alpha and are converted to the renderer's format once, when cached by (id, generation,
   IconRevision, pixel size). With magnification on, each icon is fetched twice, at the
   icon size and at the largest magnified size, and drawn from the second once it grows
-  past the first: the resting art stretched to twice its size came out pixelated. A miss shows a neutral placeholder, never another app's
-  art. A lost owner or a new epoch drops pending handles and rereads. A click may
+  past the first: the resting art stretched to twice its size came out pixelated. A miss never shows another app's
+  art, and nothing drawn is replaced by a placeholder ([`ICONS.md`](ICONS.md)). A lost owner or a new epoch drops pending handles and rereads. A click may
   launch only when the app is `Launchable` AND the service advertises `launch` (A2's
   capability; `open-directory` for folders). `LauncherAvailable` is Unity's and stays
   false in D1; it says nothing about launching.
@@ -111,6 +111,12 @@ A source that fails marks its part of the view unavailable; nothing waits foreve
   change signals (Config1 has no `dock.*` keys yet; it becomes the writer in D2). Never
   `pinned`/`layout`: the layout is Applications1's alone. Only position, icon size and
   indicators act in D1.
+
+**The first picture is the whole dock.** Its surface stays transparent, glass included, until
+the catalogue, the open windows and whose they are, the Trash and every icon are known
+(`Hub::icons_are_ready`); then it appears at once and at rest, with nothing sliding into
+place. If the service never answers, it shows what there is after `STARTUP_WAIT` (twelve seconds:
+the service gives its own first read ten). An entry animation belongs to that moment.
 
 ## 4. The model (pure, unit-tested)
 

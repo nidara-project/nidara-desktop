@@ -7,11 +7,18 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub async fn spawn(store: super::store::Handle) -> Result<(), super::Error> {
-    // Service readiness is gated on this one collector, never on the GLib actor.
-    let collector = prepare_latest(Collector::default(), &store.package_revision).await?;
+pub fn spawn(store: super::store::Handle) {
+    // Reading every installed package's file list takes seconds from a cold disk, and only
+    // naming a window needs it: until it is ready a window's answer is "pending".
     tokio::spawn(async move {
-        let mut collector = collector;
+        let first = prepare_latest(Collector::default(), &store.package_revision).await;
+        let mut collector = match first {
+            Ok(collector) => collector,
+            Err(e) => {
+                eprintln!("[applications] identity package worker exited: {e}");
+                return;
+            }
+        };
         let mut warned = false;
         loop {
             store.identity_dirty.notified().await;
@@ -85,7 +92,6 @@ pub async fn spawn(store: super::store::Handle) -> Result<(), super::Error> {
             }
         }
     });
-    Ok(())
 }
 
 // A transaction creates package directories before all their files are written.
