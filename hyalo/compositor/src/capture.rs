@@ -198,6 +198,15 @@ struct Delivered(std::cell::Cell<bool>);
 
 impl Hyalo {
     /// The buffer a source is copied into, in pixels.
+    /// The box of `window` a capture shows: its client's, or, minimized, the whole one the dock
+    /// shows it by (its title bar shrinks into the dock with it).
+    pub fn capture_box(&self, window: &Window) -> Size<i32, smithay::utils::Logical> {
+        match self.wm.by_window(window).filter(|m| m.shown_kept().is_some()) {
+            Some(m) => m.frame().size,
+            None => window.geometry().size,
+        }
+    }
+
     fn capture_size(&self, source: &ImageCaptureSource) -> Option<Size<i32, BufferCoords>> {
         let size: Size<i32, BufferCoords> = if let Some(output) = self.source_output(source) {
             // What screenshot.rs draws: the logical area at the output's scale, upright.
@@ -215,7 +224,7 @@ impl Hyalo {
             (s.w, s.h).into()
         } else {
             let window = self.source_window(source)?;
-            window.geometry().size.to_f64().to_buffer(self.source_scale(source), Transform::Normal).to_i32_round()
+            self.capture_box(window).to_f64().to_buffer(self.source_scale(source), Transform::Normal).to_i32_round()
         };
         (size.w > 0 && size.h > 0).then_some(size)
     }
@@ -382,17 +391,18 @@ impl Hyalo {
 /// with only its header.
 type WindowDraw = (Size<i32, Physical>, Vec<SnapshotElement>);
 
-fn window_elements(window: &Window, picture: &Snapshot, bar: i32, scale: f64) -> WindowDraw {
-    let size = window.geometry().size.to_f64().to_physical_precise_round(scale);
+fn window_elements(window: Size<i32, smithay::utils::Logical>, picture: &Snapshot, bar: i32, scale: f64) -> WindowDraw {
+    let size = window.to_f64().to_physical_precise_round(scale);
     // The picture's window box lands with its client box at 0,0: Hyalo's title bar, when it
     // draws one, is above it, outside the capture.
     let top = -(f64::from(bar) * scale);
-    let frame = Rectangle::new((0.0, top).into(), picture.frame.size);
+    // A minimized window's picture is kept smaller than the window (`Kept`).
+    let frame = Rectangle::new((0.0, top).into(), if bar == 0 { size.to_f64() } else { picture.frame.size });
     (size, vec![SnapshotElement::new(picture, frame, 1.0, 1.0)])
 }
 
 /// `window` straight into a client's dmabuf — a window being shared: never read back.
-pub fn draw_window_into(renderer: &mut GlesRenderer, window: &Window, picture: &Snapshot, bar: i32, scale: f64, dmabuf: &mut Dmabuf) -> Result<(), String> {
+pub fn draw_window_into(renderer: &mut GlesRenderer, window: Size<i32, smithay::utils::Logical>, picture: &Snapshot, bar: i32, scale: f64, dmabuf: &mut Dmabuf) -> Result<(), String> {
     let (size, elements) = window_elements(window, picture, bar, scale);
     let mut tracker = OutputDamageTracker::new(size, scale, Transform::Normal);
     let mut fb = renderer.bind(dmabuf).map_err(|e| e.to_string())?;
@@ -403,7 +413,7 @@ pub fn draw_window_into(renderer: &mut GlesRenderer, window: &Window, picture: &
 }
 
 /// `window` as `window_elements` draws it, as RGBA rows, top first.
-pub fn draw_window(renderer: &mut GlesRenderer, window: &Window, picture: &Snapshot, bar: i32, scale: f64) -> Result<(u32, u32, Vec<u8>), String> {
+pub fn draw_window(renderer: &mut GlesRenderer, window: Size<i32, smithay::utils::Logical>, picture: &Snapshot, bar: i32, scale: f64) -> Result<(u32, u32, Vec<u8>), String> {
     let (size, elements) = window_elements(window, picture, bar, scale);
     let mut texture: GlesTexture = renderer
         .create_buffer(Fourcc::Abgr8888, (size.w, size.h).into())

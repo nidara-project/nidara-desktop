@@ -99,7 +99,9 @@ grey() { set -- $1; [ "$1" -ge 56 ] && [ "$1" -le 104 ] && [ $(($1 - $2)) -le 4 
 over_dock() {
     shot=$1
     y=$(echo "$2" | jq '.[1] - 6')
-    dx=$(echo "$dock" | jq '.[0]')
+    # The dock's surface is as long as the screen; its strip is centred on it and ends just past
+    # the window's place (the Trash), so it starts about as far from the middle on the left.
+    dx=$(jq -n --argjson d "$dock" --argjson t "$2" '2 * ($d[0] + $d[2] / 2) - $t[0] - $t[2]')
     inside='select(. != null and .[1] < $y - 12 and .[1] + .[3] > $y + 12 and .[0] > $dx + 2 and .[2] > 60 and ('"${3:-true}"'))'
     seen=""
     at=""
@@ -347,11 +349,14 @@ echo "ok    tiled: it leaves the layout ($half → $whole px for the other) and 
 $MSG do set-workspace-mode "$ws" default >/dev/null; ws=""
 
 # 9. Reduce motion: at once.
-$MSG settings '{"animations":{"enabled":false}}' >/dev/null
+# Through the user's preference: the session daemon keeps Hyalo's equal to it.
+motion=$(gsettings get org.gnome.desktop.interface enable-animations)
+gsettings set org.gnome.desktop.interface enable-animations false
+sleep 0.5
 $MSG do minimize "$a" >/dev/null
-[ "$($MSG windows | jq -c --argjson i "$a" '.ok.windows[] | select(.id == $i) | .drawn')" = null ] || fail "with reduce motion it is still drawn moving"
+[ "$($MSG windows | jq -c --argjson i "$a" '.ok.windows[] | select(.id == $i) | .drawn')" = null ] || { gsettings set org.gnome.desktop.interface enable-animations "$motion"; false; } || fail "with reduce motion it is still drawn moving"
 $MSG do focus-window "$a" >/dev/null
-$MSG settings '{"animations":null}' >/dev/null
+gsettings set org.gnome.desktop.interface enable-animations "$motion"
 echo "ok    reduce motion: it goes at once"
 
 # 10. The user's buttons without minimize.

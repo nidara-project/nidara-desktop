@@ -48,6 +48,11 @@ class Services:
                     self.job_done(inv,unit,len(self.calls),None);return
                 if p['SourcePath'].endswith('JobFailure.desktop'):
                     self.job_done(inv,unit,len(self.calls),'failed');return
+                if p['SourcePath'].endswith('Broken.desktop'):
+                    # As systemd tells of a unit whose program exits with an error: inactive first.
+                    self.unit_state(unit,'inactive');self.job_done(inv,unit,len(self.calls))
+                    for state in ('activating','active','failed'):self.unit_state(unit,state)
+                    return
                 binary,argv,flags=p['ExecStartEx'][0]
                 assert binary==argv[0] and flags==['no-env-expand']
                 assert p['StandardOutput']==p['StandardError']=='journal' and p['StandardInput']=='null'
@@ -71,6 +76,9 @@ class Services:
     def emit_job(self,unit,number,result):
         path='/org/freedesktop/systemd1/job/'+str(number)
         self.bus.emit_signal(None,'/org/freedesktop/systemd1','org.freedesktop.systemd1.Manager','JobRemoved',GLib.Variant('(uoss)',(number,path,unit,result)))
+    def unit_state(self,unit,state):
+        path='/org/freedesktop/systemd1/unit/'+''.join(c if c.isalnum() else '_%02x'%ord(c) for c in unit)
+        self.bus.emit_signal(None,path,'org.freedesktop.DBus.Properties','PropertiesChanged',GLib.Variant('(sa{sv}as)',('org.freedesktop.systemd1.Unit',{'ActiveState':GLib.Variant('s',state)},[])))
     def release_jobs(self):
         jobs,self.jobs=self.jobs,[]
         for unit,number in jobs:self.emit_job(unit,number,'done')
@@ -103,7 +111,7 @@ def setup(out,env):
     desktop('Literal.desktop','Name[es]=Literal App\nExec=/usr/bin/python3 '+str(probe)+' "${HOME};not-a-shell" %% %c %k %i\nIcon=example\n')
     desktop('Single.desktop','Exec=/usr/bin/python3 '+str(probe)+' %f\nMimeType=text/plain;\n')
     desktop('Many.desktop','Exec=/usr/bin/python3 '+str(probe)+' %F\nMimeType=text/plain;\n')
-    desktop('Delayed.desktop','Exec=/usr/bin/python3 '+str(probe)+' %f\nMimeType=text/plain;\n');desktop('JobFailure.desktop',basic);desktop('Refuse.desktop',basic);desktop('Hold.desktop',basic);desktop('Timeout.desktop',basic)
+    desktop('Delayed.desktop','Exec=/usr/bin/python3 '+str(probe)+' %f\nMimeType=text/plain;\n');desktop('JobFailure.desktop',basic);desktop('Broken.desktop',basic);desktop('Refuse.desktop',basic);desktop('Hold.desktop',basic);desktop('Timeout.desktop',basic)
     desktop('OnlyOne.desktop',basic+'SingleMainWindow=true\n')
     desktop(APP+'.desktop','DBusActivatable=true\nExec=/usr/bin/false %U\nMimeType=x-scheme-handler/https;inode/directory;\nActions=new-window;\n[Desktop Action new-window]\nName=New Window\n')
     desktop('org.example.NoExec.desktop','DBusActivatable=true\nName=D-Bus Only\n')
@@ -217,6 +225,12 @@ def inside(binary,out):
             assert status(delayed)['State']=='accepted' and not status(delayed)['DispatchFinished']
             services.release_jobs();assert done(delayed)['State']=='dispatched'
             failed=launch('JobFailure.desktop');assert wait(lambda:status(failed) if status(failed)['DispatchFinished'] else False,'failed systemd job')['State']=='failed'
+            # What does not open is told, by name; what opens is not.
+            def told(app):return [n for n in json.loads(bus.call_sync('org.freedesktop.Notifications','/org/nidara/Notifications','org.nidara.Notifications1','List',None,None,Gio.DBusCallFlags.NONE,5000,None).unpack()[0]) if n['hints'].get('desktop-entry')==app]
+            wait(lambda:told('JobFailure'),'a notice for the job that failed')
+            launch('Broken.desktop');note=wait(lambda:told('Broken'),'a notice for the program that ended with an error')[0]
+            closed=[json.loads(p.read_text())['apps1.launch.closed'] for p in (HERE.parents[2]/'i18n/locales').glob('*.json')]
+            assert 'Broken' in note['summary'] and note['body'] in closed and not told('Delayed'),note
             lid=launch('Files.desktop',request('new-window'));assert done(lid)['State']=='dispatched'
             wait(lambda:any(p['argv']==['new-action'] for p in probes()),'declared action')
             fail('Launch','(tsta{sv})',(e,'OnlyOne.desktop',apps['OnlyOne.desktop']['Generation'],request('new-window')),'Unsupported')

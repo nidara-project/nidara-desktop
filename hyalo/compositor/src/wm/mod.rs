@@ -108,6 +108,8 @@ pub struct Managed {
     /// Minimized (wm/minimize.rs): the order it was minimized in, most recent highest — what
     /// the dock's icon restores first. Its dialogs are hidden with it (`Wm::is_hidden`).
     pub minimized: Option<u64>,
+    /// Minimized, or on its way back: the picture of it the dock shows (render/snapshot.rs).
+    pub kept: Option<crate::render::snapshot::Kept>,
     /// When its tree last brought new content, CLOCK_MONOTONIC ms, the last `FRAMES_KEPT`
     /// (`msg frames ID`): an app's smoothness is the gaps between them while it scrolls or
     /// follows a drag (toolkit/PHASE1.md, gate 4).
@@ -142,6 +144,11 @@ impl Managed {
     pub fn visible_size(&self) -> Size<i32, Logical> {
         if !self.floating && self.fullscreen == Fullscreen::None { self.rect.size }
         else { self.window.geometry().size }
+    }
+
+    /// Its picture while it is minimized.
+    pub fn shown_kept(&self) -> Option<&crate::render::snapshot::Kept> {
+        self.kept.as_ref().filter(|_| self.minimized.is_some())
     }
 
     /// The window's whole box, its title bar included: what the user sees as the window.
@@ -723,6 +730,7 @@ impl Hyalo {
             controls: None,
             poked_geometry: None,
             minimized: None,
+            kept: None,
             attention: false,
             system_dialog: false,
             keyboard_from: None,

@@ -3,7 +3,7 @@
 mod brightness;
 mod bus;
 mod display;
-mod i18n;
+pub(crate) mod i18n;
 mod model;
 mod prefs;
 mod provider;

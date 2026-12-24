@@ -11,6 +11,7 @@ mod identity;
 pub(crate) use identity::unit_ids;
 mod launch;
 mod layout;
+mod notice;
 mod observation;
 mod refresh;
 mod search;
@@ -289,6 +290,30 @@ enum LaunchTarget {
     File(String),
 }
 impl Applications {
+    /// How a notice names what was asked for: the app, or the file.
+    async fn subject(&self, (asked, file): (String, bool)) -> notice::Subject {
+        if file {
+            let path = desktop::local_file(&asked).ok();
+            let name = path
+                .as_deref()
+                .and_then(|p| p.file_name())
+                .map(|n| n.to_string_lossy());
+            return notice::Subject {
+                name: name.map_or_else(|| asked.clone(), |n| n.into_owned()),
+                desktop_id: String::new(),
+            };
+        }
+        let id = asked.clone();
+        self.store
+            .call(move |s| Ok(s.apps.get(&id).map(notice::Subject::app)))
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| notice::Subject {
+                name: asked.trim_end_matches(".desktop").to_owned(),
+                desktop_id: asked,
+            })
+    }
     async fn submit(
         &self,
         epoch: u64,
@@ -299,7 +324,11 @@ impl Applications {
         conn: &Connection,
     ) -> Result<String, Error> {
         let check = peer.clone();
-        let (id, plan) = self
+        let asked = match &target {
+            LaunchTarget::App(id, _) => (id.clone(), false),
+            LaunchTarget::Directory(uri) | LaunchTarget::File(uri) => (uri.clone(), true),
+        };
+        let prepared = self
             .store
             .call(move |s| {
                 s.epoch(epoch)?;
@@ -384,7 +413,17 @@ impl Applications {
                 s.mark("launches");
                 Ok((id, Some(plan)))
             })
-            .await?;
+            .await;
+        let (id, plan) = match prepared {
+            Ok(prepared) => prepared,
+            Err(e) => {
+                if let Some(why) = notice::Why::of(&e, asked.1) {
+                    let subject = self.subject(asked).await;
+                    notice::tell(conn, subject, why);
+                }
+                return Err(e);
+            }
+        };
         if let Some(plan) = plan {
             launch::run(
                 self.store.clone(),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Embed only Power1's strings from the canonical catalogs. Installed JSON exports
+// Embed only the daemon's own strings (Power1's, Applications1's) from the canonical catalogs. Installed JSON exports
 // can override them, but a standalone Rust build must have all twelve languages.
 use std::{collections::BTreeSet, env, fs, path::PathBuf};
 fn main() {
@@ -15,7 +15,7 @@ fn main() {
         let entries = src
             .lines()
             .map(str::trim)
-            .filter(|line| line.starts_with("\"power1."))
+            .filter(|line| line.starts_with("\"power1.") || line.starts_with("\"apps1."))
             .map(|line| line.trim_end_matches(','))
             .collect::<Vec<_>>();
         assert!(!entries.is_empty(), "missing Power1 translations: {locale}");

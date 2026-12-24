@@ -353,6 +353,22 @@ pub fn to_edge(mut l: Layout) -> Layout {
     l
 }
 
+/// The surface as long as the side of the screen it lies along, the strip where it was. As long
+/// as the strip, it was resized with every slot more or less: the frame drawn at the old length
+/// showed moved, and the icons at the ends were cut while the others slid to their slots.
+pub fn along_the_side(mut l: Layout, side: u32) -> Layout {
+    let h = l.position.horizontal();
+    let main = if h { &mut l.size.0 } else { &mut l.size.1 };
+    // Whole pixels, or every icon would be drawn between two.
+    let ext = side.saturating_sub(*main) / 2;
+    *main += 2 * ext;
+    let shift = |r: &mut [f64; 4]| r[if h { 0 } else { 1 }] += f64::from(ext);
+    l.rects.iter_mut().for_each(shift);
+    l.hits.iter_mut().for_each(shift);
+    shift(&mut l.glass);
+    l
+}
+
 impl Layout {
     /// What is drawn and hit now: the resting layout magnified around the pointer `p`
     /// (surface coordinates), `presence` 0..1 of the way in. The strip stays centred where

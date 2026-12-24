@@ -92,6 +92,12 @@ symbolic-shape parser. All mutations retain original kernel sender identity and
 scoped nidara-access policy; Launcher gains no general Shell privileges and its
 installed path becomes active only when D4 ships nidara-apps.
 
+**When something does not open, the daemon says so** (`applications/notice.rs`), whoever asked: a
+notice with the app's name and icon and why — it is gone, nothing opens that kind of file, or it
+closed with an error before showing a window (its unit's last signals, followed from before it
+starts, for 10 s). Refused for lack of permission, or an outcome nobody knows: no notice. Its
+strings are the `apps1.` keys, embedded in the daemon with Power1's (`build.rs`).
+
 ## Rust shell IPC client
 
 `session/ipc` builds the installed Rust `nidara-ipc` (#959 B); default TS Request

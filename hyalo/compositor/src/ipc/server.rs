@@ -347,7 +347,7 @@ fn handle(state: &mut Hyalo, req: Request) -> Reply {
             let p = state.seat.get_pointer().unwrap().current_location();
             Reply::Ok(Response::CursorPosition { x: p.x, y: p.y })
         }
-        Request::MinimizeTargets { output, namespace, targets } => {
+        Request::MinimizeTargets { output, namespace, targets, pictured } => {
             let mut rects = std::collections::HashMap::new();
             for (id, [x, y, w, h]) in targets {
                 let Ok(id) = id.parse::<crate::wm::WindowId>() else {
@@ -356,6 +356,7 @@ fn handle(state: &mut Hyalo, req: Request) -> Reply {
                 rects.insert(id, smithay::utils::Rectangle::new((x, y).into(), (w, h).into()));
             }
             state.set_minimize_targets(output, namespace, rects);
+            state.minimized_pictured(&pictured.iter().filter_map(|id| id.parse().ok()).collect::<Vec<_>>());
             Reply::Ok(Response::Handled)
         }
         Request::OverviewStrip { output, namespace, panel, under, corner, slots } => {
@@ -504,7 +505,7 @@ impl Hyalo {
                     minimized: self.wm.is_hidden(m),
                     minimized_order: m.minimized.unwrap_or(0),
                     minimize_target: self.minimize_target(m.id).map(|r| [r.loc.x, r.loc.y, r.size.w, r.size.h]),
-                    drawn: self.wm.placement(m, std::time::Instant::now()).map(|p| {
+                    drawn: self.wm.drawn(m, std::time::Instant::now()).map(|p| {
                         let frame = m.frame().to_f64();
                         [p.origin.x, p.origin.y, frame.size.w * p.scale, frame.size.h * p.scale]
                     }),

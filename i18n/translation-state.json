@@ -52,6 +52,11 @@
     "dialogs.shortcuts": "b465751c",
     "dialogs.shortcuts.search": "a9000534",
     "dialogs.shortcuts.none": "e911a6ab",
+    "apps1.launch.failed": "5bfea0cb",
+    "apps1.launch.gone": "7b88cadd",
+    "apps1.launch.no-app": "c72cc5ea",
+    "apps1.launch.closed": "2f7e34c9",
+    "apps1.launch.other": "288edef3",
     "power1.alert.low": "0abb8d54",
     "power1.alert.critical": "df98178b",
     "power1.alert.remaining": "c8a8bba5",
@@ -1477,8 +1482,8 @@
   },
   "locales": {
     "de": {
-      "translated": 1154,
-      "of": 1473,
+      "translated": 1159,
+      "of": 1478,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -1803,14 +1808,14 @@
       "stale": []
     },
     "es": {
-      "translated": 1473,
-      "of": 1473,
+      "translated": 1478,
+      "of": 1478,
       "untranslated": [],
       "stale": []
     },
     "fr": {
-      "translated": 1154,
-      "of": 1473,
+      "translated": 1159,
+      "of": 1478,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2135,8 +2140,8 @@
       "stale": []
     },
     "it": {
-      "translated": 1154,
-      "of": 1473,
+      "translated": 1159,
+      "of": 1478,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2461,8 +2466,8 @@
       "stale": []
     },
     "ja": {
-      "translated": 1154,
-      "of": 1473,
+      "translated": 1159,
+      "of": 1478,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -2787,8 +2792,8 @@
       "stale": []
     },
     "nl": {
-      "translated": 1154,
-      "of": 1473,
+      "translated": 1159,
+      "of": 1478,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3113,8 +3118,8 @@
       "stale": []
     },
     "pl": {
-      "translated": 1154,
-      "of": 1473,
+      "translated": 1159,
+      "of": 1478,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3439,8 +3444,8 @@
       "stale": []
     },
     "pt-BR": {
-      "translated": 1154,
-      "of": 1473,
+      "translated": 1159,
+      "of": 1478,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -3765,8 +3770,8 @@
       "stale": []
     },
     "pt-PT": {
-      "translated": 1154,
-      "of": 1473,
+      "translated": 1159,
+      "of": 1478,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4091,8 +4096,8 @@
       "stale": []
     },
     "ru": {
-      "translated": 1154,
-      "of": 1473,
+      "translated": 1159,
+      "of": 1478,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",
@@ -4417,8 +4422,8 @@
       "stale": []
     },
     "zh-CN": {
-      "translated": 1154,
-      "of": 1473,
+      "translated": 1159,
+      "of": 1478,
       "untranslated": [
         "bar.edit.done",
         "bar.edit.hint",

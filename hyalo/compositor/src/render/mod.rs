@@ -655,6 +655,30 @@ fn scene_elements<R: HyaloRenderer>(
             dialogs.chain(std::iter::once(m)).map(|d| d.window.clone()).collect::<Vec<_>>()
         })
         .collect();
+    // Small, a window is its picture (`Kept`), the one the dock shows it by, so nothing changes
+    // as it lands or sets out; what is behind it shows through it all the way. Its shadow goes
+    // as it nears the dock, where its picture has none.
+    let push_moving = |out: &mut Vec<OutputElement<R>>, renderer: &mut R| {
+        for a in &state.wm.animations {
+            let Some((m, p)) = state.wm.get(a.id).and_then(|m| Some((m, placement(m)?))) else { continue };
+            let Some(kept) = m.kept.as_ref().filter(|_| p.scale < snapshot::Kept::SMALL) else {
+                let its: Vec<Window> = moving.iter().filter(|w| state.wm.by_window(w).is_some_and(|d| state.wm.within(d, m.id))).cloned().collect();
+                push_windows(out, renderer, &its);
+                continue;
+            };
+            let size = m.frame().size.to_f64();
+            let frame = Rectangle::new(p.origin - output_geo.loc.to_f64(), size.upscale(p.scale)).to_physical(scale);
+            out.push(OutputElement::Snapshot(snapshot::SnapshotElement::new(kept.at(frame.size.w), frame, 1.0, 1.0)));
+            let landed = a.landing_scale(m.frame().to_f64());
+            let near = (p.scale - landed) / (snapshot::Kept::SMALL - landed).max(1e-3);
+            let mut live = Vec::new();
+            push_window(&mut live, renderer, state, &m.window, Some(p), output_geo.loc, scale, output_size);
+            out.extend(live.into_iter().filter_map(|e| match e {
+                OutputElement::Decor(d) => Some(OutputElement::Decor(d.around(near))),
+                _ => None,
+            }));
+        }
+    };
     let still = |windows: Vec<Window>| -> Vec<Window> {
         if moving.is_empty() {
             return windows;
@@ -675,7 +699,7 @@ fn scene_elements<R: HyaloRenderer>(
     let push_layer = |out: &mut Vec<OutputElement<R>>, renderer: &mut R, l: &smithay::desktop::LayerSurface| {
         if dock.as_ref() == Some(l) && !moving.is_empty() {
             push_surface_over_glass(out, renderer, l.wl_surface(), layer_loc(l), scale, output_size, true, state.when, &mut |out, renderer| {
-                push_windows(out, renderer, &moving)
+                push_moving(out, renderer)
             });
         } else {
             push_surface(out, renderer, l.wl_surface(), layer_loc(l), scale, output_size, true, state.when);
@@ -702,7 +726,7 @@ fn scene_elements<R: HyaloRenderer>(
     push_windows(&mut out, renderer, &above);
     // No dock to land in (it went away meanwhile): in front of the shell's chrome, as ever.
     if dock.is_none() {
-        push_windows(&mut out, renderer, &moving);
+        push_moving(&mut out, renderer);
     }
     for l in map.layers_on(Layer::Top).rev() {
         push_layer(&mut out, renderer, l);
