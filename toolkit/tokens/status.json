@@ -40,7 +40,7 @@
       "thickness": 6,
       "minWidth": 48,
       "color": "--nidara-text",
-      "track": "--nidara-border",
+      "track": "--nidara-surface-active",
       "warning": "--nidara-warning",
       "critical": "--nidara-danger",
       "ring": { "strokeRatio": 0.09, "minStroke": 4, "trackOpacity": 0.18, "textRatio": 0.33 }

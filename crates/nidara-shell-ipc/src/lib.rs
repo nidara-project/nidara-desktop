@@ -35,14 +35,14 @@ pub struct State {
 /// Capabilities are method-specific: `surface:cc`, `surface:nc`, `surface:prism`,
 /// `surface:app-grid`, `surface:overview`, `surface:player`, `surface:agent`,
 /// `surface:about`, `surface:bar-overlay`, `focus:bar`, `focus:dock`, `island`,
-/// `settings`, `osd:volume`, `osd:brightness`. Available means at least one usable
-/// capability, not that the full shell exists. The OSD-only process in C may
-/// advertise ONLY the two OSD capabilities. It must refuse OSD while locked;
+/// `settings`, `capture:area`, `osd:volume`, `osd:brightness`, `osd:keyboard-light`,
+/// `osd:microphone`, `osd:game-mode`. Available means at least one usable capability,
+/// not that the full shell exists. An OSD is refused while locked;
 /// ext-session-lock is never bypassed by an ordinary shell surface.
 ///
 /// All methods enforce their own availability and policy at the effect, even if
 /// callers omit the properties. Reads and opening/closing own surfaces use the
-/// common Read/OpenSurface policy. ShowOSD is a visual report of confirmed values,
+/// common Read/OpenSurface policy. ShowOsd is a visual report of confirmed values,
 /// never an audio/brightness command. No input injection or launch API lives here.
 #[zbus::proxy(
     interface = "org.nidara.Shell1",
@@ -62,8 +62,12 @@ pub trait Shell {
     fn set_island(&self, mode: &str) -> Result<(), Error>;
     fn focus_surface(&self, surface: &str) -> Result<(), Error>;
     fn open_settings(&self, page: &str, app: &str) -> Result<(), Error>;
-    /// `kind`: volume or brightness; finite `value` in 0..=1; `muted` applies to
-    /// volume; label is plain display text. Actual state must already be confirmed.
+    /// The person draws an area of the screen: its picture goes to the clipboard, or to a
+    /// file in Pictures. Additive capability `capture:area`. It answers before they do.
+    fn capture_area(&self, copy: bool) -> Result<(), Error>;
+    /// `kind`: volume, brightness, keyboard-light, microphone or game-mode; finite `value`
+    /// in 0..=1 (game-mode: on above 0); `muted` applies to volume and microphone; label is
+    /// plain display text. Actual state must already be confirmed.
     fn show_osd(&self, kind: &str, value: f64, muted: bool, label: &str) -> Result<(), Error>;
     #[zbus(signal)]
     fn state_changed(&self, state: State) -> zbus::Result<()>;

@@ -316,6 +316,18 @@ pub fn run(client: &Client, argv: &[String]) -> Result<String, Fault> {
                 .map_err(shell_error)?;
             return Ok("ok".into());
         }
+        "captureArea" => {
+            count(a, 1, 1)?;
+            let copy = match a[0].as_str() {
+                "copy" => true,
+                "save" => false,
+                _ => return Err(Fault::invalid("expected copy or save")),
+            };
+            shell_cap(client, "capture:area")?
+                .capture_area(copy)
+                .map_err(shell_error)?;
+            return Ok("ok".into());
+        }
         "setIsland" => {
             count(a, 1, 1)?;
             let mode = match a[0].as_str() {
@@ -578,7 +590,7 @@ fn catalogue() -> Value {
         ),
         (
             "Shell1",
-            "openSettings toggleSettings settingsPage settingsApp focusBar focusDock setIsland",
+            "openSettings toggleSettings settingsPage settingsApp focusBar focusDock captureArea setIsland",
         ),
         ("Applications1", "listApps launchApp"),
         ("local", "disableComputerControl listActions dumpState"),
@@ -699,6 +711,10 @@ fn catalogue() -> Value {
         (
             "focusDock",
             "Walk the native dock by keyboard; requires focus:dock capability",
+        ),
+        (
+            "captureArea",
+            "captureArea <copy|save>: the person draws an area of the screen; its picture goes to the clipboard or to Pictures",
         ),
         (
             "setIsland",

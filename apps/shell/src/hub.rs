@@ -173,6 +173,8 @@ pub enum Request {
     ToggleApps,
     /// Open or close the Control Center of the bar on the focused window's output
     /// (Shell1 `surface:cc`, the Super+C shortcut). The bar owns the panel.
+    /// A hardware key changed something (ShowOSD).
+    Indicate(crate::indicator::Change),
     ToggleCc {
         keyboard: bool,
     },
@@ -314,6 +316,8 @@ pub struct Hub {
     cc_toggle: (u64, String, bool),
     /// Alt+Tab while its keys are held (switcher.rs).
     switcher: Option<Arc<crate::switcher::Switcher>>,
+    /// What a hardware key last changed (indicator.rs).
+    indicator: Option<Arc<crate::indicator::Indicator>>,
     /// The desktops' overview as Hyalo last said (overview.rs).
     overview: Option<nidara_hyalo_ipc::Overview>,
     /// When it last opened or closed, by Hyalo's word.
@@ -462,6 +466,7 @@ impl Hub {
             keyboard: (0, String::new()),
             cc_toggle: (0, String::new(), false),
             switcher: None,
+            indicator: None,
             overview: None,
             overview_turned: None,
             status,
@@ -895,8 +900,10 @@ impl Hub {
                     self.locked = locked;
                     if locked {
                         self.switcher = None;
+                        self.indicator = None;
                         // Nothing of the shell stays over the lock screen.
                         self.close_apps();
+                        crate::area::dismiss();
                     }
                     self.state_changed();
                 }
@@ -1009,6 +1016,16 @@ impl Hub {
                     return false;
                 };
                 self.cc_toggle = (self.cc_toggle.0 + 1, output.to_string(), keyboard);
+            }
+            HubEvent::Request(Request::Indicate(change)) => {
+                let Some(output) = self.output_in_use().filter(|_| !self.locked) else {
+                    return false;
+                };
+                self.indicator = Some(Arc::new(crate::indicator::Indicator {
+                    change,
+                    output,
+                    at: std::time::Instant::now(),
+                }));
             }
             HubEvent::Request(Request::Switch { id, epoch }) => {
                 self.switcher = None;
@@ -1419,6 +1436,17 @@ impl Hub {
         }))
     }
 
+    /// The output with the desktop in use, among those with a bar.
+    fn output_in_use(&self) -> Option<String> {
+        let names: Vec<String> = self.bars.values().map(|b| b.name.clone()).collect();
+        self.workspaces
+            .iter()
+            .find(|w| w.focused && names.contains(&w.output))
+            .map(|w| w.output.as_str())
+            .or_else(|| focus_output(&self.windows, &names))
+            .map(str::to_owned)
+    }
+
     /// One step of Alt+Tab, as Hyalo says it. True when the bars have something to show.
     fn switch(&mut self, step: SwitchStep) -> bool {
         match step {
@@ -1440,20 +1468,13 @@ impl Hub {
             return false;
         }
         if self.switcher.is_none() && !matches!(step, SwitchStep::Next | SwitchStep::Previous) {
-            let names: Vec<String> = self.bars.values().map(|b| b.name.clone()).collect();
-            let output = self
-                .workspaces
-                .iter()
-                .find(|w| w.focused && names.contains(&w.output))
-                .map(|w| w.output.as_str())
-                .or_else(|| focus_output(&self.windows, &names))
-                .unwrap_or_default();
+            let output = self.output_in_use().unwrap_or_default();
             let apps = self.apps.as_ref().map_or(&[][..], |a| &a.apps);
             self.switcher = crate::switcher::Switcher::new(
                 apps,
                 &self.dock_windows(),
                 self.hyalo_epoch,
-                output.to_owned(),
+                output,
             )
             .map(Arc::new);
         }
@@ -1639,6 +1660,11 @@ impl Hub {
                     .as_ref()
                     .filter(|s| s.output == bar.name)
                     .cloned(),
+                indicator: self
+                    .indicator
+                    .as_ref()
+                    .filter(|i| i.output == bar.name)
+                    .cloned(),
                 overview: self.overview_on(&bar.name),
                 overview_turned: self.overview_turned,
                 nc_active: self.nc_output.is_some(),
@@ -1710,6 +1736,7 @@ impl Hub {
             | Request::NotificationBulk { .. }
             | Request::ToggleNc { .. }
             | Request::ToggleCc { .. }
+            | Request::Indicate(_)
             | Request::Switch { .. }
             | Request::CloseNc => {}
             Request::Window { verb, id, epoch } => {

@@ -1361,6 +1361,7 @@ pub fn act_of(t: Target, s: &Status) -> Option<Act> {
                 powered: !b.powered,
             }
         }
+        "screenshot" => Act::Detail(detail::Action::Capture),
         id if has_detail(id) => Act::OpenDetail(id),
         _ => return None,
     })
@@ -1424,7 +1425,6 @@ fn has_detail(id: &str) -> bool {
             | "media"
             | "brightness"
             | "night_light"
-            | "screenshot"
             | "screenrecord"
     )
 }
@@ -2099,7 +2099,7 @@ mod tests {
                     cc.m.back(cc.host.view_mut(cc.id));
                 }
                 2 => {
-                    cc.m.open_detail(cc.host.view_mut(cc.id), "screenshot", &status, None);
+                    cc.m.open_detail(cc.host.view_mut(cc.id), "night_light", &status, None);
                 }
                 3 => {
                     cc.m.back(cc.host.view_mut(cc.id));
@@ -2530,11 +2530,11 @@ mod tests {
             click(&mut cc, centre(night.rect), &s),
             Some(Act::OpenDetail("night_light"))
         );
-        // A screenshot at 1×1 is a real detail entry.
+        // A screenshot has no page: what it takes is chosen on the screen.
         let shot = placed(&cc, "screenshot").rect;
         assert_eq!(
             click(&mut cc, centre(shot), &s),
-            Some(Act::OpenDetail("screenshot"))
+            Some(Act::Detail(detail::Action::Capture))
         );
         // A press that leaves its button before it is released does nothing.
         assert_eq!(cc.press(centre(shot), &s), None);
@@ -2653,7 +2653,7 @@ mod tests {
             return;
         };
         // The pointer pressed Back: the tile has the focus, without its ring.
-        cc.m.open_detail(cc.host.view_mut(cc.id), "screenshot", &s, None);
+        cc.m.open_detail(cc.host.view_mut(cc.id), "night_light", &s, None);
         assert!(cc.m.back(cc.host.view_mut(cc.id)));
         cc.m.place(
             cc.host.view_mut(cc.id),
@@ -2666,11 +2666,11 @@ mod tests {
         relaid(&mut cc, &s);
         assert_eq!(
             cc.m.focused(cc.host.view(cc.id)),
-            Some(Target::OpenDetail("screenshot"))
+            Some(Target::OpenDetail("night_light"))
         );
         assert!(!cc.host.view(cc.id).state().focus_visible());
         // Escape: with it.
-        cc.m.open_detail(cc.host.view_mut(cc.id), "screenshot", &s, None);
+        cc.m.open_detail(cc.host.view_mut(cc.id), "night_light", &s, None);
         assert!(cc.m.back_by(cc.host.view_mut(cc.id), true));
         cc.m.place(
             cc.host.view_mut(cc.id),
@@ -2683,7 +2683,7 @@ mod tests {
         relaid(&mut cc, &s);
         assert_eq!(
             cc.m.focused(cc.host.view(cc.id)),
-            Some(Target::OpenDetail("screenshot"))
+            Some(Target::OpenDetail("night_light"))
         );
         assert!(cc.host.view(cc.id).state().focus_visible());
     }

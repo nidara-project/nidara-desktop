@@ -2792,8 +2792,8 @@ Backlog of designed desktop enhancements to prioritize for upcoming iterations:
      The dedicated trusted prompt takes focus only while unlocked. It waits behind
      existing shell dialogs, with one pending polkit request at a time.
    - See `toolkit/DIALOGS.md` for the trust boundary, lock cancellation, and validation.
-2. **Hardware OSD & Dynamic Island Feedback (Volume, Brightness, Mic Mute, CapsLock)**:
-   - Animated visual feedback pill via Dynamic Island / OSD overlay whenever hardware keys (`XF86Audio*`, `XF86MonBrightness*`, CapsLock) are triggered, replacing silent shellouts.
+2. **The indicator of the hardware keys** ✅: volume, brightness, keyboard light, microphone and
+   game mode, drawn by the bar (`rust-shell.md` → "The indicator"). Caps Lock has none yet.
 3. **Extensible D-Bus Search Providers in Prism (`org.gnome.Shell.SearchProvider2`)**:
    - Enable Prism to query D-Bus search providers and extensible plugins for instant indexing of calendar events, calculator results, browser bookmarks, and notes.
 4. **Automatic Solar / Geolocation Night Light Scheduling**:

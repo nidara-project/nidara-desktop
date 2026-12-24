@@ -592,6 +592,8 @@ sudo cp "$REPO_DIR/bin/nidara-lock"      /usr/bin/nidara-lock
 sudo install -Dm755 "$REPO_DIR/bin/nidara-display-brightness" /usr/bin/nidara-display-brightness
 sudo cp "$REPO_DIR/bin/nidara-power-key" /usr/bin/nidara-power-key
 sudo cp "$REPO_DIR/bin/nidara-kbd-light" /usr/bin/nidara-kbd-light
+sudo install -Dm755 "$REPO_DIR/bin/nidara-volume-key" /usr/bin/nidara-volume-key
+sudo install -Dm755 "$REPO_DIR/bin/nidara-indicate" /usr/bin/nidara-indicate
 sudo cp "$REPO_DIR/bin/nidara-media-key" /usr/bin/nidara-media-key
 sudo cp "$REPO_DIR/bin/nidara-game-mode" /usr/bin/nidara-game-mode
 sudo cp "$REPO_DIR/bin/nidara-doctor" /usr/bin/nidara-doctor

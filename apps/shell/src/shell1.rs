@@ -23,6 +23,12 @@ pub const CAPABILITIES: &[&str] = &[
     // Hyalo draws it (#1105); the shell passes the request on.
     "surface:overview",
     "settings",
+    "capture:area",
+    "osd:volume",
+    "osd:brightness",
+    "osd:keyboard-light",
+    "osd:microphone",
+    "osd:game-mode",
 ];
 const SURFACES: &[&str] = &[
     "cc",
@@ -117,6 +123,28 @@ pub fn focus(surface: &str, locked: bool, docks: usize) -> Result<(), Error> {
         "bar" => Err(Error::Unavailable("this shell has no bar yet".into())),
         other => Err(Error::Invalid(format!("unknown focus target {other:?}"))),
     }
+}
+
+/// What `ShowOSD` asks to show, when it can be shown now.
+fn change(
+    kind: &str,
+    value: f64,
+    muted: bool,
+    locked: bool,
+) -> Result<crate::indicator::Change, Error> {
+    let named = crate::indicator::Kind::named(kind)
+        .ok_or_else(|| Error::Invalid(format!("unknown OSD kind {kind:?}")))?;
+    if !value.is_finite() || !(0. ..=1.).contains(&value) {
+        return Err(Error::Invalid(format!("{value} is not within 0 and 1")));
+    }
+    if locked {
+        return Err(Error::Unavailable("the session is locked".into()));
+    }
+    Ok(crate::indicator::Change {
+        kind: named,
+        value,
+        muted,
+    })
 }
 
 struct Shell1 {
@@ -324,11 +352,30 @@ impl Shell1 {
             .map_err(|e| Error::Failed(format!("Settings: {e}")))?;
         settings_answer(answer)
     }
-    fn show_osd(&self, kind: &str, _value: f64, _muted: bool, _label: &str) -> Result<(), Error> {
-        match kind {
-            "volume" | "brightness" => Err(Error::Unavailable("this shell has no OSD yet".into())),
-            other => Err(Error::Invalid(format!("unknown OSD kind {other:?}"))),
+    /// A picture of what the person chooses on the screen, to the clipboard or to Pictures.
+    /// Only that: it takes the person's hand, so no caller gets a screenshot unseen (that is
+    /// Hyalo's `screenshot`, behind its permission). A notification says how it went.
+    fn capture_area(&self, copy: bool) -> Result<(), Error> {
+        if self.status.locked.load(Ordering::Acquire) {
+            return Err(Error::Unavailable("the session is locked".into()));
         }
+        crate::capture::send(crate::capture::Job::Screenshot { copy, panel: false })
+            .map_err(Error::Unavailable)
+    }
+    /// The indicator (indicator.rs). `label` is a renderer's to use; this one names nothing.
+    fn show_osd(&self, kind: &str, value: f64, muted: bool, _label: &str) -> Result<(), Error> {
+        let change = change(
+            kind,
+            value,
+            muted,
+            self.status.locked.load(Ordering::Acquire),
+        )?;
+        if self.status.bars.load(Ordering::Acquire) == 0 {
+            return Err(Error::Unavailable("no bar is shown".into()));
+        }
+        self.hub
+            .send(HubEvent::Request(Request::Indicate(change)))
+            .map_err(|_| Error::Failed("the shell is shutting down".into()))
     }
 }
 

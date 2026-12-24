@@ -1,5 +1,15 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 case "${1-}" in up) direction=1 ;; down) direction=-1 ;; *) exit 2 ;; esac
-exec gdbus call --session --timeout 7 --dest org.nidara.Session \
-    --object-path /org/nidara/Power --method org.nidara.Power1.StepPrimaryKeyboardBrightness -- "$direction"
+power() { gdbus call --session --timeout 7 --dest org.nidara.Session --object-path "$@"; }
+power /org/nidara/Power --method org.nidara.Power1.StepPrimaryKeyboardBrightness -- "$direction" || exit $?
+# What it reads back, for the indicator.
+light=$(power /org/nidara/Power --method org.freedesktop.DBus.Properties.Get \
+    org.nidara.Power1 PrimaryKeyboardBacklight | sed -n "s/.*'\(.*\)'.*/\1/p")
+number() {
+    power "$light" --method org.freedesktop.DBus.Properties.Get \
+        org.nidara.PowerKeyboardBacklight1 "$1" | tr -dc 0-9
+}
+max=$(number MaxBrightness)
+[ "${max:-0}" -gt 0 ] || exit 0
+exec nidara-indicate keyboard-light "$(LC_ALL=C awk -v v="$(number Brightness)" -v m="$max" 'BEGIN { print v / m }')"

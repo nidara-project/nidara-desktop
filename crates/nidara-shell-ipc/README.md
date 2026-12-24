@@ -21,7 +21,8 @@ a request.
 | SetIsland | `(s mode) → ()`; empty mode means collapsed |
 | FocusSurface | `(s bar-or-dock) → ()` |
 | OpenSettings | `(s page, s app) → ()`; empty strings mean default |
-| ShowOSD | `(s kind, d confirmed-value, b muted, s label) → ()` |
+| CaptureArea | `(b copy) → ()`, the person draws an area; clipboard, or a file in Pictures |
+| ShowOsd | `(s kind, d confirmed-value, b muted, s label) → ()` |
 | StateChanged | signal `((b a(sb) s))`, the current authoritative state |
 
 Surface names: `cc`, `nc`, `prism`, `app-grid`, `overview`, `player`, `agent`,
@@ -32,12 +33,12 @@ methods with `org.nidara.Shell1.Error.Unavailable`, not a successful no-op.
 surfaces occur in State; their absence never means 'closed'. State is read from
 the renderer, not a mirrored broker or an acknowledged pending request.
 
-C only advertises `osd:volume` and `osd:brightness`, with no bar/panels. A missing
-bar remains Unavailable until step 2. ShowOSD reports already confirmed service
-values; it does not change Audio1 or DisplayBrightness1. Value is finite in
-0..=1 (volume above 100% is clamped for display by the producer), kind is volume
-or brightness, and muted applies only to volume. OSD is click-through and takes
-no keyboard focus. **No OSD over ext-session-lock**: the future Rust lockscreen
+ShowOsd reports already confirmed values; it changes nothing by itself. Value is finite in
+0..=1 (volume above 100% is clamped for display by the producer), kind is `volume`,
+`brightness`, `keyboard-light`, `microphone` or `game-mode` (on above 0), each with its
+`osd:` capability, and muted applies to volume and microphone. The key helpers report
+through `bin/nidara-indicate`. The OSD is click-through and takes
+no keyboard focus. **No OSD over ext-session-lock**: the lock screen
 paints its own. The renderer must refuse a locked request and remove OSD on lock.
 
 The owner enforces the common `nidara-access` policy at the effect. Reads use

@@ -168,7 +168,13 @@ pub(crate) fn app_asset(art: &Artwork<'_>, b: &Banner) -> Option<Arc<crate::icon
                 | "unknown"
         )
     {
-        let key = m.named(theme, name, vec![], side, name.ends_with("-symbolic"));
+        // The desktop's own glyphs are its icon theme's, never the person's.
+        let key = if name.starts_with("nd-") {
+            let (ours, extra) = crate::paths::nidara_icon_theme();
+            m.named(&ours, name, extra, side, true)
+        } else {
+            m.named(theme, name, vec![], side, name.ends_with("-symbolic"))
+        };
         m.request(key.clone());
         if let Some(a) = m.get(&key) {
             return Some(a);

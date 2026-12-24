@@ -20,16 +20,14 @@ _activate() {
     if _is_active; then return; fi
     touch "$STATE_FILE"
     powerprofilesctl set performance
-    notify-send -a "Nidara" -i applications-games \
-        "Game Mode" "Activado — perfil de alto rendimiento" -t 3000
+    nidara-indicate game-mode 1
 }
 
 _deactivate() {
     if ! _is_active; then return; fi
     rm -f "$STATE_FILE"
     powerprofilesctl set balanced
-    notify-send -a "Nidara" -i applications-games \
-        "Game Mode" "Desactivado — perfil equilibrado restaurado" -t 3000
+    nidara-indicate game-mode 0
 }
 
 case "${1:-toggle}" in

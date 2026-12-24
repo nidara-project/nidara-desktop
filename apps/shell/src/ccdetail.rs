@@ -61,18 +61,14 @@ pub enum Action {
     },
     BluetoothPower(String, bool),
     Pref(&'static str, crate::menu::PrefValue),
-    SetMode(&'static str),
     ToggleAudio,
     /// The page's own: a part of it unfolded or folded.
     Fold(&'static str),
     /// One of Settings' pages, by its id.
     Settings(&'static str),
-    Capture {
-        mode: &'static str,
-        copy: bool,
-    },
+    /// A screenshot: what it takes is chosen on the screen (area.rs), as a recording's.
+    Capture,
     Record {
-        mode: &'static str,
         audio: bool,
     },
     StopRecording,
@@ -401,7 +397,6 @@ pub struct Detail {
     pub panel: [f64; 4],
     ids: HashMap<String, u64>,
     next_id: u64,
-    pub mode: &'static str,
     pub audio: bool,
     /// The parts of the page the user unfolded.
     open: Vec<&'static str>,
@@ -448,11 +443,6 @@ impl Detail {
             panel: [0.; 4],
             ids: HashMap::new(),
             next_id: generation * 10000,
-            mode: if page == "screenshot" {
-                "area"
-            } else {
-                "screen"
-            },
             audio: false,
             open: vec![],
             cover: false,
@@ -502,13 +492,13 @@ impl Detail {
         if self.page == "wifi"
             && self.rows.len() < 2
             && status.details.network.is_some()
-            && !rows("wifi", status, self.mode, self.audio, &[])
+            && !rows("wifi", status, self.audio, &[])
                 .iter()
                 .any(|r| r.key.contains("wifi:") || r.key.contains("hidden:"))
         {
             self.open.push("others");
         }
-        let mut rows = rows(self.page, status, self.mode, self.audio, &self.open);
+        let mut rows = rows(self.page, status, self.audio, &self.open);
         if self.page == "clipboard" && self.clipboard_confirm {
             rows.retain(|r| !matches!(r.action, Some(Action::ClipboardConfirm(_))));
             rows.push(
@@ -609,27 +599,6 @@ impl Detail {
             } else if row.place == Place::Tool {
                 let more = run(&|r| r.place == Place::Tool);
                 lines.push(tools(&self.rows[n..=n + more], &words[n..=n + more]));
-                n += more;
-            } else if matches!(row.action, Some(Action::SetMode(_))) {
-                let more = run(&|r| matches!(r.action, Some(Action::SetMode(_))));
-                let chosen = self.rows[n..=n + more]
-                    .iter()
-                    .position(|r| r.checked == Some(true))
-                    .unwrap_or(0);
-                let options = words[n..=n + more].iter().map(|w| w.title.clone());
-                let modes = nk::SegmentedControl::new(
-                    row_key(id),
-                    &named.page,
-                    "mode",
-                    options.collect(),
-                    chosen,
-                );
-                lines.push(
-                    nk::Row::new(format!("r{id}/line"), vec![modes.into()])
-                        .justify(nk::Justify::Center)
-                        .padding(Padding::symmetric(Space::S3, nk::ListRow::INSET))
-                        .into(),
-                );
                 n += more;
             } else {
                 let more = run(&|r| r.place == Place::End);
@@ -1213,10 +1182,6 @@ impl Detail {
                 self.clipboard_confirm = false;
                 Some(a)
             }
-            Action::SetMode(mode) => {
-                self.mode = mode;
-                None
-            }
             Action::ToggleAudio => {
                 self.audio = !self.audio;
                 None
@@ -1580,13 +1545,7 @@ fn player(out: &mut Vec<Row>, s: &Status, m: &crate::status::Media, open: &[&'st
         );
     }
 }
-fn rows(
-    page: &str,
-    s: &Status,
-    mode: &'static str,
-    audio: bool,
-    open: &[&'static str],
-) -> Vec<Row> {
+fn rows(page: &str, s: &Status, audio: bool, open: &[&'static str]) -> Vec<Row> {
     use nk::ButtonAppearance as Look;
     let mut out = vec![];
     match page {
@@ -1903,44 +1862,6 @@ fn rows(
                 }
             }
         }
-        "screenshot" => {
-            if !s.capture.screenshot.error.is_empty() {
-                out.push(Row::note(
-                    "screenshot-error",
-                    Label::Key("shell.cc.screenshot-failed"),
-                ));
-            }
-            if !s.capture.screenshot.path.is_empty() {
-                let mut saved =
-                    Row::note("screenshot-saved", Label::Key("widget.screenshot.saved"));
-                saved.description = s.capture.screenshot.path.clone();
-                out.push(saved);
-            }
-            if s.capture.screenshot.busy {
-                out.push(Row::note(
-                    "screenshot-busy",
-                    Label::Key("settings.native.loading"),
-                ));
-                return out;
-            }
-            for (m, key) in [
-                ("area", "widget.screenshot.mode.area"),
-                ("screen", "widget.screenshot.mode.screen"),
-                ("window", "widget.screenshot.mode.window"),
-            ] {
-                out.push(Row::key(key, Action::SetMode(m)).choice(mode == m));
-            }
-            for (key, copy, look) in [
-                ("widget.screenshot.action.copy", true, Look::Normal),
-                ("widget.screenshot.action.save", false, Look::Default),
-            ] {
-                let mut tool = Row::key(key, Action::Capture { mode, copy })
-                    .at(Place::Tool)
-                    .look(look);
-                tool.ruled = copy;
-                out.push(tool);
-            }
-        }
         "screenrecord" => {
             if let Some(key) = s.capture.notice {
                 out.push(Row::note("recording-notice", Label::Key(key)));
@@ -1974,19 +1895,13 @@ fn rows(
                 );
                 return out;
             }
-            for (m, key) in [
-                ("screen", "widget.screenrecord.mode.screen"),
-                ("region", "widget.screenrecord.mode.region"),
-            ] {
-                out.push(Row::key(key, Action::SetMode(m)).choice(mode == m));
-            }
             out.push(
                 Row::key("widget.screenrecord.audio", Action::ToggleAudio)
                     .switch(audio)
                     .ruled(),
             );
             out.push(
-                Row::key("widget.screenrecord.start", Action::Record { mode, audio })
+                Row::key("widget.screenrecord.start", Action::Record { audio })
                     .at(Place::Tool)
                     .look(Look::Default)
                     .ruled(),
@@ -2277,14 +2192,12 @@ fn write_to(
             "Apply",
             &(key, Variant::from(*value)),
         ),
-        Action::Capture { .. } | Action::Record { .. } | Action::StopRecording => {
+        Action::Capture | Action::Record { .. } | Action::StopRecording => {
             Err("capture requires its current bar surface".into())
         }
-        Action::Back
-        | Action::ClipboardConfirm(_)
-        | Action::SetMode(_)
-        | Action::ToggleAudio
-        | Action::Fold(_) => Ok(()),
+        Action::Back | Action::ClipboardConfirm(_) | Action::ToggleAudio | Action::Fold(_) => {
+            Ok(())
+        }
     }
 }
 
@@ -2365,7 +2278,7 @@ mod tests {
     }
     #[test]
     fn network_rows_keep_the_strongest_ap_and_never_invent_enterprise_credentials() {
-        let rows = rows("wifi", &status(), "screen", false, &["others"]);
+        let rows = rows("wifi", &status(), false, &["others"]);
         let home: Vec<_> = rows
             .iter()
             .filter(|r| matches!(&r.label,Label::Text(t) if t=="Home"))
@@ -2383,7 +2296,7 @@ mod tests {
         network["devices"][0]["activeAp"] = json!("/ap/strong");
         network["devices"][0]["state"] = json!(50);
         state.apply(crate::status::Update::Network(Arc::new(network.clone())));
-        let pending = rows("wifi", &state, "screen", false, &["others"]);
+        let pending = rows("wifi", &state, false, &["others"]);
         let row = pending
             .iter()
             .find(|r| matches!(&r.label, Label::Text(t) if t=="Home"))
@@ -2393,7 +2306,7 @@ mod tests {
         assert!(matches!(row.action, Some(Action::Disconnect(_))));
         network["devices"][0]["state"] = json!(100);
         state.apply(crate::status::Update::Network(Arc::new(network)));
-        let connected = rows("wifi", &state, "screen", false, &["others"]);
+        let connected = rows("wifi", &state, false, &["others"]);
         assert_eq!(
             connected
                 .iter()
@@ -2443,7 +2356,6 @@ mod tests {
             "media",
             "brightness",
             "night_light",
-            "screenshot",
             "screenrecord",
         ] {
             let mut d = Laid::new(page, 1);
@@ -2652,7 +2564,7 @@ mod tests {
             temperature: 4000,
         });
         s.night_schedule = (true, "22:00".into(), "07:00".into());
-        let rows = rows("night_light", &s, "screen", false, &["others"]);
+        let rows = rows("night_light", &s, false, &["others"]);
         let master = rows
             .iter()
             .find(|r| matches!(r.label, Label::Key("settings.appearance.night-light")))
@@ -2681,16 +2593,6 @@ mod tests {
             d.action(id, Some(9000.)),
             Some(Action::Number("nightlight.temperature", 6500))
         );
-        let mut d = Laid::new("screenshot", 2);
-        d.m.refresh(d.host.view_mut(d.id), &s, d.m.panel, None);
-        let id = d
-            .rows
-            .iter()
-            .find(|r| matches!(r.action, Some(Action::SetMode("window"))))
-            .unwrap()
-            .id;
-        assert_eq!(d.action(id, None), None);
-        assert_eq!(d.mode, "window");
     }
     #[test]
     fn a_setting_that_is_on_or_off_ends_with_a_switch() {
@@ -2846,30 +2748,17 @@ mod tests {
     }
     #[test]
     fn a_row_acts_when_released_over_itself_and_not_elsewhere() {
-        let mut d = Laid::new("screenshot", 1);
+        let mut d = Laid::new("screenrecord", 1);
         if !laid(&mut d, &status(), [0., 50., 396., 400.]) {
             return;
         }
-        let screen = d
+        let audio = d
             .rows
             .iter()
-            .find(|r| matches!(r.action, Some(Action::SetMode("screen"))))
+            .find(|r| r.action == Some(Action::ToggleAudio))
             .unwrap()
             .id;
-        // The three modes are one control, under the first one's key.
-        let first = d
-            .rows
-            .iter()
-            .find(|r| matches!(r.action, Some(Action::SetMode(_))))
-            .unwrap()
-            .id;
-        assert_ne!(first, screen);
-        let key = nk::Key::from(format!("r{first}/1"));
-        let r = d.host.view(d.id).state().rect(&key).unwrap();
-        d.motion((r[0] + 20., r[1] + r[3] / 2.));
-        assert_eq!(d.press(), None, "a press alone does nothing");
-        assert_eq!(d.release(), None, "the mode is the view's own");
-        assert_eq!(d.mode, "screen");
+        let r = d.host.view(d.id).state().rect(&row_key(audio)).unwrap();
         // Pressed, then released off the row: nothing.
         let back = d.rows[0].id;
         let b = d.host.view(d.id).state().rect(&row_key(back)).unwrap();

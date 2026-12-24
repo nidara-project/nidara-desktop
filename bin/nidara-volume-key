@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# nidara-volume-key up|down|mute|mic-mute: the sound keys. It changes the default output (or
+# microphone), then shows what it reads back.
+sink=@DEFAULT_AUDIO_SINK@
+source=@DEFAULT_AUDIO_SOURCE@
+kind=volume
+node=$sink
+case "${1-}" in
+    # Raising it is asking to hear it.
+    up) wpctl set-mute "$sink" 0; wpctl set-volume -l 1.0 "$sink" 5%+ ;;
+    down) wpctl set-volume "$sink" 5%- ;;
+    mute) wpctl set-mute "$sink" toggle ;;
+    mic-mute) kind=microphone; node=$source; wpctl set-mute "$source" toggle ;;
+    *) echo "usage: nidara-volume-key up|down|mute|mic-mute" >&2; exit 2 ;;
+esac || exit $?
+# "Volume: 0.45" or "Volume: 0.45 [MUTED]"; over 100% it is full.
+state=$(LC_ALL=C wpctl get-volume "$node") || exit $?
+value=$(printf '%s\n' "$state" | LC_ALL=C awk '{ print ($2 > 1) ? 1 : $2 + 0 }')
+case "$state" in *MUTED*) muted=true ;; *) muted=false ;; esac
+exec nidara-indicate "$kind" "$value" "$muted"
