@@ -3,11 +3,8 @@
 //! press on one asks for, and each notice's artwork (its app's icon, its picture). The card
 //! itself is the kit's (`nk::shell::NotificationCard`): the centre's (`nc_view.rs`) and the banners'
 //! (`banner_view.rs`).
-use crate::{notifications::Banner, popup::Look};
-use nk_render::Canvas;
-use nk_text::{Rect, TextStyle};
+use crate::notifications::Banner;
 use std::{collections::HashMap, sync::Arc};
-use unicode_segmentation::UnicodeSegmentation;
 pub const WIDTH: f64 = crate::cclayout::GRID_WIDTH;
 /// What a press on a card asks for: its body, its close, or one of its actions.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -185,68 +182,8 @@ pub(crate) fn app_asset(art: &Artwork<'_>, b: &Banner) -> Option<Arc<crate::icon
     m.request(key.clone());
     m.get(&key)
 }
-pub(crate) fn text(
-    c: &mut Canvas,
-    look: &mut Look,
-    s: &str,
-    style: &TextStyle,
-    r: [f64; 4],
-    lines: usize,
-    alpha: f32,
-) {
-    let s = s.replace(['\r', '\n'], " ");
-    let graphemes: Vec<_> = s
-        .grapheme_indices(true)
-        .map(|(i, _)| i)
-        .chain(std::iter::once(s.len()))
-        .collect();
-    let fits = |look: &mut Look, s: &str| {
-        crate::cc::lay_out(look, s, style, r[2].max(1.) as f32)
-            .ok()
-            .filter(|l| {
-                l.lines().len() <= lines
-                    && l.measured_size().height <= r[3] as f32
-                    && l.measured_size().width <= r[2] as f32 + 0.5
-            })
-    };
-    let mut out = s.clone();
-    if fits(look, &out).is_none() {
-        let (mut lo, mut hi) = (0, graphemes.len().saturating_sub(1));
-        while lo < hi {
-            let mid = (lo + hi).div_ceil(2);
-            let candidate = format!("{}…", s[..graphemes[mid]].trim_end());
-            if fits(look, &candidate).is_some() {
-                lo = mid;
-            } else {
-                hi = mid - 1;
-            }
-        }
-        out = format!("{}…", s[..graphemes[lo]].trim_end());
-    }
-    let painted = crate::cc::lay_out(look, &out, style, r[2].max(1.) as f32).and_then(|layout| {
-        c.clip(rect(r));
-        let result = c.layout(
-            &layout,
-            (r[0] as f32, r[1] as f32),
-            look.window.tokens.look.primary.multiply_alpha(alpha),
-        );
-        c.pop_clip();
-        result
-    });
-    if let Err(error) = painted {
-        nk::diagnostics::warning(format!("paint shell label: {error}"));
-    }
-}
 pub fn inside(r: [f64; 4], p: (f64, f64)) -> bool {
     p.0 >= r[0] && p.1 >= r[1] && p.0 < r[0] + r[2] && p.1 < r[1] + r[3]
-}
-fn rect(r: [f64; 4]) -> Rect {
-    Rect {
-        x: r[0] as f32,
-        y: r[1] as f32,
-        width: r[2] as f32,
-        height: r[3] as f32,
-    }
 }
 
 #[cfg(test)]

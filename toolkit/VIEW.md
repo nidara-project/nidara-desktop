@@ -1340,13 +1340,15 @@ hand is the view's.
   laid on the preview's cells.
 - **Free cells** are panes on the grid at **opacity 0.16**: `nk::Frame::new(...).glass().opacity(o)`
   forms a pane's glass and content at `o`, multiplied with a reveal's or a swipe's.
-- **The remove badge** (`e:x:<id>`, a 28 circle) is a layer at a point (§9) over the tile's
-  top-right corner, 25 in and 3 above, on removable tiles only.
-- **Widgets to add** are rows under the grid (`e:a:<id>`), disabled with the refusal as their
+- **The remove badge** (`e:x:<id>`, `nk::Button::small_icon` on glass) is a layer at a point
+  (§9) over the tile's top-right corner, on removable tiles only. In Hyalo the tile's own layer
+  draws it, and the panel's keeps the pointer and the focus.
+- **Widgets to add** are glass buttons under the grid (`e:a:<id>`), disabled with the refusal as their
   description when the grid has no room.
 - **The size menu** is a view of its own, at a point under its tile kept inside the viewport:
-  a row per size the tile supports (`e:z:<size>`), marked when current, disabled with the
-  refusal as a second line, and Remove for a removable tile. In Hyalo it is drawn on its own
+  the kit's menu drawn in place (`PopupMenu::drawn`), a radio item per size the tile supports
+  (`e:z:<size>`), disabled when it does not fit, with the refusal under the sizes, and Remove
+  for a removable tile. It is as tall as its rows. In Hyalo it is drawn on its own
   layer surface over the tiles' layers; without layers, on the panel. While it is open it and
   Edit/Done are the only controls.
 - **Focus** is the view's: one key at a time across both views, Tab in the readers' order
@@ -2475,8 +2477,9 @@ the same rows on the same glass, but it holds one choice and the window owns it;
 commands and the host owns it.
 
 - **Its rows** are `nk::MenuItem`s and `nk::MenuSeparator`s. `MenuItem::action(key, label,
-  action)` is a plain command, `check(…, on)` carries the tick while on, `radio(…, on)` a dot
-  half the tick's size while on (GTK's radio item; the TS menus drew a tick for both). They are
+  action)` is a plain command; `check(…, on)` and `radio(…, on)` carry the tick while on, as a
+  dropdown's chosen row does. The two differ for a reader, who hears one of a group in a radio
+  item. Every menu says "this one" with the tick, never with a dot. They are
   the dropdown's rows (`Part::MenuRow`, `dropdown.menu`), so the row under the pointer or the
   keyboard is filled with the accent; a disabled row is drawn in `look.disabled` and is never
   lit. A separator is a 1 px rule with `S1` above and below it.

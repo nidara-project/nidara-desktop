@@ -156,26 +156,11 @@ impl Component for MenuRow {
                 cx.look.tokens.look.disabled
             };
             cx.canvas.clip(rect(&cx.visible));
-            if self.mark == RowMark::Radio {
-                // GTK's radio menu item: a dot, half the tick's size, where the tick goes.
-                let d = side / 2.;
-                cx.canvas.rounded_rect(
-                    nk_text::Rect {
-                        x: (x + (side - d) / 2.) as f32,
-                        y: (y + (side - d) / 2.) as f32,
-                        width: d as f32,
-                        height: d as f32,
-                    },
-                    d / 2.,
-                    cx.ink(tick),
-                );
-            } else {
-                cx.canvas.polyline(
-                    &[at(4., 12.), at(9., 17.), at(20., 6.)],
-                    m.check_stroke * side / 24.,
-                    cx.ink(tick),
-                );
-            }
+            cx.canvas.polyline(
+                &[at(4., 12.), at(9., 17.), at(20., 6.)],
+                m.check_stroke * side / 24.,
+                cx.ink(tick),
+            );
             cx.canvas.pop_clip();
         }
     }

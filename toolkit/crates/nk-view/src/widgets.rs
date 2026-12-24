@@ -2462,8 +2462,8 @@ impl MenuItem {
     ) -> Self {
         Self(Node::marked_row(key, label, action, RowMark::Check, on))
     }
-    /// One choice of several: a dot when it is the one in use (`Gtk.PopoverMenu`'s radio
-    /// item).
+    /// One choice of several: the tick when it is the one in use, as in a dropdown's list. A
+    /// reader hears one of a group (`Gtk.PopoverMenu`'s radio item).
     pub fn radio(
         key: impl Into<Key>,
         label: impl Into<String>,

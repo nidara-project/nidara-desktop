@@ -7,7 +7,7 @@
 use super::*;
 use nk::prelude::*;
 use nk::shell::ScrollBy;
-use nk::{Corner, Ink, Key, Node, Padding, Role, Space, Wash};
+use nk::{Corner, Key, Node, Space, Wash};
 
 const SEMANTIC_BASE: u64 = 1 << 48;
 /// Where the panel's and the menu's washes start: past the detail's, the grid's and the
@@ -17,13 +17,18 @@ const MENU_REGIONS: u32 = 310_000;
 /// The held tile's drop cell.
 const PREVIEW_REGION: u32 = 45000;
 const MENU_W: f64 = 180.;
-/// A menu row's pitch, as the hand-placed menu had it.
-const MENU_ROW: f64 = 34.;
-/// The remove badge: a circle over the tile's top-right corner, 25 in and 3 above.
-const BADGE: f64 = 28.;
+/// Where the remove badge's corner is from its tile's top-right one: 23 in and 1 above.
+const BADGE_AT: (f64, f64) = (-23., -1.);
+/// The badge's side, the kit's small icon button's.
+pub const BADGE: f64 = 24.;
+/// Round the grid inside its scroll region, for what stands out of a tile at the edge: the
+/// focus ring and the badge (`Space::S2`).
+const ROOM: f64 = 8.;
 const SCROLL: &str = "e:s";
 const GRID: &str = "e:g";
 const DONE: &str = "e:done";
+const ADD: &str = "e:add";
+const MENU: &str = "e:menu";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Target {
@@ -194,7 +199,7 @@ impl Editor {
         let tiles = layout::layout(&current, &|id| available(id, status));
         let grid = self.grid_height(&tiles);
         let extra = if self.active {
-            self.addable(status).len() as f64 * 36. + 32.
+            self.addable(status).len() as f64 * 40. + 32.
         } else {
             0.
         };
@@ -210,12 +215,15 @@ impl Editor {
             visible + 2. * PAD + footer,
         ];
         self.viewport = [
-            self.panel[0] + PAD,
-            self.panel[1] + PAD,
-            layout::GRID_WIDTH,
-            visible,
+            self.panel[0] + PAD - ROOM,
+            self.panel[1] + PAD - ROOM,
+            layout::GRID_WIDTH + 2. * ROOM,
+            visible + 2. * ROOM,
         ];
-        self.origin = (self.viewport[0], self.viewport[1] - self.offset);
+        self.origin = (
+            self.viewport[0] + ROOM,
+            self.viewport[1] + ROOM - self.offset,
+        );
         self.place(tiles);
         self.tiles.clone()
     }
@@ -271,24 +279,8 @@ impl Editor {
         &self,
         status: &Status,
         look: Option<&Look>,
-        base: &TextStyle,
+        tokens: &nk::Tokens,
     ) -> (Node, Option<Node>) {
-        let style = look.map_or_else(
-            || base.clone(),
-            |l| l.window.types.style(nk::Type::Small, nk::Weight::Regular),
-        );
-        let label = |key: &str, t: String| {
-            nk::Row::new(
-                format!("{key}/row"),
-                vec![
-                    nk::Label::new(format!("{key}/t"), t)
-                        .style(style.clone())
-                        .lines(1)
-                        .into(),
-                ],
-            )
-            .padding(Padding::symmetric(Space::S2, Space::S2))
-        };
         let tiles: Vec<layout::Tile> = self.tiles.iter().map(|p| p.tile).collect();
         let content: Node = if self.active {
             let mut cells = vec![];
@@ -342,62 +334,31 @@ impl Editor {
                     .filter(|t| !layout::meta_of(t.id).is_some_and(|m| m.fixed))
                 {
                     let r = t.rect();
-                    let key = format!("e:x:{}", t.id);
-                    over = over.layer_at(
-                        r[0] + r[2] - 25.,
-                        r[1] - 3.,
-                        nk::Frame::new(
-                            format!("{key}/pane"),
-                            Corner::Pill,
-                            nk::Button::with_child(
-                                key.clone(),
-                                "×",
-                                "remove",
-                                nk::DrawingArea::new(format!("{key}/s"), BADGE),
-                            )
-                            .enabled(!self.pending),
-                        )
-                        .glass(),
-                    );
+                    let badge = badge(t.id, self.pending, self.layered, look);
+                    over = over.layer_at(r[0] + r[2] + BADGE_AT.0, r[1] + BADGE_AT.1, badge);
                 }
             }
-            let rows: Vec<Node> = self
-                .addable(status)
-                .into_iter()
-                .map(|m| -> Node {
-                    let key = format!("e:a:{}", m.id);
-                    if self.menu.is_some() {
-                        // While the menu is open it and Done are the only controls; the rows
-                        // keep their room so nothing under them moves.
-                        let h = self.view().rect(&key.as_str().into()).map_or(32., |r| r[3]);
-                        return nk::Placeholder::new(key, h).into();
-                    }
+            let add: Node = if self.menu.is_some() {
+                // While the menu is open it and Done are the only controls; the rows keep
+                // their room so nothing under them moves.
+                let h = self.view().rect(&ADD.into()).map_or(0., |r| r[3]);
+                nk::Placeholder::new(ADD, h).into()
+            } else {
+                let rows = self.addable(status).into_iter().map(|m| -> Node {
                     let fits = layout::add(&self.stored, &|id| available(id, status), m.id, None)
                         .is_some();
-                    let text = format!(
-                        "{} {}",
-                        translate(look, "cc.grid.add"),
-                        translate(look, name_key(m.id))
-                    );
-                    nk::Frame::new(
-                        format!("{key}/pane"),
-                        Corner::Pill,
-                        nk::Button::with_child(key.clone(), text.clone(), "add", label(&key, text))
-                            .enabled(fits && !self.pending),
-                    )
-                    .glass()
-                    .into()
-                })
-                .collect();
-            nk::Column::new(
-                "e:c",
-                vec![
-                    over.into(),
-                    nk::Column::new("e:add", rows).gap(Space::S1).into(),
-                ],
-            )
-            .gap(Space::S6)
-            .into()
+                    let name = self.label(Target::Add(m.id), look);
+                    nk::Button::new(format!("e:a:{}", m.id), name, "add")
+                        .corner(Corner::Pill)
+                        .enabled(fits && !self.pending)
+                        .glass()
+                        .into()
+                });
+                nk::Column::new(ADD, rows.collect()).gap(Space::S2).into()
+            };
+            nk::Column::new("e:c", vec![over.into(), add])
+                .gap(Space::S6)
+                .into()
         } else {
             nk::Placeholder::new(GRID, self.grid_height(&tiles)).into()
         };
@@ -406,32 +367,42 @@ impl Editor {
         } else {
             translate(look, "cc.grid.edit")
         };
-        let mut column: Vec<Node> = vec![nk::Scroll::new(SCROLL, content).grow().into()];
+        let mut column: Vec<Node> = vec![
+            nk::Scroll::new(
+                SCROLL,
+                nk::Column::new("e:room", vec![content]).padding(nk::Padding::all(Space::S2)),
+            )
+            .grow()
+            .into(),
+        ];
         if !self.error.is_empty() {
             column.push(
                 nk::Label::new("e:err", self.error_text(look))
-                    .style(style.clone())
+                    .style(nk::Type::Small)
                     .lines(2)
                     .reserve(2)
                     .into(),
             );
         }
         column.push(
-            nk::Frame::new(
-                "e:done/pane",
-                Corner::Pill,
-                nk::Button::with_child(DONE, toggle.clone(), "toggle", label(DONE, toggle))
-                    .role(Role::Toggle)
-                    .marked(self.active)
-                    .enabled(!self.pending),
+            nk::Row::new(
+                "e:done/row",
+                vec![
+                    nk::Button::new(DONE, toggle, "toggle")
+                        .corner(Corner::Pill)
+                        .enabled(!self.pending)
+                        .glass()
+                        .into(),
+                ],
             )
-            .glass()
+            .justify(nk::Justify::Center)
             .into(),
         );
         let panel = nk::Column::new("e", column).gap(Space::S3);
         let menu = self.menu.and_then(|id| {
             let meta = layout::meta_of(id)?;
             let mut rows: Vec<Node> = vec![];
+            let mut full = false;
             for size in meta.supported {
                 let key = format!("e:z:{}", size.stored());
                 let name = self.label(Target::Size(id, *size), look);
@@ -439,54 +410,39 @@ impl Editor {
                 let fits = !self.pending
                     && layout::resize(&self.stored, &|id| available(id, status), id, *size)
                         .is_some();
-                let shown = if checked {
-                    format!("✓ {name}")
-                } else {
-                    name.clone()
-                };
-                let mut lines: Vec<Node> = vec![
-                    nk::Label::new(format!("{key}/t"), shown)
-                        .style(style.clone())
-                        .lines(1)
-                        .into(),
-                ];
+                let mut row = nk::MenuItem::radio(key, name, "size", checked).enabled(fits);
                 if !fits {
-                    lines.push(
-                        nk::Label::new(format!("{key}/why"), Self::full_text(look))
-                            .style(TextStyle {
-                                size: 10.,
-                                ..base.clone()
-                            })
-                            .lines(1)
-                            .ink(Ink::Dim)
-                            .into(),
-                    );
+                    full |= !self.pending;
+                    row = row.description(Self::full_text(look));
                 }
+                rows.push(row.into());
+            }
+            if full {
+                // Why a size cannot be chosen, to the eye: a reader hears it on its row.
                 rows.push(
-                    nk::Button::with_child(
-                        key.clone(),
-                        name,
-                        "size",
-                        nk::Column::new(format!("{key}/c"), lines)
-                            .padding(Padding::symmetric(Space::S1, Space::S2)),
+                    nk::Row::new(
+                        "e:full",
+                        vec![
+                            nk::Label::new("e:full/t", Self::full_text(look))
+                                .style(nk::Type::Caption)
+                                .ink(nk::Ink::Dim)
+                                .wrap()
+                                .grow()
+                                .presentational()
+                                .into(),
+                        ],
                     )
-                    .marked(checked)
-                    .enabled(fits)
+                    .padding(nk::Padding::symmetric(Space::S1, Space::S2))
                     .into(),
                 );
             }
             if !meta.fixed {
                 let name = translate(look, "cc.menu.remove");
-                rows.push(
-                    nk::Button::with_child("e:zx", name.clone(), "remove", label("e:zx", name))
-                        .into(),
-                );
+                rows.push(nk::MenuSeparator::new("e:zs").into());
+                rows.push(nk::MenuItem::action("e:zx", name, "remove").into());
             }
-            Some(
-                nk::Frame::new("e:menu", Corner::Fixed(16), nk::Column::new("e:m", rows))
-                    .glass()
-                    .into(),
-            )
+            let menu = nk::shell::PopupMenu::drawn(MENU, rows, &tokens.dropdown.menu);
+            Some(nk::Column::new("e:menu/fit", vec![menu.into()]).into())
         });
         (panel.into(), menu)
     }
@@ -507,10 +463,10 @@ impl Editor {
         self.tokens = Some(tokens.clone());
         let types = look.types.clone();
         let inner = [
-            self.panel[0] + PAD,
-            self.panel[1] + PAD,
-            layout::GRID_WIDTH,
-            (self.panel[3] - PAD - 12.).max(0.),
+            self.panel[0] + PAD - ROOM,
+            self.panel[1] + PAD - ROOM,
+            layout::GRID_WIDTH + 2. * ROOM,
+            (self.panel[3] - PAD - 12.).max(0.) + ROOM,
         ];
         self.view_mut()
             .layout_in(&views.0, inner, scale, tokens.with_types(&types), text, now);
@@ -526,16 +482,20 @@ impl Editor {
         }
         self.menu_rect = None;
         if let (Some(menu), Some(id)) = (views.1, self.menu) {
-            let rows = layout::meta_of(id).map_or(0, |m| m.supported.len() + usize::from(!m.fixed));
             let tile = self
                 .tiles
                 .iter()
                 .find(|p| p.tile.id == id)
                 .map_or(self.viewport, |p| p.rect);
             let v = self.viewport;
-            let h = rows as f64 * MENU_ROW;
-            let x = tile[0].clamp(v[0], (v[0] + v[2] - MENU_W).max(v[0]));
-            let y = (tile[1] + 28.).clamp(v[1], (v[1] + v[3] - 144.).max(v[1]));
+            // As tall as its rows.
+            let room = [0., 0., MENU_W, v[3]];
+            self.mview_mut()
+                .layout_in(&menu, room, scale, tokens.with_types(&types), text, now);
+            let h = self.mview().rect(&MENU.into()).map_or(v[3], |r| r[3]);
+            let left = v[0] + ROOM;
+            let x = tile[0].clamp(left, (v[0] + v[2] - ROOM - MENU_W).max(left));
+            let y = (tile[1] + 28.).clamp(v[1], (v[1] + v[3] - h).max(v[1]));
             // In Hyalo the menu is drawn on its own layer, over the tiles' layers.
             self.menu_shift = if self.layered { (x, y) } else { (0., 0.) };
             let at = [x - self.menu_shift.0, y - self.menu_shift.1, MENU_W, h];
@@ -844,10 +804,15 @@ impl Editor {
         let now = std::time::Instant::now();
         if let Some(pressed) = self.pressed.take() {
             let (view, activated) = self.host.release(now)?;
-            return activated
+            let target = activated
                 .and_then(|a| target_of(&a.key, view == self.menu_view, self.menu))
-                .filter(|t| *t == pressed)
-                .and_then(|t| self.action(t, status));
+                .filter(|t| *t == pressed)?;
+            let act = self.action(target, status);
+            if target == Target::Toggle {
+                // The pointer's focus shows no ring.
+                self.set_focus(Some(target), false);
+            }
+            return act;
         }
         let h = self.hold.take()?;
         if !h.moved {
@@ -1125,11 +1090,7 @@ impl Editor {
             };
             let mut n = Node::new(
                 first + SEMANTIC_BASE + 20000 + ordinal,
-                if target == Target::Toggle {
-                    Role::ToggleButton
-                } else {
-                    Role::Button
-                },
+                Role::Button,
                 self.label(target, look),
             );
             n.bounds = bounds(r);
@@ -1198,6 +1159,27 @@ impl Editor {
             Target::Tile(id) => translate(look, name_key(id)),
         }
     }
+}
+/// The badge that takes tile `id` away, over its top-right corner; `bare` on the panel while
+/// the tile's own layer draws it.
+pub(super) fn badge(id: &str, pending: bool, bare: bool, look: Option<&Look>) -> Node {
+    let key = format!("e:x:{id}");
+    let name = format!(
+        "{} {}",
+        translate(look, "cc.menu.remove"),
+        translate(look, name_key(id))
+    );
+    let badge = if bare {
+        let room = nk::DrawingArea::new(format!("{key}/room"), BADGE);
+        nk::Button::with_child(key, name, "remove", room)
+    } else {
+        nk::Button::small_icon(key, name, "nd-window-close", "remove")
+    };
+    badge.enabled(!pending).glass().into()
+}
+/// Where that badge is on its tile, `w` wide.
+pub fn badge_at(w: f64) -> (f64, f64) {
+    (w + BADGE_AT.0, BADGE_AT.1)
 }
 fn translate(look: Option<&Look>, key: &str) -> String {
     look.map_or_else(
@@ -1286,47 +1268,21 @@ impl Editor {
                 base_rect(c, p, base);
             }
         }
-        if let Err(e) = self.view().paint(
+        if let Err(e) = self.view().paint_with_glyphs(
             c,
             tokens.with_types(&types),
-            &mut |_, _| None,
+            &mut look.glyphs,
             base.is_some().then_some(&self.last),
+            false,
         ) {
             eprintln!("nidara-shell: the CC editor cannot be drawn: {e}");
         }
-        if !self.layered {
-            let badges: Vec<_> = self
-                .view_mut()
-                .placed()
-                .iter()
-                .filter(|n| n.key.0.starts_with("e:x:") && n.key.0.ends_with("/s"))
-                .filter_map(|n| n.visible().map(|v| (n.rect, v, n.alpha)))
-                .collect();
-            for (r, visible, alpha) in badges {
-                c.push_opacity(alpha);
-                c.clip(rect(visible));
-                crate::notification_card::text(
-                    c,
-                    look,
-                    "×",
-                    &TextStyle {
-                        size: 16.,
-                        ..look.base.clone()
-                    },
-                    [r[0] + 8., r[1] + 2., 20., 24.],
-                    1,
-                    1.,
-                );
-                c.pop_clip();
-                c.pop_opacity();
-            }
-        }
         if self.menu_rect.is_some() && !self.menu_layered {
-            self.paint_menu(c, base);
+            self.paint_menu(c, look, base);
         }
     }
     /// The size menu, on its own layer in Hyalo or on the panel without layers.
-    pub fn paint_menu(&mut self, c: &mut Canvas, base: Option<Color>) {
+    pub fn paint_menu(&mut self, c: &mut Canvas, look: &mut Look, base: Option<Color>) {
         let (Some(tokens), Some(types)) = (self.tokens.clone(), self.types.clone()) else {
             return;
         };
@@ -1336,11 +1292,12 @@ impl Editor {
                 base_rect(c, p, base);
             }
         }
-        if let Err(e) = self.mview().paint(
+        if let Err(e) = self.mview().paint_with_glyphs(
             c,
             tokens.with_types(&types),
-            &mut |_, _| None,
+            &mut look.glyphs,
             base.is_some().then_some(&self.menu_last),
+            false,
         ) {
             eprintln!("nidara-shell: the CC size menu cannot be drawn: {e}");
         }
@@ -1352,6 +1309,7 @@ impl Editor {
     pub fn sync_menu_layer(
         &mut self,
         w: &mut nk_wayland::Surface,
+        look: &mut Look,
         material: Option<nk_wayland::Material>,
     ) -> nk_wayland::Result<bool> {
         let menu = self.menu_view;
@@ -1374,8 +1332,13 @@ impl Editor {
         let mut last = None;
         self.host.paint_lifted(w, menu, |c, view, _| {
             let frame = view.state_mut().frame(&tokens, std::time::Instant::now());
-            view.state_mut()
-                .paint(c, tokens.with_types(&types), &mut |_, _| None, None)?;
+            view.state_mut().paint_with_glyphs(
+                c,
+                tokens.with_types(&types),
+                &mut look.glyphs,
+                None,
+                false,
+            )?;
             last = Some(frame);
             Ok(())
         })?;
@@ -1411,6 +1374,18 @@ impl Editor {
     /// The menu on the panel's surface, while it is open.
     pub fn menu_rect(&self) -> Option<[f64; 4]> {
         self.menu_rect
+    }
+    /// A tile's badge as it answers the pointer, in the space of the tile's own layer, whose
+    /// corner is at `from`.
+    pub fn badge_state(&self, id: &str, from: (f64, f64)) -> Option<StateRegion> {
+        let r = self.view().rect(&format!("e:x:{id}").as_str().into())?;
+        let states = self.last.states.iter();
+        let mut state = *states
+            .filter(|s| (s.bounds.x, s.bounds.y) == (r[0], r[1]))
+            .find(|s| s.bounds.width == r[2])?;
+        state.bounds.x -= from.0;
+        state.bounds.y -= from.1;
+        Some(state)
     }
     /// The menu's washes, in its own layer's space.
     pub fn menu_states(&self) -> Vec<StateRegion> {
@@ -1473,7 +1448,7 @@ mod tests {
         let mut text =
             nk_text::ParleyBackend::new(Arc::new(nk_text::FontSet::discover_required().unwrap()))
                 .unwrap();
-        let views = editor.build(status, None, &TextStyle::default());
+        let views = editor.build(status, None, &tokens);
         editor.lay_out(
             views,
             tokens.with_types(&crate::nc_view::exported_types()?),
@@ -1697,7 +1672,7 @@ mod tests {
             } else {
                 assert_eq!(
                     badge,
-                    Some([p.rect[0] + p.rect[2] - 25., p.rect[1] - 3., BADGE, BADGE]),
+                    Some([p.rect[0] + p.rect[2] - 23., p.rect[1] - 1., BADGE, BADGE]),
                     "{}'s badge over its top-right corner",
                     p.tile.id
                 );
@@ -1725,6 +1700,8 @@ mod tests {
         editor.press(centre(done), &status);
         editor.release(&status);
         assert!(!editor.active, "a release over Done leaves edit mode");
+        assert_eq!(editor.focus(), Some(Target::Toggle));
+        assert!(!editor.view().ring_shown(), "a click leaves no ring");
         editor.active = true;
         resync(&mut editor, &Default::default(), &status, 1080.);
         let tab = nk_wayland::Key {

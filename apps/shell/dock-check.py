@@ -517,9 +517,11 @@ def cc_edit(pipe, layer):
         time.sleep(.3)
         pipe.write(f'click {x} {y}\n')
 
+    TOGGLE = ('Edit', 'Done', 'Editar', 'Hecho', 'Listo')
+
     def toggle():
-        return next((n for n in nodes() if n.get_role_name() == 'toggle button'
-                     and n.get_name() in ('Edit', 'Done', 'Editar', 'Hecho', 'Listo')), None)
+        return next((n for n in nodes() if n.get_role_name() == 'button'
+                     and n.get_name() in TOGGLE), None)
 
     def tiles():
         return [n for n in nodes() if 'Resize' in actions(n)]
@@ -536,7 +538,8 @@ def cc_edit(pipe, layer):
     a.do_action(actions(tile).index('Resize'))
 
     def rows():
-        return [n for n in nodes() if n.get_name() not in before and n.get_role_name() == 'button']
+        return [n for n in nodes() if n.get_name() not in (*before, *TOGGLE)
+                and n.get_role_name() == 'button']
     menu = until('the size menu', lambda: rows())
     time.sleep(1.5)
     shot(LOG / 'cc-edit-menu.png')
