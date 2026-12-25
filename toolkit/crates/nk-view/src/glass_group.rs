@@ -366,14 +366,11 @@ impl GlassGroups {
                     }
                     placed[j].rect[0] += dx;
                     placed[j].rect[1] += dy;
-                    let cut = |c: Option<Rect>| match c {
-                        None => Some(r),
-                        Some(c) => Some(
-                            intersect([c[0] + dx, c[1] + dy, c[2], c[3]], r)
-                                .unwrap_or([r[0], r[1], 0., 0.]),
-                        ),
-                    };
-                    placed[j].clip = cut(placed[j].clip);
+                    placed[j].clip = Some(match placed[j].clip {
+                        None => r,
+                        Some(c) => intersect([c[0] + dx, c[1] + dy, c[2], c[3]], r)
+                            .unwrap_or([r[0], r[1], 0., 0.]),
+                    });
                 }
             }
             for p in placed.iter_mut().filter(|p| p.glass_group == Some(g)) {
