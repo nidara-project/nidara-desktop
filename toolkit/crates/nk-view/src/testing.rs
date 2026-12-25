@@ -285,6 +285,7 @@ pub fn frame_style() -> crate::WindowChromeStyle {
         titlebar: 68.,
         curve: vec![1., 1., 0.5, 0.],
         background_opacity: 0.85,
+        background_under_glass: 0.5,
         opaque: false,
         double_click_ms: 400,
         button: 32.,

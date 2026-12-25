@@ -1208,7 +1208,8 @@ impl Host {
                     break;
                 }
             };
-            if let Some(below) = below {
+            // What lies over the lifted pane's own content stays above that pane.
+            if let Some(below) = below.filter(|_| !slot.view.state().lifts(&key)) {
                 w.place_layer_below(layer, below)?;
             }
             // The surface under it takes the pointer: the view is one, in one space.

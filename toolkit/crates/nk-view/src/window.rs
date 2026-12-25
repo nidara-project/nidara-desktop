@@ -208,6 +208,9 @@ pub struct Window {
     previews: std::collections::HashMap<Key, Preview>,
     layout: Option<Box<dyn WindowLayout>>,
     page_fills_window: bool,
+    page_to_edges: bool,
+    /// How much of the header's edge effect shows, 0 to 1 (`WindowChromeStyle::edge`).
+    edge: f64,
     suspended: bool,
     active: bool,
     focus_restore: Option<crate::state::FocusLease>,
@@ -419,6 +422,8 @@ impl Window {
             previews: std::collections::HashMap::new(),
             layout: None,
             page_fills_window: false,
+            page_to_edges: false,
+            edge: 0.,
             suspended: false,
             active: false,
             focus_restore: None,
@@ -578,6 +583,15 @@ impl Window {
         self.page_fills_window = true;
         self
     }
+    /// The page takes the whole window, under its header too: a list there keeps
+    /// `WindowChromeStyle::page_top` clear before its first row (`ListView::clear`) and its
+    /// rows pass under the header's glass. Beside an open sidebar the page starts where the
+    /// sidebar ends, and only what draws past its own edge goes under it (`nk::FilmStrip`).
+    pub fn with_page_to_edges(mut self) -> Self {
+        self.page_fills_window = true;
+        self.page_to_edges = true;
+        self
+    }
     /// Change the window's layout in place, when it is an `L`, and place the page again.
     pub fn edit_layout<L: WindowLayout>(&mut self, edit: impl FnOnce(&mut L)) {
         let Some(layout) = &mut self.layout else {
@@ -727,9 +741,13 @@ impl Window {
                     self.text.as_mut(),
                 )
             });
-            page.content = page
-                .content
-                .height((self.size.1 - f.band - f.content_gap - menu_height).max(0.));
+            page.content = if self.page_to_edges && bar.is_none() {
+                let content = page.content.height(self.size.1);
+                Node::column(WindowChromeStyle::TO_EDGES, vec![content])
+            } else {
+                let room = self.size.1 - f.band - f.content_gap - menu_height;
+                page.content.height(room.max(0.))
+            };
         }
         let foot = page.foot.take();
         let main = match &self.layout {
@@ -1675,6 +1693,13 @@ impl Window {
     }
 
     fn prepare_paint(&mut self, window: &mut Surface) {
+        if self.paint_dirty && self.has_band() {
+            let edge = self.look.frame.edge(page_ref!(self).gone_past_top());
+            if edge != self.edge {
+                self.edge = edge;
+                self.band_dirty = true;
+            }
+        }
         if self.paint_dirty {
             self.paint_dirty = false;
             if let Err(error) = self.take_frame(window) {
@@ -1813,12 +1838,10 @@ impl Window {
         let size = (r[2].ceil() as u32, r[3].ceil() as u32);
         window.set_position(blur, r[0], r[1])?;
         window.set_layer_size(blur, size)?;
-        window.set_layer_blur(
-            blur,
-            f.blur,
-            &f.graded(size.0 as f64, size.1 as f64, window.scale()),
-        )?;
-        let (top, bottom) = f.fade();
+        let own = self.page.as_ref().is_some_and(|p| p.header.is_some());
+        let panes = f.graded(size.0 as f64, size.1 as f64, window.scale(), self.edge);
+        window.set_layer_blur(blur, f.blur, &panes)?;
+        let (top, bottom) = f.fade(self.edge, own);
         window.set_layer_fade(blur, top, bottom)?;
         // Nothing of its own: the layer's buffer stays clear over Hyalo's fade.
         let raster = &mut self.blur_raster;

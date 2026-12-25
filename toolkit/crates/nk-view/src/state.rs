@@ -582,10 +582,7 @@ impl ViewState {
         (0..self.placed.len())
             .filter(|&i| {
                 let p = &self.placed[i];
-                p.over
-                    && p.alpha > 0.
-                    && self.shown(i)
-                    && !sidebar.is_some_and(|root| self.under(i, root))
+                p.over && p.alpha > 0. && self.shown(i) && Some(i) != sidebar
             })
             .map(|i| self.placed[i].key.clone())
             .collect()
@@ -624,7 +621,7 @@ impl ViewState {
         self.over_painted.clear();
         let sidebar = self.lifted_root();
         for i in 0..self.placed.len() {
-            if !self.placed[i].over || sidebar.is_some_and(|root| self.under(i, root)) {
+            if !self.placed[i].over || Some(i) == sidebar {
                 continue;
             }
             let key = self.placed[i].key.clone();
@@ -2687,7 +2684,11 @@ impl ViewState {
         }
         let offset = self.offset(s);
         let height = self.placed[s].rect[3];
-        let target = crate::layout::reveal_offset(offset, height, rect[1], rect[3]);
+        let floating = match self.placed[s].what {
+            What::Scroll { floating, .. } => floating,
+            _ => 0.,
+        };
+        let target = crate::layout::reveal_under(offset, height, floating, rect[1], rect[3]);
         self.scroll_by(s, target - offset)
     }
     /// The surface scrolled the region `key` itself, the pointer anywhere: a panel whose
@@ -2722,6 +2723,14 @@ impl ViewState {
             .then(|| (self.offset(s), self.placed[s].rect[3]))
     }
 
+    /// How far what scrolls at the very top of the view has gone past it: 0 at rest, and where
+    /// nothing that scrolls starts there.
+    pub(crate) fn gone_past_top(&self) -> f64 {
+        self.regions()
+            .filter(|&s| self.placed[s].rect[1] <= 0.5 && self.shown(s))
+            .map(|s| self.offset(s))
+            .fold(0., f64::max)
+    }
     fn regions(&self) -> impl Iterator<Item = usize> + '_ {
         self.placed
             .iter()

@@ -54,6 +54,9 @@ pub struct Node {
     /// it paints for itself.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub glass: bool,
+    /// With `glass`: over what its own surface draws (`Node::over_content`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub glass_over: bool,
     /// A short text that says what it is or does, shown beside it after the pointer rests on
     /// it (or the keyboard reaches it), and a reader's description of it (VIEW.md §27).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -282,6 +285,9 @@ pub struct Scroll {
     /// back and forward, a launch on a page) is never chosen out of sight.
     #[serde(default)]
     pub follows_choice: bool,
+    /// Each line of it fades as it leaves by the top, so none is cut in two there.
+    #[serde(default)]
+    pub soft_top: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -791,6 +797,7 @@ impl Node {
             list_row: false,
             rule: false,
             glass: false,
+            glass_over: false,
             tooltip: None,
             tooltip_points: false,
             place: Place::default(),
@@ -940,8 +947,9 @@ impl Node {
     /// A pane that lies over what its own surface draws (a map's buttons): its host puts it on
     /// a layer of its own, so its glass shows that content and not what is behind the window.
     pub(crate) fn over_content(mut self) -> Self {
-        if let Kind::Frame(p) = &mut self.kind {
-            p.over = true;
+        match &mut self.kind {
+            Kind::Frame(p) => p.over = true,
+            _ => self.glass_over = true,
         }
         self
     }
@@ -1030,6 +1038,13 @@ impl Node {
             }),
         )
     }
+    /// Something floats over a scroll region's top `px` (`Scroll::floating_top`).
+    pub(crate) fn floating_top(mut self, px: f64) -> Self {
+        if let Kind::Scroll(s) = &mut self.kind {
+            s.floating = px.max(0.);
+        }
+        self
+    }
     pub(crate) fn scroll(key: impl Into<Key>, child: Node) -> Self {
         Self::new(
             key,
@@ -1038,8 +1053,16 @@ impl Node {
                 floating: 0.,
                 fill: false,
                 follows_choice: false,
+                soft_top: false,
             }),
         )
+    }
+    /// Its lines fade as they leave by the top (`Scroll::soft_top`).
+    pub(crate) fn soft_top(mut self) -> Self {
+        if let Kind::Scroll(s) = &mut self.kind {
+            s.soft_top = true;
+        }
+        self
     }
     /// A scroll region that brings its chosen entry into view when the choice changes
     /// (`Scroll::follows_choice`).

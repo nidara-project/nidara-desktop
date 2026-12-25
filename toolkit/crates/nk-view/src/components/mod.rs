@@ -875,6 +875,7 @@ impl StateStore {
                 let corner = part(n).map_or(Corner::Pill, |p| p.component().corner());
                 let mut inner = std::mem::replace(n, Node::spacer(Key(String::new())));
                 inner.glass = false;
+                let over = std::mem::take(&mut inner.glass_over);
                 let mut pane = Node::pane(
                     Key(format!("{}/glass", inner.key.0)),
                     corner,
@@ -889,6 +890,7 @@ impl StateStore {
                 pane.row_floor = std::mem::take(&mut inner.row_floor);
                 pane.presentation = true;
                 if let Kind::Frame(p) = &mut pane.kind {
+                    p.over = over;
                     *p.child = inner;
                 }
                 *n = pane;

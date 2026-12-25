@@ -99,7 +99,7 @@ fn the_window_frame_floats_the_sidebar_and_lets_the_content_reach_the_edges() {
     let b = band(&f, f.slid(1.), Some(nk_wayland::ControlsSide::Right));
     assert!(rect(&b, "band/sidebar/glass")[0] >= side[0] + side[2]);
     assert_eq!(f.header_rect((1100., 700.), 250.), [250., 0., 850., 68.]);
-    let graded = f.graded(850., 68., 1.);
+    let graded = f.graded(850., 68., 1., 1.);
     assert_eq!(graded.len(), 3);
     assert_eq!(graded[2].pane.y + graded[2].pane.height, 68.);
 }

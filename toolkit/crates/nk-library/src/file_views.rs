@@ -345,6 +345,7 @@ pub struct FileList<'a> {
     fill_height: bool,
     viewport: Option<(f64, f64)>,
     headers: Option<[String; 3]>,
+    clear: (f64, f64),
 }
 
 impl<'a> FileList<'a> {
@@ -376,7 +377,14 @@ impl<'a> FileList<'a> {
             fill_height: false,
             viewport: None,
             headers: None,
+            clear: (0., 0.),
         }
+    }
+    /// Room kept clear before the first and after the last, that scrolls away with them
+    /// (`ListView::clear`).
+    pub fn clear(mut self, top: f64, bottom: f64) -> Self {
+        self.clear = (top, bottom);
+        self
     }
     /// In the list, a row naming the columns: the name, the size and the date
     /// modified. Without it nothing says what the numbers are (#1148).
@@ -447,6 +455,7 @@ impl From<FileList<'_>> for Node {
         .columns(list.columns)
         .tile_width(list.row_height)
         .height(list.height)
+        .clear(list.clear.0, list.clear.1)
         .window(list.viewport.or(Some((0., list.height))))
         .activate(list.open);
         if let Some(multi) = list.multiple {

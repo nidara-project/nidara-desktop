@@ -480,6 +480,8 @@ impl App {
             look.tokens.row_height,
         )
         .height(height)
+        // The rows pass under the header, and the last one clears the capsule at the foot.
+        .clear(look.frame.page_top(), look.frame.page_top())
         // Before it has been laid out once: as if it had the whole window.
         .window(self.viewport.or(Some((0., self.height))))
         .cursor(self.folder.position(self.folder.cursor.as_ref()))
@@ -558,7 +560,9 @@ impl App {
         } else {
             return None;
         }
-        Some(nk::HeaderCapsule::new("actions", items).into())
+        Some(nk::HeaderCapsule::new("actions", items)
+                .over_content()
+                .into())
     }
 
     fn toast(&self) -> Option<Toast> {
@@ -600,7 +604,7 @@ impl WindowModel for App {
     fn configure_window(&self, window: Window) -> Window {
         window
             .with_layout(SidebarLayout::new(nk::SidebarLabels::system()).page_width(440.))
-            .with_full_page()
+            .with_page_to_edges()
     }
 
     fn sidebar(&self, _: &WindowStyle) -> Option<Node> {

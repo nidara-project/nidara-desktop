@@ -25,6 +25,7 @@ pub struct WindowChromeStyle {
     pub titlebar: f64,
     pub curve: Vec<f64>,
     pub background_opacity: f64,
+    pub background_under_glass: f64,
     pub opaque: bool,
     /// Two presses on the band within this toggle maximised, as on any title bar.
     pub double_click_ms: u32,
@@ -131,6 +132,15 @@ impl WindowChromeStyle {
                 )?
                 .min(1.)
             },
+            background_under_glass: if reduce {
+                1.
+            } else {
+                number(
+                    &h["titlebar"]["backgroundUnderGlass"],
+                    "header.titlebar.backgroundUnderGlass",
+                )?
+                .min(1.)
+            },
             opaque: reduce,
             double_click_ms: crate::tokens::double_click_from(h)?.as_millis() as u32,
         };
@@ -142,7 +152,18 @@ impl WindowChromeStyle {
 
     /// The page scrolls to the window edges and starts below its title band.
     pub fn page_view(&self, leading: f64, content: Node, bar: Option<Node>) -> Node {
-        let top = self.content_gap + if bar.is_some() { 0. } else { self.band };
+        let edges = content.key.0 == Self::TO_EDGES;
+        let top = match (edges, &bar) {
+            (true, _) => 0.,
+            (_, Some(_)) => self.content_gap,
+            (_, None) => self.page_top(),
+        };
+        // To the edges, the sidebar's room is inside what is drawn, not beside it.
+        let (leading, content) = if edges {
+            (0., content.margin_resolved(0., 0., 0., leading))
+        } else {
+            (leading, content)
+        };
         let scroll = Node::scroll(
             "frame/content",
             Node::column(
@@ -247,18 +268,48 @@ impl WindowChromeStyle {
 
     /// The header layer's graded blur: one pane per step of the curve, their shared edges
     /// on physical pixels so no sharp line shows between two bands.
-    pub fn graded(&self, width: f64, height: f64, scale: f64) -> Vec<nk_wayland::GradedPane> {
-        graded_panes(&self.curve, width, height, scale)
+    /// None while nothing is under the header (`edge` 0).
+    pub fn graded(
+        &self,
+        width: f64,
+        height: f64,
+        scale: f64,
+        edge: f64,
+    ) -> Vec<nk_wayland::GradedPane> {
+        if edge <= 0. {
+            return vec![];
+        }
+        let curve: Vec<f64> = self.curve.iter().map(|v| v * edge).collect();
+        graded_panes(&curve, width, height, scale)
     }
+
+    /// How much of the header's edge effect shows once what scrolls has gone `past` the top:
+    /// none at rest, all of it when its first row is under the header.
+    pub fn edge(&self, past: f64) -> f64 {
+        let t = (past / self.content_gap.max(1.)).clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    }
+
+    /// Where a page that goes to the window's edges starts to be read: under the header.
+    pub fn page_top(&self) -> f64 {
+        self.band + self.content_gap
+    }
+    pub(crate) const TO_EDGES: &'static str = "frame/to-edges";
 
     /// How strongly the window's background covers the band at its top and its bottom: what
     /// keeps the title legible over the content scrolled under it. Hyalo paints it.
-    pub fn fade(&self) -> (f64, f64) {
+    /// Under controls of the app's own (`own`) it is lighter: their glass keeps them legible,
+    /// and what passes under it still shows.
+    pub fn fade(&self, edge: f64, own: bool) -> (f64, f64) {
         if self.opaque {
-            (1., 1.)
-        } else {
-            (self.background_opacity, 0.)
+            return (1., 1.);
         }
+        let top = if own {
+            self.background_under_glass
+        } else {
+            self.background_opacity
+        };
+        (top * edge, 0.)
     }
 
     /// The window's background faded over the band, top to bottom, painted by the kit: only
