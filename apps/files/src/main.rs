@@ -601,7 +601,9 @@ impl App {
 
     /// In place of the list, when there is none to show.
     fn nothing(&self) -> Option<Node> {
-        let state = if self.folder.failed() {
+        // The Trash's folder is made the first time something goes to it.
+        let unmade = self.in_trash() && !self.folder.path.exists();
+        let state = if self.folder.failed() && !unmade {
             EmptyState::new("nothing", "nd-dialog-warning", t("cannot_read"))
                 .description(t("cannot_read_text"))
         } else if !self.folder.rows.is_empty() {

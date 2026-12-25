@@ -199,3 +199,14 @@ fn home_depth() -> usize {
         .components()
         .count()
 }
+
+#[test]
+fn a_trash_never_used_is_empty_and_not_in_trouble() {
+    let mut app = app();
+    app.folder.go(trash_files(&app.sources));
+    assert!(!app.folder.path.exists());
+    Story::new("empty trash", window(), app)
+        .until(still)
+        .sees(t("empty_trash"))
+        .sees_no(t("cannot_read"));
+}
