@@ -166,7 +166,7 @@ function pointer(c, x, y, press) {
     c.fillStyle = '#fff'; c.fill(); c.shadowColor = 'transparent'; c.strokeStyle = 'rgba(20,16,40,.85)'; c.lineWidth = 1.1; c.lineJoin = 'round'; c.stroke();
     c.restore();
 }
-function toggle(c, x, y, q, rgb = '48,209,88') {
+function toggle(c, x, y, q, rgb = '0,136,255') {
     fill(c, x, y, 46, 26, 13, white(.2)); c.save(); c.globalAlpha *= cl(q); fill(c, x, y, 46, 26, 13, `rgb(${rgb})`); c.restore();
     disc(c, x + 13 + 20 * q, y + 13, 10.5, '#fff');
 }
@@ -182,7 +182,7 @@ function tile(c, T, s) {
         const q = T.id === 'light' ? s.slide : .62, x0 = x + 42, L = 210;
         disc(c, x + 22, cy, 5, white(.55)); disc(c, x + w - 22, cy, 8, white(.85));
         word(c, x0, cy, L, .22, 7); fill(c, x0, cy - 3.5, L * q, 7, 3.5, T.id === 'light' ? lin(c, x0, 0, x0 + L, 0, '#6ef0e1', '#0088ff') : '#0088ff');
-        c.shadowColor = 'rgba(0,0,20,.4)'; c.shadowBlur = 8; c.shadowOffsetY = 2; fill(c, x0 + L * q - 15, cy - 10.5, 30, 21, 10.5, '#fff');
+        c.shadowColor = 'rgba(0,0,20,.4)'; c.shadowBlur = 8; c.shadowOffsetY = 2; disc(c, x0 + L * q, cy, 9, '#fff');
     } else if (T.w === 2) {
         disc(c, x + 31, cy, 20, white(.16)); c.save(); c.globalAlpha *= cl(T.on); disc(c, x + 31, cy, 20, '#0088ff'); c.restore();
         fill(c, x + 24, cy - 7, 14, 14, { wifi: 7, bt: 3, dark: 7, night: 4, focus: 2 }[T.id], white(.95));
@@ -306,10 +306,10 @@ export function words(c, t, w, h) {
         k.lines.forEach((l, i) => say(c, l, 960, y + i * 108, mid ? 92 : k.at === 'mark' ? 84 : 66, t, k.from + i * (k.step || 0), k.to));
         if (!mid && !k.at) dim = Math.max(dim, sm(k.from - .3, k.from + .3, t) * (1 - sm(k.to - .3, k.to + .2, t)));
     }
-    if (t > 51) {
-        say(c, 'Nidara', 960, 742, 132, t, 51.2, 60, 600);
-        say(c, 'The desktop that improves with you.', 960, 838, 54, t, 52.0, 60, 400);
-        c.save(); c.globalAlpha = .62 * sm(53.0, 53.8, t); c.font = FACE(500, 28); c.letterSpacing = '0.3px'; c.textAlign = 'center'; c.fillStyle = '#fff';
+    if (t > 53) {
+        say(c, 'Nidara', 960, 742, 132, t, 54.1, 70, 600);
+        say(c, 'The desktop that improves with you.', 960, 838, 54, t, 54.9, 70, 400);
+        c.save(); c.globalAlpha = .62 * sm(55.9, 56.7, t); c.font = FACE(500, 28); c.letterSpacing = '0.3px'; c.textAlign = 'center'; c.fillStyle = '#fff';
         c.fillText('Open source  ·  github.com/nidara-project', 960, 984); c.restore();
     }
     return dim;

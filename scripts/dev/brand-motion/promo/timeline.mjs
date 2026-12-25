@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The film as pure functions of time: any frame can be drawn on its own, in any order.
 // The picture (film.mjs) and the sound (sound.mjs) both read this file, so they stay together.
-export const BPM = 90, BEAT = 60 / BPM, BAR = 4 * BEAT, LENGTH = 21 * BAR; // 56 s
+export const BPM = 90, BEAT = 60 / BPM, BAR = 4 * BEAT, LENGTH = 22.4 * BAR; // just under a minute
 export const W = 1440, H = 810; // the desktop, in logical pixels
 
 export const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -40,7 +40,7 @@ export const EVENTS = [
     [22.65, 'click'], [23.4, 'click'], [23.5, 'light'], [27.35, 'open'], [28.5, 'click'], [28.7, 'wake'],
     [30.0, 'scan'], [32.65, 'touch'], [32.75, 'open'], [33.9, 'touch'], [34.1, 'whoosh'],
     [35.2, 'type'], [38.25, 'click'], [39.0, 'touch'], [39.2, 'lift'], [40.1, 'mend'], [41.15, 'set'],
-    [42.3, 'whoosh'], [44.65, 'wave'], [48.0, 'gather'], [50.667, 'drop'], [51.3, 'final'],
+    [42.3, 'whoosh'], [44.65, 'wave'], [48.0, 'gather'], [53.333, 'drop'], [54.1, 'final'],
 ];
 
 // ---- pointers ---------------------------------------------------------------------------------
@@ -93,7 +93,7 @@ export const holding = t => Math.max(pressed(t, 17), pressed(t, 18.62, 20.05), p
 export function gota(T) {
     const t = T - .28 * sm(2.94, 3.74, T);
     return {
-        t, travel: 216 * sm(.25, 2.4, t), reach: 14.1 * sm(.02, .42, t) + 7.7 * sm(.38, 1.08, t) + 13 * sm(2.04, 2.44, t),
+        t, travel: 209.7 * sm(.25, 2.3, t), settle: sm(1.95, 2.6, t),
         cy: 106 - 42 * sm(2.12, 3.53, t) - 3.35 * ga((t - 3.48) * 6.8) + 1.2 * ga((t - 3.77) * 8) - .43 * ga((t - 4.02) * 8),
         stretch: .22 * ga((t - 3.09) * 5.5) - .102 * ga((t - 3.36) * 9) + .056 * ga((t - 3.55) * 10) - .021 * ga((t - 3.74) * 10),
         drop: 14 * sm(2.05, 2.78, t), bridge: 15.4 * sm(2.27, 2.88, t) * (1 - sm(3.06, 3.39, t)) + .001,
@@ -103,6 +103,7 @@ export function gota(T) {
     };
 }
 export const GOTA_AT = 4.72; // its drop lands (3.28 s in) on the bar line at 8.0
+const GOTA_END = 20 * BAR - 3.28;
 function mark(t) {
     if (t < 16) {
         const m = gota(t - GOTA_AT), q = io(11.0, 12.45, t);
@@ -112,14 +113,10 @@ function mark(t) {
         m.on = t > GOTA_AT && t < 12.5 ? 1 : 0;
         return m;
     }
-    // The end: the desktops flow into the letter, and the dot falls on it last.
-    const m = gota(4.6 + (t - 49) * .5), d = t - 50.667;
-    m.erode = 15 * (1 - io(48.7, 50.2, t)); m.drop = 14 * sm(49.7, 50.1, t); m.bridge = .001;
-    m.cy = d < 0 ? 64 - 260 * (d / .9) ** 2 : 64 - 5 * Math.exp(-d * 5) * Math.abs(Math.sin(d * 9));
-    m.stretch = d < 0 ? .16 * sm(-.7, -.1, d) : -.2 * Math.exp(-d * 7) * Math.cos(d * 17);
-    m.glint = ga((d - .05) * 4); m.lift = sm(48.7, 49.2, t); m.x = 720; m.y = 300; m.zoom = 2.7;
-    m.on = t > 48.7 ? 1 : 0;
-    m.dotOff = d < -.9;
+    // The end is the beginning again: the desktops flow into one drop, and it writes the mark.
+    const m = gota(Math.max(.02, t - GOTA_END)), q = io(53.55, 54.6, t);
+    m.lift = sm(48.85, 50.1, t); m.y = mix(372, 300, q); m.zoom = mix(m.zoom, 2.7, q);
+    m.on = t > 48.85 ? 1 : 0;
     return m;
 }
 

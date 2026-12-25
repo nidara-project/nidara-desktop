@@ -109,18 +109,26 @@ void main(){ vec2 p=vec2(v.x*W,(1.-v.y)*H); vec3 b=paper((p.x-W*.5)/H,(p.y-H*.5)
 
 const pGlass = program(HEAD + `uniform sampler2D back, top, mark;
 uniform float N, k, gloss, bright; uniform vec4 R[${MAX}], P[${MAX}];
-uniform vec4 M /* x y zoom on */, A /* travel reach cy stretch */, B /* drop bridge breath glint */, C /* lift erode t dot */, AG /* x y r on */, AV;
+uniform vec4 M /* x y zoom on */, A /* travel settle cy stretch */, B /* drop bridge breath glint */, C /* lift erode t dot */, AG /* x y r on */, AV;
 float join(float a,float b,float k){float h=max(k-abs(a-b),0.);return max(a,b)+.25*h*h/k;}
 float ink0(vec2 p){ return texture(mark,((p-12.)*12.+.5)/2112.).r; }
+// The mark as it is written: one liquid stroke along its spine, its tip always round. Cutting the
+// finished letter with a moving stain, as gota.cpp does, leaves notches at the elbows.
+const vec2 S[20]=vec2[20](vec2(59.00,134.60),vec2(59.00,74.00),vec2(59.17,70.65),vec2(59.66,68.10),vec2(60.49,66.35),vec2(61.65,65.40),vec2(63.14,65.25),vec2(64.96,65.90),vec2(67.12,67.35),vec2(69.60,69.60),vec2(130.40,130.40),vec2(132.88,132.65),vec2(135.04,134.10),vec2(136.86,134.75),vec2(138.35,134.60),vec2(139.51,133.65),vec2(140.34,131.90),vec2(140.83,129.35),vec2(141.00,126.00),vec2(141.00,100.40));
+float stroke(vec2 p){ float left=A.x; vec3 leg[3]=vec3[3](vec3(0,0,-99),vec3(0,0,-99),vec3(0,0,-99)); vec2 tip=S[0];
+  for(int i=0;i<19;i++){ if(left<0.) break; vec2 a=S[i], e=S[i+1]-a; float l=length(e), m=min(1.,left/l); left-=l; tip=a+e*m;
+    vec2 q=p-a-e*min(m,sat(dot(p-a,e)/(l*l))); float D=14.45*C.x-length(q); int g=i<5?0:i<14?1:2; if(D>leg[g].z) leg[g]=vec3(q/max(length(q),.001),D); }
+  // Legs only web where they face each other, so the outside of an elbow stays true.
+  float d=leg[0].z;
+  if(leg[1].z>-90.) d=join(d,leg[1].z,0.001+15.*sat(.5-.5*dot(leg[0].xy,leg[1].xy)));
+  if(leg[2].z>-90.) d=join(d,leg[2].z,0.001+15.*sat(.5-.5*dot(leg[1].xy,leg[2].xy)));
+  return join(d,(14.45+.35*sat(A.x/30.))*C.x-length(p-tip),.8); }
 // gota.cpp, Scene::sdf, in the mark's own units.
 float letter(vec2 p){
   if(M.w<.5||p.x<14.||p.y<-40.||p.x>186.||p.y>186.) return -60.;
   float e=p.x-141., f=p.y-100., t=C.z, d=ink0(p+vec2(0,B.z*ga(e/18.)*ga(f/29.)));
   if(p.y<14.) d=-60.;
-  if(t<2.45){ float tr=A.x, l=min(65.,tr), ink=A.y-length(vec2(p.x-59.,p.y-clamp(p.y,131.-l,131.)));
-    if(tr>65.){ float s=clamp(((p.x-59.)*82.+(p.y-66.)*67.)/11213.,0.,min(1.,(tr-65.)/106.)); ink=join(ink,A.y-length(p-vec2(59.+s*82.,66.+s*67.)),5.*sm(65.,84.,tr)+.001);}
-    if(tr>171.) ink=join(ink,A.y-length(vec2(p.x-141.,p.y-clamp(p.y,133.-min(34.,tr-171.),133.))),5.*sm(171.,186.,tr)+.001);
-    d=-join(-d,-ink,7.2);}
+  if(A.y<1.) d=mix(stroke(p),d,A.y);
   d-=C.y;
   if(B.x>.01&&C.w>.5) d=join(d,B.x-length(vec2(e*(1.+A.w),(p.y-A.z)/(1.+A.w))),B.y);
   return d;}
@@ -204,7 +212,7 @@ function drawDesktop(t, v, into) {
     const g = v ? { on: 0, p: [0, 0], v: [0, 0], r: 1 } : agent(t);
     into.begin(); pGlass.use(); pGlass.tex({ back: A, top: upper.t, mark: field });
     pGlass.set({ ...sky, N: s.shapes.length, k: s.k, gloss: s.shapes.length ? s.gloss : 1, bright: 1, R, P,
-        M: [m.x || 0, m.y || 0, m.zoom || 1, m.on ? 1 : 0], A: [m.travel || 0, m.reach || 0, m.cy || 0, m.stretch || 0], B: [m.drop || 0, m.bridge || .001, m.breath || 0, m.glint || 0],
+        M: [m.x || 0, m.y || 0, m.zoom || 1, m.on ? 1 : 0], A: [m.travel || 0, m.settle ?? 1, m.cy || 0, m.stretch || 0], B: [m.drop || 0, m.bridge || .001, m.breath || 0, m.glint || 0],
         C: [m.on ? m.lift : 1, m.erode || 0, m.t || t, m.dotOff ? 0 : 1], AG: [...g.p, g.r, g.on], AV: [...g.v, 0, 0] });
     tri(); into.mip();
 }
@@ -218,7 +226,7 @@ function plane(tex, p) {
 }
 export function draw(t) {
     drawDesktop(t, 0, Bt);
-    const c = camera(t), w = wall(t), flat = Math.abs(c.s - 1) + Math.abs(c.x) + Math.abs(c.y) < 1e-4;
+    const c = camera(conf.flat ? 0 : t), w = wall(conf.flat ? 0 : t), flat = Math.abs(c.s - 1) + Math.abs(c.x) + Math.abs(c.y) < 1e-4;
     S.begin(); gl.disable(gl.BLEND); pVoid.use(); pVoid.set({ T: t, skyGain: 1, skyHue: 0, flow: 0, dim: w.on ? mix(.55, .3, w.back) : .62 }); tri();
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); pPlane.use();
     const round = 26 * sm(.0, .06, Math.abs(1 - c.s));
@@ -233,9 +241,9 @@ export function draw(t) {
             const cx = Math.cos(RX), sx = Math.sin(RX), cy = Math.cos(RY), sy = Math.sin(RY);
             let X = x * gs, Y = y * gs, Z = -.05 * (x * x + y * y) * gs * back * .22; [Y, Z] = [Y * cx - Z * sx, Y * sx + Z * cx];[X, Z] = [X * cy + Z * sy, -X * sy + Z * cy]; X += gx; Y += gy;
             const news = me ? 1 : sm(dist - .2, dist + .9, w.wave), pulse = me ? ga((t - 44.75) * 2.6) : ga((w.wave - dist - .3) * 1.1);
-            // Home: each one a point of light, drawn round and into the letter.
+            // Home: each one a point of light, drawn round and into the drop that writes the letter.
             const t0 = .02 + dist * .05, q = io(t0, t0 + 1.15, w.home), sw = q * (1 - q) * 2.2;
-            const tx = (((i * 37 + j * 17 + 700) % 11) / 11 - .5) * .34, ty = .13 + (((i * 13 + j * 29 + 900) % 7) / 7 - .5) * .22;
+            const tx = -.197 + (((i * 37 + j * 17 + 700) % 11) / 11 - .5) * .03, ty = -.106 + (((i * 13 + j * 29 + 900) % 7) / 7 - .5) * .03;
             const k = 1 - q, xx = tx + (X - tx) * k - (Y - ty) * sw * .5, yy = ty + (Y - ty) * k + (X - tx) * sw * .5;
             if (q >= 1 || (!me && back < .02)) continue;
             const s0 = gs * (1 + .05 * pulse);
@@ -246,10 +254,10 @@ export function draw(t) {
         items.sort((a, b) => a.z - b.z).forEach(k => plane(k.tex, k.p));
     }
     S.mip(); gl.disable(gl.BLEND);
-    const dim = text.paint(g => words(g, t, OW, OH));
+    const dim = text.paint(g => words(g, conf.flat ? -1 : t, OW, OH));
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, OW, OH);
     pFinal.use(); pFinal.tex({ scene: S, text: text.t });
-    pFinal.set({ T: t, dimText: dim, fade: sm(0, .5, t) * (1 - sm(LENGTH - .7, LENGTH - .05, t)), seed: Math.round(t * 60) % 997, flash: .05 * ga((t - 50.7) * 7) + .06 * ga((t - 10.78) * 8) });
+    pFinal.set({ T: t, dimText: dim, fade: sm(0, .5, t) * (1 - sm(LENGTH - .7, LENGTH - .05, t)), seed: Math.round(t * 60) % 997, flash: .05 * ga((t - 53.37) * 7) + .06 * ga((t - 10.78) * 8) });
     tri();
 }
 await document.fonts.load('500 60px "Inter Display"');

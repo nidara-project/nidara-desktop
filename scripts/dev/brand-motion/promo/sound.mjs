@@ -27,11 +27,11 @@ const swell = x => Math.sin(Math.PI * x) ** 2, rise = x => x ** 2.6, fall = x =>
 
 const D = [[50, 57, 62, 66, 69, 76]], CH = {
     D: [50, 57, 62, 66, 69, 76], G: [43, 55, 59, 62, 66, 74], A: [45, 57, 61, 64, 69, 76], B: [47, 54, 59, 62, 66, 73], E: [40, 55, 59, 64, 66, 74], O: [38, 50, 57, 62, 69, 69] };
-const SONG = ['O', 'O', 'O', 'D', 'G', 'A', 'B', 'G', 'D', 'A', 'E', 'B', 'G', 'A', 'B', 'G', 'D', 'A', 'G', 'D', 'D'];
+const SONG = ['O', 'O', 'O', 'D', 'G', 'A', 'B', 'G', 'D', 'A', 'E', 'B', 'G', 'A', 'B', 'G', 'D', 'A', 'G', 'A', 'D', 'D', 'D'];
 SONG.forEach((name, bar) => {
     const c = CH[name], t0 = bar * BAR, quiet = bar < 3 ? .55 : bar < 6 ? .85 : bar >= 18 ? .95 : 1, bright = bar < 3 ? .8 : bar < 10 ? 1.6 : bar < 14 ? 2.2 : 2.8;
     c.forEach((n, i) => {
-        const len = bar === 20 ? BAR + .4 : BAR + 1.1;
+        const len = bar === 22 ? BAR : BAR + 1.1;
         for (const side of [-1, 1]) {
             const f = hz(n) * (1 + side * .0016), ph = i * 1.7 + side;
             add(t0 - .25, len, t => { const e = sm(0, .7, t) * (1 - sm(len - 1.1, len, t)); let x = 0; for (let h = 1; h < 6; h++) x += Math.sin(TAU * f * h * t + ph * h) / h * Math.exp(-(h - 1) * 1.5 / bright); return x * e; }, .025 * quiet * (i ? 1 : 1.5), side * .75, .45, pad);
@@ -55,7 +55,7 @@ SONG.forEach((name, bar) => {
 });
 // The melody says the same four notes three times: alone, with company, and home.
 const tune = (t0, g) => [[0, 78], [1.5, 81], [3, 76], [4, 74]].forEach(([k, n]) => add(t0 + k * BEAT, 2.2, bell(hz(n), .8), g, .2, .6));
-tune(3 * BAR, .07); [6, 8, 10, 12, 14, 16].forEach((b, i) => tune(b * BAR, .055 + .006 * i)); tune(19 * BAR + BEAT, .08);
+tune(3 * BAR, .07); [6, 8, 10, 12, 14, 16].forEach((b, i) => tune(b * BAR, .055 + .006 * i)); tune(20 * BAR + BEAT, .08);
 [[.5, 62], [1.95, 69], [3.4, 66]].forEach(([t, n]) => add(t, 2.4, bell(hz(n), 1), .06, 0, .7));
 
 const FX = {

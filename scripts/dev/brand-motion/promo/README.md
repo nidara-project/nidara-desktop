@@ -1,6 +1,6 @@
 # The Nidara film
 
-A 56-second film of what Nidara is, drawn and scored by code. The shell appears as shapes only:
+A film, just under a minute long, of what Nidara is, drawn and scored by code. The shell appears as shapes only:
 the bar, the dock, the Control Center's default grid and windows, with no real icons or text.
 
 **The idea.** The dot of the *i* is the agent. Gota's drop writes the mark, the mark lets go of
@@ -26,3 +26,6 @@ Needs Node.js, FFmpeg with libx264, Google Chrome with a working GPU, and the In
 
 `film.mjs` ports the sky, the liquid glass and the letter's outline of `../gota.cpp`, so a change
 to that study does not reach this one by itself.
+
+`study/room.mjs` is a trial of a filmed look: a desk at night, path traced on the GPU, with a
+frame of the film on its screen (`render.mjs --flat --shots 36.6` draws the bare desktop for it).
