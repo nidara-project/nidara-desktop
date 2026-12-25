@@ -578,12 +578,12 @@ fn scene_elements<R: HyaloRenderer>(
                                 for e in live {
                                     let stretch = layers.stretches.get(k);
                                     if matches!(e, OutputElement::Glass(_) | OutputElement::Scrim(_)) && !shown {
-                                        out.extend(stretch.and_then(|s| s.content.as_ref()).map(&on));
+                                        out.extend(stretch.and_then(|s| s.content.as_ref()).map(on));
                                         shown = true;
                                     }
                                     match e {
                                         OutputElement::Glass(g) => {
-                                            out.extend(stretch.and_then(|s| s.body.as_ref()).map(&body));
+                                            out.extend(stretch.and_then(|s| s.body.as_ref()).map(body));
                                             out.push(OutputElement::Glass(g.forming(look.alpha as f32, &states.data_map)));
                                             k += 1;
                                             shown = false;
