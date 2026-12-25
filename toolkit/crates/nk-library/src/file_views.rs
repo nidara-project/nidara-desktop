@@ -2,8 +2,8 @@
 //! Compositions shared by file choosers and browsers.
 use crate::widgets::{SidebarEntry, SidebarList};
 use nk_view::{
-    Align, Button, Column, Image, Ink, Key, Label, ListSource, ListView, Node, Row, RowInfo, Space,
-    Type, TypeScale, TypeStyle, Value, Weight, prelude::*,
+    Align, Button, Column, Image, Ink, Justify, Key, Label, ListSource, ListView, Node, Row,
+    RowInfo, Space, Type, TypeScale, TypeStyle, Value, Weight, prelude::*,
 };
 
 use nk_files::{Entry, Place, PlaceKind};
@@ -59,6 +59,7 @@ impl From<PlacesSidebar<'_>> for Node {
                         PlaceKind::UserDir => (0, "nd-folder"),
                         PlaceKind::Bookmark => (1, "nd-bookmarks"),
                         PlaceKind::Drive => (2, "nd-drive-harddisk"),
+                        PlaceKind::Trash => (0, "nd-user-trash"),
                     };
                     (group == section).then(|| {
                         SidebarEntry::new(
@@ -167,7 +168,12 @@ impl ListSource for FileRows<'_> {
             return Column::new(
                 format!("{}/tile", key.0),
                 vec![
-                    icon.into(),
+                    // One slot for icons and pictures, so the names beside each other are level.
+                    Column::new(format!("{}/slot", key.0), vec![icon.into()])
+                        .align(Align::Center)
+                        .justify(Justify::Center)
+                        .height(80.)
+                        .into(),
                     Label::new(format!("{}/name", key.0), &entry.name)
                         .style(self.style.clone())
                         .lines(1)

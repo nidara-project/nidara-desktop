@@ -1,0 +1,446 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! What is done to files: names, copying, moving, the Trash (freedesktop's Trash specification).
+//! Nothing here replaces a file that exists, and nothing here deletes one for good, but for the
+//! original of a move to another disk, once its copy is whole.
+use rustix::fs::{CWD, RenameFlags, renameat_with};
+use std::{
+    ffi::{OsStr, OsString},
+    fs::{self, File, OpenOptions},
+    io::{self, Read, Write},
+    os::unix::{
+        ffi::{OsStrExt, OsStringExt},
+        fs::{DirBuilderExt, MetadataExt, PermissionsExt},
+    },
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, AtomicU64, Ordering},
+};
+
+/// How a long job goes, and the way to stop it.
+#[derive(Default)]
+pub struct Work {
+    pub done: AtomicU64,
+    pub total: AtomicU64,
+    pub stop: AtomicBool,
+}
+
+impl Work {
+    fn step(&self, bytes: u64) -> io::Result<()> {
+        self.done.fetch_add(bytes, Ordering::Relaxed);
+        if self.stop.load(Ordering::Relaxed) {
+            return Err(io::ErrorKind::Interrupted.into());
+        }
+        Ok(())
+    }
+}
+
+/// Whether `name` can be a file's: one name, not a path.
+pub fn valid_name(name: &str) -> bool {
+    !name.is_empty()
+        && name != "."
+        && name != ".."
+        && name.len() <= 255
+        && !name.contains(['/', '\0'])
+}
+
+fn exists(path: &Path) -> io::Result<bool> {
+    match path.symlink_metadata() {
+        Ok(_) => Ok(true),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+/// `name` in `dir`, or the first numbered one that is free: `photo (2).jpg`.
+pub fn free_name(dir: &Path, name: &OsStr) -> io::Result<PathBuf> {
+    let first = dir.join(name);
+    if !exists(&first)? {
+        return Ok(first);
+    }
+    let bytes = name.as_bytes();
+    // A dot at the start is a hidden file's, not an extension's.
+    let dot = bytes.iter().rposition(|&b| b == b'.').filter(|&i| i > 0);
+    let (stem, extension) = bytes.split_at(dot.unwrap_or(bytes.len()));
+    for n in 2..10_000 {
+        let mut next = stem.to_vec();
+        next.extend_from_slice(format!(" ({n})").as_bytes());
+        next.extend_from_slice(extension);
+        let path = dir.join(OsString::from_vec(next));
+        if !exists(&path)? {
+            return Ok(path);
+        }
+    }
+    Err(io::ErrorKind::AlreadyExists.into())
+}
+
+/// Renames on the same disk; fails when `to` exists.
+pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    match renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE) {
+        // A file system that cannot refuse by itself.
+        Err(rustix::io::Errno::INVAL | rustix::io::Errno::NOSYS) => {
+            if exists(to)? {
+                return Err(io::ErrorKind::AlreadyExists.into());
+            }
+            fs::rename(from, to)
+        }
+        other => other.map_err(Into::into),
+    }
+}
+
+/// The bytes of `path` and all it holds.
+pub fn measure(path: &Path) -> io::Result<u64> {
+    let metadata = path.symlink_metadata()?;
+    if !metadata.is_dir() {
+        return Ok(if metadata.is_file() {
+            metadata.len()
+        } else {
+            0
+        });
+    }
+    fs::read_dir(path)?.try_fold(0, |sum, item| Ok(sum + measure(&item?.path())?))
+}
+
+/// Copies `from` to `to`, which must not exist. A copy that fails or is stopped leaves nothing.
+pub fn copy(from: &Path, to: &Path, work: &Work) -> io::Result<()> {
+    let mut made = Vec::new();
+    let copied = copy_into(from, to, work, &mut made);
+    if copied.is_err() {
+        for path in made.iter().rev() {
+            let _ = match path.symlink_metadata() {
+                Ok(m) if m.is_dir() => fs::remove_dir(path),
+                Ok(_) => fs::remove_file(path),
+                Err(_) => Ok(()),
+            };
+        }
+    }
+    copied
+}
+
+fn copy_into(from: &Path, to: &Path, work: &Work, made: &mut Vec<PathBuf>) -> io::Result<()> {
+    let metadata = from.symlink_metadata()?;
+    let kind = metadata.file_type();
+    if kind.is_symlink() {
+        std::os::unix::fs::symlink(fs::read_link(from)?, to)?;
+        made.push(to.into());
+        return work.step(0);
+    }
+    if kind.is_dir() {
+        // Read before the copy is made: a folder is never copied into its own copy.
+        let items = fs::read_dir(from)?.collect::<io::Result<Vec<_>>>()?;
+        fs::DirBuilder::new().mode(0o700).create(to)?;
+        made.push(to.into());
+        for item in items {
+            copy_into(&item.path(), &to.join(item.file_name()), work, made)?;
+        }
+    } else if kind.is_file() {
+        let mut source = File::open(from)?;
+        let mut target = OpenOptions::new().write(true).create_new(true).open(to)?;
+        made.push(to.into());
+        let mut buffer = vec![0; 256 * 1024];
+        loop {
+            let n = source.read(&mut buffer)?;
+            if n == 0 {
+                break;
+            }
+            target.write_all(&buffer[..n])?;
+            work.step(n as u64)?;
+        }
+        if let Ok(modified) = metadata.modified() {
+            target.set_modified(modified)?;
+        }
+    } else {
+        // A pipe, a socket or a device: there is nothing to copy.
+        return Err(io::ErrorKind::Unsupported.into());
+    }
+    fs::set_permissions(to, fs::Permissions::from_mode(metadata.mode() & 0o777))
+}
+
+/// Moves `from` to `to`, to another disk too: copied whole first, then taken from here.
+pub fn relocate(from: &Path, to: &Path, work: &Work) -> io::Result<()> {
+    match rename(from, to) {
+        Err(e) if e.kind() == io::ErrorKind::CrossesDevices => {
+            copy(from, to, work)?;
+            if from.symlink_metadata()?.is_dir() {
+                fs::remove_dir_all(from)
+            } else {
+                fs::remove_file(from)
+            }
+        }
+        other => other,
+    }
+}
+
+/// Whether `path` is `folder` or lies inside it: nothing is copied or moved into itself.
+pub fn within(path: &Path, folder: &Path) -> bool {
+    let real = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.into());
+    real(path).starts_with(real(folder))
+}
+
+/// Something in the Trash: where it is and where it came from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Trashed {
+    pub file: PathBuf,
+    pub from: PathBuf,
+}
+
+/// The Trash of the person's own disk.
+pub fn home_trash(data: &Path) -> PathBuf {
+    // check: allow, the folder's name on the disk
+    data.join("Trash")
+}
+
+/// The folder `path`'s Trash is in, and the root its original paths are relative to (none in the
+/// home's).
+fn trash_for(path: &Path, data: &Path) -> io::Result<(PathBuf, Option<PathBuf>)> {
+    let parent = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    let device = parent.metadata()?.dev();
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(data)?;
+    if data.metadata()?.dev() == device {
+        return Ok((home_trash(data), None));
+    }
+    // Its own disk's: at the top of that disk.
+    let parent = parent.canonicalize()?;
+    let top = parent
+        .ancestors()
+        .take_while(|p| p.metadata().is_ok_and(|m| m.dev() == device))
+        .last()
+        .ok_or(io::ErrorKind::NotFound)?
+        .to_path_buf();
+    let user = rustix::process::getuid().as_raw();
+    Ok((top.join(format!(".Trash-{user}")), Some(top)))
+}
+
+fn encode(path: &Path) -> String {
+    path.as_os_str()
+        .as_bytes()
+        .iter()
+        .map(|&b| {
+            if b.is_ascii_alphanumeric() || b"/-_.~".contains(&b) {
+                char::from(b).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
+        .collect()
+}
+
+pub fn decode(text: &str) -> PathBuf {
+    let bytes = text.as_bytes();
+    let mut raw = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = bytes
+            .get(i + 1..i + 3)
+            .and_then(|h| std::str::from_utf8(h).ok())
+            .and_then(|h| u8::from_str_radix(h, 16).ok());
+        match (bytes[i], hex) {
+            (b'%', Some(b)) => {
+                raw.push(b);
+                i += 3;
+            }
+            (b, _) => {
+                raw.push(b);
+                i += 1;
+            }
+        }
+    }
+    OsString::from_vec(raw).into()
+}
+
+fn info_of(trash: &Path, name: &OsStr) -> PathBuf {
+    let mut info = name.to_os_string();
+    info.push(".trashinfo");
+    trash.join("info").join(info)
+}
+
+/// Moves `path` to its disk's Trash.
+pub fn trash(path: &Path, data: &Path) -> io::Result<Trashed> {
+    let (trash, top) = trash_for(path, data)?;
+    for dir in [&trash, &trash.join("files"), &trash.join("info")] {
+        match fs::DirBuilder::new().mode(0o700).create(dir) {
+            Err(e) if e.kind() != io::ErrorKind::AlreadyExists => return Err(e),
+            _ => {}
+        }
+        // Another person's folder, or a link somewhere else, is no Trash of ours.
+        let metadata = dir.symlink_metadata()?;
+        if !metadata.is_dir() || metadata.uid() != rustix::process::getuid().as_raw() {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+    }
+    let name = path.file_name().ok_or(io::ErrorKind::InvalidInput)?;
+    let origin = match &top {
+        Some(top) => {
+            let parent = path
+                .parent()
+                .ok_or(io::ErrorKind::InvalidInput)?
+                .canonicalize()?;
+            parent
+                .strip_prefix(top)
+                .map_err(io::Error::other)?
+                .join(name)
+        }
+        None => path.to_path_buf(),
+    };
+    // check: allow, the Trash specification's format
+    let text = format!(
+        // check: allow, as above
+        "[Trash Info]\nPath={}\nDeletionDate={}\n",
+        encode(&origin),
+        jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S"),
+    );
+    // The note is made first: whoever makes it owns the name. One already there is another
+    // thing's, or was left behind by one, and is never written over.
+    for n in 1.. {
+        let mut taken = name.to_os_string();
+        if n > 1 {
+            taken.push(format!(".{n}"));
+        }
+        let (file, info) = (trash.join("files").join(&taken), info_of(&trash, &taken));
+        if exists(&file)? {
+            continue;
+        }
+        let mut open = match OpenOptions::new().write(true).create_new(true).open(&info) {
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            open => open?,
+        };
+        let moved = open
+            .write_all(text.as_bytes())
+            .and_then(|()| rename(path, &file));
+        if let Err(e) = moved {
+            let _ = fs::remove_file(&info);
+            return Err(e);
+        }
+        return Ok(Trashed {
+            file,
+            from: path.into(),
+        });
+    }
+    unreachable!()
+}
+
+/// Where `file`, in the home's Trash, came from.
+pub fn origin(file: &Path) -> Option<PathBuf> {
+    let trash = file.parent()?.parent()?;
+    let info = fs::read_to_string(info_of(trash, file.file_name()?)).ok()?;
+    let path = decode(info.lines().find_map(|l| l.strip_prefix("Path="))?);
+    path.is_absolute().then_some(path)
+}
+
+/// Puts something back where it was, under a numbered name when that one is taken again.
+pub fn restore(item: &Trashed) -> io::Result<PathBuf> {
+    let parent = item.from.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    let name = item.from.file_name().ok_or(io::ErrorKind::InvalidInput)?;
+    fs::create_dir_all(parent)?;
+    let to = free_name(parent, name)?;
+    relocate(&item.file, &to, &Work::default())?;
+    if let (Some(trash), Some(name)) = (
+        item.file.parent().and_then(Path::parent),
+        item.file.file_name(),
+    ) {
+        let _ = fs::remove_file(info_of(trash, name));
+    }
+    Ok(to)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(path: impl AsRef<Path>) -> String {
+        fs::read_to_string(path).unwrap()
+    }
+
+    #[test]
+    fn a_taken_name_gets_a_number_before_its_extension() {
+        let dir = tempfile::tempdir().unwrap();
+        let name = |n: &str| free_name(dir.path(), OsStr::new(n)).unwrap();
+        assert_eq!(name("a.txt"), dir.path().join("a.txt"));
+        for file in ["a.txt", "a (2).txt", ".hidden", "plain"] {
+            fs::write(dir.path().join(file), "").unwrap();
+        }
+        assert_eq!(name("a.txt"), dir.path().join("a (3).txt"));
+        assert_eq!(name(".hidden"), dir.path().join(".hidden (2)"));
+        assert_eq!(name("plain"), dir.path().join("plain (2)"));
+        for bad in ["", ".", "..", "a/b"] {
+            assert!(!valid_name(bad));
+        }
+    }
+
+    #[test]
+    fn a_folder_is_copied_whole_with_its_links() {
+        let dir = tempfile::tempdir().unwrap();
+        let (from, to) = (dir.path().join("from"), dir.path().join("to"));
+        fs::create_dir_all(from.join("in")).unwrap();
+        fs::write(from.join("in/a"), "hello").unwrap();
+        fs::set_permissions(from.join("in/a"), fs::Permissions::from_mode(0o750)).unwrap();
+        std::os::unix::fs::symlink("in/a", from.join("link")).unwrap();
+        let work = Work::default();
+        copy(&from, &to, &work).unwrap();
+        assert_eq!(read(to.join("in/a")), "hello");
+        assert_eq!(to.join("in/a").metadata().unwrap().mode() & 0o777, 0o750);
+        assert_eq!(fs::read_link(to.join("link")).unwrap(), Path::new("in/a"));
+        assert_eq!(work.done.load(Ordering::Relaxed), measure(&from).unwrap());
+    }
+
+    #[test]
+    fn a_copy_that_stops_leaves_nothing_and_never_replaces() {
+        let dir = tempfile::tempdir().unwrap();
+        let (from, to) = (dir.path().join("from"), dir.path().join("to"));
+        fs::create_dir(&from).unwrap();
+        fs::write(from.join("a"), "hello").unwrap();
+        let work = Work::default();
+        work.stop.store(true, Ordering::Relaxed);
+        assert!(copy(&from, &to, &work).is_err());
+        assert!(!to.exists());
+        // What was there stays as it was.
+        fs::write(&to, "mine").unwrap();
+        assert!(copy(&from.join("a"), &to, &Work::default()).is_err());
+        assert!(rename(&from.join("a"), &to).is_err());
+        assert_eq!(read(&to), "mine");
+    }
+
+    #[test]
+    fn what_goes_to_the_trash_comes_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("data");
+        let file = dir.path().join("ñ 100%.txt");
+        for text in ["one", "two"] {
+            fs::write(&file, text).unwrap();
+            let gone = trash(&file, &data).unwrap();
+            assert!(!file.exists());
+            assert_eq!(origin(&gone.file).as_ref(), Some(&file));
+        }
+        assert_eq!(fs::read_dir(data.join("Trash/files")).unwrap().count(), 2);
+        // The place is taken again: it comes back beside it.
+        fs::write(&file, "new").unwrap();
+        let first = data.join("Trash/files/ñ 100%.txt");
+        let from = origin(&first).unwrap();
+        let back = restore(&Trashed { file: first, from }).unwrap();
+        assert_eq!(back, dir.path().join("ñ 100% (2).txt"));
+        assert_eq!((read(&back), read(&file)), ("one".into(), "new".into()));
+        assert_eq!(fs::read_dir(data.join("Trash/info")).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn an_old_note_in_the_trash_is_never_written_over() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("data");
+        fs::create_dir_all(data.join("Trash/info")).unwrap();
+        fs::write(data.join("Trash/info/a.trashinfo"), "old").unwrap();
+        fs::write(dir.path().join("a"), "").unwrap();
+        let gone = trash(&dir.path().join("a"), &data).unwrap();
+        assert_eq!(read(data.join("Trash/info/a.trashinfo")), "old");
+        assert_eq!(origin(&gone.file), Some(dir.path().join("a")));
+    }
+
+    #[test]
+    fn a_folder_is_within_itself() {
+        let dir = tempfile::tempdir().unwrap();
+        let inside = dir.path().join("a/b");
+        fs::create_dir_all(&inside).unwrap();
+        assert!(within(&inside, &dir.path().join("a")));
+        assert!(!within(&dir.path().join("a"), &inside));
+    }
+}

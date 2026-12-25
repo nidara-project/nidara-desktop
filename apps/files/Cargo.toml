@@ -1,0 +1,19 @@
+[package]
+workspace = "../../toolkit"
+name = "nidara-files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "GPL-3.0-or-later"
+publish.workspace = true
+
+[dependencies]
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+nidara-kit = { path = "../../toolkit/crates/nidara-kit" }
+nk-platform = { path = "../../toolkit/crates/nk-platform" }
+nk-render = { path = "../../toolkit/crates/nk-render" }
+zbus = "5.19"
+rustix = { version = "1", features = ["fs", "process"] }
+
+[dev-dependencies]
+tempfile = "3"

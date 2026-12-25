@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Files
+Name[es]=Archivos
+Comment=See and organise your folders
+Comment[es]=Ver y ordenar tus carpetas
+Exec=nidara-files %f
+Icon=system-file-manager
+Type=Application
+Categories=System;FileTools;FileManager;
+Keywords=folder;explorer;trash;
+Keywords[es]=carpeta;explorador;papelera;
+StartupNotify=false

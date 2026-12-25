@@ -1518,7 +1518,8 @@ reference. What it does:
   window's size. Paint, hit-testing, focus, the material (glass and state regions) and the
   semantic tree all come from that one layout.
 - **Input goes to the view**: pointer motion, buttons, scroll, and keys through
-  `KeyInput::from_key`. An activated control comes back as its named action.
+  `KeyInput::from_key`. A key with Alt held
+  is none of them: it is the window's shortcut. An activated control comes back as its named action.
 - **Readers** get `ViewState::semantics` through `nk_a11y::bridge::Bridge`.
 - **Window controls are Hyalo's** (`nidara-window-controls-v1`, commandment 12). Without the
   protocol, the compositor's own title bar (`xdg-decoration`, server-side); never buttons of the kit's.
@@ -3159,7 +3160,8 @@ SwiftUI's `Link`).
 - **Its host opens it.** Activated (a press, Enter, Space or a reader), it asks its host
   (`HostRequest::OpenUri`) and the host hands the address to the desktop's `OpenURI` portal
   (`nk_platform::open_uri`) on a thread of its own, so the interface never waits for the bus. The
-  portal picks the app and may ask the person, so a sandboxed app opens links the same way. Only
+  portal picks the app and may ask the person, so a sandboxed app opens links the same way. A
+  file of the person's goes the same way with `open_uri::open_file(path)`, off the window's thread. Only
   an absolute address (`https:`, `mailto:`…) is opened. A lock surface opens none.
 - **`.action(name)`: the app takes it.** For an address inside the app, activating reports
   `name` with the address as its value, and the host opens nothing (GTK's `activate-link`

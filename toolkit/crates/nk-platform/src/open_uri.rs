@@ -43,6 +43,28 @@ pub fn open_uri(uri: &str) -> Result<(), String> {
         .map_err(|e| format!("OpenURI {uri}: {e}"))
 }
 
+/// Asks the portal to open the file at `path` in the app the person chose for its kind. As
+/// `open_uri`: call it off the interface's thread. The portal takes no `file:` address, only
+/// the file already open.
+pub fn open_file(path: &std::path::Path) -> Result<(), String> {
+    let what = path.display();
+    let file = std::fs::File::open(path).map_err(|e| format!("{what}: {e}"))?;
+    let bus = Connection::session().map_err(|e| format!("session bus: {e}"))?;
+    let portal = Proxy::new(
+        &bus,
+        "org.freedesktop.portal.Desktop",
+        "/org/freedesktop/portal/desktop",
+        "org.freedesktop.portal.OpenURI",
+    )
+    .map_err(|e| format!("OpenURI portal: {e}"))?;
+    let options: HashMap<&str, Value<'_>> = HashMap::new();
+    let fd = zbus::zvariant::Fd::from(&file);
+    portal
+        .call_method("OpenFile", &("", fd, options))
+        .map(drop)
+        .map_err(|e| format!("OpenFile {what}: {e}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::scheme;

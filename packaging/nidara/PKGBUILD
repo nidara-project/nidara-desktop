@@ -261,6 +261,7 @@ build() {
   # The kit's gallery (#1079), an application like any other.
   cargo build --release --locked --offline -p nk-gallery --bin nidara-kit-gallery
   cargo build --release --locked --offline -p nidara-file-chooser
+  cargo build --release --locked --offline -p nidara-files
   # The lock screen (#1195), started by Hyalo through /usr/bin/nidara-lock.
   cargo build --release --locked --offline -p nidara-lock
   # The live medium's installer. `live` is what lets it write to a disk; every other build
@@ -455,6 +456,7 @@ package_nidara-desktop() {
   install -Dm755 bin/nidara-hyalo-session "$pkgdir/usr/bin/nidara-hyalo-session"
   install -Dm755 toolkit/target/release/nidara-shell "$pkgdir/usr/bin/nidara-shell"
   install -Dm755 toolkit/target/release/nidara-file-chooser "$pkgdir/usr/lib/nidara/nidara-file-chooser"
+  install -Dm755 toolkit/target/release/nidara-files "$pkgdir/usr/bin/nidara-files"
   install -Dm755 toolkit/target/release/nidara-lock "$pkgdir/usr/lib/nidara/nidara-lock"
   # The login manager (#1195 D8), enabled by nidara-setup; its user, its home, its bus name.
   install -Dm755 session/target/release/nidara-login "$pkgdir/usr/lib/nidara/nidara-login"
