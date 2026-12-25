@@ -46,7 +46,7 @@ const server = http.createServer(async (q, r) => {
         else if (u.pathname === '/done') { console.log('Drawn on', body.toString()); r.end(); return finish(0); }
         return r.end();
     }
-    if (u.pathname === '/config.json') return r.end(JSON.stringify({ width, height, density: +arg('density', 2), flat: process.argv.includes('--flat'), times }));
+    if (u.pathname === '/config.json') return r.end(JSON.stringify({ width, height, density: +arg('density', 2), flat: process.argv.includes('--flat'), desk: process.argv.includes('--desk'), times }));
     const f = u.pathname === '/logo.svg' ? path.join(root, 'assets/brand/nidara-logo.svg') : path.join(here, path.basename(u.pathname === '/' ? 'index.html' : u.pathname));
     try { const b = readFileSync(f); r.setHeader('content-type', TYPES[path.extname(f)] || 'application/octet-stream'); r.end(b); } catch { r.statusCode = 404; r.end(); }
 }).listen(0, '127.0.0.1', () => {

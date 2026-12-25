@@ -257,7 +257,7 @@ export function draw(t) {
         items.sort((a, b) => a.z - b.z).forEach(k => plane(k.tex, k.p));
     }
     S.mip(); gl.disable(gl.BLEND);
-    const dim = text.paint(g => words(g, conf.flat ? -1 : t, OW, OH));
+    const dim = text.paint(g => words(g, conf.flat ? -1 : t, OW, OH, conf.desk));
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, OW, OH);
     pFinal.use(); pFinal.tex({ scene: S, text: text.t });
     pFinal.set({ T: t, dimText: dim, fade: sm(0, .5, t) * (1 - sm(LENGTH - .7, LENGTH - .05, t)), seed: Math.round(t * 60) % 997, flash: .05 * ga((t - 53.37) * 7) + .06 * ga((t - 12.7) * 8) });

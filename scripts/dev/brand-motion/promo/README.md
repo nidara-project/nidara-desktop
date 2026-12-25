@@ -28,6 +28,12 @@ Needs Node.js, FFmpeg with libx264, Google Chrome with a working GPU, and the In
 `film.mjs` ports the sky, the liquid glass and the letter's outline of `../gota.cpp`, so a change
 to that study does not reach this one by itself.
 
-`study/room.mjs film.mp4 out.mp4` is a trial of a filmed opening: a desk at night, path traced on
-the GPU, with the film playing on its screen, and the camera going in until the screen is the
-picture and the film takes over. Five seconds take about ten minutes; `--shots 1,3` draws stills.
+**The opening on a desk.** `study/room.mjs` path traces a desk at night with the film on its
+screen; the camera goes in until the screen is the picture. Ten seconds take over twenty minutes.
+
+```sh
+cd target/brand-motion; P=../../scripts/dev/brand-motion/promo
+node $P/render.mjs --desk --part screen --from 0 --to 9.75 --out . --crf 8   # what its screen shows
+node $P/study/room.mjs screen.mp4 desk.mp4 --spp 128                          # `. --shots 1,3` for stills
+ffmpeg -i desk.mp4 -i Nidara-Film.mp4 -filter_complex "[1:v]trim=start=9.1999,setpts=PTS-STARTPTS,fps=60,settb=1/60[b];[0:v]fps=60,settb=1/60[a];[a][b]xfade=duration=0.4:offset=9.2[v]" -map "[v]" -map 1:a -crf 16 -c:a copy Nidara-Film-desk.mp4
+```

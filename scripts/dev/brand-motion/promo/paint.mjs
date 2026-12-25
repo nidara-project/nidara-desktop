@@ -298,12 +298,18 @@ function say(c, text, cx, y, px, t, from, to, weight = 500) {
     });
 }
 /** The words, over everything. Returns how much the picture below them should dim. */
-export function words(c, t, w, h) {
+/** The first words, over the desk the film opens on; `words` leaves them out of the desk's screen. */
+export function opening(c, t, w, h) {
     c.setTransform(w / 1920, 0, 0, h / 1080, 0, 0); c.clearRect(0, 0, 1920, 1080);
-    if (t < 5) rigid(c, .3 * sm(.0, .7, t) * (1 - sm(4.05, 4.75, t)));
+    say(c, CAPTIONS[0].lines.join(' '), 960, 1004, 66, t, .9, CAPTIONS[0].to);
+    return sm(.6, 1.2, t) * (1 - sm(4.2, 4.7, t));
+}
+export function words(c, t, w, h, onDesk) {
+    c.setTransform(w / 1920, 0, 0, h / 1080, 0, 0); c.clearRect(0, 0, 1920, 1080);
+    if (t < 5) rigid(c, (onDesk ? .75 : .3) * sm(.0, .7, t) * (1 - sm(4.05, 4.75, t)));
     let dim = 0;
     for (const k of CAPTIONS) {
-        if (t < k.from - .1 || t > k.to + .1) continue;
+        if (t < k.from - .1 || t > k.to + .1 || (onDesk && k.at === 'middle')) continue;
         const mid = k.at === 'middle', y = mid ? 512 : k.at === 'mark' ? 962 : 1004;
         k.lines.forEach((l, i) => say(c, l, 960, y + i * 108, mid ? 92 : k.at === 'mark' ? 84 : 66, t, k.from + i * (k.step || 0), k.to));
         if (!mid && !k.at) dim = Math.max(dim, sm(k.from - .3, k.from + .3, t) * (1 - sm(k.to - .3, k.to + .2, t)));

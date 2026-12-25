@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The film's opening shot: a desk at night, path traced, with the film playing on its screen, and
 // the camera going into it. Units: metres.
+import{opening}from'/paint.mjs';
 const conf=await(await fetch('/config.json')).json(), W=conf.width, H=conf.height;
 const cv=document.querySelector('canvas'); cv.width=W; cv.height=H; const gl=cv.getContext('webgl2',{preserveDrawingBuffer:true}); gl.getExtension('EXT_color_buffer_float');gl.getExtension('OES_texture_float_linear');
 const VS=`#version 300 es
@@ -87,15 +88,15 @@ const FJ=`#version 300 es
 precision highp float;in vec2 v;out vec4 o;uniform sampler2D a,p1,p2;uniform float n;
 void main(){ivec2 i=ivec2(gl_FragCoord.xy);o=vec4(texelFetch(a,i,0).rgb*(texelFetch(p2,i,0).rgb/n+.03)+texelFetch(p1,i,0).rgb/n,1);}`;
 const F2=`#version 300 es
-precision highp float;in vec2 v;out vec4 o;uniform sampler2D a,film;uniform float enter,fade,seed;vec3 g(vec2 u){return textureLod(a,u,0.).rgb;}
+precision highp float;in vec2 v;out vec4 o;uniform sampler2D a,film,txt;uniform float enter,fade,seed,dim;vec3 g(vec2 u){return textureLod(a,u,0.).rgb;}
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 void main(){vec2 u=vec2(v.x,1.-v.y);vec3 c=g(u),b=vec3(0);float w=0.;for(int i=0;i<90;i++){float t=float(i)*2.39996,r=sqrt(float(i)/90.)*.055;float k=exp(-r*46.);b+=min(max(textureLod(a,u+vec2(cos(t),sin(t)*1.7778)*r,3.5).rgb-.45,0.),6.)*k;w+=k;}c+=b/w*.16;
-c*=1.25;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);c=pow(clamp(c,0.,1.),vec3(1./2.2));vec2 q=u-.5;c*=1.-.75*dot(q,q);c=mix(c,c*c*(3.-2.*c),.22);c+=(h(gl_FragCoord.xy+fract(seed*.618)*400.)-.5)*.022;c=mix(c,texture(film,vec2(u.x,u.y)).rgb,enter)*fade;o=vec4(c,1);}`;
+c*=1.25;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);c=pow(clamp(c,0.,1.),vec3(1./2.2));vec2 q=u-.5;c*=1.-.75*dot(q,q);c=mix(c,c*c*(3.-2.*c),.22);c+=(h(gl_FragCoord.xy+fract(seed*.618)*400.)-.5)*.022;c=mix(c,texture(film,vec2(u.x,u.y)).rgb,enter)*fade;c*=1.-dim*.62*smoothstep(.70,.96,1.-u.y);vec4 k=texture(txt,u);c=c*(1.-k.a)+k.rgb;o=vec4(c,1);}`;
 function prog(f){const p=gl.createProgram();for(const[k,s]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,f]]){const x=gl.createShader(k);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));gl.attachShader(p,x);}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('link '+gl.getProgramInfoLog(p));return p;}
 const P=prog(FS),D=prog(FD),J=prog(FJ),Q=prog(F2);
 const tex=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);return t;};
 const target=(n,half)=>{const t=[],f=gl.createFramebuffer();for(let i=0;i<n;i++){t[i]=tex();gl.texImage2D(gl.TEXTURE_2D,0,half?gl.RGBA16F:gl.RGBA32F,W,H,0,gl.RGBA,gl.FLOAT,null);gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+i,gl.TEXTURE_2D,t[i],0);}gl.drawBuffers(t.map((_,i)=>gl.COLOR_ATTACHMENT0+i));return{t,f};};
-const T=[target(4),target(4)],E=[target(1),target(1)],G=target(1,true),sc=tex();
+const T=[target(4),target(4)],E=[target(1),target(1)],G=target(1,true),sc=tex(),txt=tex(),say=new OffscreenCanvas(W,H).getContext('2d');await document.fonts.load('500 60px "Inter Display"');
 function use(p,out,maps,nums){gl.useProgram(p);gl.bindFramebuffer(gl.FRAMEBUFFER,out);let i=0;for(const k in maps){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,maps[k]);gl.uniform1i(gl.getUniformLocation(p,k),i++);}for(const k in nums){const v=[nums[k]].flat();gl['uniform'+v.length+'f'](gl.getUniformLocation(p,k),...v);}}
 gl.bindVertexArray(gl.createVertexArray());gl.viewport(0,0,W,H);
 
@@ -103,19 +104,21 @@ const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),sm=(a,b,x)=>{x=cl((x-a)/(b-a));r
 const SC=[0,.365,-.12],DIST=.1997*2*1.72;// from there the screen is the whole picture
 /** Where the camera is, what it looks at and what is sharp, `t` seconds into a shot of `L`. */
 function view(t,L){
- const k=.05*sm(-1,2.5,t)+.95*sm(.1,L-.35,t),j=sm(.5,L-.6,t),free=1-sm(L-1.6,L-.5,t),sway=(a,b)=>free*(.0035*Math.sin(t*a+b)+.002*Math.sin(t*a*2.3+b*3));
+ // It drifts along the desk first; the last five seconds go into the screen.
+ const T=t-(L-5.2),far=1-sm(-3,L-2.6,t),k=.05*sm(-1,2.5,T)+.95*sm(.1,4.85,T),j=sm(.5,4.6,T),free=1-sm(L-1.6,L-.5,t),sway=(a,b)=>free*(.0035*Math.sin(t*a+b)+.002*Math.sin(t*a*2.3+b*3));
  const a=[-.60,.225,1.12],m=[-.30,.36,1.12],z=[SC[0],SC[1],SC[2]+DIST];
- const eye=a.map((v,i)=>(1-k)**2*v+2*k*(1-k)*m[i]+k*k*z[i]).map((v,i)=>v+sway(.9+.3*i,i*2));
+ const eye=a.map((v,i)=>(1-k)**2*v+2*k*(1-k)*m[i]+k*k*z[i]).map((v,i)=>v+far*[-.20,-.035,.24][i]+sway(.9+.3*i,i*2));
  const aim=[mix(-.02,0,j),mix(.262,SC[1],j),mix(-.05,SC[2],j)];
  const d=Math.hypot(...aim.map((v,i)=>v-eye[i])),f=aim.map((v,i)=>(v-eye[i])/d),at=p=>p.reduce((s,v,i)=>s+(v-eye[i])*f[i],0);
- return{eye,aim,focus:mix(at([-.335,.06,.12]),at(SC),sm(.35,1.6,t))};
+ return{eye,aim,focus:mix(at([-.335,.06,.12]),at(SC),sm(.5,1.9,t))};
 }
 const out=new Uint8Array(W*H*4),F=1/conf.fps;
 for(const f of conf.frames){
  const im=await createImageBitmap(await(await fetch('/screen/'+f.i)).blob(),{imageOrientation:'flipY'});
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,sc);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);im.close();
  for(const b of T){gl.bindFramebuffer(gl.FRAMEBUFFER,b.f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);}
- const n=conf.spp;
+ const n=conf.spp,dim=opening(say,f.t,W,H);
+ gl.bindTexture(gl.TEXTURE_2D,txt);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,say.canvas);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
  for(let i=0;i<n;i++){const a=T[i&1],b=T[1-(i&1)],w=view(f.t+(((i*.618)%1)-.5)*F*.5,conf.length);
   use(P,b.f,{p0:a.t[0],p1:a.t[1],p2:a.t[2],p3:a.t[3],scr:sc},{N:i,T:f.t,seed:f.i,eye:w.eye,aim:w.aim,focus:w.focus});
   // In bands, so the desktop's own GPU work is never kept waiting.
@@ -125,7 +128,7 @@ for(const f of conf.frames){
  for(let i=0;i<5;i++){use(D,E[i&1].f,{a:from,p1:g[1],p2:g[2],p3:g[3]},{st:2**i,n});gl.drawArrays(gl.TRIANGLES,0,3);from=E[i&1].t[0];}
  use(J,G.f,{a:from,p1:g[1],p2:g[2]},{n});gl.drawArrays(gl.TRIANGLES,0,3);
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,G.t[0]);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
- use(Q,null,{a:G.t[0],film:sc},{seed:f.i,enter:sm(conf.length-.95,conf.length-.12,f.t),fade:conf.still?1:sm(-.1,.7,f.t)});gl.drawArrays(gl.TRIANGLES,0,3);
+ use(Q,null,{a:G.t[0],film:sc,txt},{dim,seed:f.i,enter:sm(conf.length-.95,conf.length-.12,f.t),fade:conf.still?1:sm(-.1,.7,f.t)});gl.drawArrays(gl.TRIANGLES,0,3);
  gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,out);await fetch('/frame/'+f.i,{method:'POST',body:out});
 }
 await fetch('/done',{method:'POST',body:'GL '+gl.getError()});
