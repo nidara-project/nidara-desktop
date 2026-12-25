@@ -892,19 +892,20 @@ impl Bluetooth {
                 Some((t.peer.clone(), t.session.clone()))
             }
         };
-        if let Some((peer, session)) = cleanup
-            && peer
+        if let Some((peer, session)) = cleanup {
+            // Asked once. It is refused when the session is gone already (the other device left,
+            // obexd restarted), and asking again on every tick would never end.
+            let _ = peer
                 .call::<()>(
                     bus::OBEX_ROOT,
                     "org.bluez.obex.Client1",
                     "RemoveSession",
                     &(session,),
                 )
-                .await
-                .is_ok()
-            && let Some(t) = self.transfers.lock().await.get_mut(&id)
-        {
-            t.session_removed = true;
+                .await;
+            if let Some(t) = self.transfers.lock().await.get_mut(&id) {
+                t.session_removed = true;
+            }
         }
     }
     async fn monitor_transfers(&self) {
