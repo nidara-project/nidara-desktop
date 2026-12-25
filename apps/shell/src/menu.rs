@@ -126,6 +126,18 @@ pub enum System {
     Shutdown,
 }
 impl System {
+    /// The glyph before its row (the icon spec, `assets/icons/nidara/SPEC.md`).
+    fn icon(self) -> &'static str {
+        match self {
+            System::About => "nd-dialog-information",
+            System::Settings => "nd-preferences-desktop",
+            System::Lock => "nd-system-lock-screen",
+            System::Suspend => "nd-system-suspend",
+            System::Logout => "nd-system-log-out",
+            System::Restart => "nd-system-reboot",
+            System::Shutdown => "nd-system-shutdown",
+        }
+    }
     /// Ends the session or the machine: asked first.
     pub fn asks(self) -> bool {
         matches!(self, System::Logout | System::Restart | System::Shutdown)
@@ -135,8 +147,9 @@ impl System {
 /// The system menu: about, settings, lock and suspend, then the three that end
 /// something. About opens a separate window. Settings is offered when it can be reached.
 pub fn system_menu(can_settings: bool) -> Vec<Row> {
-    let sys = |key, action, enabled| Row {
+    let sys = |key, action: System, enabled| Row {
         enabled,
+        icon: Some(action.icon()),
         ..row(
             Label::Key(key),
             Command::System {
@@ -280,6 +293,8 @@ pub enum PrefValue {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
     pub label: Label,
+    /// The interface glyph before it (`nd-…`): every command of a menu has one, or none.
+    pub icon: Option<&'static str>,
     pub mark: Mark,
     pub enabled: bool,
     pub command: Command,
@@ -287,6 +302,7 @@ pub struct Row {
 fn row(label: Label, command: Command) -> Row {
     Row {
         label,
+        icon: None,
         mark: Mark::Plain,
         enabled: true,
         command,
@@ -295,6 +311,7 @@ fn row(label: Label, command: Command) -> Row {
 fn separator() -> Row {
     Row {
         label: Label::Text(String::new()),
+        icon: None,
         mark: Mark::Separator,
         enabled: false,
         command: Command::None,

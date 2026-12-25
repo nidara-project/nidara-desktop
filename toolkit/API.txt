@@ -88,6 +88,7 @@ nk::Button::fn description(self, text: impl Into<String>) -> Self
 nk::Button::fn enabled(self, on: bool) -> Self
 nk::Button::fn icon(key: impl Into<Key>, name: impl Into<String>, glyph: impl Into<String>, action: impl Into<String>) -> Self
 nk::Button::fn keys_only(self) -> Self
+nk::Button::fn mark_inside(self) -> Self
 nk::Button::fn marked(self, on: bool) -> Self
 nk::Button::fn new(key: impl Into<Key>, label: impl Into<String>, action: impl Into<String>) -> Self
 nk::Button::fn on(self, on: bool) -> Self
@@ -591,6 +592,7 @@ nk::MenuItem::fn check(key: impl Into<Key>, label: impl Into<String>, action: im
 nk::MenuItem::fn corner(self, corner: Corner) -> Self
 nk::MenuItem::fn description(self, text: impl Into<String>) -> Self
 nk::MenuItem::fn enabled(self, on: bool) -> Self
+nk::MenuItem::fn icon(self, name: impl Into<String>) -> Self
 nk::MenuItem::fn keys_only(self) -> Self
 nk::MenuItem::fn new(key: impl Into<Key>, label: impl Into<String>, action: impl Into<String>, chosen: bool) -> Self
 nk::MenuItem::fn radio(key: impl Into<Key>, label: impl Into<String>, action: impl Into<String>, on: bool) -> Self
@@ -1252,6 +1254,7 @@ nk::Window::fn commit(&mut self, window: &mut Surface, rebuild: impl FnMut(&Self
 nk::Window::fn dialog_enter(&mut self, key: &Key) -> Option<(bool, Vec<Activated>)>
 nk::Window::fn dismiss_popover(&mut self)
 nk::Window::fn edit_layout<L: WindowLayout>(&mut self, edit: impl FnOnce(&mut L))
+nk::Window::fn editing(&mut self) -> bool
 nk::Window::fn event(&mut self, event: Event, window: &mut Surface) -> Result<(bool, Vec<Activated>)>
 nk::Window::fn fit_height(&mut self, width: u32, scale: f64, content: &Node) -> u32
 nk::Window::fn fit_size(&mut self, content: &Node, width: u32, padding: Space, bounds: (u32, u32), scale: f64) -> (u32, u32)

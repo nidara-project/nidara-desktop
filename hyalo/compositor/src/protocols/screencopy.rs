@@ -366,6 +366,17 @@ fn send_ready(state: &Hyalo, frame: &ZwlrScreencopyFrameV1, damage: bool, w: i32
 }
 
 impl Hyalo {
+    /// `output` is gone: the recorders waiting for its next frame are told there is none.
+    pub fn fail_screencopy(&mut self, output: &Output) {
+        self.screencopy_pending.0.retain(|(f, _)| {
+            let gone = f.data::<ScreencopyFrame>().is_some_and(|d| d.output.as_ref() == Some(output));
+            if gone {
+                f.failed();
+            }
+            !gone
+        });
+    }
+
     /// `output` just drew a frame: the recorders waiting on it get theirs (post_repaint).
     pub fn complete_screencopy(&mut self, output: &Output) {
         if self.screencopy_pending.0.is_empty() {

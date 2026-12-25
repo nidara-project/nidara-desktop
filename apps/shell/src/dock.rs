@@ -213,6 +213,12 @@ pub(crate) fn slots(view: &View) -> Vec<Slot> {
         .collect()
 }
 
+/// Where the item at `slot` of `before` is in `after`, if it is still there.
+fn place_after(slot: usize, before: &View, after: &View) -> Option<usize> {
+    let key = &before.items.get(slot)?.key;
+    after.items.iter().position(|i| i.key == *key)
+}
+
 /// The keyboard is the dock's only while it holds the roving focus (Shell1 `focus:dock`);
 /// a click never takes it from the app. `gap` is the margin on the anchored edge: 0 in
 /// place (the surface reaches the screen edge, `geometry::to_edge`), negative by however far
@@ -1641,13 +1647,21 @@ impl Dock {
         let mut composed = view.unwrap_or_else(|| self.source.view.clone());
         composed.normalize_sections();
         let view = (composed != self.source.view).then_some(composed);
-        self.frame = match view {
-            Some(view) => Arc::new(Frame {
-                view,
-                ..(*self.source).clone()
-            }),
-            None => self.source.clone(),
-        };
+        let before = std::mem::replace(
+            &mut self.frame,
+            match view {
+                Some(view) => Arc::new(Frame {
+                    view,
+                    ..(*self.source).clone()
+                }),
+                None => self.source.clone(),
+            },
+        );
+        // A press belongs to the item it landed on, not to the place that item had.
+        let follow = |slot| place_after(slot, &before.view, &self.frame.view);
+        self.pressed = self.pressed.and_then(follow);
+        self.middle = self.middle.and_then(follow);
+        self.long = (self.long).and_then(|(slot, at, since)| Some((follow(slot)?, at, since)));
     }
 
     /// Files dragged over the strip: it shows itself and magnifies as for the pointer, and
@@ -4153,5 +4167,21 @@ mod drop_highlight_tests {
             plain,
             "pinning never highlights an app as an open target"
         );
+    }
+    /// An app closed with the button still down: what was under it opens, not its neighbour.
+    #[test]
+    fn a_press_stays_on_its_item_when_the_list_changes() {
+        let mut dock = super::hold_expiry_tests::dock();
+        let without = |dock: &mut Dock, n: usize| {
+            let mut frame = (*dock.frame).clone();
+            frame.view.items.remove(n);
+            dock.source = Arc::new(frame);
+            dock.present();
+        };
+        (dock.pressed, dock.middle) = (Some(5), Some(1));
+        without(&mut dock, 2);
+        assert_eq!((dock.pressed, dock.middle), (Some(4), Some(1)));
+        without(&mut dock, 4);
+        assert_eq!((dock.pressed, dock.middle), (None, Some(1)));
     }
 }

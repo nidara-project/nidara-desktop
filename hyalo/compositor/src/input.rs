@@ -59,10 +59,24 @@ pub struct KeyTracking {
     band_buttons: Vec<u32>,
     /// A key with a release binding, held alone so far.
     release_candidate: Option<u32>,
+    /// What a high-resolution wheel has turned since the last notch a binding took.
+    wheel: f64,
     /// A switch between applications under way (wm/switcher.rs).
     pub switching: Option<crate::wm::switcher::Switching>,
     /// The binding repeating while its key is held.
     repeating: Option<(u32, smithay::reexports::calloop::RegistrationToken)>,
+}
+
+/// Whether a turn of `v` (120 to a notch) completes a notch with what came before it in the
+/// same direction: a high-resolution wheel sends one in several parts.
+fn notch(rest: &mut f64, v: f64) -> bool {
+    if *rest * v < 0.0 {
+        *rest = 0.0;
+    }
+    *rest += v;
+    let whole = (*rest / 120.0).trunc();
+    *rest -= whole * 120.0;
+    whole != 0.0
 }
 
 impl Hyalo {
@@ -525,15 +539,19 @@ impl Hyalo {
         // A wheel binding (Super+wheel switches workspace) takes the notch; a touchpad's
         // continuous scroll is never a binding.
         if source == AxisSource::Wheel && !self.lock.is_locked() {
-            let v = event.amount_v120(Axis::Vertical).or_else(|| event.amount(Axis::Vertical)).unwrap_or(0.0);
+            let fine = event.amount_v120(Axis::Vertical);
+            let v = fine.or_else(|| event.amount(Axis::Vertical)).unwrap_or(0.0);
             if v != 0.0 {
                 let mods = Mods::from(&self.seat.get_keyboard().unwrap().modifier_state());
                 let trigger = if v > 0.0 { Trigger::WheelDown } else { Trigger::WheelUp };
                 if let Some(b) = binds::find_pointer(&self.binds, mods, trigger) {
                     let action = b.action.clone();
-                    self.run_bound(action);
+                    if fine.is_none_or(|v| notch(&mut self.keys.wheel, v)) {
+                        self.run_bound(action);
+                    }
                     return;
                 }
+                self.keys.wheel = 0.0;
             }
         }
         let natural = match source {
@@ -775,4 +793,22 @@ fn builtin(mods: &ModifiersState, sym: Keysym) -> Option<KeyAction> {
         return Some(KeyAction::Quit);
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::notch;
+
+    #[test]
+    fn a_fine_wheel_takes_one_binding_per_notch() {
+        let turn = |parts: &[f64]| {
+            let mut rest = 0.0;
+            parts.iter().filter(|v| notch(&mut rest, **v)).count()
+        };
+        assert_eq!(turn(&[120.0]), 1);
+        assert_eq!(turn(&[30.0; 4]), 1);
+        assert_eq!(turn(&[-15.0; 16]), 2);
+        // Turning back starts over.
+        assert_eq!(turn(&[90.0, -90.0, 90.0]), 0);
+    }
 }

@@ -277,6 +277,16 @@ impl Browser {
         self.location.is_some()
     }
 
+    /// Closes the location or the new folder's name, whichever is open; false when none is.
+    pub fn leave(&mut self) -> bool {
+        let open = self.location.take().is_some() | self.new_folder.take().is_some();
+        if open {
+            self.pending_path = None;
+            self.message = None;
+        }
+        open
+    }
+
     pub fn show_location(&mut self, initial: Option<&str>) {
         self.location =
             Some(initial.map_or_else(|| self.path.to_string_lossy().into_owned(), str::to_owned));
@@ -1158,6 +1168,20 @@ mod tests {
         std::fs::remove_dir(&target).unwrap();
         assert!(act(&mut b, "accept", None).is_none());
         assert!(b.message.is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn escape_leaves_the_new_folder_and_the_location_before_the_dialog() {
+        let dir = folder("escape");
+        let mut b = browser(&dir, "SaveFile", "a.txt", &[]);
+        act(&mut b, "new-folder", None);
+        assert!(b.leave());
+        assert!(b.new_folder.is_none());
+        b.show_location(Some("/"));
+        assert!(b.leave());
+        assert!(!b.location_open());
+        assert!(!b.leave());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

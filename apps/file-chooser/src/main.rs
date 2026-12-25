@@ -148,11 +148,18 @@ impl Application for Dialog {
                 return self.commit(window);
             }
             if key.sym == 0xff1b {
+                // Escape leaves what was opened in the dialog first, then the dialog.
+                if self.browser.leave() {
+                    self.dirty = true;
+                    return self.commit(window);
+                }
                 window.close();
                 return Ok(());
             }
             let shortcut = key.ctrl && !key.alt && matches!(key.sym, 0x6c | 0x4c);
-            let typed = !self.browser.location_open()
+            // In a text field they are its text.
+            let typed = !self.host.editing()
+                && !self.browser.location_open()
                 && !key.ctrl
                 && !key.alt
                 && matches!(key.text.as_str(), "/" | "~");

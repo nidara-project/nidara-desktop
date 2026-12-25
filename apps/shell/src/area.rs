@@ -292,8 +292,8 @@ impl Area {
         self.rect = Some(if resize {
             let side = if by.0 != 0. { (1, 0) } else { (0, 1) };
             let to = (
-                (r[0] + r[2] + by.0).clamp(r[0] + LEAST, self.room.0),
-                (r[1] + r[3] + by.1).clamp(r[1] + LEAST, self.room.1),
+                (r[0] + r[2] + by.0).max(r[0] + LEAST).min(self.room.0),
+                (r[1] + r[3] + by.1).max(r[1] + LEAST).min(self.room.1),
             );
             self.resized(r, side, to)
         } else {
@@ -886,6 +886,18 @@ mod tests {
         a.drag(to);
         a.release();
         a.rect.unwrap()
+    }
+
+    /// In a wide proportion a box is thinner than `LEAST`, so at the bottom edge the least it
+    /// may be reaches past the room.
+    #[test]
+    fn a_thin_box_at_the_edge_is_resized_by_the_keys() {
+        let mut a = area(Some(16. / 9.), Some([10., ROOM.1 - 4.5, 8., 4.5]));
+        for by in [(-1., 0.), (1., 0.), (0., -1.), (0., 1.)] {
+            a.nudge(by, true);
+            let r = a.rect.unwrap();
+            assert!(r[1] + r[3] <= ROOM.1 + 1e-6, "{r:?}");
+        }
     }
 
     #[test]

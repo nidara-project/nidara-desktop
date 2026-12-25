@@ -110,6 +110,7 @@ pub enum Configure {
     ButtonAppearance(crate::components::ButtonAppearance),
     Wash(crate::Wash),
     Marked(bool),
+    MarkInside,
     On(bool),
     Surface,
     Accent(bool),

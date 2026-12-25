@@ -1879,6 +1879,13 @@ impl Node {
         }
         self
     }
+    /// What the control holds shows its state: it draws none of its own.
+    pub(crate) fn mark_inside(mut self) -> Self {
+        if let Kind::Control(c) = &mut self.kind {
+            c.configure(crate::components::Configure::MarkInside);
+        }
+        self
+    }
     /// Shows a control in `state` for good: the gallery's states side by side (§13.3).
     pub(crate) fn shown(mut self, state: FixedState) -> Self {
         if let Kind::Control(c) = &mut self.kind {

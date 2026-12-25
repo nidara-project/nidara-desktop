@@ -28,6 +28,8 @@ Use `OMP_NUM_THREADS=1` to limit the CPU renderer to one worker. FFmpeg has its 
 The wide studies render at 1920 × 1080. Trazo renders at 1080 × 1080. The colour studies
 include original stereo audio at 48 kHz from `agua.cjs` and `sonido.cjs`.
 
+The one-minute film of what Nidara is has its own folder and guide: [promo](promo/README.md).
+
 ## Editing the studies
 
 - `studio.hpp` samples the single absolute cubic path of the two known SVGs into a signed

@@ -559,6 +559,11 @@ impl Window {
     pub fn cancel_menu(&mut self) {
         self.menu_request = Some(MenuRequest::Close);
     }
+    /// Whether a text field has the focus: a character typed now is its text, never a
+    /// shortcut of the app's.
+    pub fn editing(&mut self) -> bool {
+        page!(self).text_input().focused
+    }
     /// Focus the first enabled control in a newly presented section; false when it holds
     /// none (yet).
     pub fn focus_first_under(&mut self, key: impl Into<Key>) -> bool {

@@ -278,6 +278,16 @@ impl Hyalo {
         })
     }
 
+    /// A surface went away with everything it held. An inhibitor's own request never comes
+    /// from a client that was killed, and the desktop would stay awake for it.
+    pub fn idle_inhibitor_gone(&mut self, surface: &WlSurface) {
+        let held = self.idle.inhibitors.len();
+        self.idle.inhibitors.retain(|s| s != surface);
+        if self.idle.inhibitors.len() < held {
+            self.idle_inhibition_changed();
+        }
+    }
+
     /// The idle state changed in a way the ext-idle-notify clients must hear.
     pub fn idle_inhibition_changed(&mut self) {
         let inhibited = self.idle_inhibited();

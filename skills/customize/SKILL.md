@@ -171,8 +171,8 @@ This is what makes you more than a remote control. When the user reports somethi
 wrong — flicker, a surface not opening, an app not launching, battery behaviour —
 do not guess. Look.
 
-- **The shell log**: `$XDG_RUNTIME_DIR/nidara-ui.log` (falls back to
-  `/tmp/nidara-ui.log`). Everything the shell and the services print, in order.
+- **The shell's log**: `journalctl --user -u nidara-shell -b` (the session services are
+  `nidara-sessiond`). `nidara-doctor --log` groups its warnings by kind.
   Read the tail first; it is long, so page through it rather than pulling it whole.
 - **`dump_state`** — live state: version, locale, dark mode, monitors, which
   overlays are open, the effective Hyprland config including the user's own

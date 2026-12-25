@@ -158,6 +158,8 @@ pub struct Launcher {
     query: String,
     /// The query whose answer is shown (None: the A–Z list).
     answered: Option<String>,
+    /// Enter was pressed before the answer to what is typed came: its first app opens then.
+    entered: bool,
     /// The surface's kit (VIEW.md "The host"): the panel's view, its search lifted onto a
     /// layer, the reader, the paint kept from frame to frame.
     surface: nk::shell::ShellSurface,
@@ -228,6 +230,7 @@ impl Launcher {
             shown,
             query: String::new(),
             answered: None,
+            entered: false,
             surface,
             kit: None,
             layout: None,
@@ -468,6 +471,7 @@ impl Launcher {
     /// The query changed: the A–Z list for an empty one, else ask Search (the shown list
     /// keeps the last answer until the new one comes).
     fn requery(&mut self) {
+        self.entered = false;
         let q = self.query.trim().to_string();
         if q.is_empty() {
             self.answered = None;
@@ -616,6 +620,14 @@ impl Launcher {
         self.finish(w);
     }
 
+    /// Enter: the first app the search shows.
+    fn launch_first(&mut self, w: &mut Surface) {
+        self.entered = false;
+        if let Some(&i) = self.shown.first() {
+            self.launch(i, self.serial, w);
+        }
+    }
+
     fn send_launch(&self, id: String, generation: u64, token: Option<String>) {
         eprintln!("nidara-shell: Apps launches {id}");
         let _ = self.hub.send(HubEvent::Request(Request::Launch {
@@ -660,10 +672,13 @@ impl Launcher {
                 }
             }
             SUBMIT => {
-                if !self.query.trim().is_empty()
-                    && let Some(&i) = self.shown.first()
-                {
-                    self.launch(i, self.serial, w);
+                let q = self.query.trim();
+                if q.is_empty() {
+                } else if self.answered.as_deref() == Some(q) {
+                    self.launch_first(w);
+                } else {
+                    // What is shown answers an earlier query: never open that.
+                    self.entered = true;
                 }
             }
             action => {
@@ -1058,7 +1073,12 @@ impl Application for Launcher {
                 if self.closing {
                     return Ok(());
                 }
-                self.drain();
+                if self.drain() && self.entered {
+                    self.launch_first(w);
+                    if self.closing {
+                        return Ok(());
+                    }
+                }
                 self.want_icons();
                 self.refresh(w);
             }

@@ -5,6 +5,9 @@ use crate::{Corner, Role, Wash};
 pub struct Surface {
     pub wash: Wash,
     pub marked: bool,
+    /// What it holds shows its state (`Button::mark_inside`): it draws none of its own.
+    #[serde(default)]
+    pub mark_inside: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub selection_group: Option<Key>,
     pub on: bool,
@@ -21,6 +24,7 @@ impl Default for Surface {
         Self {
             wash: Wash::Glass,
             marked: false,
+            mark_inside: false,
             selection_group: None,
             on: false,
             surface: false,
@@ -36,6 +40,7 @@ impl Surface {
         match p {
             Configure::Wash(v) => self.wash = v,
             Configure::Marked(v) => self.marked = v,
+            Configure::MarkInside => self.mark_inside = true,
             Configure::On(v) => self.on = v,
             Configure::Surface => self.surface = true,
             Configure::Accent(v) => self.accent = v,
@@ -133,6 +138,7 @@ impl Component for Surface {
             (washes.hover, washes.press)
         };
         let rest = [hover[0], hover[1], hover[2], 0.];
+        let marked = self.marked && !self.mark_inside;
         let chosen = (self.card && self.marked).then(|| {
             let c = tokens.card.selected;
             wash_of(c.with_alpha(c.components[3] * tokens.card.fill as f32))
@@ -156,14 +162,14 @@ impl Component for Surface {
             (3, well)
         } else if cx.fading {
             (2, rest)
-        } else if self.marked && !cx.owns_mark {
+        } else if marked && !cx.owns_mark {
             (3, washes.hover)
         } else {
             (4, rest)
         };
         Glass {
             lit: Some((priority, wash)),
-            solid: self.on || self.marked,
+            solid: self.on || marked,
         }
     }
     fn semantics(&self, cx: &Read<'_>, n: &mut nk_a11y::Node, _: &mut Vec<SemanticChild>) {

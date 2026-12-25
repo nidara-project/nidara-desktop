@@ -1411,7 +1411,7 @@ impl Bar {
         let (Some(menu), Some(look)) = (held_menu(&mut self.host), self.look.as_mut()) else {
             return;
         };
-        match menu.sync(w, &look.window, &mut look.text) {
+        match menu.paint(w, &look.window, &mut look.text, Some(&mut look.glyphs)) {
             Ok(true) => self.publish_semantics(w),
             Ok(false) => {}
             Err(e) => {
