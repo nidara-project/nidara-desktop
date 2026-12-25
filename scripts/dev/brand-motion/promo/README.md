@@ -28,5 +28,6 @@ Needs Node.js, FFmpeg with libx264, Google Chrome with a working GPU, and the In
 `film.mjs` ports the sky, the liquid glass and the letter's outline of `../gota.cpp`, so a change
 to that study does not reach this one by itself.
 
-`study/room.mjs` is a trial of a filmed look: a desk at night, path traced on the GPU, with a
-frame of the film on its screen (`render.mjs --flat --shots 36.6` draws the bare desktop for it).
+`study/room.mjs film.mp4 out.mp4` is a trial of a filmed opening: a desk at night, path traced on
+the GPU, with the film playing on its screen, and the camera going in until the screen is the
+picture and the film takes over. Five seconds take about ten minutes; `--shots 1,3` draws stills.
