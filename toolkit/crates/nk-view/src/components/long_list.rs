@@ -39,6 +39,10 @@ pub struct LongList {
     /// its titles stand over their columns, and not scrolled.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub header: Option<Box<Node>>,
+    /// Room kept clear before the first row and after the last, that scrolls with them: what
+    /// floats over the list's ends.
+    #[serde(default)]
+    pub clear: (f64, f64),
     pub activate: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub multiple: Option<MultipleSelection>,
@@ -153,6 +157,7 @@ impl LongList {
             columns: 1,
             tile_width: None,
             header: None,
+            clear: (0., 0.),
             activate: None,
             multiple: None,
             selection_keys: None,
@@ -179,8 +184,9 @@ impl LongList {
             let start = self.current(None).unwrap_or_default() / self.columns * self.columns;
             return start..start.saturating_add(self.columns).min(self.count);
         };
+        let offset = offset.max(0.) - self.lead();
         let start = (offset.max(0.) / self.row_height).floor() as usize;
-        let end = ((offset.max(0.) + height) / self.row_height).ceil() as usize;
+        let end = ((offset + height).max(0.) / self.row_height).ceil() as usize;
         let first = start
             .saturating_sub(1)
             .saturating_mul(self.columns)
@@ -232,6 +238,19 @@ impl LongList {
         }
         n
     }
+    /// The room before the first row that scrolls with it. Under a row naming the columns
+    /// there is none: that row stays, below what floats, and the rows go under it.
+    fn lead(&self) -> f64 {
+        if self.table.is_some() || self.header.is_some() {
+            0.
+        } else {
+            self.clear.0
+        }
+    }
+    /// Where the row of `index` starts in what scrolls.
+    fn row_top(&self, index: usize) -> f64 {
+        self.lead() + (index / self.columns) as f64 * self.row_height
+    }
     fn built(&self) -> Range<usize> {
         self.first..self.first + self.rows.len()
     }
@@ -279,12 +298,7 @@ impl LongList {
         if let Some(read) = &cx.context {
             cx.effects.reveal = Some(RevealRect {
                 region: Self::scroll_key(read.key),
-                rect: [
-                    0.,
-                    (index / self.columns) as f64 * self.row_height,
-                    0.,
-                    self.row_height,
-                ],
+                rect: [0., self.row_top(index), 0., self.row_height + self.clear.1],
             });
         }
         if before != Some(index) {
@@ -479,7 +493,7 @@ impl Component for LongList {
         let inset = cx.look.tokens.list.inset + cx.look.tokens.spacing.px(crate::Space::S2);
         let mut nodes = vec![Node::placeholder(
             cx.key("before"),
-            (self.first / self.columns) as f64 * self.row_height,
+            self.row_top(self.first),
         )];
         for band in self.rows.chunks(self.columns) {
             let mut cells = Vec::with_capacity(self.columns);
@@ -548,9 +562,11 @@ impl Component for LongList {
         nodes.push(Node::placeholder(
             cx.key("after"),
             (self.count.div_ceil(self.columns) - self.built().end.div_ceil(self.columns)) as f64
-                * self.row_height,
+                * self.row_height
+                + self.clear.1,
         ));
         let rows = Node::scroll(cx.key("scroll"), Node::column(cx.key("rows"), nodes))
+            .floating_top(self.lead())
             .presentational()
             .grow();
         let (header, gap) = match (&self.table, &self.header) {
@@ -558,6 +574,8 @@ impl Component for LongList {
             (None, Some(header)) => ((**header).clone(), crate::Space::S1),
             (None, None) => return rows.across(crate::Align::Stretch),
         };
+        // Under a header a row fades out as it leaves, instead of being cut by its edge.
+        let rows = rows.soft_top();
         let key = cx.key("header");
         let header = Node::row(
             key.clone(),
@@ -568,6 +586,7 @@ impl Component for LongList {
             ],
         )
         .align(crate::Align::Center)
+        .margin_resolved(self.clear.0, 0., 0., 0.)
         .presentational();
         Node::column(cx.key("with-header"), vec![header, rows])
             .gap(gap)
@@ -610,11 +629,12 @@ impl Component for LongList {
         if s.reveal
             && let Some(index) = selected
         {
-            let top = (index / self.columns) as f64 * self.row_height;
-            wanted_offset = crate::layout::reveal_offset(offset, viewport[3], top, self.row_height);
+            let top = self.row_top(index);
+            let row = self.row_height + self.clear.1;
+            wanted_offset = crate::layout::reveal_under(offset, viewport[3], self.lead(), top, row);
             cx.effects.reveal = Some(RevealRect {
                 region: Self::scroll_key(read.key),
-                rect: [0., top, 0., self.row_height],
+                rect: [0., top, 0., row],
             });
         }
         s.reveal = false;
@@ -768,7 +788,8 @@ impl Component for LongList {
             .as_ref()
             .and_then(|r| self.viewport(r))
             .map_or(1, |(r, _)| {
-                (r[3] / self.row_height).floor().max(1.) as usize
+                let clear = self.lead() + self.clear.1;
+                ((r[3] - clear) / self.row_height).floor().max(1.) as usize
             });
         let index = match key {
             Left if self.columns > 1 => current.map_or(0, |i| i.saturating_sub(1)),

@@ -72,6 +72,8 @@ door! {
     set {
         margin_px(vertical: f64, horizontal: f64);
         over_content();
+        soft_top();
+        floating_top(px: f64);
         glass_kind(kind: GlassKind);
         follows_choice();
         value(value: Value);

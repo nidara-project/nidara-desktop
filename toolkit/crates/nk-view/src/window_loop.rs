@@ -109,6 +109,11 @@ pub(crate) fn shortcut(shortcuts: &[WindowShortcut], key: &nk_wayland::Key) -> O
     })
 }
 
+/// Whether `key`, pressed or held, is one of `shortcuts`.
+pub(crate) fn is_shortcut(shortcuts: &[WindowShortcut], key: &nk_wayland::Key) -> bool {
+    shortcuts.iter().any(|s| key.matches(&s.accelerator))
+}
+
 /// Content and actions for a window. Return true from an update to rebuild the page.
 pub trait WindowModel {
     /// Choose a layout before the first page is built.
@@ -124,6 +129,14 @@ pub trait WindowModel {
 
     /// The title of what the page shows now, when it is not the window's own.
     fn title(&self) -> Option<String> {
+        None
+    }
+
+    /// What the title band holds in place of the title, from the navigation to the window
+    /// controls: a path, a search, a choice of view (`nk::HeaderCapsule`). It keeps the
+    /// keyboard, the lists and the tooltips it has in the page, and the empty band between
+    /// its pieces still moves the window. `title` is still the page's name for a reader.
+    fn header(&self, _look: &WindowStyle) -> Option<Node> {
         None
     }
 
@@ -154,7 +167,7 @@ pub trait WindowModel {
     }
     /// The window's keyboard shortcuts, each with the action it stands for. The control with
     /// the focus answers first: one it takes (a field's Ctrl+A) never arrives here. Holding the
-    /// keys does it once.
+    /// keys does it once. A window with a shortcut on Escape is not closed by it.
     fn shortcuts(&self) -> Vec<WindowShortcut> {
         vec![]
     }
@@ -393,6 +406,7 @@ pub(crate) fn page(title: &str, model: &impl WindowModel, look: &WindowStyle) ->
             .unwrap_or_else(|| Spacer::new("single-page/no-sidebar").into()),
         content: model.content(look),
         title: model.title().unwrap_or_else(|| title.into()),
+        header: model.header(look),
         can_back: false,
         can_forward: false,
         foot: model.foot(),
@@ -675,7 +689,10 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
         }
         let (serial, escape) = match &event {
             Event::Button { serial, .. } => (Some(*serial), false),
-            Event::Key(key) => (key.serial, key.sym == 0xff1b),
+            Event::Key(key) => (
+                key.serial,
+                key.sym == 0xff1b && !is_shortcut(&self.model.shortcuts(), key),
+            ),
             _ => (None, false),
         };
         if let Some(pending) = &self.activation {

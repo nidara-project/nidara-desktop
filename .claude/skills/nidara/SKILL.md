@@ -52,6 +52,7 @@ The desktop's programs are Rust on the kit (`apps/`, one Cargo workspace with `t
 | **Settings** | `apps/settings/` | `/usr/bin/nidara-settings` | Independent settings application (#571) |
 | **Lock and login screen** | `apps/lockscreen/` | `/usr/lib/nidara/nidara-lock` | An ext-session-lock-v1 client of the kit, started by Hyalo through `bin/nidara-lock`; in login mode, under our own login manager `session/login` (`nidara-login`), the login screen (#1195; `references/dev-workflow.md` → "The lock screen", "The login manager") |
 | **File chooser** | `apps/file-chooser/` | `/usr/lib/nidara/nidara-file-chooser` | The portal's open and save windows |
+| **Files** | `apps/files/` | `/usr/bin/nidara-files` | The file explorer, on the kit's file views |
 | **Installer** | `apps/installer/` | `/usr/bin/nidara-installer` | The live medium's installer, a front-end over `archinstall` |
 
 ⚠️ **The installer does not ship with the desktop** (a split package), **archinstall owns the

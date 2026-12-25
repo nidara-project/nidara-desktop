@@ -161,6 +161,7 @@ impl Studio {
             sidebar: Spacer::new("nidara-check/no-sidebar").into(),
             content: form.padding(crate::Padding::all(crate::Space::S4)),
             title: own.title,
+            header: None,
             can_back: false,
             can_forward: false,
             foot: None,

@@ -215,7 +215,7 @@ fn read_entry(item: fs::DirEntry, options: &Options, mime: &MimeDb) -> Option<En
     }
     Some(Entry {
         path,
-        name_key: name.to_lowercase(),
+        name_key: name_key(&name),
         name: name.into_owned(),
         size: metadata.len(),
         modified: metadata.modified().ok(),
@@ -230,4 +230,63 @@ pub(crate) fn name(path: &Path) -> String {
         .unwrap_or_else(|| OsStr::new("/"))
         .to_string_lossy()
         .into_owned()
+}
+
+/// What a name is ordered by: letters whatever their case, and a number by how much it is, so
+/// that `photo 9` comes before `photo 10`. A run of digits is written after how long it is.
+fn name_key(name: &str) -> String {
+    let lower = name.to_lowercase();
+    let mut key = String::with_capacity(lower.len());
+    let mut rest = lower.as_str();
+    while let Some(c) = rest.chars().next() {
+        if !c.is_ascii_digit() {
+            key.push(c);
+            rest = &rest[c.len_utf8()..];
+            continue;
+        }
+        let end = rest.find(|c: char| !c.is_ascii_digit());
+        let (run, after) = rest.split_at(end.unwrap_or(rest.len()));
+        let number = run.trim_start_matches('0');
+        // `0` first: a number keeps its place among the letters and the signs.
+        key.push('0');
+        key.push(char::from(number.len() as u8));
+        key.push_str(number);
+        rest = after;
+    }
+    key
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::name_key;
+
+    #[test]
+    fn numbers_in_names_are_ordered_by_what_they_are_worth() {
+        let sorted = |mut names: Vec<&'static str>| {
+            names.sort_by_key(|n| name_key(n));
+            names
+        };
+        assert_eq!(
+            sorted(vec![
+                "photo 10.png",
+                "Photo 9.png",
+                "photo 1.png",
+                "photo.png",
+                "album"
+            ]),
+            [
+                "album",
+                "photo 1.png",
+                "Photo 9.png",
+                "photo 10.png",
+                "photo.png"
+            ]
+        );
+        assert_eq!(
+            sorted(vec!["v1.10", "v1.9", "v01.2"]),
+            ["v01.2", "v1.9", "v1.10"]
+        );
+        // As long as a file's name may be, and all digits.
+        assert!(name_key(&"9".repeat(255)) > name_key(&"9".repeat(254)));
+    }
 }

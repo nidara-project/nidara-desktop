@@ -19,9 +19,13 @@ use std::{
 pub const SEARCH: &str = "search:edit";
 
 /// The sidebar: the search field over the pages' entries, as in the current Settings.
-fn sidebar_list(search: nk::SearchEntry, entries: Vec<nk::SidebarEntry>) -> Node {
+fn sidebar_list(
+    search: nk::SearchEntry,
+    entries: Vec<nk::SidebarEntry>,
+    look: &nk::WindowStyle,
+) -> Node {
     nk::SidebarList::new("settings-sidebar")
-        .search(search)
+        .search(search, look)
         .entries(entries)
         .into()
 }
@@ -852,13 +856,14 @@ impl Model {
         )
         .placeholder(prompt);
         nk::WindowContent {
-            sidebar: sidebar_list(search, sidebar),
+            sidebar: sidebar_list(search, sidebar, host.look()),
             content: nk::Column::new("settings-content", content)
                 .centered_width(host.look().frame.content)
                 .gap(gap)
                 .padding(Padding::all(Space::S3))
                 .into(),
             title,
+            header: None,
             can_back: self.at > 0,
             can_forward: self.at + 1 < self.history.len(),
             foot: None,

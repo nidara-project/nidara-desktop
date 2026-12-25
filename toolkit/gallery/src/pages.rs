@@ -108,7 +108,7 @@ pub const PAGES: [(&str, &str, &str); 55] = [
     ("popovers", "Popovers", "nd-audio-volume-high"),
     ("tooltips", "Tooltips", "nd-dialog-information"),
     // Library
-    ("sidebar", "Sidebar", "nd-sidebar-show"),
+    ("sidebar", "Sidebar and header", "nd-sidebar-show"),
     ("dialog", "Dialog and alert", "nd-dialog-information"),
     ("system-dialog", "System dialogs", "nd-dialog-information"),
     ("sections", "Section", "nd-preferences-system"),
@@ -249,6 +249,8 @@ pub struct Model {
     pub crop: nk::Crop,
     /// The live picture grid's choice.
     pub picture: Option<usize>,
+    /// The film strip's chosen picture.
+    pub film: usize,
 }
 impl Default for Model {
     fn default() -> Self {
@@ -320,12 +322,14 @@ impl Default for Model {
             modal_result: "Nothing answered".into(),
             crop: nk::Crop::whole(PHOTO),
             picture: Some(0),
+            film: 0,
         }
     }
 }
 
 /// The kit's measures a page needs besides its type: the slider's.
 pub struct Measures<'a> {
+    pub look: &'a nk::WindowStyle,
     pub dropdown: &'a DropdownStyle,
     pub tile: &'a nk::shell::TileStyle,
     pub notification: &'a nk::shell::NotificationStyle,
@@ -546,7 +550,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
     match id {
         "status" => status(cat),
         "window" => window(t),
-        "sidebar" => sidebar(m, t),
+        "sidebar" => sidebar(m, t, k.look),
         "button" => buttons(m, t),
         "switch" => switches(m, t),
         "check" => checks(m, t),
@@ -729,7 +733,7 @@ fn window(t: &TypeScale) -> Vec<Node> {
 
 /// The sidebar of a window of pages: this gallery's own, and one on its own as any app would
 /// place it.
-fn sidebar(m: &Model, t: &TypeScale) -> Vec<Node> {
+fn sidebar(m: &Model, t: &TypeScale, look: &nk::WindowStyle) -> Vec<Node> {
     let body = || t.style(Type::Body, Weight::Regular);
     let entry = |id: &str, title: &str, glyph: &str, on: bool| {
         nk::SidebarEntry::new(
@@ -751,6 +755,7 @@ fn sidebar(m: &Model, t: &TypeScale) -> Vec<Node> {
                 "Clear search",
             )
             .placeholder("Search"),
+            look,
         )
         .entries([
             entry("home", "Home", "nd-home", chosen == "home"),
@@ -787,6 +792,42 @@ fn sidebar(m: &Model, t: &TypeScale) -> Vec<Node> {
             )
             .style(body())
             .wrap()
+            .into(),
+        ),
+        section(
+            "win-header",
+            "Capsules for a window's own header (WindowModel::header)",
+            t,
+            nk::Row::new(
+                "win/header",
+                vec![
+                    nk::assemblies::PathBar::new(
+                        "win/header/path",
+                        std::path::Path::new("/home/ann/Pictures"),
+                        "noop",
+                    )
+                    .edit("Write the path", "noop")
+                    .glass()
+                    .into(),
+                    nk::HeaderCapsule::new(
+                        "win/header/view",
+                        [
+                            ("list", "List", "nd-view-list"),
+                            ("icons", "Icons", "nd-view-grid"),
+                        ]
+                        .into_iter()
+                        .map(|(key, name, icon)| {
+                            nk::Button::icon(format!("win/header/{key}"), name, icon, "noop")
+                                .role(nk::Role::Radio)
+                                .marked(key == "list")
+                                .into()
+                        })
+                        .collect(),
+                    )
+                    .into(),
+                ],
+            )
+            .gap(Space::S3)
             .into(),
         ),
         section(
@@ -3226,7 +3267,7 @@ fn icons(t: &TypeScale) -> Vec<Node> {
     ]
 }
 
-/// `nk::Avatar` and `nk::ImageCropper`.
+/// `nk::Avatar`, `nk::ImageCropper` and `nk::FilmStrip`.
 fn people(m: &Model, t: &TypeScale) -> Vec<Node> {
     let person = |name: &str| {
         let key = format!("i/avatar/{name}");
@@ -3338,6 +3379,27 @@ fn people(m: &Model, t: &TypeScale) -> Vec<Node> {
                 nk::Avatar::new(k("none"), "", 48.).into(),
             ]
         }),
+        section(
+            "film-strip",
+            "Film strip: scroll it, click one, or Tab to it and move with the arrows",
+            t,
+            nk::FilmStrip::new(
+                "film",
+                "Frames to try",
+                "film",
+                (0..4 * SAMPLES.len()).map(|i| {
+                    let n = i % SAMPLES.len();
+                    (
+                        sample_id(n),
+                        format!("{} {}", SAMPLES[n].0, i + 1),
+                        String::new(),
+                    )
+                }),
+                Some(m.film),
+                72.,
+            )
+            .into(),
+        ),
     ]
 }
 
@@ -4913,6 +4975,33 @@ mod tests {
         }
     }
 
+    /// The kit's own look, from the exported settings data.
+    fn look() -> nk::WindowStyle {
+        let root = std::env::var_os("NK_SETTINGS_DATA").map_or_else(
+            || {
+                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../build/settings-data")
+            },
+            std::path::PathBuf::from,
+        );
+        let exports =
+            nk_platform::exports::Exports::load(&root).expect("export settings-data first");
+        nk::WindowStyle::load(
+            &exports,
+            &nk_platform::portal::Appearance {
+                accent: [0., 0.5, 1.],
+                dark: true,
+                reduce_transparency: false,
+                window_background: "opaque".into(),
+                reduced_motion: true,
+                font: "Inter 11".into(),
+                fixed_width_font: "monospace 11".into(),
+                text_scale: 1.,
+            },
+        )
+        .unwrap()
+    }
+
     #[test]
     fn every_page_builds_with_unique_keys() {
         let cat = Catalogue::load().unwrap();
@@ -4928,6 +5017,7 @@ mod tests {
                 &cat,
                 &t,
                 &Measures {
+                    look: &look(),
                     content_width: 800.,
                     dropdown: &dropdown(),
                     tile: &nk::shell::TileStyle::from_tokens(
@@ -4979,29 +5069,7 @@ mod tests {
         rules: impl Fn(&Node, &nk::WindowStyle, &mut nk_text::ParleyBackend) -> nk::audit::Findings
         + Sync,
     ) -> (usize, usize) {
-        let root = std::env::var_os("NK_SETTINGS_DATA").map_or_else(
-            || {
-                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                    .join("../../build/settings-data")
-            },
-            std::path::PathBuf::from,
-        );
-        let exports =
-            nk_platform::exports::Exports::load(&root).expect("export settings-data first");
-        let look = nk::WindowStyle::load(
-            &exports,
-            &nk_platform::portal::Appearance {
-                accent: [0., 0.5, 1.],
-                dark: true,
-                reduce_transparency: false,
-                window_background: "opaque".into(),
-                reduced_motion: true,
-                font: "Inter 11".into(),
-                fixed_width_font: "monospace 11".into(),
-                text_scale: 1.,
-            },
-        )
-        .unwrap();
+        let look = look();
         let cat = Catalogue::load().unwrap();
         let fonts = std::sync::Arc::new(nk_text::FontSet::discover_required().unwrap());
         let try_page = |i: usize, text: &mut nk_text::ParleyBackend| {
@@ -5015,6 +5083,7 @@ mod tests {
                 &cat,
                 &look.types,
                 &Measures {
+                    look: &look,
                     content_width: look.frame.content,
                     dropdown: &look.tokens.dropdown,
                     tile: &look.tokens.tile(),

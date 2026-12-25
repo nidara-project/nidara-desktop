@@ -94,6 +94,82 @@ impl NavigationPage {
     }
 }
 widget!(
+    /// Controls of a window's header in one capsule of glass, as tall as its back and forward
+    /// buttons (`WindowModel::header`): buttons that are only a glyph (`nk::Button::icon`),
+    /// the ways to see something (each `.role(Role::Radio).marked(…)`), a menu
+    /// (`nk::MenuButton`). What does different work goes in another capsule.
+    HeaderCapsule
+);
+impl HeaderCapsule {
+    pub fn new(key: impl Into<Key>, items: Vec<Node>) -> Self {
+        let key = key.into();
+        let row = Row::new(format!("{}/items", key.0), items)
+            .gap(Space::S1)
+            .padding(Padding::all(Space::S1))
+            .align(Align::Center);
+        Self(nk_view::Frame::new(key, Corner::Pill, row).glass().into())
+    }
+    /// Over the page itself and not in a window's header (`WindowModel::foot`): its glass is
+    /// drawn over what the page shows under it.
+    pub fn over_content(self) -> Self {
+        Self(self.0.over_content())
+    }
+}
+widget!(
+    /// Pictures in one row that scrolls across (a gallery's thumbnails, the frames of a film),
+    /// one of them chosen: a press or the arrows report `action` with `Value::Index`, and the
+    /// chosen one comes to the middle. The wheel and a touchpad's sideways scroll move it. It
+    /// is as wide as its place and draws past its start up to the window's edge, so in a page
+    /// that goes to the edges (`Window::with_page_to_edges`) it passes under the sidebar.
+    ///
+    /// The app holds the rasters (`Window::set_pictures`): `Window::value` of its key is the
+    /// first picture that shows, to decode from there on.
+    FilmStrip
+);
+impl FilmStrip {
+    /// `films` are each picture's raster identifier, its name, and the glyph shown while there
+    /// is no raster; `side` is how large each is.
+    pub fn new(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        action: impl Into<String>,
+        films: impl IntoIterator<Item = (String, String, String)>,
+        selected: Option<usize>,
+        side: f64,
+    ) -> Self {
+        let films = (films.into_iter())
+            .map(|(picture, name, icon)| crate::components::Film {
+                picture,
+                name,
+                icon,
+            })
+            .collect();
+        let key = key.into();
+        let body = Node::spacer(format!("{}/body", key.0));
+        let part = Part::custom(crate::components::FilmStrip {
+            films,
+            selected,
+            side,
+            open: None,
+        });
+        Self(Node::control(key, name.into(), action.into(), body).part(part))
+    }
+    /// How tall the strip is with pictures of `side`: the ring round the chosen one included.
+    pub fn height(side: f64) -> f64 {
+        side + 2. * crate::components::film_strip::RING
+    }
+    /// Reported with the index on a second click or Enter.
+    pub fn open(mut self, action: impl Into<String>) -> Self {
+        if let Kind::Control(c) = &mut self.0.kind
+            && let Some(strip) =
+                (c.part.as_mut()).and_then(|p| p.as_custom_mut::<crate::components::FilmStrip>())
+        {
+            strip.open = Some(action.into());
+        }
+        self
+    }
+}
+widget!(
     /// Pages pushed one over another, the top one on show (`Adw.NavigationView`, SwiftUI's
     /// `NavigationStack`, VIEW.md §21). The app holds the path; pushing slides the new page
     /// in from the end, popping brings the one under it back from the start with the state
@@ -963,7 +1039,8 @@ impl From<SidebarEntry> for Node {
 pub struct SidebarList {
     key: Key,
     sections: Vec<SidebarSection>,
-    search: Option<Node>,
+    /// The field, its height, and the room it takes over the list with its margins.
+    search: Option<(Node, f64, f64)>,
 }
 /// A section of a sidebar: its heading, if any, and its entries.
 type SidebarSection = (Option<String>, Vec<Node>);
@@ -976,9 +1053,12 @@ impl SidebarList {
         }
     }
     /// A search field over the entries (Settings' search), in line with them, that stays in
-    /// place while they scroll. What it finds is the app's to show.
-    pub fn search(mut self, field: SearchEntry) -> Self {
-        self.search = Some(field.into());
+    /// place on glass of its own while they scroll under it. What it finds is the app's to
+    /// show.
+    pub fn search(mut self, field: SearchEntry, look: &nk_view::WindowStyle) -> Self {
+        let height = look.frame.nav_height;
+        let room = height + 2. * look.tokens.spacing.of(Some(Space::S2));
+        self.search = Some((field.into(), height, room));
         self
     }
     /// A section without a heading: an app's pages.
@@ -1032,28 +1112,25 @@ impl From<SidebarList> for Node {
                 Node::column(section, entries).gap(Space::S1)
             })
             .collect();
-        let list = Node::scroll(
-            format!("{key}/scroll"),
-            Node::column(key.clone(), sections)
-                .gap(Space::S4)
-                .padding(Padding::all(Space::S2)),
-        )
-        .follows_choice();
-        let Some(search) = list_search else {
-            return list;
+        let sections = Node::column(key.clone(), sections).gap(Space::S4);
+        let region = |content: Vec<Node>| {
+            let content = Node::column(format!("{key}/content"), content)
+                .gap(Space::S2)
+                .padding(Padding::all(Space::S2));
+            Node::scroll(format!("{key}/scroll"), content)
+                .follows_choice()
+                .soft_top()
         };
-        // The list's own padding is the space under the field.
-        Node::column(
-            format!("{key}/searched"),
-            vec![
-                Node::column(format!("{key}/search-slot"), vec![search]).padding(Padding {
-                    top: Some(Space::S2),
-                    right: Some(Space::S2),
-                    bottom: None,
-                    left: Some(Space::S2),
-                }),
-                list,
-            ],
+        let Some((field, height, room)) = list_search else {
+            return region(vec![sections]);
+        };
+        let slot = Node::column(format!("{key}/search-room"), vec![]).height(height);
+        let list = region(vec![slot, sections]).floating_top(room);
+        Node::overlay(format!("{key}/searched"), list.grow()).layer(
+            Align::Stretch,
+            Align::Start,
+            Padding::all(Space::S2),
+            field.glass().height(height).over_content(),
         )
     }
 }

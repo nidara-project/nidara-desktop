@@ -878,3 +878,46 @@ fn a_row_is_picked_through_select_with_ctrl_and_shift_and_the_list_keeps_the_foc
         s.focus()
     );
 }
+
+/// Room kept clear before the first row and after the last scrolls with them, and a row
+/// brought into view lands below what floats over the list's top.
+#[test]
+fn long_list_keeps_its_ends_clear_and_reveals_below_what_floats_over_it() {
+    let source = Source::default();
+    let mut s = ViewState::new(1);
+    let show = |s: &mut ViewState, selected: usize| {
+        for _ in 0..4 {
+            let mut list = LongList::new(100, selected, 32.);
+            list.clear = (72., 40.);
+            let scroll = LongList::scroll_key(&"list".into());
+            let node = list.node("list", "Records", "select", s.window(&scroll), &source);
+            s.layout(
+                &node,
+                (320., 256.),
+                1.,
+                crate::tests::tokens().with_types(&crate::tests::types()),
+                &mut crate::tests::backend(),
+                Instant::now(),
+            );
+        }
+        let row = |i: usize| s.rect(&format!("list/item/record-{i}").into());
+        (row(selected), s.scroll_offset(&scroll_key()).unwrap())
+    };
+    fn scroll_key() -> Key {
+        LongList::scroll_key(&"list".into())
+    }
+    let (first, offset) = show(&mut s, 0);
+    assert_eq!((first.unwrap()[1], offset), (72., 0.), "below what floats");
+    assert_eq!(s.gone_past_top(), 0., "nothing is under it at rest");
+    let (last, offset) = show(&mut s, 99);
+    let last = last.unwrap();
+    assert_eq!(
+        last[1] + last[3],
+        256. - 40.,
+        "clear of what is at the foot"
+    );
+    assert_eq!(offset, 72. + 100. * 32. + 40. - 256.);
+    assert_eq!(s.gone_past_top(), offset);
+    let (up, _) = show(&mut s, 50);
+    assert_eq!(up.unwrap()[1], 72., "brought down to below what floats");
+}

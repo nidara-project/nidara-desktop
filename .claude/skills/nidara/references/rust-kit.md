@@ -293,6 +293,11 @@ in multiple mode click replaces the selection, Ctrl+click and Space toggle, Shif
 extends from the anchor, and Ctrl+A selects all. Keep the cursor and anchor by path.
 `FileList` takes the `TypeScale` and picks its own type; give it `.headers(..)`, or nothing says what its
 columns are. No sidebar piece takes a glyph size: it is the kit's.
+`nidara-files` (`apps/files`) is the session's folder handler (`config/mimeapps/`), and shows how a
+window with one row of controls is made: `WindowModel::header` with `nk::HeaderCapsule` and
+`PathBar::glass`, `Window::with_page_to_edges` with `.clear(page_top, …)`, and `nk::FilmStrip` for
+pictures that pass under the sidebar (VIEW.md → "A header of the app's own controls", "A page to
+the window's edges"). Opened with `trash:///` it shows the Trash.
 File type icons use the application theme; places use the `nd-` interface spec.
 The date column currently uses a local calendar date in ISO order.
 `nidara-file-chooser` hosts the FileChooser portal (OpenFile, SaveFile, SaveFiles) in a separate process. Hyalo exports and

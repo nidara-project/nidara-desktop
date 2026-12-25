@@ -29,9 +29,9 @@
 pub use nk_files as files;
 pub use nk_library::{
     Avatar, Badge, CapacityBar, CapacityInk, CapacityPart, ColorSwatches, Crop, EmptyState,
-    FontButton, ImageCropper, InlineFeedback, Map, MapLabels, MapMarker, MapPlace, MapShape,
-    MapShapes, MapView, NavigationPage, NavigationStack, Section, SidebarEntry, SidebarLabels,
-    SidebarList, SidebarWindow, TabButton, Toast, ToastOverlay,
+    FilmStrip, FontButton, HeaderCapsule, ImageCropper, InlineFeedback, Map, MapLabels, MapMarker,
+    MapPlace, MapShape, MapShapes, MapView, NavigationPage, NavigationStack, Section, SidebarEntry,
+    SidebarLabels, SidebarList, SidebarWindow, TabButton, Toast, ToastOverlay,
 };
 pub use nk_platform::{
     file_chooser::{FileAnswer, FileQuestion},

@@ -323,6 +323,12 @@ nk::FileQuestion::fn save(title: impl Into<String>, name: impl Into<String>) -> 
 nk::FileQuestion::fn save_as(title: impl Into<String>, path: impl Into<PathBuf>) -> Self
 nk::FileQuestion::fn start_in(self, folder: impl Into<PathBuf>) -> Self
 nk::FileQuestion::fn types<T: Into<String>>(self, label: impl Into<String>, types: impl IntoIterator<Item = T>) -> Self
+nk::FilmStrip (struct)
+nk::FilmStrip: From<FilmStrip>
+nk::FilmStrip: Widget
+nk::FilmStrip::fn height(side: f64) -> f64
+nk::FilmStrip::fn new(key: impl Into<Key>, name: impl Into<String>, action: impl Into<String>, films: impl IntoIterator<Item = (String, String, String)>, selected: Option<usize>, side: f64) -> Self
+nk::FilmStrip::fn open(self, action: impl Into<String>) -> Self
 nk::FixedState (enum)
 nk::FixedState::Focus
 nk::FixedState::Hover
@@ -381,6 +387,11 @@ nk::Group: From<Group>
 nk::Group: Widget
 nk::Group::CORNER: Corner
 nk::Group::fn new(key: impl Into<Key>, child: impl Into<Node>) -> Self
+nk::HeaderCapsule (struct)
+nk::HeaderCapsule: From<HeaderCapsule>
+nk::HeaderCapsule: Widget
+nk::HeaderCapsule::fn new(key: impl Into<Key>, items: Vec<Node>) -> Self
+nk::HeaderCapsule::fn over_content(self) -> Self
 nk::HostRequest (enum)
 nk::HostRequest::Copy { text: String }
 nk::HostRequest::Cut { text: String, target: ReplyTarget }
@@ -511,6 +522,7 @@ nk::ListSource::fn item(&self, index: usize) -> RowInfo (required)
 nk::ListView (struct)<'a, S: ListSource + ?Sized>
 nk::ListView: From<ListView<'_, S>>
 nk::ListView::fn activate(self, action: impl Into<String>) -> Self
+nk::ListView::fn clear(self, top: f64, bottom: f64) -> Self
 nk::ListView::fn columns(self, count: usize) -> Self
 nk::ListView::fn enabled(self, on: bool) -> Self
 nk::ListView::fn header(self, header: impl Into<Node>) -> Self
@@ -621,6 +633,7 @@ nk::NavigationStack::fn new(key: impl Into<Key>, path: Vec<NavigationPage>) -> S
 nk::NavigationStack::fn with_header(key: impl Into<Key>, path: Vec<NavigationPage>, back: impl Into<String>) -> Self
 nk::Node (struct)
 nk::Node.glass: bool
+nk::Node.glass_over: bool
 nk::Node.grow: bool
 nk::Node.height: Option<f64>
 nk::Node.height_floor: Option<f64>
@@ -936,7 +949,7 @@ nk::SidebarList (struct)
 nk::SidebarList: From<SidebarList>
 nk::SidebarList::fn entries(self, entries: impl IntoIterator<Item = SidebarEntry>) -> Self
 nk::SidebarList::fn new(key: impl Into<Key>) -> Self
-nk::SidebarList::fn search(self, field: SearchEntry) -> Self
+nk::SidebarList::fn search(self, field: SearchEntry, look: &WindowStyle) -> Self
 nk::SidebarList::fn section(self, heading: impl Into<String>, entries: impl IntoIterator<Item = SidebarEntry>) -> Self
 nk::SidebarWindow (trait)
 nk::SidebarWindow::fn set_sidebar_labels(&mut self, labels: SidebarLabels) (required)
@@ -1286,6 +1299,7 @@ nk::Window::fn value(&self, key: &Key) -> Option<f64>
 nk::Window::fn window_background(&self) -> Option<WindowBackground>
 nk::Window::fn with_full_page(self) -> Self
 nk::Window::fn with_layout(self, layout: impl WindowLayout) -> Self
+nk::Window::fn with_page_to_edges(self) -> Self
 nk::WindowAppearance (struct)
 nk::WindowAppearance::fn poll(&mut self, exports: &Exports) -> Option<(WindowStyle, bool)>
 nk::WindowAppearance::fn start(bus: &Connection, exports: &Exports) -> Result<(Self, WindowStyle, bool), String>
@@ -1293,6 +1307,7 @@ nk::WindowAppearance::fn start_dark(bus: &Connection, exports: &Exports) -> Resu
 nk::WindowChromeStyle (struct)
 nk::WindowChromeStyle.alert: f64
 nk::WindowChromeStyle.background_opacity: f64
+nk::WindowChromeStyle.background_under_glass: f64
 nk::WindowChromeStyle.band: f64
 nk::WindowChromeStyle.blur: Blur
 nk::WindowChromeStyle.button: f64
@@ -1319,10 +1334,12 @@ nk::WindowChromeStyle.titlebar: f64
 nk::WindowChromeStyle::fn band_base(&self, width: f64) -> Node
 nk::WindowChromeStyle::fn band_span(&self, size: (f64, f64), controls: Option<ControlsLayout>) -> (f64, f64)
 nk::WindowChromeStyle::fn controls_at(&self, size: (f64, f64), c: ControlsLayout) -> (f64, f64)
-nk::WindowChromeStyle::fn fade(&self) -> (f64, f64)
-nk::WindowChromeStyle::fn graded(&self, width: f64, height: f64, scale: f64) -> Vec<GradedPane>
+nk::WindowChromeStyle::fn edge(&self, past: f64) -> f64
+nk::WindowChromeStyle::fn fade(&self, edge: f64, own: bool) -> (f64, f64)
+nk::WindowChromeStyle::fn graded(&self, width: f64, height: f64, scale: f64, edge: f64) -> Vec<GradedPane>
 nk::WindowChromeStyle::fn header_rect(&self, size: (f64, f64), room: f64) -> [f64; 4]
 nk::WindowChromeStyle::fn load(e: &Exports, a: &Appearance) -> Result<Self, String>
+nk::WindowChromeStyle::fn page_top(&self) -> f64
 nk::WindowChromeStyle::fn page_view(&self, leading: f64, content: Node, bar: Option<Node>) -> Node
 nk::WindowChromeStyle::fn paint_fade(&self, canvas: &mut Canvas, r: [f64; 4], background: [f64; 3])
 nk::WindowChromeStyle::fn title_band(&self, size: (f64, f64), controls: Option<ControlsLayout>, title: Node) -> Node
@@ -1332,6 +1349,7 @@ nk::WindowContent.can_back: bool
 nk::WindowContent.can_forward: bool
 nk::WindowContent.content: Node
 nk::WindowContent.foot: Option<Node>
+nk::WindowContent.header: Option<Node>
 nk::WindowContent.sidebar: Node
 nk::WindowContent.title: String
 nk::WindowDialog (struct)<M>
@@ -1348,6 +1366,7 @@ nk::WindowModel::fn dialog(&self) -> Option<WindowDialog<Self>>
 nk::WindowModel::fn file_answered(&mut self, answer: FileAnswer)
 nk::WindowModel::fn file_question(&self) -> Option<FileQuestion>
 nk::WindowModel::fn foot(&self) -> Option<Node>
+nk::WindowModel::fn header(&self, look: &WindowStyle) -> Option<Node>
 nk::WindowModel::fn menu_bar(&self) -> Option<Model>
 nk::WindowModel::fn poll(&mut self) -> bool
 nk::WindowModel::fn poll_interval_ms(&self) -> u32
@@ -1510,6 +1529,7 @@ nk::assemblies::DocumentLabels.untitled: String
 nk::assemblies::DocumentLabels::fn system() -> Self
 nk::assemblies::FileList (struct)<'a>
 nk::assemblies::FileList: From<FileList<'_>>
+nk::assemblies::FileList::fn clear(self, top: f64, bottom: f64) -> Self
 nk::assemblies::FileList::fn cursor(self, index: Option<usize>) -> Self
 nk::assemblies::FileList::fn fill_height(self) -> Self
 nk::assemblies::FileList::fn grid(self, columns: usize, tile_height: f64, thumbnails: &'a HashMap<PathBuf, String>) -> Self
@@ -1552,8 +1572,13 @@ nk::assemblies::FontSize::Points(f32)
 nk::assemblies::FontSize::fn logical_pixels(self) -> f32
 nk::assemblies::PathBar (struct)<'a>
 nk::assemblies::PathBar: From<PathBar<'_>>
+nk::assemblies::PathBar::fn edit(self, name: impl Into<String>, action: impl Into<String>) -> Self
+nk::assemblies::PathBar::fn glass(self) -> Self
 nk::assemblies::PathBar::fn locations(path: &Path) -> Vec<PathBuf>
+nk::assemblies::PathBar::fn more(self, label: impl Into<String>) -> Self
 nk::assemblies::PathBar::fn new(key: impl Into<Key>, path: &'a Path, action: impl Into<String>) -> Self
+nk::assemblies::PathBar::fn places(self, places: &'a [Place]) -> Self
+nk::assemblies::PathBar::fn written(self, text: impl Into<String>, changed: impl Into<String>, submit: impl Into<String>) -> Self
 nk::assemblies::PlacesSidebar (struct)<'a>
 nk::assemblies::PlacesSidebar: From<PlacesSidebar<'_>>
 nk::assemblies::PlacesSidebar::fn current(self, path: &'a Path) -> Self
@@ -1683,6 +1708,7 @@ nk::files::PlaceKind (enum)
 nk::files::PlaceKind::Bookmark
 nk::files::PlaceKind::Drive
 nk::files::PlaceKind::Home
+nk::files::PlaceKind::Trash
 nk::files::PlaceKind::UserDir
 nk::files::Preview (struct)
 nk::files::Preview.height: u16
@@ -1704,6 +1730,7 @@ nk::files::Sources.home: PathBuf
 nk::files::Sources.media: Option<PathBuf>
 nk::files::Sources.mountinfo: PathBuf
 nk::files::Sources::fn mime_db(&self) -> MimeDb
+nk::files::Sources::fn picture(&self, path: &Path, side: u32) -> Option<Preview>
 nk::files::Sources::fn places(&self) -> Vec<Place>
 nk::files::Sources::fn preview(&self, path: &Path, large: bool) -> Option<Preview>
 nk::files::Sources::fn recents(&self) -> Result<Vec<Recent>>

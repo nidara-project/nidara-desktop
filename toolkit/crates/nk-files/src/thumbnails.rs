@@ -70,6 +70,31 @@ impl Sources {
     }
 }
 
+impl Sources {
+    /// The picture itself, to look at: no more than `side` pixels long, and never cached. A
+    /// file too large to read whole gives its thumbnail.
+    pub fn picture(&self, path: &Path, side: u32) -> Option<Preview> {
+        let whole = || {
+            let mut bytes = Vec::new();
+            open_regular(path)?
+                .take(MAX_SOURCE_BYTES + 1)
+                .read_to_end(&mut bytes)
+                .ok()?;
+            if bytes.len() as u64 > MAX_SOURCE_BYTES {
+                return None;
+            }
+            let decoded = image(&bytes, 16384)?;
+            let small = decoded.width().max(decoded.height()) <= side;
+            Some(as_preview(if small {
+                decoded.into_rgba8()
+            } else {
+                decoded.thumbnail(side, side).into_rgba8()
+            }))
+        };
+        whole().or_else(|| self.preview(path, true))
+    }
+}
+
 fn as_preview(image: RgbaImage) -> Preview {
     Preview {
         width: image.width() as u16,

@@ -2089,6 +2089,13 @@ impl<'a, S: ListSource + ?Sized> ListView<'a, S> {
         self.list.header = Some(Box::new(header.into()));
         self
     }
+    /// Something floats over the list's ends (a window's header, a capsule at its foot): `top`
+    /// and `bottom` stay clear before the first row and after the last, and scroll away with
+    /// them, so the rows pass under what floats.
+    pub fn clear(mut self, top: f64, bottom: f64) -> Self {
+        self.list.clear = (top, bottom);
+        self
+    }
     /// In a grid (`columns` > 1), every tile this wide, centred in its column.
     pub fn tile_width(mut self, width: f64) -> Self {
         self.list.tile_width = Some(width);

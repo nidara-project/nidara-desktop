@@ -86,7 +86,11 @@ const POPOVER_ROOT: u64 = 3_000_000;
 
 /// What `commit` does about the popover, which needs the window: open one, or close it.
 enum PopoverRequest {
-    Open { owner: Key, keys: bool },
+    Open {
+        view: ViewId,
+        owner: Key,
+        keys: bool,
+    },
     Close,
 }
 
@@ -105,6 +109,7 @@ fn request_id(request: &Request) -> Option<nk_a11y::NodeId> {
 /// What `commit` does about the list, which needs the window: open one, or close it.
 enum MenuRequest {
     Open {
+        view: ViewId,
         owner: Key,
         list: Box<ListSpec>,
         keys: bool,
@@ -183,6 +188,9 @@ pub struct WindowContent {
     pub sidebar: Node,
     pub content: Node,
     pub title: String,
+    /// What the title band holds in the title's place, from the navigation to the window
+    /// controls: a path, a search, a choice of view (`nk::HeaderCapsule`).
+    pub header: Option<Node>,
     pub can_back: bool,
     pub can_forward: bool,
     /// What stays at the foot of the window, over the page that scrolls under it.
@@ -200,6 +208,9 @@ pub struct Window {
     previews: std::collections::HashMap<Key, Preview>,
     layout: Option<Box<dyn WindowLayout>>,
     page_fills_window: bool,
+    page_to_edges: bool,
+    /// How much of the header's edge effect shows, 0 to 1 (`WindowChromeStyle::edge`).
+    edge: f64,
     suspended: bool,
     active: bool,
     focus_restore: Option<crate::state::FocusLease>,
@@ -282,10 +293,6 @@ impl Window {
         self.changed |= dispatched.changed;
         self.paint_dirty |= dispatched.changed;
         for (view, overlay) in dispatched.overlays {
-            if view != self.page_view {
-                crate::diagnostics::warning("overlays unavailable in the title band".into());
-                continue;
-            }
             match overlay {
                 OverlayRequest::List { owner, list } => {
                     self.menu_request = Some(
@@ -297,6 +304,7 @@ impl Window {
                             MenuRequest::Close
                         } else {
                             MenuRequest::Open {
+                                view,
                                 owner,
                                 list,
                                 keys: self.keys,
@@ -310,6 +318,7 @@ impl Window {
                             PopoverRequest::Close
                         } else {
                             PopoverRequest::Open {
+                                view,
                                 owner,
                                 keys: self.keys,
                             }
@@ -318,11 +327,73 @@ impl Window {
                 }
             }
         }
+        self.settle_focus();
         dispatched
             .activated
             .into_iter()
             .map(|(_, action)| action)
             .collect()
+    }
+
+    fn view_state(&mut self, view: ViewId) -> &mut ViewState {
+        self.views.view_mut(view).state_mut()
+    }
+    fn dirty_view(&mut self, view: ViewId) {
+        if view == self.band_view {
+            self.band_dirty = true;
+        } else {
+            self.paint_dirty = true;
+        }
+    }
+    /// The keyboard goes to `view`; what the other had focused no longer shows it.
+    fn give_keys(&mut self, view: ViewId) {
+        if self.views.focused() != Some(view) {
+            self.views.focus(Some(view));
+            self.changed = true;
+            self.paint_dirty = true;
+            self.band_dirty = true;
+        }
+    }
+    /// A field pressed in the title band takes the keyboard from the page. A button there
+    /// does not: after Back, the arrows still move along the page's list.
+    fn settle_focus(&mut self) {
+        if self.has_band()
+            && self.views.focused() != Some(self.band_view)
+            && band_ref!(self).text_input().focused
+        {
+            self.give_keys(self.band_view);
+        }
+    }
+    /// Tab at the end of the page goes on in the title band, and from its end back to the
+    /// page, when the band holds controls of the app's.
+    fn tab_across(&mut self, key: &nk_wayland::Key) -> bool {
+        let back = match KeyInput::from_key(key) {
+            Some(KeyInput::Tab) => false,
+            Some(KeyInput::ShiftTab) => true,
+            _ => return false,
+        };
+        if !self.has_band() || self.page.as_ref().is_none_or(|p| p.header.is_none()) {
+            return false;
+        }
+        let from = self.views.focused().unwrap_or(self.page_view);
+        if !self.views.view(from).state().tab_leaves(back) {
+            return false;
+        }
+        let to = if from == self.page_view {
+            self.band_view
+        } else {
+            self.page_view
+        };
+        if !self.views.view(to).state().takes_tab() {
+            return false;
+        }
+        self.give_keys(to);
+        self.view_state(to).key(if back {
+            KeyInput::ShiftTab
+        } else {
+            KeyInput::Tab
+        });
+        true
     }
 
     /// `name` is the window's for readers.
@@ -344,13 +415,15 @@ impl Window {
         // The page takes the whole window; the band, added over it, its strip at the top.
         let page_view = views.add(state, Takes::Bounds);
         let band_view = views.add(band, Takes::Bounds);
-        // The keys go to the page; the band is reached by the pointer.
+        // The keys go to the page until the band has a field of its own (`give_keys`).
         views.focus(Some(page_view));
         Self {
             modal_frame: None,
             previews: std::collections::HashMap::new(),
             layout: None,
             page_fills_window: false,
+            page_to_edges: false,
+            edge: 0.,
             suspended: false,
             active: false,
             focus_restore: None,
@@ -510,6 +583,15 @@ impl Window {
         self.page_fills_window = true;
         self
     }
+    /// The page takes the whole window, under its header too: a list there keeps
+    /// `WindowChromeStyle::page_top` clear before its first row (`ListView::clear`) and its
+    /// rows pass under the header's glass. Beside an open sidebar the page starts where the
+    /// sidebar ends, and only what draws past its own edge goes under it (`nk::FilmStrip`).
+    pub fn with_page_to_edges(mut self) -> Self {
+        self.page_fills_window = true;
+        self.page_to_edges = true;
+        self
+    }
     /// Change the window's layout in place, when it is an `L`, and place the page again.
     pub fn edit_layout<L: WindowLayout>(&mut self, edit: impl FnOnce(&mut L)) {
         let Some(layout) = &mut self.layout else {
@@ -567,12 +649,16 @@ impl Window {
     /// Focus the first enabled control in a newly presented section; false when it holds
     /// none (yet).
     pub fn focus_first_under(&mut self, key: impl Into<Key>) -> bool {
-        let focused = page!(self).focus_first_under(&key.into());
-        if focused {
-            self.changed = true;
-            self.paint_dirty = true;
+        let key = key.into();
+        for view in [self.page_view, self.band_view] {
+            if self.view_state(view).focus_first_under(&key) {
+                self.give_keys(view);
+                self.changed = true;
+                self.dirty_view(view);
+                return true;
+            }
         }
-        focused
+        false
     }
     /// Scrolls the content to its top, as a new page opens.
     pub fn to_top(&mut self) {
@@ -640,6 +726,7 @@ impl Window {
             self.look.types.style(Type::Subtitle, Weight::Semibold),
         )
         .lines(1);
+        let title = page.header.take().unwrap_or(title);
         let band = match &self.layout {
             Some(layout) => layout.title_band(f, self.size, self.controls, time, &page, title),
             None => f.title_band(self.size, self.controls, title),
@@ -659,9 +746,13 @@ impl Window {
                     self.text.as_mut(),
                 )
             });
-            page.content = page
-                .content
-                .height((self.size.1 - f.band - f.content_gap - menu_height).max(0.));
+            page.content = if self.page_to_edges && bar.is_none() {
+                let content = page.content.height(self.size.1);
+                Node::column(WindowChromeStyle::TO_EDGES, vec![content])
+            } else {
+                let room = self.size.1 - f.band - f.content_gap - menu_height;
+                page.content.height(room.max(0.))
+            };
         }
         let foot = page.foot.take();
         let main = match &self.layout {
@@ -723,9 +814,9 @@ impl Window {
         self.band_dirty = true;
         self.changed = true;
         // A list whose owner is gone, or holds other options now, is closed.
-        if let Some(m) = self.views.list().map(|(_, m)| m)
+        if let Some((view, m)) = self.views.list()
             && let Some(owner) = m.owner()
-            && page_ref!(self)
+            && (self.views.view(view).state())
                 .list(owner)
                 .is_none_or(|list| list.items != m.list().items)
         {
@@ -919,7 +1010,8 @@ impl Window {
             // And when a text cursor shows or hides.
             let now = Instant::now();
             let popover = self.views.popover().map(|(_, _, p)| p.view());
-            std::iter::once(page_ref!(self))
+            [page_ref!(self), band_ref!(self)]
+                .into_iter()
                 .chain(popover)
                 .filter_map(|view| view.caret_deadline(now))
                 .map(|at| at.saturating_duration_since(now).as_millis().clamp(1, 100) as u32)
@@ -956,18 +1048,18 @@ impl Window {
                 continue;
             }
             if let Request::SetText(id, _) | Request::SetSelection(id, _) = &request {
-                let keys = page!(self).semantic_keys();
-                if let Some(key) = keys.get(id) {
+                let view = self.views.knows(*id).unwrap_or(self.page_view);
+                if let Some(key) = self.views.view(view).key_of(*id).cloned() {
                     let ask = match request {
                         Request::SetText(_, text) => ComponentRequest::SetText(text),
                         Request::SetSelection(_, range) => ComponentRequest::SetSelection(range),
                         _ => unreachable!(),
                     };
-                    if let Some(a) = page!(self).respond(key, ask) {
+                    if let Some(a) = self.view_state(view).respond(&key, ask) {
                         self.route(a, &mut out);
                     }
                     self.changed = true;
-                    self.paint_dirty = true;
+                    self.dirty_view(view);
                 }
                 continue;
             }
@@ -982,7 +1074,10 @@ impl Window {
             if self.bar_reader(id, activate, &mut out) {
                 continue;
             }
-            if let Some((owner, choice)) = page!(self).option_value(id) {
+            let option = [self.page_view, self.band_view]
+                .into_iter()
+                .find_map(|view| self.view_state(view).option_value(id));
+            if let Some((owner, choice)) = option {
                 // The component owns the option's value and decides whether it can be set.
                 match (activate, self.views.list_mut()) {
                     (true, _) => self.select_value(&owner, Some(choice), &mut out),
@@ -995,13 +1090,13 @@ impl Window {
             // The host knows which view's control the id names.
             let activated = if self.views.knows(id) == Some(self.band_view) {
                 if !activate {
-                    page!(self).blur();
+                    self.give_keys(self.band_view);
                 }
+                self.band_dirty = true;
                 self.views.request(id, activate).and_then(|(_, a)| a)
             } else {
                 if !activate && value.is_none() {
-                    band!(self).blur();
-                    self.band_dirty = true;
+                    self.give_keys(self.page_view);
                 }
                 match value {
                     Some(v) => {
@@ -1047,6 +1142,7 @@ impl Window {
             self.route(a, &mut out);
         }
         self.paint_dirty |= page!(self).blink_caret(now);
+        self.band_dirty |= band!(self).blink_caret(now);
         // A toast whose time is up reports its dismiss action (§23).
         for a in page!(self).due(now) {
             self.route(a, &mut out);
@@ -1212,6 +1308,9 @@ impl Window {
         if let Event::Key(key) = &event
             && history.is_none()
         {
+            if self.tab_across(key) {
+                return Ok((true, out));
+            }
             let (handled, activated) = self.views.key_event(key);
             if handled {
                 if let Some((_, a)) = activated {
@@ -1219,6 +1318,7 @@ impl Window {
                 }
                 self.changed = true;
                 self.paint_dirty = true;
+                self.band_dirty |= self.views.focused() == Some(self.band_view);
                 return Ok((true, out));
             }
         }
@@ -1257,6 +1357,9 @@ impl Window {
                 true
             }
             Event::Layer { id, event } if Some(id) == self.views.pane_layer(self.page_view) => {
+                if matches!(event, LayerEvent::Button { pressed: true, .. }) {
+                    self.give_keys(self.page_view);
+                }
                 if let Some((_, lifted)) = self.views.layer_event(id, event) {
                     if let Some(a) = lifted.activated {
                         self.route(a, &mut out);
@@ -1327,8 +1430,7 @@ impl Window {
                     }
                 } else {
                     if pressed {
-                        band!(self).blur();
-                        self.band_dirty = true;
+                        self.give_keys(self.page_view);
                     }
                     self.changed = true;
                     if let Some(a) = activated {
@@ -1349,6 +1451,10 @@ impl Window {
             }
             Event::Scroll(amount) => {
                 self.paint_dirty |= page!(self).scroll(amount.into());
+                true
+            }
+            Event::HorizontalScroll(amount) => {
+                self.paint_dirty |= page!(self).scroll_across(amount.into());
                 true
             }
             // Escape closes a sidebar open over the page.
@@ -1373,6 +1479,7 @@ impl Window {
                 }
                 self.changed = true;
                 self.paint_dirty = true;
+                self.band_dirty = true;
                 true
             }
             Event::PasteReply { request, text } => {
@@ -1381,10 +1488,12 @@ impl Window {
                 }
                 self.changed = true;
                 self.paint_dirty = true;
+                self.band_dirty = true;
                 true
             }
             Event::Focus(false) => {
                 self.views.blur();
+                self.band_dirty = true;
                 self.changed = true;
                 true
             }
@@ -1429,7 +1538,9 @@ impl Window {
         if self.active
             && let Some(lease) = self.focus_restore.take()
         {
-            page!(self).restore_focus(&lease);
+            if !page!(self).restore_focus(&lease) && band!(self).restore_focus(&lease) {
+                self.give_keys(self.band_view);
+            }
             self.changed = true;
             self.paint_dirty = true;
         }
@@ -1440,8 +1551,13 @@ impl Window {
         self.sync_tooltip(window);
         self.sync_bar(window);
         match self.menu_request.take() {
-            Some(MenuRequest::Open { owner, list, keys }) => {
-                if let Err(error) = self.open_menu(owner.clone(), *list, keys, window) {
+            Some(MenuRequest::Open {
+                view,
+                owner,
+                list,
+                keys,
+            }) => {
+                if let Err(error) = self.open_menu(view, owner.clone(), *list, keys, window) {
                     crate::diagnostics::warning(format!("open menu {}: {error}", owner.0));
                 }
             }
@@ -1458,8 +1574,8 @@ impl Window {
             self.close_menu(window);
         }
         match self.popover_request.take() {
-            Some(PopoverRequest::Open { owner, keys }) => {
-                if let Err(error) = self.open_popover(owner.clone(), keys, window) {
+            Some(PopoverRequest::Open { view, owner, keys }) => {
+                if let Err(error) = self.open_popover(view, owner.clone(), keys, window) {
                     crate::diagnostics::warning(format!("open popover {}: {error}", owner.0));
                 }
             }
@@ -1586,6 +1702,13 @@ impl Window {
     }
 
     fn prepare_paint(&mut self, window: &mut Surface) {
+        if self.paint_dirty && self.has_band() {
+            let edge = self.look.frame.edge(page_ref!(self).gone_past_top());
+            if edge != self.edge {
+                self.edge = edge;
+                self.band_dirty = true;
+            }
+        }
         if self.paint_dirty {
             self.paint_dirty = false;
             if let Err(error) = self.take_frame(window) {
@@ -1724,12 +1847,10 @@ impl Window {
         let size = (r[2].ceil() as u32, r[3].ceil() as u32);
         window.set_position(blur, r[0], r[1])?;
         window.set_layer_size(blur, size)?;
-        window.set_layer_blur(
-            blur,
-            f.blur,
-            &f.graded(size.0 as f64, size.1 as f64, window.scale()),
-        )?;
-        let (top, bottom) = f.fade();
+        let own = self.page.as_ref().is_some_and(|p| p.header.is_some());
+        let panes = f.graded(size.0 as f64, size.1 as f64, window.scale(), self.edge);
+        window.set_layer_blur(blur, f.blur, &panes)?;
+        let (top, bottom) = f.fade(self.edge, own);
         window.set_layer_fade(blur, top, bottom)?;
         // Nothing of its own: the layer's buffer stays clear over Hyalo's fade.
         let raster = &mut self.blur_raster;
@@ -1773,15 +1894,17 @@ impl Window {
     /// from the keyboard, lit.
     fn open_menu(
         &mut self,
+        view: ViewId,
         owner: Key,
         list: ListSpec,
         keys: bool,
         window: &mut Surface,
     ) -> Result<()> {
-        let opens = page!(self)
+        let state = self.view_state(view);
+        let opens = state
             .resolve_list(&owner, &list)
             .is_some_and(|l| !l.items.is_empty())
-            && page!(self).rect(&owner).is_some();
+            && state.rect(&owner).is_some();
         if !opens {
             return Ok(());
         }
@@ -1796,26 +1919,39 @@ impl Window {
         };
         if self
             .views
-            .open_list(window, self.page_view, owner, &list, at, self.text.as_mut())?
+            .open_list(window, view, owner, &list, at, self.text.as_mut())?
         {
             self.changed = true;
+            self.band_dirty = true;
         }
         Ok(())
     }
 
-    /// The tooltip of what the pointer rests on in the page, or the keyboard reached there
+    /// The tooltip of what the pointer rests on, or the keyboard reached
     /// (VIEW.md §27): none while the window is not active or is suspended.
     fn sync_tooltip(&mut self, window: &mut Surface) {
-        let page = self.page_view;
+        let on_band = self.band_pointer.is_some() || self.views.focused() == Some(self.band_view);
+        let view = if self.has_band() && on_band {
+            self.band_view
+        } else {
+            self.page_view
+        };
         let allowed = self.active && !self.suspended;
         self.views
-            .sync_tooltip(window, page, allowed, &self.look, self.text.as_mut());
+            .sync_tooltip(window, view, allowed, &self.look, self.text.as_mut());
     }
 
     /// The popover of the button `owner`, opened pointing at it, its content the button's
     /// now; any list or popover open closes first.
-    fn open_popover(&mut self, owner: Key, keys: bool, window: &mut Surface) -> Result<()> {
-        if page_ref!(self).popover(&owner).is_none() || page_ref!(self).rect(&owner).is_none() {
+    fn open_popover(
+        &mut self,
+        view: ViewId,
+        owner: Key,
+        keys: bool,
+        window: &mut Surface,
+    ) -> Result<()> {
+        let state = self.views.view(view).state();
+        if state.popover(&owner).is_none() || state.rect(&owner).is_none() {
             return Ok(());
         }
         self.close_menu(window);
@@ -1828,9 +1964,10 @@ impl Window {
         };
         if self
             .views
-            .open_popover(window, self.page_view, owner, at, self.text.as_mut())?
+            .open_popover(window, view, owner, at, self.text.as_mut())?
         {
             self.changed = true;
+            self.band_dirty = true;
         }
         Ok(())
     }
@@ -1838,8 +1975,9 @@ impl Window {
     /// Closes the popover, the focus back on its button, its ring shown when the popover was
     /// worked from the keyboard.
     fn close_popover(&mut self, window: &mut Surface) {
-        if self.views.close_popover(window, self.keys).is_some() {
+        if let Some(view) = self.views.close_popover(window, self.keys) {
             self.changed = true;
+            self.dirty_view(view);
         }
     }
 
@@ -1859,23 +1997,35 @@ impl Window {
     }
 
     fn close_menu(&mut self, window: &mut Surface) {
-        if self.views.close_list(window, self.keys).is_some() {
+        if let Some(view) = self.views.close_list(window, self.keys) {
             self.changed = true;
+            self.dirty_view(view);
+        }
+    }
+
+    /// The view a list's owner is in.
+    fn owner_view(&self, owner: &Key) -> ViewId {
+        if band_ref!(self).rect(owner).is_some() {
+            self.band_view
+        } else {
+            self.page_view
         }
     }
 
     /// Option `n` of the owner `owner` was chosen: the app hears it when it is another
     /// option, and the list closes.
     fn select(&mut self, owner: &Key, n: usize, out: &mut Vec<Activated>) {
-        let value = page!(self)
+        let view = self.owner_view(owner);
+        let value = (self.view_state(view))
             .list(owner)
             .and_then(|list| list.items.get(n).map(|item| item.value.clone()));
         self.select_value(owner, value, out);
     }
 
     fn select_value(&mut self, owner: &Key, value: Option<crate::Value>, out: &mut Vec<Activated>) {
+        let view = self.owner_view(owner);
         if let Some(value) = value
-            && let Some(a) = page!(self).respond(owner, ComponentRequest::Set(value))
+            && let Some(a) = (self.view_state(view)).respond(owner, ComponentRequest::Set(value))
         {
             out.push(a);
         }
@@ -1928,7 +2078,8 @@ impl Window {
             }
             crate::MenuOutcome::Tab(back) => {
                 self.menu_request = Some(MenuRequest::Close);
-                if let Some(a) = page!(self).key(if back {
+                let view = self.views.focused().unwrap_or(self.page_view);
+                if let Some(a) = self.view_state(view).key(if back {
                     KeyInput::ShiftTab
                 } else {
                     KeyInput::Tab

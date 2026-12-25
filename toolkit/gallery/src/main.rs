@@ -75,6 +75,7 @@ impl Gallery {
             catalogue,
             &look.types,
             &pages::Measures {
+                look,
                 content_width: look.frame.content,
                 dropdown: &look.tokens.dropdown,
                 tile: &look.tokens.tile(),
@@ -98,6 +99,7 @@ impl Gallery {
             sidebar: v.sidebar,
             content: v.content,
             title: v.title.into(),
+            header: None,
             can_back: at > 0,
             can_forward: at + 1 < history_len,
             foot: None,
@@ -260,6 +262,11 @@ impl Gallery {
             "picture" => {
                 if let Some(nk::Value::Index(index)) = a.value {
                     self.model.picture = Some(index);
+                }
+            }
+            "film" => {
+                if let Some(nk::Value::Index(index)) = a.value {
+                    self.model.film = index;
                 }
             }
             "toggle-title" => self.model.long_title = !self.model.long_title,
