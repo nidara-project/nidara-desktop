@@ -198,9 +198,11 @@ export function over(c, s, logo) {
     if (!s.leftOn && !s.dockOn && !s.midOn) return;
     c.save(); c.globalAlpha = s.leftOn;
     c.save(); c.translate(33, 27); c.scale(.2, .2); c.translate(-99.97, -99.5); c.fillStyle = '#fff'; c.fill(logo);
-    // The dot of the i is the agent: while it is out working, its place in the mark stays empty.
-    const home = s.v ? 1 : 1 - sm(28.55, 28.7, t); c.globalAlpha *= home; disc(c, 141, 64, 14, '#fff'); c.restore();
-    if (!s.v && t > 27.4 && t < 28.75) glow(c, 41.2, 19.9, 20, COOL, .9 * sm(27.4, 28.6, t));
+    // The agent is born of the dot of the i: the dot lights, swells, lets it go and stays in the mark.
+    const lit = s.v ? 0 : sm(27.4, 28.5, t) * (1 - sm(28.95, 29.7, t));
+    disc(c, 141, 64, 14 * (1 + .22 * (s.v ? 0 : sm(28.3, 28.68, t) - out(28.72, 29.1, t))), '#fff');
+    c.globalAlpha *= lit; disc(c, 141, 64, 14, `rgb(${COOL})`); c.restore();
+    if (lit > 0) glow(c, 41.2, 19.9, 20, COOL, .9 * lit);
     word(c, 60, 27, 72, .85, 8);
     c.globalAlpha = s.midOn * cl(1 - (s.island || 0) * 2.4);
     for (let i = 0; i < 5; i++) { const w = i === 1 ? 20 : 7, x = 720 + [-37, -23, 7, 23, 39][i]; fill(c, x - 3.5, 23.5, w, 7, 3.5, white(i === 1 ? .98 : .42)); }
@@ -265,7 +267,7 @@ export function over(c, s, logo) {
     if (h.on > 0) { c.globalAlpha = h.on; glow(c, h.p[0] + 6, h.p[1] + 8, 62, WARM, .34 + .25 * holding(t)); pointer(c, ...h.p, holding(t)); c.globalAlpha = 1; }
     // Its wake.
     const g = agent(t);
-    if (g.on > 0) for (let i = 14; i > 0; i--) { const q = agent(t - i * .016); if (q.on > .5) glow(c, ...q.p, q.r * 2.1 * (1 - i / 17), COOL, .13 * g.on * cl(Math.hypot(...g.v) / 500)); }
+    if (g.on > 0) for (let i = 42; i > 0; i--) { const q = agent(t - i * .0053); if (q.on > .5) glow(c, ...q.p, q.r * 2.1 * (1 - i / 51), COOL, .045 * g.on * cl(Math.hypot(...g.v) / 500)); }
     c.restore();
 }
 

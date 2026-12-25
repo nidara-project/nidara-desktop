@@ -175,7 +175,7 @@ void main(){
     }
   }
   vec4 s=texture(top,v); c=c*(1.-s.a)+s.rgb;
-  // The agent: the dot of the i, out of its letter, drawn out by its own speed.
+  // The agent: a drop born of the dot of the i, drawn out by its own speed.
   if(AG.w>0.){ vec2 q=p-AG.xy; float sp=min(length(AV.xy)/2600.,.42); vec2 dir=length(AV.xy)>1.?normalize(AV.xy):vec2(1,0), l=vec2(dot(q,dir),dot(q,vec2(-dir.y,dir.x)));
     l=vec2(l.x/(1.+sp),l.y*(1.+sp*.7)); float r=AG.z*(1.+.05*sin(T*3.1)), D=r-length(l), e=D/r*14.; vec2 n=q/max(length(q),.001);
     c+=mint*(.42*exp(-max(0.,-D)/(r*.85)))*AG.w+ice*.10*exp(-max(0.,-D)/(r*3.))*AG.w;

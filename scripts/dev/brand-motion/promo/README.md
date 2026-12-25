@@ -4,7 +4,8 @@ A film, just under a minute long, of what Nidara is, drawn and scored by code. T
 the bar, the dock, the Control Center's default grid and windows, with no real icons or text.
 
 **The idea.** The dot of the *i* is the agent. Gota's drop writes the mark, the mark lets go of
-the bar and the dock, and later the dot leaves its letter to work beside the person. Warm light is
+the bar and the dock, and later a second drop is born of that
+dot, which stays in its letter, to work beside the person. Warm light is
 always the person; cool light is always the agent.
 
 ```sh
