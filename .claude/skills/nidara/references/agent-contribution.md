@@ -233,13 +233,14 @@ auto-merge — every PR is human-reviewed.
      --head "$GH_USER:fix/nvidia-cursor-glitch" \
      --title "fix(nvidia): …" --body-file <PR body>
    ```
-   Fill the PR template fully and **tick its "prepared with an AI coding agent" checkbox** — a
-   GitHub Action applies the `agent-submitted` label from that (or from the `Co-Authored-By`
-   trailer). Do **not** pass `--label agent-submitted`: an external contributor lacks the triage
+   Fill the PR template fully and **tick its "prepared with an AI coding agent" checkbox** — the
+   `agent-submitted` label comes from that (or from the `Co-Authored-By` trailer): a maintainer
+   applies it on a PR from a fork, a GitHub Action on one from a branch of the repository. Do **not** pass `--label agent-submitted`: an external contributor lacks the triage
    permission to set labels, so it would error. If the user already has a fork, `gh` reuses it.
 
-   **After opening, an automated triage comment appears on the PR** (deterministic — no AI
-   reads it, no PR code runs). React to its labels like this:
+   **On a PR from a branch of the repository, an automated triage comment appears**
+   (deterministic — no AI reads it, no PR code runs); a PR from a fork gets the same labels
+   from a maintainer. React to its labels like this:
    - `needs-evidence` → the template is incomplete. Fix it by **editing the PR description**
      (`gh pr edit <n> --repo nidara-project/nidara-desktop --body-file <fixed body>`), completing
      the missing checkboxes/sections **honestly — never tick a box that isn't true**. The label
@@ -363,7 +364,8 @@ These PRs arrive from many users' agents, of varying quality and origin. Treat t
 a funnel that *shapes* contributions, never as a merge gate:
 
 - **Branch protection on `main`**; CI required; **no auto-merge, ever.**
-- A deterministic triage workflow (`.github/workflows/triage.yml`) pre-chews every PR:
+- A deterministic triage workflow (`.github/workflows/triage.yml`) pre-chews every PR from a
+  branch of this repository (GitHub gives it no permission to label a fork's; label those by hand):
   labels (`agent-submitted`, `guardian-files`, `needs-evidence`) plus one sticky summary
   comment, all computed from metadata only — it never executes PR code and contains no AI.
   The AI-assisted review itself happens on the maintainer's machine, on demand.
