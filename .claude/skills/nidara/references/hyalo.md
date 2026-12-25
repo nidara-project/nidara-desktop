@@ -1634,6 +1634,9 @@ anyone may open it, as the display selector.
   one there is, none another output holds), the current one whole in what the strip leaves
   free, its neighbours' edges at the sides. Behind them the wallpaper, small, out of focus
   and dimmed. Both small pictures are made once, with the decode (`wallpaper.rs` `Small`).
+  Every picture is drawn with its source given (`Picture::over`): Smithay's `from_buffer` with
+  a size and no source crops the buffer to that size, or repeats its last pixels past its
+  end, and does not scale it. Without it, a 2x output also showed the wallpaper's corner alone.
 - **The dock goes away meanwhile**, and Hyalo moves it, not the dock itself: a margin of its own
   would change the room it keeps and re-tile the windows. `render/mod.rs` `layer_loc` draws it past
   its edge by the zoom's progress (`past_its_edge`), `layer_under` leaves it out, `ground` gives its

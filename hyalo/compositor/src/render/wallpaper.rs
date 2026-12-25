@@ -312,11 +312,41 @@ struct Shared {
 
 static SHARED: LazyLock<Mutex<Shared>> = LazyLock::new(Default::default);
 
-struct Layer {
+/// A decoded picture and its own size, pixels.
+struct Picture {
     buffer: MemoryRenderBuffer,
+    size: Size<i32, Logical>,
+}
+
+impl Picture {
+    fn new(bytes: &[u8], size: (i32, i32)) -> Self {
+        let opaque = vec![Rectangle::from_size(Size::from(size))];
+        let buffer = MemoryRenderBuffer::from_slice(bytes, Fourcc::Argb8888, size, 1, Transform::Normal, Some(opaque));
+        Self { buffer, size: size.into() }
+    }
+
+    /// The whole of it over `drawn`, whatever its own size. Left to itself Smithay takes a part
+    /// of the picture as large as `drawn`: of a larger one the corner alone, of a smaller one
+    /// the picture and its last pixels repeated over the rest.
+    fn over<R: HyaloRenderer>(
+        &self,
+        renderer: &mut R,
+        at: impl Into<smithay::utils::Point<f64, Physical>>,
+        drawn: Size<i32, Logical>,
+        alpha: Option<f32>,
+    ) -> Option<MemoryRenderBufferRenderElement<R>> {
+        let whole = Rectangle::from_size(self.size.to_f64());
+        MemoryRenderBufferRenderElement::from_buffer(renderer, at, &self.buffer, alpha, Some(whole), Some(drawn), Kind::Unspecified)
+            .map_err(|err| tracing::warn!(?err, "wallpaper not drawn"))
+            .ok()
+    }
+}
+
+struct Layer {
+    picture: Picture,
     id: Id,
-    miniature: Option<MemoryRenderBuffer>,
-    behind: Option<MemoryRenderBuffer>,
+    miniature: Option<Picture>,
+    behind: Option<Picture>,
     target: Target,
     /// The output's scale it was made at: a change runs only between pictures of one size and scale.
     at_scale: f64,
@@ -473,15 +503,11 @@ fn decode(choice: &Choice, default: &Path, (w, h): (i32, i32), scale: f64) -> Op
 }
 
 fn layer(bgra: &[u8], small: Option<Small>, target: Target, at_scale: f64) -> Layer {
-    let buffer = |bytes: &[u8], size: (i32, i32)| {
-        let opaque = vec![Rectangle::from_size(Size::from(size))];
-        MemoryRenderBuffer::from_slice(bytes, Fourcc::Argb8888, size, 1, Transform::Normal, Some(opaque))
-    };
     Layer {
-        buffer: buffer(bgra, target.size),
+        picture: Picture::new(bgra, target.size),
         id: Id::new(),
-        miniature: small.as_ref().map(|s| buffer(&s.miniature.0, s.miniature.1)),
-        behind: small.as_ref().map(|s| buffer(&s.behind.0, s.behind.1)),
+        miniature: small.as_ref().map(|s| Picture::new(&s.miniature.0, s.miniature.1)),
+        behind: small.as_ref().map(|s| Picture::new(&s.behind.0, s.behind.1)),
         target,
         at_scale,
     }
@@ -533,11 +559,8 @@ pub fn card<R: HyaloRenderer>(
 /// and darkened. Nothing before the wallpaper itself has been drawn.
 pub fn behind<R: HyaloRenderer>(renderer: &mut R, output: &Output, logical: Size<i32, Logical>) -> Option<WallpaperElement<R>> {
     let shown = output.user_data().get::<ShownData>()?.0.lock().unwrap();
-    let buffer = shown.now.as_ref()?.behind.as_ref()?;
-    MemoryRenderBufferRenderElement::from_buffer(renderer, (0.0, 0.0), buffer, None, None, Some(logical), Kind::Unspecified)
-        .map(|inner| WallpaperElement { inner, shape: None, cut: None })
-        .map_err(|err| tracing::warn!(?err, "wallpaper not drawn"))
-        .ok()
+    let behind = shown.now.as_ref()?.behind.as_ref()?;
+    behind.over(renderer, (0.0, 0.0), logical, None).map(|inner| WallpaperElement { inner, shape: None, cut: None })
 }
 
 #[derive(Clone, Copy)]
@@ -669,14 +692,11 @@ fn drawn_as<R: HyaloRenderer>(
     // Drawn at the output's size whatever the buffer's: a picture of the size before a mode
     // change is stretched for the frames its replacement takes to decode.
     let mut push = |l: &Layer, alpha: Option<f32>, shape: Option<Shape>| {
-        let buffer = match how {
-            Drawn::Card(Card { miniature: true, .. }) => l.miniature.as_ref().unwrap_or(&l.buffer),
-            _ => &l.buffer,
+        let picture = match how {
+            Drawn::Card(Card { miniature: true, .. }) => l.miniature.as_ref().unwrap_or(&l.picture),
+            _ => &l.picture,
         };
-        match MemoryRenderBufferRenderElement::from_buffer(renderer, at, buffer, alpha, None, Some(drawn), Kind::Unspecified) {
-            Ok(inner) => out.push(WallpaperElement { inner, shape, cut: cut.clone() }),
-            Err(err) => tracing::warn!(?err, "wallpaper not drawn"),
-        }
+        out.extend(picture.over(renderer, at, drawn, alpha).map(|inner| WallpaperElement { inner, shape, cut: cut.clone() }));
     };
     if let Some(l) = &shown.now {
         match (&shown.running, program) {
