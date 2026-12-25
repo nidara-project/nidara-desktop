@@ -2855,10 +2855,15 @@ fn glass_group(m: &Model) -> Node {
     if !m.shows_alone {
         row.extend(SHOWS.iter().enumerate().filter(|(i, _)| *i != m.shows).map(
             |(i, (id, glyph, words))| {
-                nk::Button::icon(format!("g/group/to/{id}"), *words, *glyph, format!("shows:{i}"))
-                    .corner(Corner::Pill)
-                    .glass()
-                    .into()
+                nk::Button::icon(
+                    format!("g/group/to/{id}"),
+                    *words,
+                    *glyph,
+                    format!("shows:{i}"),
+                )
+                .corner(Corner::Pill)
+                .glass()
+                .into()
             },
         ));
     }
@@ -2938,7 +2943,11 @@ fn glass(m: &Model, t: &TypeScale) -> Vec<Node> {
                     over_picture("g/group", (640., 150.), glass_group(m)),
                     nk::Button::new(
                         "g/group/alone",
-                        if m.shows_alone { "Bring the buttons out" } else { "Take the buttons in" },
+                        if m.shows_alone {
+                            "Bring the buttons out"
+                        } else {
+                            "Take the buttons in"
+                        },
                         "shows-alone",
                     )
                     .into(),

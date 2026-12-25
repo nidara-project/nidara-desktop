@@ -115,12 +115,14 @@ fn inside(r: Rect, host: Rect) -> Rect {
 }
 fn nearest<'a>(to: Rect, hosts: impl Iterator<Item = &'a Rect>) -> Option<Rect> {
     let apart = |h: &Rect| {
-        let d = |i: usize| (h[i] - to[i] - to[i + 2]).max(to[i] - h[i] - h[i + 2]).max(0.);
+        let d = |i: usize| {
+            (h[i] - to[i] - to[i + 2])
+                .max(to[i] - h[i] - h[i + 2])
+                .max(0.)
+        };
         d(0).hypot(d(1))
     };
-    hosts
-        .copied()
-        .min_by(|a, b| apart(a).total_cmp(&apart(b)))
+    hosts.copied().min_by(|a, b| apart(a).total_cmp(&apart(b)))
 }
 
 /// Each group's panes: those not inside another pane of the group.
@@ -337,8 +339,8 @@ impl GlassGroups {
             let back = (-base.0, -base.1);
             let t = self.share(l.travel, now, style);
             let gone = ease.at((t / style.travel).min(1.));
-            let seen = ((t - style.content_from) / (style.content_to - style.content_from))
-                .clamp(0., 1.);
+            let seen =
+                ((t - style.content_from) / (style.content_to - style.content_from)).clamp(0., 1.);
             if let Some(start) = l.pulse {
                 let merge = pulse(self.share(start, now, style), style.edge);
                 self.merge.insert(key.clone(), merge);

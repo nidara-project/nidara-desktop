@@ -23,6 +23,15 @@ pub const PILL_PAD: f64 = 14.;
 pub const DOT_GAP: f64 = 12.;
 pub const DOT: f64 = 6.;
 pub const DOT_ACTIVE: f64 = 18.;
+/// The island with music: the cover's side, the bars that move with it, the air between the
+/// three, and the longest title.
+pub const COVER: f64 = 20.;
+pub const BARS: f64 = 13.;
+pub const MEDIA_GAP: f64 = 8.;
+pub const MEDIA_TITLE: f64 = 160.;
+/// The island's chips: as round as the capsule is tall, this far from the next piece
+/// (`Space::S2`, the group's gap).
+pub const CHIP_GAP: f64 = 8.;
 /// The workspaces the dots stand for (the TS bar's `WS_COUNT`).
 pub const WORKSPACES: i32 = 5;
 /// The least room between a flank and the island.
@@ -75,6 +84,28 @@ pub fn island_width(dots: &[Dot]) -> f64 {
         .sum::<f64>()
         + DOT_GAP * dots.len().saturating_sub(1) as f64;
     content + 2. * PILL_PAD
+}
+
+/// The island's capsule width with a track whose title takes `title`.
+pub fn media_width(title: f64) -> f64 {
+    PILL_PAD + COVER + MEDIA_GAP + title.ceil() + MEDIA_GAP + BARS + PILL_PAD
+}
+
+/// How wide the island is with `chips` beside its capsule.
+pub fn island_span(capsule: f64, chips: usize) -> f64 {
+    capsule + chips as f64 * (CHIP_GAP + CAPSULE_H)
+}
+
+/// The island's capsule and its chips, the group centred on an output `width` wide.
+pub fn island(width: f64, capsule: f64, chips: usize) -> ([f64; 4], Vec<[f64; 4]>) {
+    let x = ((width - island_span(capsule, chips)) / 2.).round();
+    let chips = (0..chips)
+        .map(|n| {
+            let before = capsule + CHIP_GAP + n as f64 * (CAPSULE_H + CHIP_GAP);
+            [x + before, TOP, CAPSULE_H, CAPSULE_H]
+        })
+        .collect();
+    ([x, TOP, capsule, CAPSULE_H], chips)
 }
 
 /// What the left group's text says with no window focused on this output: the desktop by
@@ -207,6 +238,17 @@ mod tests {
         assert_eq!(CAPSULE_H - 2. * EDGE, bar.item.1);
         assert_eq!(ICON, bar.glyph);
         assert_eq!(MENU_TOP - BAR_H, bar.menu_gap);
+    }
+
+    #[test]
+    fn the_island_is_centred_with_its_chips() {
+        let (capsule, chips) = island(1000., 118., 0);
+        assert_eq!((capsule, chips.len()), ([441., 4., 118., 32.], 0));
+        let (capsule, chips) = island(1000., 160., 2);
+        assert_eq!(capsule, [380., 4., 160., 32.]);
+        assert_eq!(chips, [[548., 4., 32., 32.], [588., 4., 32., 32.]]);
+        // 14 + 20 + 8 + 91 + 8 + 13 + 14
+        assert_eq!(media_width(90.3), 168.);
     }
 
     #[test]

@@ -156,7 +156,14 @@ pub(super) fn send_material(
     m.set_glass(0., 0., 0., 0., 0., 0., g.refraction, g.rim, 0.);
     m.set_lensing(g.lensing);
     // Each group's tone and shadow hold for the shapes added after them.
-    let first = (material.tone, material.shadow, &material.shapes, None, 1., None);
+    let first = (
+        material.tone,
+        material.shadow,
+        &material.shapes,
+        None,
+        1.,
+        None,
+    );
     let rest = material
         .groups
         .iter()

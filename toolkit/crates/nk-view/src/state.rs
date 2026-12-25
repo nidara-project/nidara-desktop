@@ -3959,11 +3959,12 @@ impl ViewState {
                     canvas.clip(rect(&visible));
                     canvas.rounded_rect(rect(&p.rect), r, ink(m.background));
                     canvas.rounded_ring(rect(&p.rect), r, m.border, ink(m.border_color));
-                    for s in self.over_painted
+                    for s in self
+                        .over_painted
                         .get(self.over_of(p).expect("over content"))
                         .into_iter()
                         .flatten()
-                     {
+                    {
                         let b = [s.bounds.x, s.bounds.y, s.bounds.width, s.bounds.height];
                         let wash = nk_render::Color::new(s.wash.map(|v| v as f32));
                         canvas.rounded_rect(rect(&b), s.radius, ink(wash));

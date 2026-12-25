@@ -8,7 +8,9 @@ fn capsule(key: &str, what: &str, width: f64) -> Node {
     Frame::new(
         key,
         Corner::Pill,
-        Spacer::new(format!("{key}/{what}")).width(width).height(32.),
+        Spacer::new(format!("{key}/{what}"))
+            .width(width)
+            .height(32.),
     )
     .glass()
     .into()
@@ -68,7 +70,10 @@ fn a_group_at_rest_is_one_silhouette_with_each_pane_in_its_place() {
     let (first, second) = (d.panes[0].fusion.unwrap(), d.panes[1].fusion.unwrap());
     assert_eq!(first, second);
     assert_ne!(first.group, 0);
-    assert_eq!((first.merge, first.spacing), (0., tokens().glass_group.spacing));
+    assert_eq!(
+        (first.merge, first.spacing),
+        (0., tokens().glass_group.spacing)
+    );
     // Outside a group glass is as it was.
     let d = b.show(&capsule("alone", "x", 50.), 1);
     assert_eq!(d.panes[0].fusion, None);
@@ -155,7 +160,11 @@ fn a_group_over_content_goes_on_one_layer_that_holds_it_as_it_moves() {
     let d = b.show(&over(&[]), 10);
     assert!(d.panes.is_empty(), "none of it is the surface's");
     let glass = b.state.over_glass(&key).unwrap();
-    assert_eq!(glass.panes.len(), 2, "the one that leaves is on the layer too");
+    assert_eq!(
+        glass.panes.len(),
+        2,
+        "the one that leaves is on the layer too"
+    );
     let (rect, _) = b.state.over_rect(&key).unwrap();
     assert!(rect[2] >= 140., "{rect:?}");
 }
@@ -164,30 +173,36 @@ fn a_group_over_content_goes_on_one_layer_that_holds_it_as_it_moves() {
 fn a_group_goes_with_the_page_that_moves_it_and_its_change_goes_on() {
     let page = |above: f64, chips: &[&str]| -> Node {
         let up = Spacer::new("up").width(10.).height(above);
-        Column::new("col", vec![up.into(), group("dots", 100., chips)]).into()
+        // In a page: outside one the spacer takes the height that is left.
+        let col = Column::new("col", vec![up.into(), group("dots", 100., chips)]);
+        Scroll::new("page", col).into()
     };
     let mut b = Bench::new();
     b.show(&page(0., &["a"]), 0);
     let d = b.show(&page(20., &["a"]), 10);
-    assert_eq!(pane(&d, "a").pane.y, 28.);
+    assert_eq!(pane(&d, "a").pane.y, 20.);
     assert!(!b.state.animating(), "nothing of it changed");
     b.show(&page(20., &["a", "b"]), 20);
     let x = pane(&b.tick(120), "b").pane.x;
     let d = b.show(&page(0., &["a", "b"]), 120);
     let on = pane(&d, "b").pane;
-    assert_eq!((on.x, on.y), (x, 8.), "still on its way, in its new place");
+    assert_eq!((on.x, on.y), (x, 0.), "still on its way, in its new place");
 }
 
 #[test]
 fn a_scrolled_page_takes_its_group_with_it() {
     let page = |shows: &str| -> Node {
         let tall = |k: &str| Node::from(Spacer::new(k).width(10.).height(200.));
-        let col = Column::new("col", vec![tall("up"), group(shows, 100., &["a"]), tall("down")]);
+        let col = Column::new(
+            "col",
+            vec![tall("up"), group(shows, 100., &["a"]), tall("down")],
+        );
         Scroll::new("page", col).into()
     };
     let mut b = Bench::new();
     b.show(&page("dots"), 0);
-    b.state.scroll_region(&"page".into(), ScrollBy::Pixels(180.));
+    b.state
+        .scroll_region(&"page".into(), ScrollBy::Pixels(180.));
     let at = pane(&b.tick(5), "a").pane.y;
     assert!(at < 60., "scrolled to it: {at}");
     let d = b.show(&page("dots"), 10);

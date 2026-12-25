@@ -8,6 +8,7 @@
 //! - Wi-Fi and battery: what TS showed there was the panel its Control Center page showed too
 //!   (`wifi.ts`, `battery.ts`), so the panel holds that page (`ccdetail.rs`), alone: no Back
 //!   row, its own glass under its own capsule, growing from it.
+//! - the player: the island's, with music in its capsule; the same page the Control Center has.
 //!
 //! The panel is one view of the bar's host; it never opens or touches the Control Center.
 use crate::cc::detail::{self, Detail};
@@ -28,6 +29,8 @@ pub enum Which {
     Volume,
     Wifi,
     Battery,
+    /// The player, under the island.
+    Media,
 }
 
 impl Which {
@@ -37,6 +40,7 @@ impl Which {
             Which::Volume => None,
             Which::Wifi => Some("wifi"),
             Which::Battery => Some("battery"),
+            Which::Media => Some("media"),
         }
     }
 }
@@ -313,6 +317,11 @@ impl Panel {
             MUTE => status.volume.map(|v| Act::Mute(!v.muted)),
             _ => None,
         }
+    }
+
+    /// Something on it runs by itself: where the track is.
+    pub fn running(&self, status: &Status) -> bool {
+        self.which == Which::Media && status.media.as_ref().is_some_and(|m| m.playing)
     }
 
     /// Its nodes for a reader, under a panel named for it; its ids start after `PANEL`.

@@ -397,9 +397,9 @@ the sharp backdrop (two images at once, which is what it was until #764).
 Panes of one **fusion group** are drawn as ONE pane of glass: the smooth union of their
 outlines (Inigo Quilez's polynomial `smin`, width k = twice the group's spacing), so two of them
 closer than the spacing are joined by a bridge that grows as they approach and breaks as they
-part, and one bevel, one refraction and one rim follow the whole silhouette. The shell declares
-it with **`trackFusionGroup(container, group?)`** (`material.ts`, the same container pattern as
-`trackInkGroup`): every pane inside the container fuses with the others of `group`; the spacing
+part, and one bevel, one refraction and one rim follow the whole silhouette. The kit declares
+it with **`nk::GlassGroup`** (VIEW.md, `glass_group.rs`; `nk_wayland::Fusion` on the material's group;
+in the TS shell it was `trackFusionGroup`): every pane inside the container fuses with the others of `group`; the spacing
 is the material's `fusion` (`toolkit/tokens/glass.json`, live in `glass-tuning.conf`, 0 = off). On the
 wire it is `set_fusion(group, spacing)`, inside v1: it holds for the shapes added AFTER it, until
 the next one — not "the last shape", because the library drops a shape whose opacity is 0 and the
@@ -434,7 +434,8 @@ held on screen at spacing 18 the join kept a waist, at 20 to 24 it raised a moun
 capsule's straight edge meets the bridge (owner: "like a mound between the capsule's straight
 edge and the bridge"). Its width only moves the defect.
 
-**The pulse** (`pulseFusion(group, widget, ms)`): the island calls it on a front change and on a
+**The pulse** (now `nk::GlassGroup::change`, its measures in `toolkit/tokens/glass-group.json`; what
+follows describes the TS shell's `pulseFusion(group, widget, ms)`): the island called it on a front change and on a
 chip born, gone or changed; the group's merge goes up over 30 % of `ms`, HOLDS at 1 for 40 %,
 and comes down over 30 % (`pulseCurve`; a sine touched 1 for an instant and was seen as "half
 fused"). At rest the spacing is the material's `fusion` = 2, each piece its own pane — at 8 the

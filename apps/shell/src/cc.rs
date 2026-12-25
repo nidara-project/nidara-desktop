@@ -788,7 +788,7 @@ impl Cc {
     }
 
     /// The track's cover, for the tiles and the page that name it (`COVER`).
-    fn supply_cover(&mut self, status: &Status, glyphs: &mut nk::Glyphs) {
+    pub(crate) fn supply_cover(&mut self, status: &Status, glyphs: &mut nk::Glyphs) {
         let cover = self.cover(status);
         glyphs.set_pictures(cover.map(|c| (COVER.to_owned(), c)).into_iter().collect());
     }
