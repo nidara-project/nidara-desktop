@@ -288,6 +288,10 @@ pub struct Scroll {
     /// Each line of it fades as it leaves by the top, so none is cut in two there.
     #[serde(default)]
     pub soft_top: bool,
+    /// What it holds starts this far in, clear of a sidebar that floats over its start. A
+    /// region inside it that begins right there shows what it draws past that edge.
+    #[serde(default)]
+    pub starts_in: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1054,8 +1058,16 @@ impl Node {
                 fill: false,
                 follows_choice: false,
                 soft_top: false,
+                starts_in: 0.,
             }),
         )
+    }
+    /// What it holds keeps this much clear at its start (`Scroll::starts_in`).
+    pub(crate) fn starts_in(mut self, px: f64) -> Self {
+        if let Kind::Scroll(s) = &mut self.kind {
+            s.starts_in = px;
+        }
+        self
     }
     /// Its lines fade as they leave by the top (`Scroll::soft_top`).
     pub(crate) fn soft_top(mut self) -> Self {

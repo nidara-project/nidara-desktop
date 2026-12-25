@@ -159,7 +159,9 @@ fn standalone_page_has_no_sidebar_or_history_and_restores_the_split_layout() {
     assert!(has_toggle(&w));
     assert!(!w.layout_animating(Instant::now()));
     assert_eq!(
-        w.page_state().rect(&Window::CONTENT.into()).unwrap()[0],
+        w.page_state()
+            .rect(&nk_view::WindowChromeStyle::PAGE.into())
+            .unwrap()[0],
         w.look().frame.sidebar
     );
     w.set_navigation_visible(false);
@@ -235,4 +237,39 @@ fn a_windows_messages_stay_at_its_foot_over_a_short_or_a_long_page() {
     assert!(size.1 - short.1 < 40., "at the foot: {short:?} in {size:?}");
     w.show(page(5000.));
     assert_eq!(foot(&w), short);
+}
+
+/// What a page draws before its start: seen under the sidebar when the page is one layer,
+/// also from a list inside it, and cut at the sidebar's room when the two are split.
+#[test]
+fn a_page_goes_under_the_sidebar_unless_the_two_are_split() {
+    let shown_from = |split: bool, nested: bool| {
+        let layout = SidebarLayout::new(SidebarLabels::default());
+        let layout = if split { layout.split() } else { layout };
+        let mut w = window().with_layout(layout);
+        let frame = w.look().frame.clone();
+        let width = frame.sidebar + frame.content;
+        w.resize((width, w.size().1), 1.);
+        w.edit_layout::<SidebarLayout>(|l| WindowLayout::adapt(l, width, &frame));
+        let wide: Node = Column::new("wide", vec![]).height(40.).into();
+        let past = Node::overlay("past", Node::spacer("base").height(40.)).layer_at(-60., 0., wide);
+        let content = if nested {
+            Scroll::new("list", past).height(200.).into()
+        } else {
+            past
+        };
+        show(&mut w, vec![content]);
+        let page = w.page_state();
+        assert_eq!(
+            page.rect(&nk_view::WindowChromeStyle::PAGE.into()).unwrap()[0],
+            frame.sidebar
+        );
+        let wide = page.placed().iter().find(|p| p.key == "wide".into());
+        (wide.unwrap().clip.unwrap()[0], frame.sidebar)
+    };
+    for nested in [false, true] {
+        assert_eq!(shown_from(false, nested).0, 0., "nested: {nested}");
+        let (cut, sidebar) = shown_from(true, nested);
+        assert_eq!(cut, sidebar, "nested: {nested}");
+    }
 }

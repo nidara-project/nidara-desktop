@@ -150,20 +150,27 @@ impl WindowChromeStyle {
         Ok(style)
     }
 
-    /// The page scrolls to the window edges and starts below its title band.
+    /// The page scrolls to every edge of the window and starts below its title band. It is one
+    /// layer: `leading`, the room of what floats over its start, is a margin inside it, so
+    /// what draws past that margin goes on under the sidebar instead of being cut.
     pub fn page_view(&self, leading: f64, content: Node, bar: Option<Node>) -> Node {
+        self.page_in(0., leading, content, bar)
+    }
+
+    /// The page beside a sidebar with a room of its own: it is cut where that room ends, and
+    /// nothing of it goes under the sidebar.
+    pub fn split_page_view(&self, leading: f64, content: Node, bar: Option<Node>) -> Node {
+        self.page_in(leading, 0., content, bar)
+    }
+
+    fn page_in(&self, beside: f64, under: f64, content: Node, bar: Option<Node>) -> Node {
         let edges = content.key.0 == Self::TO_EDGES;
         let top = match (edges, &bar) {
             (true, _) => 0.,
             (_, Some(_)) => self.content_gap,
             (_, None) => self.page_top(),
         };
-        // To the edges, the sidebar's room is inside what is drawn, not beside it.
-        let (leading, content) = if edges {
-            (0., content.margin_resolved(0., 0., 0., leading))
-        } else {
-            (leading, content)
-        };
+        let content = Node::column(Self::PAGE, vec![content]).margin_resolved(0., 0., 0., under);
         let scroll = Node::scroll(
             "frame/content",
             Node::column(
@@ -174,13 +181,14 @@ impl WindowChromeStyle {
                 ],
             ),
         )
+        .starts_in(under)
         .grow();
         let scroll = match bar {
             Some(bar) => Node::column(
                 "frame/with-menus",
                 vec![
                     Node::column("frame/band-room", vec![]).height(self.band),
-                    bar,
+                    bar.margin_resolved(0., 0., 0., under),
                     scroll,
                 ],
             )
@@ -192,7 +200,7 @@ impl WindowChromeStyle {
             Node::row(
                 "frame/row",
                 vec![
-                    Node::column("frame/side/room", vec![]).width(leading),
+                    Node::column("frame/side/room", vec![]).width(beside),
                     scroll,
                 ],
             ),
@@ -294,6 +302,8 @@ impl WindowChromeStyle {
     pub fn page_top(&self) -> f64 {
         self.band + self.content_gap
     }
+    /// The page's content, clear of the sidebar over it.
+    pub const PAGE: &'static str = "frame/content/page";
     pub(crate) const TO_EDGES: &'static str = "frame/to-edges";
 
     /// How strongly the window's background covers the band at its top and its bottom: what
