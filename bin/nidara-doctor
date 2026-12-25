@@ -17,14 +17,14 @@
 # of aborting, so the report is useful even on a half-broken setup.
 #
 # Usage:  nidara-doctor            # full report to stdout
-#         nidara-doctor --log [file]  # only the shell log's warnings since the last
+#         nidara-doctor --log [file]  # only the shell's warnings since it last
 #                                     # start, grouped and counted (also what CI's
 #                                     # smoke job prints)
 # ─────────────────────────────────────────────────────────────────────────────
 set -uo pipefail
 
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/nidara"
-LOG="${XDG_RUNTIME_DIR:-/tmp}/nidara-ui.log"
+SHELL_UNIT=nidara-shell.service
 
 # `cmd args…` → run, indent as a code block; print "n/a (reason)" on failure.
 section() { printf '\n## %s\n\n' "$1"; }
@@ -37,40 +37,63 @@ codeblock() {
     fi
 }
 
-# The shell log's CRITICAL/WARNING lines since the shell last started, grouped:
-# one line per kind, most frequent first. A raw tail shows whichever message
-# happened to fire last; a count shows what is actually broken. The log carries
-# every run since login, so it starts at the LAST start marker nidara-ui wrote.
-# Numbers and addresses are masked to decide what counts as one kind, and the
-# FIRST real message of each kind is what gets printed.
-# Measured 2026-09-27: 2821 texture CRITICALs a day (chevrons broken for days)
-# and a game-mode push failing on every start — both invisible in a tail of 40.
+# The shell's warnings and errors since it last started, from the journal (or from a file
+# given), grouped: one line per kind, most frequent first. A raw tail shows whichever message
+# happened to come last; a count shows what is actually broken. Numbers and addresses are
+# masked to decide what counts as one kind, and the FIRST real message of each kind is what
+# gets printed.
+shell_warnings() {
+    local since
+    since="$(systemctl --user show -p ActiveEnterTimestamp --value "$SHELL_UNIT" 2>/dev/null)"
+    [ -n "$since" ] || { echo "n/a ($SHELL_UNIT has not started)"; return 1; }
+    journalctl --user -u "$SHELL_UNIT" --since "$since" -p warning -o cat --no-pager 2>/dev/null
+}
 log_summary() {
-    local file="${1:-$LOG}"
-    [ -r "$file" ] || { echo "n/a (no log at $file)"; return 1; }
-    awk '
-        /nidara-ui: (DEV mode|bundle)/ { split("", n); split("", shown); k = 0; since = $1 }
-        /(CRITICAL|WARNING) \*\*/ {
-            line = $0
-            sub(/^\([^)]*\): /, "", line)
-            sub(/ [0-9][0-9]:[0-9][0-9]:[0-9][0-9]\.[0-9]+:/, "", line)
-            key = line
+    local lines
+    if [ -n "${1:-}" ]; then
+        [ -r "$1" ] || { echo "n/a (no log at $1)"; return 1; }
+        lines="$(cat "$1")"
+    else
+        lines="$(shell_warnings)" || { echo "$lines"; return 1; }
+    fi
+    printf '%s\n' "$lines" | awk '
+        NF {
+            key = $0
             gsub(/0x[0-9a-f]+/, "0x", key); gsub(/[0-9]+/, "N", key)
             key = substr(key, 1, 160)
-            if (!(key in n)) { keys[++k] = key; shown[key] = substr(line, 1, 200) }
+            if (!(key in n)) { keys[++k] = key; shown[key] = substr($0, 1, 200) }
             n[key]++
         }
         END {
-            printf "since %s — %d kind(s)\n", (since ? since : "the start of the log"), k
+            printf "%d kind(s)\n", k
             for (i = 1; i <= k; i++) for (j = i + 1; j <= k; j++)
                 if (n[keys[j]] > n[keys[i]]) { t = keys[i]; keys[i] = keys[j]; keys[j] = t }
             for (i = 1; i <= k; i++) printf "%6d  %s\n", n[keys[i]], shown[keys[i]]
-        }' "$file"
+        }'
+}
+
+# The report is made to be pasted in public. A window's title says what the person was
+# reading, and a monitor's serial number is theirs: out. What is kept is what a bug needs.
+monitors() {
+    nidara-wm monitors 2>/dev/null | jq 'map(del(.serial, .description))'
+}
+live_state() {
+    nidara-ipc dumpState 2>/dev/null | jq '
+        (.windows // []) |= map(del(.title, .initial_title, .pid))
+        | (.monitors // []) |= map(del(.serial))
+        | walk(if type == "object" then del(.body, .summary, .query, .text) else . end)'
 }
 
 if [ "${1:-}" = "--log" ]; then
-    log_summary "${2:-$LOG}"
+    log_summary "${2:-}"
     exit $?
+fi
+
+# The home folder's name is the person's: `~` throughout.
+if [ -z "${NIDARA_DOCTOR_RAW:-}" ]; then
+    NIDARA_DOCTOR_RAW=1 bash "$0" | HOME="$HOME" awk '
+        { while (i = index($0, ENVIRON["HOME"])) $0 = substr($0, 1, i-1) "~" substr($0, i + length(ENVIRON["HOME"])); print }'
+    exit
 fi
 
 echo "# Nidara — diagnostic report ($(date -u '+%Y-%m-%d %H:%M UTC'))"
@@ -97,16 +120,11 @@ section "Hardware"
 codeblock sh -c "lspci -nn 2>/dev/null | grep -Ei 'vga|3d|display|network|wireless' ; lscpu 2>/dev/null | grep 'Model name' ; free -h 2>/dev/null | grep Mem"
 
 section "Monitors"
-codeblock sh -c "nidara-wm monitors 2>/dev/null | head -100"
+codeblock monitors
 
-# Hyalo (#680), only when it is installed: its outputs when it is the running compositor,
-# and the newest crash report it left. A compositor crash ends the session, so the report
+# Hyalo (#680): the newest crash report it left. A compositor crash ends the session, so the report
 # is all that is left of it by the time anybody runs this — from the next session.
 if command -v nidara-hyalo >/dev/null 2>&1; then
-    if [ -n "${HYALO_SOCKET:-}" ]; then
-        section "Monitors (Hyalo)"
-        codeblock nidara-hyalo msg outputs
-    fi
     hyalo_crashes="${XDG_STATE_HOME:-$HOME/.local/state}/nidara/hyalo"
     hyalo_last="$(ls -1 "$hyalo_crashes"/crash-*.txt 2>/dev/null | sort | tail -1)"
     if [ -n "$hyalo_last" ]; then
@@ -116,10 +134,10 @@ if command -v nidara-hyalo >/dev/null 2>&1; then
 fi
 
 section "Shell service (systemd --user)"
-codeblock systemctl --user --no-pager status nidara
+codeblock systemctl --user --no-pager status "$SHELL_UNIT" --lines=0
 
 section "Shell live state (nidara-ipc dumpState)"
-codeblock nidara-ipc dumpState
+codeblock live_state
 
 section "Idle wakeups (main thread, 4 s sample — healthy ≈ 0/s when idle)"
 {
@@ -138,12 +156,9 @@ section "Idle wakeups (main thread, 4 s sample — healthy ≈ 0/s when idle)"
 section "Shell log since the last start: warnings by kind"
 codeblock log_summary
 
-section "Recent log errors (last 40 matching lines of $LOG)"
-codeblock sh -c "grep -iE 'error|critical|warning|failed|exception' '$LOG' 2>/dev/null | tail -40"
-
 section "Config layer (what exists in $CONFIG_DIR)"
-codeblock sh -c "ls -la '$CONFIG_DIR' 2>/dev/null"
+codeblock sh -c "ls -lAgo '$CONFIG_DIR' 2>/dev/null"
 
 echo
-echo "_Generated by nidara-doctor. Personal values (wallpaper, pinned apps,"
-echo "accent) are not included beyond file names; review before posting publicly._"
+echo "_Generated by nidara-doctor. Window titles, monitor serial numbers and settings'"
+echo "values are left out; review before posting publicly._"
