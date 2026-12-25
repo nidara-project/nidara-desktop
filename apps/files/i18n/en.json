@@ -9,7 +9,6 @@
   "name": "Name",
   "size": "Size",
   "modified": "Modified",
-  "view": "View",
   "list": "List",
   "icons": "Icons",
   "search": "Search in this folder",
@@ -33,8 +32,6 @@
   "cancel": "Cancel",
   "undo": "Undo",
   "close": "Close",
-  "items.one": "{n} item",
-  "items.other": "{n} items",
   "selected.one": "{n} selected",
   "selected.other": "{n} selected",
   "trashed.one": "{n} item moved to the Trash",
@@ -57,5 +54,11 @@
   "no_space": "There is not enough space on the disk.",
   "into_itself": "A folder cannot go inside itself.",
   "no_origin": "Nothing says where this came from.",
-  "failed": "It could not be done: {why}"
+  "failed": "It could not be done: {why}",
+  "search_short": "Search",
+  "write_path": "Write the path",
+  "folders_before": "Folders before",
+  "no_such_path": "There is nothing at that path.",
+  "held.one": "{n} item to paste",
+  "held.other": "{n} items to paste"
 }

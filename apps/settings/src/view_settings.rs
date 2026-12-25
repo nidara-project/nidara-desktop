@@ -859,6 +859,7 @@ impl Model {
                 .padding(Padding::all(Space::S3))
                 .into(),
             title,
+            header: None,
             can_back: self.at > 0,
             can_forward: self.at + 1 < self.history.len(),
             foot: None,

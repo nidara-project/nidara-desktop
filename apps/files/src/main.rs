@@ -12,7 +12,7 @@ use nk::assemblies::{DialogAnswer, DialogButton, FileList, PathBar, PlacesSideba
 use nk::files::{Location, Place, PlaceKind, Sort, Sources};
 use nk::prelude::*;
 use nk::{
-    Activated, ActivationRequest, Align, EmptyState, Ink, Key, Node, Padding, Space, Toast, Value,
+    Activated, ActivationRequest, Align, EmptyState, Key, Node, Padding, Space, Toast, Value,
     Window, WindowContent, WindowDialog, WindowModel, WindowOptions, WindowShortcut, WindowStyle,
 };
 use ops::Trashed;
@@ -30,13 +30,15 @@ nk::actions! {
     enum Do {
         Place = "place",
         Breadcrumb = "breadcrumb",
+        WritePath = "write-path",
+        PathText = "path-text",
+        GoPath = "go-path",
         Pick = "pick",
         Cursor = "cursor",
         OpenRow = "open-row",
         Open = "open",
-        Layout = "layout",
-        AsList = "layout:0",
-        AsIcons = "layout:1",
+        AsList = "as-list",
+        AsIcons = "as-icons",
         Search = "search",
         Find = "find",
         More = "more",
@@ -62,8 +64,9 @@ nk::actions! {
 
 /// The side of a tile when the folder is shown as icons.
 const TILE: f64 = 116.;
-/// From here on, what can be done with what is picked has buttons too, not only the menu.
-const ROOMY: f64 = 640.;
+/// From here on, the search has its field in the header beside the path; narrower, a button
+/// opens it in the path's place.
+const ROOMY: f64 = 900.;
 
 /// What is being named, in its dialog.
 #[derive(Clone, PartialEq)]
@@ -77,6 +80,10 @@ struct App {
     places: Vec<Place>,
     folder: Folder,
     icons: bool,
+    /// The path as it is being written by hand.
+    written: Option<String>,
+    /// The search has been opened where it has no room of its own.
+    searching: bool,
     /// Cut or copied here, until it is pasted.
     held: Option<(Vec<PathBuf>, bool)>,
     naming: Option<(Naming, String, Option<&'static str>)>,
@@ -109,6 +116,8 @@ impl App {
             sources,
             places,
             icons: true,
+            written: None,
+            searching: false,
             held: None,
             naming: None,
             job: None,
@@ -281,7 +290,15 @@ impl App {
         let picked = self.picked();
         match action {
             Do::Open if !self.in_trash() => self.open_paths(&picked),
-            Do::Find => activation.focus("search"),
+            Do::Find => {
+                self.searching = true;
+                activation.focus("search");
+            }
+            Do::WritePath if !self.in_trash() => {
+                self.searching = false;
+                self.written = Some(self.folder.path.to_string_lossy().into_owned());
+                activation.focus("path");
+            }
             Do::Up => {
                 if let Some(up) = self.folder.path.parent().map(Path::to_path_buf) {
                     let from = self.folder.path.clone();
@@ -351,7 +368,15 @@ impl App {
                 }
             }
             // Out of the search, then out of what is picked. It never closes the window.
-            Do::Leave if !self.folder.query.is_empty() => self.folder.search(String::new()),
+            Do::Leave if self.written.is_some() => {
+                self.written = None;
+                activation.focus(self.list_key());
+            }
+            Do::Leave if self.searching || !self.folder.query.is_empty() => {
+                self.searching = false;
+                self.folder.search(String::new());
+                activation.focus(self.list_key());
+            }
             Do::Leave => self.folder.clear_picked(),
             Do::Said => self.said = None,
             Do::Stop => {
@@ -365,7 +390,7 @@ impl App {
         true
     }
 
-    fn tools(&self) -> Node {
+    fn more(&self) -> Node {
         let mut rows: Vec<String> = self.commands().iter().map(|r| r.0.to_owned()).collect();
         let commands = rows.len();
         rows.extend(Self::VIEWS.iter().map(|(key, _)| t(key).to_owned()));
@@ -380,30 +405,57 @@ impl App {
         if self.folder.options.show_hidden {
             on.push(rows.len() - 1);
         }
-        nk::row![
-            nk::column![
-                nk::SearchEntry::new(
-                    "search",
-                    t("search"),
-                    Do::Search,
-                    &self.folder.query,
-                    t("clear"),
-                )
-                .placeholder(t("search"))
-            ]
-            .grow(),
-            nk::SegmentedControl::new(
-                "layout",
-                t("view"),
-                Do::Layout,
-                vec![t("list").into(), t("icons").into()],
-                usize::from(self.icons),
-            ),
-            nk::MenuButton::new("more", t("more"), Do::More, "nd-pan-down", rows).checks(on),
-        ]
-        .align(Align::Center)
-        .gap(Space::S2)
+        nk::MenuButton::new("more", t("more"), Do::More, "nd-view-more", rows)
+            .checks(on)
+            .tooltip(t("more"))
+            .into()
+    }
+
+    fn path(&self) -> Node {
+        let bar = PathBar::new("path", &self.folder.path, Do::Breadcrumb)
+            .places(&self.places)
+            .more(t("folders_before"))
+            .glass();
+        match &self.written {
+            Some(text) => {
+                bar.edit(t("write_path"), Do::WritePath)
+                    .written(text, Do::PathText, Do::GoPath)
+            }
+            // The Trash is a place, not a folder to walk out of or to write.
+            None if self.in_trash() => bar,
+            None => bar.edit(t("write_path"), Do::WritePath),
+        }
         .into()
+    }
+
+    /// Where a written path leads: `~` and what does not start at the root are at home and here.
+    fn go_to(&mut self, text: &str, activation: &mut ActivationRequest<'_>) {
+        let text = text.trim();
+        let text = match text.strip_prefix("file://") {
+            Some(address) => ops::decode(address),
+            None => match text.strip_prefix('~') {
+                Some(rest) => self.sources.home.join(rest.trim_start_matches('/')),
+                None => self.folder.path.join(text),
+            },
+        };
+        match text.canonicalize() {
+            Ok(path) if path.is_dir() => {
+                self.written = None;
+                self.folder.go(path);
+                activation.focus(self.list_key());
+            }
+            // A file: the folder it is in, with it picked.
+            Ok(path) => {
+                self.written = None;
+                if let Some(folder) = path.parent() {
+                    self.folder.go(folder.to_owned());
+                    self.folder.pick_next(vec![path.clone()]);
+                }
+                activation.focus(self.list_key());
+            }
+            Err(e) if e.kind() == ErrorKind::PermissionDenied => self.trouble(&e.into()),
+            Err(_) => self.say(t("no_such_path").into(), vec![]),
+        }
     }
 
     fn list(&self, look: &WindowStyle, thumbnails: &HashMap<PathBuf, String>) -> Node {
@@ -463,54 +515,50 @@ impl App {
         Some(nk::column![state].grow().into())
     }
 
-    fn bar(&self) -> Node {
+    /// What can be done with what is picked, and the work that is going on, over the files.
+    fn actions(&self) -> Option<Node> {
+        let button = |key: &'static str, words, icon, action| -> Node {
+            nk::Button::icon(key, t(words), icon, action)
+                .tooltip(t(words))
+                .into()
+        };
         let picked = self.folder.chosen().count();
-        let words = if picked > 0 {
-            tn("selected", picked as u64)
-        } else if self.folder.failed() {
-            String::new()
-        } else {
-            tn("items", self.folder.rows.len() as u64)
+        let mut items: Vec<Node> = vec![];
+        let words = |words: String| -> Node {
+            nk::Row::new("count", vec![nk::Label::new("count/words", words).into()])
+                .padding(Padding {
+                    left: Some(Space::S3),
+                    right: Some(Space::S3),
+                    ..Padding::default()
+                })
+                .into()
         };
-        let bar = nk::ActionBar::new("bar", t("more"));
-        let label = nk::Label::new("count", words).ink(Ink::Secondary);
         if let Some((job, moving)) = self.job.as_ref().and_then(|j| Some((j, j.moving?))) {
-            let words = if moving { t("moving") } else { t("copying") };
-            return bar
-                .start(nk::text(words))
-                .center(
-                    nk::ProgressBar::new("progress", job.progress().unwrap_or(0.))
-                        .name(words)
-                        .width(180.),
-                )
-                .end(nk::Button::new("stop", t("cancel"), Do::Stop))
-                .into();
-        }
-        let bar = bar.start(label);
-        if self.page_width() < ROOMY {
-            return bar.into();
-        }
-        let button = |key: &'static str, words, action, on| -> Node {
-            nk::Button::new(key, t(words), action).enabled(on).into()
-        };
-        let some = picked > 0;
-        let buttons = if self.in_trash() {
-            vec![button("put-back", "put_back", Do::PutBack, some)]
+            let doing = if moving { t("moving") } else { t("copying") };
+            items.push(words(doing.into()));
+            items.push(
+                nk::ProgressBar::new("progress", job.progress().unwrap_or(0.))
+                    .name(doing)
+                    .width(TILE)
+                    .into(),
+            );
+            items.push(button("stop", "cancel", "nd-window-close", Do::Stop));
+        } else if picked > 0 {
+            items.push(words(tn("selected", picked as u64)));
+            if self.in_trash() {
+                items.push(button("put-back", "put_back", "nd-edit-undo", Do::PutBack));
+            } else {
+                items.push(button("copy", "copy", "nd-edit-copy", Do::Copy));
+                items.push(button("cut", "cut", "nd-edit-cut", Do::Cut));
+                items.push(button("trash", "to_trash", "nd-user-trash", Do::Trash));
+            }
+        } else if let Some((held, _)) = self.held.as_ref().filter(|_| self.writable()) {
+            items.push(words(tn("held", held.len() as u64)));
+            items.push(button("paste", "paste", "nd-edit-paste", Do::Paste));
         } else {
-            vec![
-                button(
-                    "paste",
-                    "paste",
-                    Do::Paste,
-                    self.held.is_some() && self.writable(),
-                ),
-                button("copy", "copy", Do::Copy, some),
-                button("cut", "cut", Do::Cut, some),
-                button("trash", "to_trash", Do::Trash, some),
-            ]
-        };
-        bar.end(nk::Row::new("buttons", buttons).gap(Space::S2))
-            .into()
+            return None;
+        }
+        Some(nk::HeaderCapsule::new("actions", items).into())
     }
 
     fn toast(&self) -> Option<Toast> {
@@ -575,6 +623,81 @@ impl WindowModel for App {
         ))
     }
 
+    fn header(&self, look: &WindowStyle) -> Option<Node> {
+        let roomy = self.page_width() >= ROOMY;
+        let open = self.searching || !self.folder.query.is_empty();
+        let search = |wide: bool| {
+            let entry = nk::SearchEntry::new(
+                "search",
+                t("search"),
+                Do::Search,
+                &self.folder.query,
+                t("clear"),
+            )
+            .placeholder(t("search_short"));
+            let entry: Node = if wide {
+                entry.into()
+            } else {
+                entry.width(look.frame.sidebar - look.frame.button).into()
+            };
+            entry.glass().height(look.frame.nav_height)
+        };
+        let view = |key: &'static str, words, icon, action, on| -> Node {
+            nk::Button::icon(key, t(words), icon, action)
+                .role(nk::Role::Radio)
+                .marked(on)
+                .tooltip(t(words))
+                .into()
+        };
+        let mut row: Vec<Node> = vec![if open && !roomy {
+            search(true).grow()
+        } else {
+            self.path().grow()
+        }];
+        if roomy {
+            row.push(search(false));
+        } else if !open {
+            let find = nk::Button::icon("find", t("search"), "nd-system-search", Do::Find)
+                .tooltip(t("search"));
+            row.push(nk::HeaderCapsule::new("finding", vec![find.into()]).into());
+        }
+        row.push(
+            nk::HeaderCapsule::new(
+                "view",
+                vec![
+                    view("as-list", "list", "nd-view-list", Do::AsList, !self.icons),
+                    view("as-icons", "icons", "nd-view-grid", Do::AsIcons, self.icons),
+                ],
+            )
+            .into(),
+        );
+        row.push(nk::HeaderCapsule::new("menu", vec![self.more()]).into());
+        Some(
+            nk::Row::new("header", row)
+                .gap(Space::S2)
+                .align(Align::Center)
+                .into(),
+        )
+    }
+
+    fn foot(&self) -> Option<Node> {
+        Some(
+            nk::column![
+                nk::ToastOverlay::foot("told", self.toast()),
+                self.actions().map(|a| {
+                    nk::Row::new("acting", vec![a])
+                        .justify(nk::Justify::Center)
+                        .padding(Padding {
+                            bottom: Some(Space::S4),
+                            ..Padding::default()
+                        })
+                }),
+            ]
+            .align(Align::Center)
+            .into(),
+        )
+    }
+
     fn decorate(&self, _: &WindowStyle, page: &mut WindowContent) {
         page.can_back = !self.folder.back.is_empty();
         page.can_forward = !self.folder.forward.is_empty();
@@ -585,20 +708,14 @@ impl WindowModel for App {
             let list = self.list(look, &self.pictures.thumbnails());
             nk::column![list].grow().into()
         });
-        nk::column![
-            (!self.in_trash()).then(|| PathBar::new("path", &self.folder.path, Do::Breadcrumb)),
-            self.tools(),
-            // Over the files, never over the buttons under them.
-            nk::ToastOverlay::new("told", files, self.toast()),
-            self.bar(),
-        ]
-        .gap(Space::S3)
-        .padding(Padding {
-            top: None,
-            ..Padding::all(Space::S3)
-        })
-        .grow()
-        .into()
+        nk::column![files]
+            .padding(Padding {
+                left: Some(Space::S3),
+                right: Some(Space::S3),
+                ..Padding::default()
+            })
+            .grow()
+            .into()
     }
 
     fn shortcuts(&self) -> Vec<WindowShortcut> {
@@ -613,6 +730,7 @@ impl WindowModel for App {
             // check: allow, a key's name
             ("Delete", Do::Trash),
             ("<Control>f", Do::Find),
+            ("<Control>l", Do::WritePath),
             ("<Control>h", Do::Hidden),
             ("<Control>1", Do::AsList),
             ("<Control>2", Do::AsIcons),
@@ -632,7 +750,16 @@ impl WindowModel for App {
         let Some(what) = action.of() else {
             return false;
         };
+        // Going on with something else leaves the path as it was.
+        if !matches!(
+            what,
+            Do::WritePath | Do::PathText | Do::GoPath | Do::Leave | Do::Said
+        ) {
+            self.written = None;
+        }
         match (what, action.value.clone()) {
+            (Do::PathText, Some(Value::Text(text))) => self.written = Some(text),
+            (Do::GoPath, Some(Value::Text(text))) => self.go_to(&text, activation),
             (Do::Place, Some(Value::Index(i))) => {
                 if let Some(path) = self.places.get(i).and_then(Place::path) {
                     let path = path.to_owned();

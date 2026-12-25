@@ -55,6 +55,7 @@ nk::check_app!(window(), {
     "icons" => app(),
     "list" => with(|app| app.icons = false),
     "picked" => with(pick("notes.txt")),
+    "writing the path" => with(|app| app.written = Some("/home".into())),
     "nothing found" => with(|app| app.folder.search("zzz".into())),
     "empty" => with(|app| app.folder.go(app.sources.home.join("Pictures"))),
     "gone" => with(|app| app.folder.go("/nowhere/at/all".into())),
@@ -152,6 +153,7 @@ fn hidden_files_are_shown_when_asked() {
         .key("<Control>h")
         .until(still)
         .sees(".config")
+        .key("<Control>f")
         .write("search", "phot")
         .sees("photo.jpg")
         .sees_no("notes.txt");
@@ -163,7 +165,36 @@ fn escape_leaves_the_search_and_what_is_picked_and_never_the_window() {
         .change(pick("letter.txt"))
         .sees("1 selected")
         .key("Escape")
-        .sees("5 items")
+        .sees_no("selected")
         .key("Escape")
         .sees("letter.txt");
+}
+
+#[test]
+fn going_to_a_written_path_and_up_by_its_folders() {
+    Story::new("path", window(), app())
+        .change(|app| app.folder.go(app.sources.home.join("Documents")))
+        .until(still)
+        .sees("budget.ods")
+        .key("<Control>l")
+        .write("path/input", "~/Pictures")
+        .key("Return")
+        .until(still)
+        .sees_no("budget.ods")
+        .key("<Control>l")
+        .write("path/input", "/nowhere/at/all")
+        .key("Return")
+        .sees("There is nothing at that path.")
+        .key("Escape")
+        .click(format!("path/part/{}", home_depth()))
+        .until(still)
+        .sees("letter.txt");
+}
+/// Where the test's home folder is among the folders of its path.
+fn home_depth() -> usize {
+    std::env::temp_dir()
+        .canonicalize()
+        .unwrap()
+        .components()
+        .count()
 }

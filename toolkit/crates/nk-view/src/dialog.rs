@@ -644,6 +644,7 @@ impl Runner<'_> {
             sidebar: Node::spacer("dialog/unused-sidebar"),
             content: self.model.content(self.child),
             title: self.child.name.clone(),
+            header: None,
             can_back: false,
             can_forward: false,
             foot: None,
@@ -842,6 +843,7 @@ impl Runner<'_> {
             sidebar: Node::spacer("dialog/unused-sidebar"),
             content: model.content(host),
             title: host.name.clone(),
+            header: None,
             can_back: false,
             can_forward: false,
             foot: None,
@@ -1095,7 +1097,11 @@ impl Window {
         let lease = if launcher.0.is_empty() {
             page.focus().cloned().and_then(|key| page.focus_lease(&key))
         } else {
-            let lease = page.focus_lease(launcher);
+            let lease = page.focus_lease(launcher).or_else(|| {
+                // One in the title band (`WindowModel::header`).
+                let band = self.views.view(self.band_view).state();
+                band.focus_lease(launcher)
+            });
             if lease.is_none() {
                 return Ok(cancelled(
                     launcher,
@@ -1255,6 +1261,7 @@ fn prepare(
         sidebar: Node::spacer("unused"),
         content: Node::spacer("dialog/empty-measure"),
         title: child.name.clone(),
+        header: None,
         can_back: false,
         can_forward: false,
         foot: None,
@@ -1294,6 +1301,7 @@ fn prepare(
         sidebar: Node::spacer("dialog/unused-sidebar"),
         content: model.content(child),
         title: child.name.clone(),
+        header: None,
         can_back: false,
         can_forward: false,
         foot: None,
@@ -1688,6 +1696,7 @@ mod tests {
                     fields
                 },
                 title: String::new(),
+                header: None,
                 can_back: false,
                 can_forward: false,
                 foot: None,

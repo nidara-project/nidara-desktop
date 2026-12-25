@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! Compositions shared by file choosers and browsers.
+use crate::components::{Crumb, PathTrail, Written};
 use crate::widgets::{SidebarEntry, SidebarList};
+use nk_view::making::Make;
 use nk_view::{
-    Align, Button, Column, Image, Ink, Justify, Key, Label, ListSource, ListView, Node, Row,
-    RowInfo, Space, Type, TypeScale, TypeStyle, Value, Weight, prelude::*,
+    Align, Column, Image, Ink, Justify, Key, Label, ListSource, ListView, Node, Part, Row, RowInfo,
+    Space, Type, TypeScale, TypeStyle, Value, Weight, prelude::*,
 };
 
 use nk_files::{Entry, Place, PlaceKind};
@@ -45,6 +47,16 @@ impl<'a> PlacesSidebar<'a> {
     }
 }
 
+fn glyph(kind: PlaceKind) -> &'static str {
+    match kind {
+        PlaceKind::Home => "nd-home",
+        PlaceKind::UserDir => "nd-folder",
+        PlaceKind::Bookmark => "nd-bookmarks",
+        PlaceKind::Drive => "nd-drive-harddisk",
+        PlaceKind::Trash => "nd-user-trash",
+    }
+}
+
 impl From<PlacesSidebar<'_>> for Node {
     fn from(sidebar: PlacesSidebar<'_>) -> Self {
         let mut list = SidebarList::new(sidebar.key.clone());
@@ -54,18 +66,16 @@ impl From<PlacesSidebar<'_>> for Node {
                 .iter()
                 .enumerate()
                 .filter_map(|(index, place)| {
-                    let (group, icon) = match place.kind {
-                        PlaceKind::Home => (0, "nd-home"),
-                        PlaceKind::UserDir => (0, "nd-folder"),
-                        PlaceKind::Bookmark => (1, "nd-bookmarks"),
-                        PlaceKind::Drive => (2, "nd-drive-harddisk"),
-                        PlaceKind::Trash => (0, "nd-user-trash"),
+                    let group = match place.kind {
+                        PlaceKind::Home | PlaceKind::UserDir | PlaceKind::Trash => 0,
+                        PlaceKind::Bookmark => 1,
+                        PlaceKind::Drive => 2,
                     };
                     (group == section).then(|| {
                         SidebarEntry::new(
                             format!("{}/place/{index}", sidebar.key.0),
                             &place.name,
-                            icon,
+                            glyph(place.kind),
                             &sidebar.action,
                         )
                         .selected(
@@ -84,20 +94,69 @@ impl From<PlacesSidebar<'_>> for Node {
     }
 }
 
-/// Breadcrumb buttons. The reported index identifies a path from `locations`.
+/// Where a folder is: the folders it lies in, each a button, `Value::Index` among
+/// `PathBar::locations`. What does not fit goes in a menu at its start. Given `places`, it
+/// starts at the home folder, the drive or the Trash the folder is in, by its name. With
+/// `edit`, a press on the last folder or on the room beside it asks to write the path, and
+/// `written` shows it as a field. `glass` makes it a capsule for a window's header.
 #[must_use]
 pub struct PathBar<'a> {
     key: Key,
     path: &'a Path,
-    action: String,
+    places: &'a [Place],
+    trail: PathTrail,
 }
 impl<'a> PathBar<'a> {
     pub fn new(key: impl Into<Key>, path: &'a Path, action: impl Into<String>) -> Self {
         Self {
             key: key.into(),
             path,
-            action: action.into(),
+            places: &[],
+            trail: PathTrail {
+                crumbs: vec![],
+                start: 0,
+                action: action.into(),
+                more: "…".into(),
+                edit: None,
+                written: None,
+                glass: false,
+            },
         }
+    }
+    pub fn places(mut self, places: &'a [Place]) -> Self {
+        self.places = places;
+        self
+    }
+    /// What a reader calls the menu of the folders that do not fit.
+    pub fn more(mut self, label: impl Into<String>) -> Self {
+        self.trail.more = label.into();
+        self
+    }
+    /// The path can be written by hand: `name` is what a reader calls that, `action` is
+    /// reported when it is asked for. The app then gives `written` and focuses the bar's key.
+    pub fn edit(mut self, name: impl Into<String>, action: impl Into<String>) -> Self {
+        self.trail.edit = Some((name.into(), action.into()));
+        self
+    }
+    /// The path being written, `text`, in place of the folders: `changed` is reported as it
+    /// is typed and `submit` on Enter, each with the text.
+    pub fn written(
+        mut self,
+        text: impl Into<String>,
+        changed: impl Into<String>,
+        submit: impl Into<String>,
+    ) -> Self {
+        self.trail.written = Some(Written {
+            text: text.into(),
+            changed: changed.into(),
+            submit: submit.into(),
+        });
+        self
+    }
+    /// A capsule of glass, as tall as a header's buttons.
+    pub fn glass(mut self) -> Self {
+        self.trail.glass = true;
+        self
     }
 
     pub fn locations(path: &Path) -> Vec<PathBuf> {
@@ -113,23 +172,34 @@ impl<'a> PathBar<'a> {
 impl From<PathBar<'_>> for Node {
     fn from(bar: PathBar<'_>) -> Self {
         let paths = PathBar::locations(bar.path);
-        let buttons = paths
+        let mut trail = bar.trail;
+        // The user's folders are not where a path starts: they lie in the home folder.
+        let starts = |path: &Path| {
+            bar.places.iter().find(|p| {
+                !matches!(p.kind, PlaceKind::UserDir | PlaceKind::Bookmark)
+                    && p.path() == Some(path)
+            })
+        };
+        trail.start = paths.iter().rposition(|p| starts(p).is_some()).unwrap_or(0);
+        trail.crumbs = paths
             .iter()
-            .enumerate()
-            .map(|(index, path)| {
-                let text = path
-                    .file_name()
-                    .map_or_else(|| path.to_string_lossy(), |name| name.to_string_lossy());
-                Button::new(
-                    format!("{}/part/{index}", bar.key.0),
-                    text.as_ref(),
-                    &bar.action,
-                )
-                .value(Value::Index(index))
-                .into()
+            .map(|path| {
+                let place = starts(path);
+                let name = place.map_or_else(
+                    || {
+                        path.file_name()
+                            .map_or_else(|| path.to_string_lossy(), |name| name.to_string_lossy())
+                            .into_owned()
+                    },
+                    |p| p.name.clone(),
+                );
+                Crumb {
+                    name,
+                    icon: place.map(|p| glyph(p.kind).to_owned()),
+                }
             })
             .collect();
-        Row::new(bar.key, buttons).gap(Space::S1).into()
+        Node::drawing(bar.key, Part::custom(trail))
     }
 }
 

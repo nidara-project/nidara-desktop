@@ -103,6 +103,7 @@ impl SearchProbe {
                 .padding(nk::Padding::all(nk::Space::S3))
                 .into(),
             title: TITLE.into(),
+            header: None,
             can_back: false,
             can_forward: false,
             foot: None,

@@ -9,7 +9,6 @@
   "name": "Nombre",
   "size": "Tamaño",
   "modified": "Modificado",
-  "view": "Vista",
   "list": "Lista",
   "icons": "Iconos",
   "search": "Buscar en esta carpeta",
@@ -33,8 +32,6 @@
   "cancel": "Cancelar",
   "undo": "Deshacer",
   "close": "Cerrar",
-  "items.one": "{n} elemento",
-  "items.other": "{n} elementos",
   "selected.one": "{n} seleccionado",
   "selected.other": "{n} seleccionados",
   "trashed.one": "{n} elemento movido a la papelera",
@@ -57,5 +54,11 @@
   "no_space": "No queda espacio suficiente en el disco.",
   "into_itself": "Una carpeta no puede ir dentro de sí misma.",
   "no_origin": "No consta de dónde vino.",
-  "failed": "No se pudo hacer: {why}"
+  "failed": "No se pudo hacer: {why}",
+  "search_short": "Buscar",
+  "write_path": "Escribir la ruta",
+  "folders_before": "Carpetas anteriores",
+  "no_such_path": "No hay nada en esa ruta.",
+  "held.one": "{n} elemento para pegar",
+  "held.other": "{n} elementos para pegar"
 }

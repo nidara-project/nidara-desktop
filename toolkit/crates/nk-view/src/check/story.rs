@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 #[derive(Clone, Copy, PartialEq)]
 enum Part {
     Page,
+    Header,
     Sidebar,
     Foot,
     Dialog,
@@ -499,6 +500,7 @@ impl<'a, M: WindowModel> Story<'a, M> {
             let sidebar = model.sidebar(look).is_some();
             let side = sidebar.then_some((Part::Sidebar, page.sidebar, look.frame.sidebar));
             let mut parts = vec![(Part::Page, page.content, width)];
+            parts.extend(page.header.map(|header| (Part::Header, header, width)));
             parts.extend(side);
             parts.extend(page.foot.map(|foot| (Part::Foot, foot, width)));
             let form = self.own().and_then(|own| Some(own.content?(model, look)));

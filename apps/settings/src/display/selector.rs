@@ -41,6 +41,7 @@ fn page(display: &Display, host: &Window, e: &Exports, title: &str) -> WindowCon
             .padding(Padding::all(Space::S3))
             .into(),
         title: title.to_owned(),
+        header: None,
         can_back: false,
         can_forward: false,
         foot: None,

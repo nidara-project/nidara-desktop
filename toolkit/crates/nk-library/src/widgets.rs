@@ -94,6 +94,23 @@ impl NavigationPage {
     }
 }
 widget!(
+    /// Controls of a window's header in one capsule of glass, as tall as its back and forward
+    /// buttons (`WindowModel::header`): buttons that are only a glyph (`nk::Button::icon`),
+    /// the ways to see something (each `.role(Role::Radio).marked(…)`), a menu
+    /// (`nk::MenuButton`). What does different work goes in another capsule.
+    HeaderCapsule
+);
+impl HeaderCapsule {
+    pub fn new(key: impl Into<Key>, items: Vec<Node>) -> Self {
+        let key = key.into();
+        let row = Row::new(format!("{}/items", key.0), items)
+            .gap(Space::S1)
+            .padding(Padding::all(Space::S1))
+            .align(Align::Center);
+        Self(nk_view::Frame::new(key, Corner::Pill, row).glass().into())
+    }
+}
+widget!(
     /// Pages pushed one over another, the top one on show (`Adw.NavigationView`, SwiftUI's
     /// `NavigationStack`, VIEW.md §21). The app holds the path; pushing slides the new page
     /// in from the end, popping brings the one under it back from the start with the state

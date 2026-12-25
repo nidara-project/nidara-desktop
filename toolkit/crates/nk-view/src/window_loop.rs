@@ -132,6 +132,14 @@ pub trait WindowModel {
         None
     }
 
+    /// What the title band holds in place of the title, from the navigation to the window
+    /// controls: a path, a search, a choice of view (`nk::HeaderCapsule`). It keeps the
+    /// keyboard, the lists and the tooltips it has in the page, and the empty band between
+    /// its pieces still moves the window. `title` is still the page's name for a reader.
+    fn header(&self, _look: &WindowStyle) -> Option<Node> {
+        None
+    }
+
     /// What stays at the foot of the window, over the page that scrolls under it: its messages
     /// (`nk::ToastOverlay::foot`). Return it always, with or without a message, so one that
     /// goes is seen to go.
@@ -398,6 +406,7 @@ pub(crate) fn page(title: &str, model: &impl WindowModel, look: &WindowStyle) ->
             .unwrap_or_else(|| Spacer::new("single-page/no-sidebar").into()),
         content: model.content(look),
         title: model.title().unwrap_or_else(|| title.into()),
+        header: model.header(look),
         can_back: false,
         can_forward: false,
         foot: model.foot(),

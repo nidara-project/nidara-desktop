@@ -18,6 +18,7 @@ mod empty_state;
 mod feedback;
 mod icon_chooser;
 pub(crate) mod map;
+mod path_trail;
 mod swatch;
 mod swatches;
 mod tab_overview;
@@ -38,6 +39,7 @@ pub use icon_chooser::{IconChooser, IconEntry};
 pub use map::{
     MapArea, MapBack, MapFrame, MapLabels, MapMarker, MapPlace, MapShape, MapShapes, MapView,
 };
+pub use path_trail::{Crumb, PathTrail, Written};
 pub use swatches::SwatchRow;
 pub use tab_overview::{TabButton, TabCardSpec, TabGrid};
 pub use toast::{ToastOverlay, ToastSpec, ToastTimeout};

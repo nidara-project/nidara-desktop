@@ -98,6 +98,7 @@ impl Gallery {
             sidebar: v.sidebar,
             content: v.content,
             title: v.title.into(),
+            header: None,
             can_back: at > 0,
             can_forward: at + 1 < history_len,
             foot: None,

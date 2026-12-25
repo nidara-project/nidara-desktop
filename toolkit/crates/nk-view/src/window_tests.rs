@@ -11,6 +11,7 @@ fn show(w: &mut Window, groups: Vec<Node>) {
         sidebar: Node::spacer("unused"),
         content: Column::new("groups", groups).into(),
         title: "Test".into(),
+        header: None,
         can_back: false,
         can_forward: false,
         foot: None,

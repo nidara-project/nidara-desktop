@@ -2369,6 +2369,86 @@ impl ViewState {
         self.activated(i, effects)
     }
 
+    /// What Tab stops at, in order: each control that takes keys, a choice group once.
+    fn tab_stops(&self) -> Vec<usize> {
+        let order: Vec<usize> = self
+            .controls()
+            .filter(|&i| self.enabled(i) && self.control(i).keys)
+            .collect();
+        self.stops_of(&order)
+            .into_iter()
+            .map(|j| order[j])
+            .collect()
+    }
+    /// The run of `order` that position `j` is in: its choice group, or itself.
+    fn run_of(&self, order: &[usize], j: usize) -> std::ops::RangeInclusive<usize> {
+        let grouped = |j: usize| !matches!(self.membership(order[j]), Membership::None);
+        let joined = |j: usize| match (self.membership(order[j]), self.membership(order[j + 1])) {
+            (Membership::Adjacent { .. }, Membership::Adjacent { .. }) => true,
+            (Membership::Named { key: a, .. }, Membership::Named { key: b, .. })
+            | (Membership::List { key: a, .. }, Membership::List { key: b, .. })
+            | (Membership::Grid { key: a, .. }, Membership::Grid { key: b, .. })
+            | (Membership::Strip { key: a, .. }, Membership::Strip { key: b, .. }) => a == b,
+            _ => false,
+        };
+        let (mut a, mut b) = (j, j);
+        while a > 0 && grouped(a - 1) && joined(a - 1) {
+            a -= 1;
+        }
+        while b + 1 < order.len() && grouped(b + 1) && joined(b) {
+            b += 1;
+        }
+        a..=b
+    }
+    /// The positions of `order` Tab stops at. A choice group is one: its chosen item, else its
+    /// first.
+    fn stops_of(&self, order: &[usize]) -> Vec<usize> {
+        let grouped = |j: usize| !matches!(self.membership(order[j]), Membership::None);
+        (0..order.len())
+            .filter(|&j| {
+                if !grouped(j) {
+                    return true;
+                }
+                let g = self.run_of(order, j);
+                match g.clone().find(|&r| {
+                    matches!(
+                        self.membership(order[r]),
+                        Membership::Adjacent { selected: true }
+                            | Membership::Named { selected: true, .. }
+                            | Membership::List { selected: true, .. }
+                            | Membership::Grid { selected: true, .. }
+                            | Membership::Strip { selected: true, .. }
+                    )
+                }) {
+                    Some(chosen) => chosen == j,
+                    None => *g.start() == j,
+                }
+            })
+            .collect()
+    }
+    /// Whether Tab (or, `back`, Shift+Tab) has nothing further in this view: the focus is on
+    /// the last stop, or the first.
+    pub(crate) fn tab_leaves(&self, back: bool) -> bool {
+        let order: Vec<usize> = self
+            .controls()
+            .filter(|&i| self.enabled(i) && self.control(i).keys)
+            .collect();
+        let at = self
+            .focus
+            .as_ref()
+            .and_then(|f| order.iter().position(|&i| &self.placed[i].key == f));
+        let Some(at) = at else {
+            // Nothing focused: Tab starts here, Shift+Tab goes to the other view's end.
+            return back || order.is_empty();
+        };
+        let run = self.run_of(&order, at);
+        let stops = self.stops_of(&order);
+        let end = if back { stops.first() } else { stops.last() };
+        end.is_none_or(|s| run.contains(s))
+    }
+    pub(crate) fn takes_tab(&self) -> bool {
+        !self.tab_stops().is_empty()
+    }
     /// Tab and Shift+Tab move focus through every enabled control in tree order, revealed or
     /// not, with one stop per choice group. Enter or Space activates the focused control.
     /// Arrows choose within radio groups and move focus within lists.
@@ -2431,24 +2511,7 @@ impl ViewState {
             .and_then(|f| order.iter().position(|&i| &self.placed[i].key == f));
         // Adjacent radios and named choices each share a single Tab stop.
         let grouped = |j: usize| !matches!(self.membership(order[j]), Membership::None);
-        let joined = |j: usize| match (self.membership(order[j]), self.membership(order[j + 1])) {
-            (Membership::Adjacent { .. }, Membership::Adjacent { .. }) => true,
-            (Membership::Named { key: a, .. }, Membership::Named { key: b, .. })
-            | (Membership::List { key: a, .. }, Membership::List { key: b, .. })
-            | (Membership::Grid { key: a, .. }, Membership::Grid { key: b, .. })
-            | (Membership::Strip { key: a, .. }, Membership::Strip { key: b, .. }) => a == b,
-            _ => false,
-        };
-        let run = |j: usize| {
-            let (mut a, mut b) = (j, j);
-            while a > 0 && grouped(a - 1) && joined(a - 1) {
-                a -= 1;
-            }
-            while b + 1 < order.len() && grouped(b + 1) && joined(b) {
-                b += 1;
-            }
-            a..=b
-        };
+        let run = |j: usize| self.run_of(&order, j);
         match k {
             KeyInput::Left | KeyInput::Right | KeyInput::Up | KeyInput::Down => {
                 // A search field and the list of its suggestions are one column to the arrows.
@@ -2516,28 +2579,7 @@ impl ViewState {
                 })
             }
             KeyInput::Tab | KeyInput::ShiftTab => {
-                // A choice group is one stop: its chosen item, else its first.
-                let stops: Vec<usize> = (0..order.len())
-                    .filter(|&j| {
-                        if !grouped(j) {
-                            return true;
-                        }
-                        let g = run(j);
-                        match g.clone().find(|&r| {
-                            matches!(
-                                self.membership(order[r]),
-                                Membership::Adjacent { selected: true }
-                                    | Membership::Named { selected: true, .. }
-                                    | Membership::List { selected: true, .. }
-                                    | Membership::Grid { selected: true, .. }
-                                    | Membership::Strip { selected: true, .. }
-                            )
-                        }) {
-                            Some(chosen) => chosen == j,
-                            None => *g.start() == j,
-                        }
-                    })
-                    .collect();
+                let stops = self.stops_of(&order);
                 let n = stops.len();
                 let here = at.map(|a| {
                     let g = if grouped(a) { run(a) } else { a..=a };

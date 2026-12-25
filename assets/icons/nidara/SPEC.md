@@ -1,6 +1,6 @@
 # Nidara icon spec
 
-**Version 7.** How to make an icon theme that changes Nidara's interface icons — the bar,
+**Version 8.** How to make an icon theme that changes Nidara's interface icons — the bar,
 the menus, the Control Centre, Settings, the login and lock screens.
 
 Nidara's interface asks for its own icon names, all starting with `nd-`. Only a theme that
@@ -122,6 +122,10 @@ check your drawing in place; it is not part of the contract and may grow.
 | `nd-display-brightness-low` | Screen brightness, low | Brightness slider |
 | `nd-dock` | The dock | Settings → Dock |
 | `nd-drive-harddisk` | A disk | Installer |
+| `nd-edit-copy` | Copy | Files |
+| `nd-edit-cut` | Cut | Files |
+| `nd-edit-paste` | Paste | Files |
+| `nd-edit-undo` | Undo; put something back | Files |
 | `nd-file` | A generic file | Files |
 | `nd-folder` | A folder | Files |
 | `nd-emblem-default` | Selected (a check mark) | Menus |
@@ -181,7 +185,10 @@ check your drawing in place; it is not part of the contract and may grow.
 | `nd-value-increase` | More; add (slider end, add button) | Sliders, Autostart |
 | `nd-video-display` | Displays | Settings → Display |
 | `nd-view-conceal` | Hide what a field shows (a crossed-out eye) | Password fields, lock screen |
-| `nd-view-grid` | Applications | Settings → Apps |
+| `nd-view-gallery` | Show as one large picture over a strip | Files |
+| `nd-view-grid` | Applications; show as icons | Settings → Apps, Files |
+| `nd-view-list` | Show as a list | Files |
+| `nd-view-more` | More: opens a menu | Window headers, a path's hidden folders |
 | `nd-view-reveal` | Show what a field hides (an eye) | Password fields, lock screen |
 | `nd-window-close` | Close / dismiss | Windows, notifications |
 | `nd-window-floating` | Floating windows mode | Workspace mode control, Settings → Desktop |
@@ -191,6 +198,7 @@ check your drawing in place; it is not part of the contract and may grow.
 
 ## Changes
 
+- **8** — add the file views and commands (`nd-view-list`, `nd-view-gallery`, `nd-view-more`, `nd-edit-copy`, `nd-edit-cut`, `nd-edit-paste`, `nd-edit-undo`).
 - **7** — add `nd-preferences-desktop-wallpaper` (Settings' Wallpaper page, split from Appearance).
 - **6** — add `nd-view-reveal` and `nd-view-conceal` (show and hide a password).
 - **4** — add `nd-dialog-warning` (the installer's partition table marks a row that fails a rule).

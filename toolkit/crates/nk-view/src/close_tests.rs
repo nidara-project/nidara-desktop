@@ -14,6 +14,7 @@ fn page(_: &Window) -> WindowContent {
         sidebar: Spacer::new("unused").into(),
         content: Entry::new("note", "Note", "edit", "pending draft").into(),
         title: "Parent".into(),
+        header: None,
         can_back: false,
         can_forward: false,
         foot: None,

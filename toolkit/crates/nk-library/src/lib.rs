@@ -29,7 +29,7 @@ pub use style::{
 };
 pub use tab_overview::TabButton;
 pub use widgets::{
-    Avatar, Badge, CapacityBar, ColorSwatches, EmptyState, FontButton, ImageCropper,
+    Avatar, Badge, CapacityBar, ColorSwatches, EmptyState, FontButton, HeaderCapsule, ImageCropper,
     InlineFeedback, Map, NavigationPage, NavigationStack, Section, SidebarEntry, SidebarList,
     Toast, ToastOverlay,
 };
