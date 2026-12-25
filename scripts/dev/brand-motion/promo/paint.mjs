@@ -308,7 +308,7 @@ export function words(c, t, w, h) {
     }
     if (t > 51) {
         say(c, 'Nidara', 960, 742, 132, t, 51.2, 60, 600);
-        say(c, 'Never finished. Always yours.', 960, 838, 54, t, 52.0, 60, 400);
+        say(c, 'The desktop that improves with you.', 960, 838, 54, t, 52.0, 60, 400);
         c.save(); c.globalAlpha = .62 * sm(53.0, 53.8, t); c.font = FACE(500, 28); c.letterSpacing = '0.3px'; c.textAlign = 'center'; c.fillStyle = '#fff';
         c.fillText('Open source  ·  github.com/nidara-project', 960, 984); c.restore();
     }

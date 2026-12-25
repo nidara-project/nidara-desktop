@@ -20,17 +20,17 @@ export function spring(t, t0, w = 13, z = .68) {
 
 // What is said, and when. Each word arrives on its own.
 export const CAPTIONS = [
-    { from: .45, to: 4.5, at: 'middle', lines: ['Every desktop you’ve used', 'was finished before you met it.'], step: 1.45 },
-    { from: 8.05, to: 10.45, at: 'mark', lines: ['Nidara isn’t.'] },
-    { from: 13.0, to: 15.7, lines: ['A desktop of its own.'] },
-    { from: 16.4, to: 20.6, lines: ['Shaped by your hand.'] },
-    { from: 21.6, to: 26.0, lines: ['Down to the light.'] },
-    { from: 27.0, to: 29.6, lines: ['Invite an agent in.'] },
-    { from: 30.0, to: 32.2, lines: ['It sees what you see.'] },
-    { from: 32.6, to: 36.9, lines: ['It does what you ask.'] },
-    { from: 38.0, to: 41.9, lines: ['Together, you make it better.'] },
-    { from: 42.7, to: 45.1, lines: ['One desktop improves.'] },
-    { from: 45.4, to: 48.0, lines: ['Every desktop can.'] },
+    { from: .45, to: 4.5, at: 'middle', lines: ['You’ve always adapted', 'to your desktop.'], step: 1.45 },
+    { from: 8.05, to: 10.45, at: 'mark', lines: ['Time it adapted to you.'] },
+    { from: 13.0, to: 15.7, lines: ['Nidara. A new desktop for Linux.'] },
+    { from: 16.4, to: 20.6, lines: ['Yours to shape.'] },
+    { from: 21.6, to: 26.0, lines: ['Make it feel like home.'] },
+    { from: 27.0, to: 29.6, lines: ['Want a hand?'] },
+    { from: 30.0, to: 32.2, lines: ['It understands your screen.'] },
+    { from: 32.6, to: 36.9, lines: ['Just ask.'] },
+    { from: 38.0, to: 41.9, lines: ['Fix it together.'] },
+    { from: 42.7, to: 45.1, lines: ['One fix.'] },
+    { from: 45.4, to: 48.0, lines: ['Shared with everyone.'] },
 ];
 
 // Things that are heard as well as seen.
