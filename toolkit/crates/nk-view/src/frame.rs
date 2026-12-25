@@ -336,3 +336,28 @@ pub fn graded_panes(
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::Value;
+
+    /// The shipped header holds together: its buttons fill the band but the inset, and a window
+    /// button, centred in the band, is as far from the window's side as from its top, and so
+    /// inside the sidebar's card, whose corner follows it.
+    #[test]
+    fn the_shipped_header_sizes_fit_each_other() {
+        let of = |s: &str| serde_json::from_str::<Value>(s).unwrap()["default"].clone();
+        let h = of(include_str!("../../../tokens/header.json"));
+        let c = of(include_str!("../../../tokens/capsule.json"));
+        let n = |v: &Value| v.as_f64().unwrap();
+        let (band, inset, button) = (n(&h["band"]), n(&h["inset"]), n(&h["button"]));
+        assert_eq!(band, button + 2. * inset);
+        assert_eq!(n(&h["navigation"]["height"]), button);
+        let window = n(&c["windowInset"]);
+        assert_eq!(window, (band - n(&c["button"])) / 2.);
+        assert_eq!(
+            n(&h["sidebarRadius"]),
+            n(&c["button"]) / 2. + window - inset
+        );
+    }
+}
