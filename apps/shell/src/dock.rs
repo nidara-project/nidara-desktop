@@ -1085,6 +1085,9 @@ impl Dock {
                 | Command::OpenFile(_)
                 | Command::OpenTrash
                 | Command::DockSettings
+                | Command::AppSettings(_)
+                | Command::Desktops
+                | Command::MoveTo { .. }
         );
         if starts || matches!(command, Command::Window { .. } | Command::CloseAll(_)) {
             self.leave_keyboard(w)?;

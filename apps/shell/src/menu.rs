@@ -90,6 +90,14 @@ pub enum Command {
         value: PrefValue,
     },
     DockSettings,
+    /// An app's own page in Settings.
+    AppSettings(String),
+    /// The app menu's desktops, opened in its place.
+    Desktops,
+    MoveTo {
+        id: u64,
+        desktop: i32,
+    },
     /// A row of the bar's system menu; `confirmed` once its confirmation was answered
     /// (log out, restart and shut down ask first).
     System {
@@ -149,6 +157,85 @@ pub fn system_menu(can_settings: bool) -> Vec<Row> {
         sys("bar.system-menu.restart", System::Restart, true),
         sys("bar.system-menu.shutdown", System::Shutdown, true),
     ]
+}
+
+/// The window the bar's app name stands for, as Hyalo last reported it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AppWindow {
+    pub id: u64,
+    pub app: String,
+    /// The app's entry, when Settings has a page for it.
+    pub settings: Option<String>,
+    pub maximized: bool,
+    pub floating: bool,
+    pub pinned: bool,
+    pub workspace: i32,
+    /// Every window of the app, for Quit.
+    pub all: Vec<u64>,
+}
+
+/// The menu of the app the bar names: its window's size and place, the desktop it goes to,
+/// the app's page in Settings, and last what closes.
+pub fn window_menu(w: &AppWindow, can_settings: bool) -> Vec<Row> {
+    let verb = |label, verb| row(Label::Key(label), Command::Window { verb, id: w.id });
+    let mut rows = vec![
+        verb("bar.window-menu.minimize", "minimize"),
+        Row {
+            mark: Mark::Check(w.maximized),
+            ..verb("bar.window-menu.maximize", "maximize")
+        },
+        verb("bar.window-menu.fullscreen", "fullscreen"),
+        separator(),
+        Row {
+            mark: Mark::Radio(w.floating),
+            ..verb("workspace.mode.floating", "float")
+        },
+        Row {
+            mark: Mark::Radio(!w.floating),
+            ..verb("workspace.mode.tiling", "tile")
+        },
+    ];
+    // Only a free window has a place of its own to be centred or kept in.
+    if w.floating {
+        rows.push(verb("bar.window-menu.center", "center"));
+        rows.push(Row {
+            mark: Mark::Check(w.pinned),
+            ..verb("bar.window-menu.pin", "pin")
+        });
+    }
+    rows.push(separator());
+    rows.push(row(
+        Label::Text(format!("{}…", crate::i18n::text("bar.window-menu.move-to"))),
+        Command::Desktops,
+    ));
+    if let Some(id) = w.settings.as_ref().filter(|_| can_settings) {
+        rows.push(separator());
+        rows.push(row(
+            Label::Key("bar.window-menu.app-settings"),
+            Command::AppSettings(id.clone()),
+        ));
+    }
+    rows.push(separator());
+    rows.push(verb("bar.window-menu.close", "close-window"));
+    rows.push(row(
+        Label::Text(crate::i18n::text("bar.window-menu.quit").replace("%s", &w.app)),
+        Command::CloseAll(w.all.clone()),
+    ));
+    rows
+}
+
+/// The desktops the window can go to: every one but its own. It opens in the app menu's place.
+pub fn desktops_menu(w: &AppWindow, count: i32) -> Vec<Row> {
+    let word = crate::i18n::text("overview.workspace");
+    (1..=count)
+        .filter(|n| *n != w.workspace)
+        .map(|desktop| {
+            row(
+                Label::Text(format!("{word} {desktop}")),
+                Command::MoveTo { id: w.id, desktop },
+            )
+        })
+        .collect()
 }
 
 impl System {
@@ -489,6 +576,51 @@ pub fn dock_menu(prefs: &Prefs, can_settings: bool) -> Vec<Row> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The bar's app menu: each row acts on the window it was opened for, says how that window
+    /// is, and Quit reaches every window of the app.
+    #[test]
+    fn the_app_menu_names_its_window_and_quits_the_app() {
+        let mut w = AppWindow {
+            id: 7,
+            app: "Files".into(),
+            settings: Some("nidara-files.desktop".into()),
+            floating: true,
+            workspace: 2,
+            all: vec![7, 9],
+            ..Default::default()
+        };
+        let mark = |rows: &[Row], verb: &str| {
+            let row = rows
+                .iter()
+                .find(|r| matches!(&r.command, Command::Window { verb: v, id: 7 } if *v == verb));
+            row.map(|r| r.mark)
+        };
+        let rows = window_menu(&w, true);
+        assert_eq!(mark(&rows, "float"), Some(Mark::Radio(true)));
+        assert_eq!(mark(&rows, "tile"), Some(Mark::Radio(false)));
+        assert_eq!(mark(&rows, "pin"), Some(Mark::Check(false)));
+        let quit = rows.last().unwrap();
+        assert_eq!(quit.command, Command::CloseAll(vec![7, 9]));
+        assert!(matches!(&quit.label, Label::Text(t) if t.contains("Files")));
+        let settings = Command::AppSettings("nidara-files.desktop".into());
+        assert!(rows.iter().any(|r| r.command == settings));
+
+        w.floating = false;
+        let rows = window_menu(&w, false);
+        assert_eq!(
+            mark(&rows, "pin"),
+            None,
+            "a tiled window has no place of its own"
+        );
+        assert!(rows.iter().all(|r| r.command != settings));
+        let to: Vec<_> = desktops_menu(&w, 3)
+            .into_iter()
+            .map(|r| r.command)
+            .collect();
+        let go = |desktop| Command::MoveTo { id: 7, desktop };
+        assert_eq!(to, [go(1), go(3)], "every desktop but its own");
+    }
 
     #[test]
     fn the_system_menu_asks_before_ending_anything() {

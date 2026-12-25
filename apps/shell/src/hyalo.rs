@@ -24,6 +24,11 @@ pub struct HyaloWindow {
     pub output: String,
     /// Over the whole output (not Maximized): that output's dock hides.
     pub fullscreen: bool,
+    pub maximized: bool,
+    pub floating: bool,
+    /// On every desktop.
+    pub pinned: bool,
+    pub workspace: i32,
     /// Its client's process, when Hyalo knows it: a tray icon's click raises the window
     /// of the process that owns it (tray.rs).
     pub pid: Option<i32>,
@@ -122,6 +127,10 @@ pub fn parse_windows(windows: &[WindowInfo]) -> Vec<HyaloWindow> {
             },
             output: w.output.clone(),
             fullscreen: w.fullscreen == Fullscreen::Fullscreen,
+            maximized: w.fullscreen == Fullscreen::Maximized,
+            floating: w.floating,
+            pinned: w.pinned,
+            workspace: w.workspace,
             pid: w.pid.filter(|p| *p > 0),
             moving: w.drawn.is_some(),
         })
