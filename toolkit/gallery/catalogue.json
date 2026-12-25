@@ -13,6 +13,7 @@
         {"name": "Split view", "nk": ["nk::Paned"], "gtk": "Gtk.Paned", "appkit": "NSSplitView", "swiftui": "HSplitView / VSplitView", "status": "view", "users": "this gallery", "page": "layout"},
         {"name": "Scroll region", "nk": ["nk::Scroll"], "gtk": "Gtk.ScrolledWindow", "appkit": "NSScrollView", "swiftui": "ScrollView", "status": "view", "users": "NC, CC edit mode, Settings", "page": "scroll"},
         {"name": "Scroll bar", "nk": ["nk::Scroll"], "gtk": "Gtk.Scrollbar", "appkit": "NSScroller", "swiftui": ".scrollIndicators(_:)", "status": "view", "users": "NC, Settings", "page": "scroll"},
+        {"name": "Glass group", "nk": ["nk::GlassGroup"], "gtk": "no equivalent", "appkit": "NSGlassEffectContainerView", "swiftui": "GlassEffectContainer", "status": "view", "users": "The bar's island (#966)", "page": "glass"},
         {"name": "Glass region", "nk": ["nk::Frame"], "gtk": "no equivalent", "appkit": "NSVisualEffectView", "swiftui": ".glassEffect() / .background(.ultraThinMaterial)", "status": "view", "users": "NC, CC", "page": "glass"},
         {"name": "Desktop layer", "nk": ["nk::shell::ShellSurface"], "gtk": "gtk4-layer-shell", "appkit": "NSWindow level", "swiftui": "no equivalent", "status": "view", "users": "Apps, this gallery’s layer panel", "page": "window"}
       ]

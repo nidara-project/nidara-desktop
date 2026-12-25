@@ -655,6 +655,7 @@ impl Cc {
             let groups =
                 crate::material::piece(tokens, "controlCenter", true, reduce_transparency, pane)
                     .map(|m| Group {
+                        fusion: None,
                         clip: None,
                         opacity: 1.,
                         tone: m.tone,
@@ -682,6 +683,7 @@ impl Cc {
                     pane,
                 )?;
                 Some(Group {
+                    fusion: None,
                     clip: Some(MaterialRect {
                         x: self.editor.viewport[0],
                         y: self.editor.viewport[1],

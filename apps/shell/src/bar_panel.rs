@@ -279,6 +279,7 @@ impl Panel {
                 };
                 let groups = piece(pane)
                     .map(|m| Group {
+                        fusion: None,
                         clip: None,
                         opacity: 1.,
                         tone: m.tone,

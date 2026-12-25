@@ -23,7 +23,19 @@ pub struct Group {
     pub opacity: f64,
     pub tone: Tone,
     pub shadow: Shadow,
+    /// Its panes are of one silhouette, with those of every other group of the same number.
+    pub fusion: Option<Fusion>,
     pub shapes: Vec<Pane>,
+}
+/// Panes drawn as ONE piece of glass, the smooth union of their outlines (`set_fusion`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fusion {
+    /// Which silhouette, a number of the surface's own choosing; never 0.
+    pub group: u32,
+    /// Two panes closer than this, in logical pixels, are joined by a bridge.
+    pub spacing: f64,
+    /// 0: the panes as they are. 1: one shape that spans them all (`set_fusion_merge`).
+    pub merge: f64,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Veil {
@@ -144,12 +156,26 @@ pub(super) fn send_material(
     m.set_glass(0., 0., 0., 0., 0., 0., g.refraction, g.rim, 0.);
     m.set_lensing(g.lensing);
     // Each group's tone and shadow hold for the shapes added after them.
-    let first = (material.tone, material.shadow, &material.shapes, None, 1.);
+    let first = (material.tone, material.shadow, &material.shapes, None, 1., None);
     let rest = material
         .groups
         .iter()
-        .map(|g| (g.tone, g.shadow, &g.shapes, g.clip, g.opacity));
-    for (t, s, shapes, clip, opacity) in std::iter::once(first).chain(rest) {
+        .map(|g| (g.tone, g.shadow, &g.shapes, g.clip, g.opacity, g.fusion));
+    let mut fusing = None;
+    for (t, s, shapes, clip, opacity, fusion) in std::iter::once(first).chain(rest) {
+        // It holds for the shapes added after it, as the tone does.
+        if fusion != fusing {
+            let f = fusion.unwrap_or(Fusion {
+                group: 0,
+                spacing: 0.,
+                merge: 0.,
+            });
+            m.set_fusion(f.group, f.spacing);
+            if f.merge > 0. {
+                m.set_fusion_merge(f.merge);
+            }
+            fusing = fusion;
+        }
         m.set_tone(
             t.saturation,
             t.ceiling,

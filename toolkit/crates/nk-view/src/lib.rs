@@ -19,6 +19,7 @@ pub mod transition;
 pub use transition::{Transition, TransitionState, TransitionStyle};
 pub mod bubble;
 pub mod constraint;
+mod glass_group;
 mod host;
 mod layout;
 mod motion;
@@ -79,7 +80,7 @@ pub use state::{
 };
 pub use tokens::{
     BarStyle, Bezier, ButtonStyle, CheckStyle, DisclosureStyle, DropdownStyle, EntryStyle,
-    FrameStyle, InkStyle, ListStyle, MenuStyle, Motion, PictureGridStyle, PictureStyle,
+    FrameStyle, GlassGroupStyle, InkStyle, ListStyle, MenuStyle, Motion, PictureGridStyle, PictureStyle,
     PopoverStyle, Radii, Radius, SegmentStyle, ShortcutStyle, SliderStyle, Space, Spacing,
     SwitchStyle, Tokens, TooltipStyle, TriggerStyle, Washes, parse_color,
 };
@@ -107,7 +108,7 @@ pub mod calendar {
 pub use widgets::{
     ActionBar, Adaptive, Arrangement, BarCapsule, BatteryIcon, Button, Calendar, CheckButton,
     Children, ColorEditor, ColorEditorLabels, Column, ComboBox, ConstraintLayout, ControlArea,
-    ControlRange, DeckPage, DrawingArea, DropDown, Entry, Expander, FlowBox, Frame, Grid, Group,
+    ControlRange, DeckPage, DrawingArea, DropDown, Entry, Expander, FlowBox, Frame, GlassGroup, Grid, Group,
     Image, Label, LevelBar, LevelRing, Link, ListBox, ListBoxOption, ListRow, ListView, MenuButton,
     MenuItem, MenuSeparator, NumberField, Overlay, PageDeck, Paned, PasswordEntry, Picture,
     PictureGrid, Placeholder, PopoverButton, ProgressBar, Revealer, Row, Scroll, SearchEntry,
@@ -147,6 +148,8 @@ pub use components::{HostRequest, Hsv, RequestSink, Secret, Value};
 
 #[cfg(test)]
 mod editable_tests;
+#[cfg(test)]
+mod glass_group_tests;
 #[cfg(test)]
 mod host_dispatch_tests;
 

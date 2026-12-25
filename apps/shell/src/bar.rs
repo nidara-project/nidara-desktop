@@ -2388,6 +2388,7 @@ impl Bar {
             )
             .ok_or("missing CC material")?;
             material.groups = vec![nk_wayland::Group {
+                fusion: None,
                 tone: material.tone,
                 shadow: material.shadow,
                 shapes: std::mem::take(&mut material.shapes),
@@ -4006,6 +4007,7 @@ impl Application for Bar {
         material.shapes = panes;
         for (pane, opacity) in fading.into_iter().filter(|(_, o)| *o > 0.) {
             material.groups.push(nk_wayland::Group {
+                fusion: None,
                 clip: None,
                 opacity,
                 tone: material.tone,

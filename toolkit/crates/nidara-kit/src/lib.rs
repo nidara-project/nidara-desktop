@@ -44,7 +44,7 @@ pub use nk_view::{
     Bezier, Button, ButtonAppearance, Calendar, Cell, CheckButton, Children, CloseRequest,
     ColorEditor, ColorEditorLabels, Column, ComboBox, ConstraintLayout, ControlArea, ControlRange,
     Corner, CursorShape, DeckPage, DrawingArea, DrawingAreaFrame, DrawingInput, DropDown, Entry,
-    Expander, FixedState, FlowBox, FontFace, Frame, GlassKind, Glyphs, Grid, Group, HostRequest,
+    Expander, FixedState, FlowBox, FontFace, Frame, GlassGroup, GlassKind, Glyphs, Grid, Group, HostRequest,
     Hsv, Image, Ink, Justify, Key, Label, LevelBar, LevelRing, Link, ListBox, ListBoxOption,
     ListRow, ListSource, ListView, Margin, MenuButton, MenuItem, MenuSeparator, Motion, Node,
     Notice, NumberField, Overlay, OverlayChild, OwnDialog, Padding, PageDeck, Painter, Paned,
