@@ -1331,6 +1331,7 @@ nk::WindowChromeStyle.sidebar: f64
 nk::WindowChromeStyle.sidebar_radius: f64
 nk::WindowChromeStyle.title_gap: f64
 nk::WindowChromeStyle.titlebar: f64
+nk::WindowChromeStyle::PAGE: &'static str
 nk::WindowChromeStyle::fn band_base(&self, width: f64) -> Node
 nk::WindowChromeStyle::fn band_span(&self, size: (f64, f64), controls: Option<ControlsLayout>) -> (f64, f64)
 nk::WindowChromeStyle::fn controls_at(&self, size: (f64, f64), c: ControlsLayout) -> (f64, f64)
@@ -1342,6 +1343,7 @@ nk::WindowChromeStyle::fn load(e: &Exports, a: &Appearance) -> Result<Self, Stri
 nk::WindowChromeStyle::fn page_top(&self) -> f64
 nk::WindowChromeStyle::fn page_view(&self, leading: f64, content: Node, bar: Option<Node>) -> Node
 nk::WindowChromeStyle::fn paint_fade(&self, canvas: &mut Canvas, r: [f64; 4], background: [f64; 3])
+nk::WindowChromeStyle::fn split_page_view(&self, leading: f64, content: Node, bar: Option<Node>) -> Node
 nk::WindowChromeStyle::fn title_band(&self, size: (f64, f64), controls: Option<ControlsLayout>, title: Node) -> Node
 nk::WindowChromeStyle::fn title_row(&self, title: Node, start: f64, end: f64) -> Node
 nk::WindowContent (struct)
@@ -1614,6 +1616,7 @@ nk::assemblies::SidebarLayout::FORWARD: &str
 nk::assemblies::SidebarLayout::SIDEBAR: &str
 nk::assemblies::SidebarLayout::fn new(labels: SidebarLabels) -> Self
 nk::assemblies::SidebarLayout::fn page_width(self, px: f64) -> Self
+nk::assemblies::SidebarLayout::fn split(self) -> Self
 nk::assemblies::SidebarLayout::fn without_history_buttons(self) -> Self
 nk::assemblies::TabOverview (struct)
 nk::assemblies::TabOverview::fn new(open: bool, toggle: impl Into<String>, name: impl Into<String>) -> Self
