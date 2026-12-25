@@ -121,7 +121,7 @@ function mark(t) {
     if (t < 16) {
         // The letter melts into a lying capsule and its dot comes to rest beside it (`bar` has them from there).
         const m = gota(t - GOTA_AT);
-        m.settle = 1 - sm(MELT - .3, MELT, t); m.melt = io(MELT, MELT + .62, t); m.pill = pill(t); m.dotOff = t > MELT;
+        m.settle *= 1 - sm(MELT - .3, MELT, t); m.melt = io(MELT, MELT + .62, t); m.pill = pill(t); m.dotOff = t > MELT;
         m.on = t > GOTA_AT && t < MELT + .62 ? 1 : 0;
         return m;
     }
