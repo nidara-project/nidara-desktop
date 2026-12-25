@@ -20,7 +20,8 @@ capsules, the sidebar, the controls over a map or a picture). **Content is never
 ## The kinds
 
 Every kind is drawn the same way: its tone over the blurred backdrop, its shadow outside its own
-shape, the light on its edge. It appears by forming (blur, tone and edge grow), never by opacity.
+shape, a light on the edges that face up and
+down and a thin dark line outside its sides. It appears by forming (blur, tone and edge grow), never by opacity.
 A piece takes the values of its kind and has none of its own.
 
 | Kind | What | Tone | Shadow | Behind it |

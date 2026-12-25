@@ -17,9 +17,9 @@
 //   lab[11] bevel corners: × (1 + it) on how much rounder they get per px of depth;
 //           −1 = every contour keeps the corner's own radius (the fold, until 2026-10-05) MUL
 //   lab[12] bevel width cap: + to its 30 px                                           ADD
-//   lab[13] rim, the side opposite the light: × (1 + it) on its echo (0.70)           MUL
+//   lab[13] free: retired 2026-12-25, both lit edges are one
 //   lab[14] rim, the line all round: + to its floor (0; 0.18 until 2026-10-05)           ADD
-//   lab[15] dark contour: a 1 px line along the outline, darkened by it, 0..1           block
+//   lab[15] dark line outside the edge: × (1 + it) on its opacity                      MUL
 uniform vec4 region_fb;     // the captured region, framebuffer pixels
 uniform mat2 out_to_fb;     // output-pixel offsets → framebuffer-pixel offsets
 uniform vec4 rect;          // the shape, output pixels
@@ -347,6 +347,40 @@ vec3 tone_of(vec3 bg, float formed) {
     return c;
 }
 
+// ── The edge ────────────────────────────────────────────────────────────────
+// Two things part a pane from what is under it, both read from the reference's captures
+// (glass-probe runs 38116434211, 38104320473 and 38119286883: controls, panels, menus, the
+// dock and the Control Center's tiles, over nine greys): a light INSIDE the edges that face up
+// and down, and a dark line, one logical px, right OUTSIDE the sides. Each
+// fades on its way round a corner to where the other is.
+
+// How light this pane is over white: 0 a dark face, 1 a light one, the Control Center between.
+float light_face() {
+    float white = tone.z + (tone.w - tone.z) * tone.y;
+    return smoothstep(0.72, 0.85, mix(white, dot(wash.rgb, LUMA), wash.a));
+}
+// How lit an edge facing `n` is: 1 straight up or down, 0 from 37 degrees off (52 on a light
+// face), the reference's spreads.
+float lit_of(vec2 n) {
+#ifdef GLASS_LAB
+    float an = radians(lab(8));
+    n = vec2(cos(an) * n.x - sin(an) * n.y, sin(an) * n.x + cos(an) * n.y);
+#endif
+    float off = acos(clamp(abs(n.y), 0.0, 1.0));
+    return length(n) < 0.5 ? 0.0 : 1.0 - smoothstep(0.0, mix(0.65, 0.90, light_face()), off);
+}
+// The dark line's opacity over what lies there. It darkens by a share, so there is none over
+// black: a dark face takes it to 0.42 of itself, and never above 0.65 of its ceiling; a light one
+// takes less from a light backdrop. A pane that lifts black to a mid grey (a light control, menu
+// or panel) keeps a third of it along its lit edges, or it would melt into a white page.
+float edge_line(vec2 n, float formed) {
+    float b = max(dot(formed_backdrop(vec2(0.0), formed), LUMA), 0.01);
+    float kept = mix(min(0.42, 0.65 * tone.y / b), 0.27 + 0.42 * b, light_face());
+    float side = abs(n.x * n.x * n.x);
+    float across = mix(0.31 * smoothstep(0.2, 0.4, tone.z), 1.0, side);
+    return clamp((1.0 - kept) * across * formed * LAB_MUL(15, 1.0) * rim * 2.0, 0.0, 1.0);
+}
+
 void main() {
     float d = silhouette(v_out);
     // A fusion group's width of bevel and how formed it is at this pixel (fused_blend); a single
@@ -359,12 +393,15 @@ void main() {
     // Coverage is the silhouette and the clip only; how formed the glass is, is `formed`.
     float formed = fb.y;
     float cov = clamp(0.5 - d, 0.0, 1.0) * clipped;
+    // The dark line's: the logical px right outside the silhouette (`edge_line`).
+    float line = glass > 0.5 && rim > 0.0 ? (clamp(px_scale + 0.5 - d, 0.0, 1.0) - clamp(0.5 - d, 0.0, 1.0)) * clipped : 0.0;
     // A layer's glass inside a rounded window: nothing past the window's own corners.
     if (outer.z > 0.0) {
         float od = box_sdf(v_out, outer.xy + outer.zw * 0.5, outer.zw * 0.5, outer_par.x, outer_par.y);
         cov *= clamp(0.5 - od, 0.0, 1.0);
+        line *= clamp(0.5 - od, 0.0, 1.0);
     }
-    if (cov <= 0.0 || formed <= 0.0) discard;
+    if (cov + line <= 0.0 || formed <= 0.0) discard;
     if (glass < 0.5) {
         vec3 c = formed_backdrop(vec2(0.0), formed);
         // Hyprland's blurFinish: noise, then its brightness (a window's backdrop; 0 and 1 for
@@ -381,6 +418,12 @@ void main() {
                   silhouette(v_out + vec2(0.0, 1.0)) - silhouette(v_out - vec2(0.0, 1.0)));
     n = length(n) > 0.0001 ? normalize(n) : vec2(0.0);
     float inside = max(-d, 0.0);
+    float lit = lit_of(n);
+    if (line > 0.0) line *= edge_line(n, formed);
+    if (cov <= 0.0) {
+        gl_FragColor = vec4(0.0, 0.0, 0.0, line);
+        return;
+    }
     // Refraction: the pane's edge is a convex bevel, a quarter circle W wide and W thick,
     // lying ON the backdrop. Looking straight down, a ray meets the bevel's slope at θ, bends
     // to asin(sin θ / 1.5) (glass's index, Snell) — INWARD — and crosses the glass's height h
@@ -460,38 +503,21 @@ void main() {
         vec3 leveled = s_lift[i].rgb + (s_gain[i].rgb - s_lift[i].rgb) * c;
         c = mix(c, leveled, clamp(0.5 - sd, 0.0, 1.0) * s_lift[i].a * formed);
     }
-    // Specular rim: a band of light along the edge where it faces the light (top-left) and again
-    // on the opposite side, nothing between — two highlights across a diagonal, as the reference
-    // material's (the lab, 2026-10-05: the echo 0.35 → 0.70, the line all round 0.18 → 0). No
-    // inner glow (owner, 2026-10-05: "the material has to be defined — without inner glow, then
-    // without inner glow"); in the reference the light inside a pane is feedback to a press (#744).
-    vec2 light = normalize(vec2(-0.55, -0.85));
-#ifdef GLASS_LAB
-    if (lab(8) != 0.0) {
-        float an = radians(lab(8));
-        light = vec2(cos(an) * light.x - sin(an) * light.y, sin(an) * light.x + cos(an) * light.y);
-    }
-#endif
+    // The rim: a band of light along the edges that face straight up and straight down, the same
+    // on both, none on the sides (`lit_of`). No inner glow (owner, 2026-10-05); in the reference
+    // the light inside a pane is feedback to a press (#744).
     // 2 logical px of fade inward (owner, 2026-11-05, classic lab: thickness x0.63).
     // The band was 1.6 px before the October lab trials; 6.4 read too wide, and the
     // owner chose 3.2 without the halo on 2026-10-06, then narrowed it to 2.0 here.
     float edge = 1.0 - smoothstep(0.0, LAB_MUL(10, 2.0) * px_scale, inside);
-    float facing = max(dot(n, light), 0.0);
-    float back = max(dot(n, -light), 0.0);
-    float spec = edge * (LAB_ADD(14, 0.0) + 0.82 * facing * facing + LAB_MUL(13, 0.70) * back) * rim;
+    float spec = edge * (LAB_ADD(14, 0.0) + lit * mix(0.57, 1.0, light_face())) * rim;
 #ifdef GLASS_LAB
     // The inner glow there was until 2026-10-05: wider than the rim, brighter facing the light.
     if (lab(9) != 0.0) {
         float band = max(min(radius, min(rect.z, rect.w) * 0.5), 1.0);
-        spec += max(lab(9), 0.0) * (1.0 - smoothstep(0.0, band * 0.6, inside)) * (0.10 + 0.25 * facing) * rim;
+        spec += max(lab(9), 0.0) * (1.0 - smoothstep(0.0, band * 0.6, inside)) * (0.10 + 0.25 * lit) * rim;
     }
 #endif
     c = c + spec * formed * (1.0 - c);
-#ifdef GLASS_LAB
-    // A dark line along the outline, one logical px: the reference material's edge at rest, where
-    // its rim of light is off (glass-probe, 2026-10-08: the line at ≈0.63 of the glass inside it,
-    // i.e. lab[15] ≈ 0.37).
-    if (lab(15) != 0.0) c *= 1.0 - clamp(lab(15), 0.0, 1.0) * (1.0 - smoothstep(0.0, px_scale, inside)) * formed;
-#endif
-    gl_FragColor = vec4(c * cov, cov);
+    gl_FragColor = vec4(c * cov, cov + line);
 }
