@@ -1680,6 +1680,7 @@ nk::files::PlaceKind (enum)
 nk::files::PlaceKind::Bookmark
 nk::files::PlaceKind::Drive
 nk::files::PlaceKind::Home
+nk::files::PlaceKind::Trash
 nk::files::PlaceKind::UserDir
 nk::files::Preview (struct)
 nk::files::Preview.height: u16
