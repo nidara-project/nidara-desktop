@@ -88,6 +88,7 @@ nk::Button::fn description(self, text: impl Into<String>) -> Self
 nk::Button::fn enabled(self, on: bool) -> Self
 nk::Button::fn icon(key: impl Into<Key>, name: impl Into<String>, glyph: impl Into<String>, action: impl Into<String>) -> Self
 nk::Button::fn keys_only(self) -> Self
+nk::Button::fn mark_inside(self) -> Self
 nk::Button::fn marked(self, on: bool) -> Self
 nk::Button::fn new(key: impl Into<Key>, label: impl Into<String>, action: impl Into<String>) -> Self
 nk::Button::fn on(self, on: bool) -> Self
@@ -591,6 +592,7 @@ nk::MenuItem::fn check(key: impl Into<Key>, label: impl Into<String>, action: im
 nk::MenuItem::fn corner(self, corner: Corner) -> Self
 nk::MenuItem::fn description(self, text: impl Into<String>) -> Self
 nk::MenuItem::fn enabled(self, on: bool) -> Self
+nk::MenuItem::fn icon(self, name: impl Into<String>) -> Self
 nk::MenuItem::fn keys_only(self) -> Self
 nk::MenuItem::fn new(key: impl Into<Key>, label: impl Into<String>, action: impl Into<String>, chosen: bool) -> Self
 nk::MenuItem::fn radio(key: impl Into<Key>, label: impl Into<String>, action: impl Into<String>, on: bool) -> Self

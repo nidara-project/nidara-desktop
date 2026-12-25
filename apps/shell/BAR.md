@@ -162,7 +162,7 @@ capsule says how it places its windows (floating or tiling) and changes it.
 
 ## The system menu
 
-The TS system menu's rows and strings (`bar.system-menu.*`): About this computer (its own kit window with a short hardware and version summary),
+The TS system menu's rows, glyphs (`System::icon`) and strings (`bar.system-menu.*`): About this computer (its own kit window with a short hardware and version summary),
 System settings… (enabled while
 `org.nidara.Settings` answers; opened with a token from the click), Lock screen, Sleep,
 Log out…, Restart…, Shut down…. The last three ask first, in a second popup in the same

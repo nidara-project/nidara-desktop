@@ -435,7 +435,7 @@ impl From<Tile<'_>> for Node {
                 // `on` is only how it looks.
                 match t.toggle {
                     Some(Some(on)) => b = b.role(Role::Toggle).on(on).marked(on),
-                    Some(None) => b = b.role(Role::Toggle).marked(badge_lit),
+                    Some(None) => b = b.role(Role::Toggle).marked(badge_lit).mark_inside(),
                     None => {}
                 }
                 let mut b: Node = b.into();

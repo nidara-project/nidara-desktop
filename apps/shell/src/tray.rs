@@ -218,6 +218,7 @@ pub fn rows_of(rows: &[Props], token: &str, revision: u32) -> Vec<Row> {
             if text(p, "type") == "separator" {
                 return Some(Row {
                     label: Label::Text(String::new()),
+                    icon: None,
                     mark: Mark::Separator,
                     enabled: false,
                     command: Command::None,
@@ -238,6 +239,7 @@ pub fn rows_of(rows: &[Props], token: &str, revision: u32) -> Vec<Row> {
             let limit = flag(p, "LimitReached", false);
             Some(Row {
                 label: Label::Text(label),
+                icon: None,
                 mark,
                 enabled: flag(p, "enabled", true) && !limit,
                 command: if limit {

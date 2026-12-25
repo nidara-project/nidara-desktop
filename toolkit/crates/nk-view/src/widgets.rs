@@ -1086,6 +1086,9 @@ impl Button {
         role(r: Role);
         /// Its state as a toggle, radio or option.
         marked(on: bool);
+        /// What it holds shows that state (a tile's lit badge): readers hear it, and the
+        /// button draws none of its own.
+        mark_inside();
         /// Whether the component it holds is on (a tile's switch, a toggle's light).
         on(on: bool);
         /// Its content drawn on the kit's own surface rather than glass.
@@ -2527,6 +2530,11 @@ impl MenuItem {
         on: bool,
     ) -> Self {
         Self(Node::marked_row(key, label, action, RowMark::Radio, on))
+    }
+    /// The interface glyph before its label (`nd-…`). Give one to every command of a menu or
+    /// to none, so their labels line up.
+    pub fn icon(self, name: impl Into<String>) -> Self {
+        Self(self.0.row_icon(name))
     }
     control_setters!();
 }
