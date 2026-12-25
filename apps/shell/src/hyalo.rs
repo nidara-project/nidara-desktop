@@ -22,7 +22,8 @@ const RETRY: Duration = Duration::from_millis(500);
 pub struct HyaloWindow {
     pub window: Window,
     pub output: String,
-    /// Over the whole output (not Maximized): that output's dock hides.
+    /// Over the whole output (not Maximized) and on the desktop it shows: that output's bar and
+    /// dock hide. One left on another desktop hides nothing.
     pub fullscreen: bool,
     /// Its client's process, when Hyalo knows it: a tray icon's click raises the window
     /// of the process that owns it (tray.rs).
@@ -121,7 +122,7 @@ pub fn parse_windows(windows: &[WindowInfo]) -> Vec<HyaloWindow> {
                 attention: w.demands_attention,
             },
             output: w.output.clone(),
-            fullscreen: w.fullscreen == Fullscreen::Fullscreen,
+            fullscreen: w.fullscreen == Fullscreen::Fullscreen && w.visible,
             pid: w.pid.filter(|p| *p > 0),
             moving: w.drawn.is_some(),
         })
@@ -356,14 +357,15 @@ mod tests {
             {"id": 7, "app_id": "foot", "initial_app_id": "foot", "title": "~", "parent": null,
              "minimized": true, "minimized_order": 3, "focus_order": 9, "focused": false, "demands_attention": true,
              "output": "HDMI-A-1", "fullscreen": "none", "drawn": [10.0, 20.0, 300.0, 200.0]},
-            {"id": 8, "app_id": "mpv", "parent": 7, "fullscreen": "fullscreen", "output": "DP-1", "drawn": null},
+            {"id": 8, "app_id": "mpv", "parent": 7, "fullscreen": "fullscreen", "visible": true, "output": "DP-1", "drawn": null},
+            {"id": 9, "app_id": "mpv", "fullscreen": "fullscreen", "visible": false, "output": "DP-1", "drawn": null},
             {"app_id": "no id"}
         ]});
         let Response::Windows { windows } = serde_json::from_value(ok).unwrap() else {
             panic!("not a window list")
         };
         let w = parse_windows(&windows);
-        assert_eq!(w.len(), 2);
+        assert_eq!(w.len(), 3);
         assert_eq!(
             (
                 w[0].window.id,
@@ -374,6 +376,8 @@ mod tests {
         );
         assert_eq!((w[0].output.as_str(), w[0].fullscreen), ("HDMI-A-1", false));
         assert_eq!((w[1].window.parent, w[1].fullscreen), (Some(7), true));
+        // On another desktop it covers nothing.
+        assert!(!w[2].fullscreen);
         assert_eq!(
             (w[0].window.attention, w[1].window.attention),
             (true, false)

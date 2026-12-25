@@ -108,6 +108,8 @@ impl CompositorHandler for Hyalo {
             self.cursor_status = self.dnd_cursor();
             self.queue_redraw(None);
         }
+        // Killed with its idle inhibitor alive: nobody else says it is gone.
+        self.idle_inhibitor_gone(surface);
         // A client that quits without destroying its window first (or is killed) has its
         // objects destroyed in the order it made them: the surface before its toplevel. The
         // closing picture is taken while the surface still holds its last frame (wm/motion.rs).

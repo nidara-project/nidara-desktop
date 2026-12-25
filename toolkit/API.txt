@@ -1254,6 +1254,7 @@ nk::Window::fn commit(&mut self, window: &mut Surface, rebuild: impl FnMut(&Self
 nk::Window::fn dialog_enter(&mut self, key: &Key) -> Option<(bool, Vec<Activated>)>
 nk::Window::fn dismiss_popover(&mut self)
 nk::Window::fn edit_layout<L: WindowLayout>(&mut self, edit: impl FnOnce(&mut L))
+nk::Window::fn editing(&mut self) -> bool
 nk::Window::fn event(&mut self, event: Event, window: &mut Surface) -> Result<(bool, Vec<Activated>)>
 nk::Window::fn fit_height(&mut self, width: u32, scale: f64, content: &Node) -> u32
 nk::Window::fn fit_size(&mut self, content: &Node, width: u32, padding: Space, bounds: (u32, u32), scale: f64) -> (u32, u32)

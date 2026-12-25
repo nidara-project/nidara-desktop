@@ -926,6 +926,8 @@ fn connector_disconnected(state: &mut Hyalo, node: DrmNode, connector: connector
         }
         state.space.unmap_output(&surface.output);
         state.stop_capture_output(&surface.output.name());
+        state.fail_screencopy(&surface.output);
+        state.lock_output_gone(&surface.output);
         // Every surface leaves the output BEFORE its global goes: a client that sees the
         // global removed destroys its wl_output, and a leave naming it afterwards arrives
         // as leave(nil) — which killed kitty outright (measured, VM, two outputs).

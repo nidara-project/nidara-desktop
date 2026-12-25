@@ -689,12 +689,14 @@ const TOOLS = [
                 return errResult(out)
             const [ok, bytes] = GLib.file_get_contents(out)
             if (!ok) return errResult(`could not read screenshot at ${out}`)
-            return {
-                content: [
-                    { type: "image", data: GLib.base64_encode(bytes), mimeType: "image/png" },
-                    { type: "text", text: out },
-                ],
-            }
+            const content = [
+                { type: "image", data: GLib.base64_encode(bytes), mimeType: "image/png" },
+            ]
+            // No path asked for: the picture is in the answer, and a copy of the person's
+            // screen left behind for every look would pile up in /tmp, which is memory.
+            if (path) content.push({ type: "text", text: out })
+            else GLib.unlink(out)
+            return { content }
         },
     },
     {

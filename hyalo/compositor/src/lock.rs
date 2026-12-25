@@ -310,9 +310,19 @@ impl Hyalo {
             .user_data()
             .get::<RenderedGeneration>()
             .is_some_and(|g| *g.0.lock().unwrap() == generation);
+        self.lock_stops_waiting(output, shown);
+    }
+
+    /// `output` shows no more frames (unplugged, switched off): the lock does not wait for one
+    /// of its own there, or the client would never be told `locked`.
+    pub fn lock_output_gone(&mut self, output: &Output) {
+        self.lock_stops_waiting(output, true);
+    }
+
+    fn lock_stops_waiting(&mut self, output: &Output, done: bool) {
         match &mut self.lock.mode {
             Mode::Pending { waiting, .. } => {
-                if shown {
+                if done {
                     waiting.retain(|o| o != output);
                 }
                 if waiting.is_empty() {
@@ -321,7 +331,7 @@ impl Hyalo {
             }
             // The guard has no client to tell; what waits for its frames is sleep.
             Mode::Guard { waiting } if !waiting.is_empty() => {
-                if shown {
+                if done {
                     waiting.retain(|o| o != output);
                 }
                 if waiting.is_empty() {
@@ -330,6 +340,18 @@ impl Hyalo {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// The outputs were laid out again (a mode, a scale, a turn): each lock surface takes its
+    /// output's size, as the layers and the windows do.
+    pub fn resize_lock_surfaces(&mut self) {
+        for (output, surface) in self.lock.surfaces.iter().filter(|(_, s)| s.alive()) {
+            let Some(geo) = self.space.output_geometry(output) else { continue };
+            let size = (geo.size.w as u32, geo.size.h as u32).into();
+            if surface.with_pending_state(|s| s.size.replace(size) != Some(size)) {
+                surface.send_configure();
+            }
         }
     }
 

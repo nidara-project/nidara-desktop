@@ -116,59 +116,6 @@ impl Default for View {
     }
 }
 
-/// Strips markup and decodes the entities a sender may put in a summary or a body, and folds
-/// it to one line, as the TS card's `sanitize` did: tags first, `&amp;` last.
-pub fn plain(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut in_tag = false;
-    for ch in text.chars() {
-        match ch {
-            '<' => in_tag = true,
-            '>' if in_tag => in_tag = false,
-            _ if !in_tag => out.push(ch),
-            _ => {}
-        }
-    }
-    let mut decoded = String::with_capacity(out.len());
-    let mut rest = out.as_str();
-    while let Some(i) = rest.find('&') {
-        decoded.push_str(&rest[..i]);
-        rest = &rest[i..];
-        let Some(end) = rest[..rest.len().min(12)].find(';') else {
-            decoded.push('&');
-            rest = &rest[1..];
-            continue;
-        };
-        let entity = &rest[1..end];
-        let ch = match entity {
-            "lt" => Some('<'),
-            "gt" => Some('>'),
-            "quot" => Some('"'),
-            "apos" => Some('\''),
-            "amp" => Some('&'),
-            _ => entity
-                .strip_prefix("#x")
-                .or_else(|| entity.strip_prefix("#X"))
-                .and_then(|h| u32::from_str_radix(h, 16).ok())
-                .or_else(|| entity.strip_prefix('#').and_then(|d| d.parse().ok()))
-                .filter(|&c| c > 0)
-                .and_then(char::from_u32),
-        };
-        match ch {
-            Some(c) => {
-                decoded.push(c);
-                rest = &rest[end + 1..];
-            }
-            None => {
-                decoded.push('&');
-                rest = &rest[1..];
-            }
-        }
-    }
-    decoded.push_str(rest);
-    decoded.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
 /// The history as the centre lists it: groups newest first, each newest first, transient
 /// notifications left out (B3.2).
 pub fn groups(history: &[Banner]) -> Vec<(String, Vec<&Banner>)> {
@@ -520,8 +467,8 @@ impl View {
     ) -> Node {
         let lead = if group.is_some() { 'f' } else { 'n' };
         let (i, c) = (b.instance, b.content);
-        let summary = plain(&b.notice.summary);
-        let body = plain(&b.notice.body);
+        let summary = b.notice.summary.clone();
+        let body = b.notice.body.clone();
         let title = if summary.is_empty() {
             b.notice.app_name.clone()
         } else {
@@ -1235,13 +1182,6 @@ mod tests {
             .filter(|q| matches!(q.what, What::Pane(_)))
             .map(|q| q.key.0.clone())
             .collect()
-    }
-
-    #[test]
-    fn plain_strips_tags_before_decoding_entities() {
-        assert_eq!(plain("<b>Hi</b> &amp;lt;x&gt;"), "Hi &lt;x>");
-        assert_eq!(plain("a\n  b &#x41;&#66; & c"), "a b AB & c");
-        assert_eq!(plain("&bogus; &#0;"), "&bogus; &#0;");
     }
 
     #[test]

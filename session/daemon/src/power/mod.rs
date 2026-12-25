@@ -124,7 +124,9 @@ struct Power {
     serial: Arc<AtomicU64>,
     key_fd: Arc<Mutex<Option<zbus::zvariant::OwnedFd>>>,
     lid_fd: Arc<Mutex<Option<zbus::zvariant::OwnedFd>>>,
-    policy_write: Arc<Mutex<()>>,
+    /// What was last written to the policy's file: events come often, and most
+    /// change nothing in it.
+    policy_write: Arc<Mutex<String>>,
     keyboard_write: Arc<Mutex<()>>,
     keyboard_serial: Arc<AtomicU64>,
     menu_wait: Arc<Mutex<PendingMenus>>,
@@ -687,9 +689,13 @@ impl Power {
         if self.read_only {
             return;
         }
-        let _write = self.policy_write.lock().await;
-        let policy = self.state.read().unwrap().policy.clone();
-        let _ = tokio::task::spawn_blocking(move || {
+        let mut written = self.policy_write.lock().await;
+        let policy = serde_json::to_string(&self.state.read().unwrap().policy).unwrap();
+        if *written == policy {
+            return;
+        }
+        let text = policy.clone();
+        let saved = tokio::task::spawn_blocking(move || {
             let file = policy_file();
             if let Some(parent) = file.parent() {
                 std::fs::create_dir_all(parent)?;
@@ -702,11 +708,14 @@ impl Power {
                 .write(true)
                 .mode(0o600)
                 .open(file.with_extension("next"))?;
-            f.write_all(serde_json::to_string(&policy).unwrap().as_bytes())?;
+            f.write_all(text.as_bytes())?;
             f.sync_all()?;
             std::fs::rename(file.with_extension("next"), file)
         })
         .await;
+        if let Ok(Ok(())) = saved {
+            *written = policy;
+        }
     }
     async fn notify(&self, device: &str, critical: bool, pct: Option<f64>) {
         if self.read_only {
