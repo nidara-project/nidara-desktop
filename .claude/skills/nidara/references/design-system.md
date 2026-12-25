@@ -1968,7 +1968,7 @@ exclusion inside those two surfaces is a notification banner's ACTION buttons: t
 inside a card.
 
 ⚠️ **None of it is drawn on the compositor's glass (Hyalo).** There the edge belongs to Hyalo — its
-rim, now a 2 logical px band of light (#1028, owner, 2026-11-05). The 2 px dark ring
+rim, a band of light above and below and a thin dark line at the sides (`hyalo.md`, "The edge"). The 2 px dark ring
 right outside it read as a drawn frame; the owner compared both in the glass lab and dropped
 it (2026-10-06: "3.2 without the halo looks best"). That older choice was narrowed from
 3.2 to 2 px on 2026-11-05.

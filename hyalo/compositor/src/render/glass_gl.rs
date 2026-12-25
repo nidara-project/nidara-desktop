@@ -105,7 +105,8 @@ float un_gain(vec2 uv) {
     for (int i = 0; i < 32; i++) {
         if (i >= un_count) break;
         if (un_shad[i].y > 0.0) {
-            if (un_rrc(p, un_cores[i], un_shad[i].x) < 0.0) under = true;
+            vec2 h = un_cores[i].zw * 0.5;
+            if (corner_sdf(p - un_cores[i].xy - h, h, un_shad[i].x) < -0.49) under = true;
             float d = un_rrc(p - vec2(0.0, un_shad[i].z), un_cores[i], un_shad[i].x);
             s = max(s, un_pars[i].y * un_phi(-d / un_shad[i].y));
         } else {
@@ -1376,10 +1377,11 @@ pub unsafe fn draw(
             } else {
                 s.bounds()
             };
-            // One pixel of margin for the anti-aliased edge.
+            // Room for the dark line outside the edge (one logical px) and its anti-aliasing.
+            let m = s.px_scale.max(1.0) + 1.0;
             let mut bounds = Rectangle::<i32, Physical>::new(
-                ((sr.loc.x - 1.0).floor() as i32, (sr.loc.y - 1.0).floor() as i32).into(),
-                ((sr.size.w + 3.0).ceil() as i32, (sr.size.h + 3.0).ceil() as i32).into(),
+                ((sr.loc.x - m).floor() as i32, (sr.loc.y - m).floor() as i32).into(),
+                ((sr.size.w + 2.0 * m + 1.0).ceil() as i32, (sr.size.h + 2.0 * m + 1.0).ceil() as i32).into(),
             );
             // No clip: one far larger than any output. A fusion group's members carry their
             // own (the shader cuts each one's outline).

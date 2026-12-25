@@ -75,7 +75,10 @@ void main() {
     for (int i = 0; i < 32; i++) {
         if (i >= count) break;
         if (shad[i].y > 0.0) {
-            if (rrc(v_out, cores[i], shad[i].x) < 0.0) under = true;
+            // Under the pane: the glass's own corner (corner_sdf), and only where it covers the
+            // whole pixel, or a lit gap shows between a corner and its shadow.
+            vec2 h = cores[i].zw * 0.5;
+            if (corner_sdf(v_out - cores[i].xy - h, h, shad[i].x) < -0.49) under = true;
             float d = rrc(v_out - vec2(0.0, shad[i].z), cores[i], shad[i].x);
             s = max(s, pars[i].y * phi(-d / shad[i].y));
         } else {

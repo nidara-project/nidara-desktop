@@ -537,7 +537,8 @@ the factory's), GSettings in memory (ThemeManager writes keys), its own greeter-
   rendered the same pixels).
 - **The frost is on the bench too** (2026-10-08): «Escarcha: tamaño / pasadas» write the
   material's `blur = SIZE:PASSES` (held in a preset's tuning as `blurSize`/`blurPasses`; until then
-  the lab's panels had the `regular` blur only). And `lab[15]`, a dark 1 px line along the outline.
+  the lab's panels had the `regular` blur only). And `lab[15]`, a dark 1 px line along the outline
+  (since 2026-12-25 it scales the shipped line instead: "The edge").
   Both came from measuring the reference material's captures (the private glass-probe repo,
   `tools/blur_sigma.py`, self-tested against this kawase simulated): its regular glass blurs at
   σ ≈ 13–14 px — our `3:3` (σ 13.2); `regular` 2:2 is σ 4.6 — its refracting band is 20 px at
@@ -755,9 +756,29 @@ a veil, a soft knee) to the reference's output; the tone copies the reference's 
 measured input by input, and the owner chose its values as they are — the large dark panels'
 ceiling included, the very "grey block" over white this section argued against. Clear's gain is
 the tone's levels (gain 1.08 > 1). Still open: Regular's outer shadow in an active window; its
-smaller blur on small shapes; the reference's rounder corner at the same nominal radius; its 1 px
-dark contour (lab[15], uncalibrated); and the display scale — the reference VM is 1× and has no 2×
+smaller blur on small shapes; the reference's rounder corner at the same nominal radius; and the
+display scale — the reference VM is 1× and has no 2×
 mode, so whether the blur in POINTS changes on a Retina screen is unmeasured.
+
+### The edge: a light above and below, a dark line at the sides (2026-12-25)
+
+Two things, both in `glass_final.glsl` ("The edge"), read from the reference's captures
+(glass-probe runs 38116434211, 38104320473 and 38119286883: controls, panels, the dock and the
+Control Center over nine greys, all the same scheme):
+- **The light** (`lit_of`) is INSIDE the edges that face straight up and straight down, the same on
+  both, and gone 37° away (52° on a light face). It used to come from the top left, brighter there
+  and leaking down one side. Its strength is the lens's `rim`.
+- **The dark line** (`edge_line`) is one logical px right OUTSIDE the silhouette, at the sides, and
+  fades on its way round the corners. It darkens what lies there by a share, so black shows none of
+  it. On a face that lifts black (a light control, menu or panel) a third of it stays along the lit
+  edges. Reduce transparency (`rim` 0) has neither.
+- Because it lies outside, each shape's quad has room for it (`glass_gl::draw`), and `gl_FragColor`
+  there is black with alpha only.
+- **The shadow is cut out with the glass's own corner** (`corner_sdf`, in `scrim.rs` and in the
+  capture's `un_gain`), and only where the glass covers the whole pixel. Cut with a round corner,
+  it left a bright arc between every panel's corner and its shadow.
+- Measured at scale 1 over black, grey and white: the side line within 6 levels of the reference on
+  panels (24 on a small control over white).
 
 ### The ink: white text, dark only where the whole backdrop under it is white (#684)
 
