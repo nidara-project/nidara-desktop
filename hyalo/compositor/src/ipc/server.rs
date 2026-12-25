@@ -1,9 +1,11 @@
 //! The IPC socket's server side, on the compositor's event loop.
 
 use std::{
+    cell::RefCell,
     io::{Read, Write},
     os::unix::net::{UnixListener, UnixStream},
     path::PathBuf,
+    rc::Rc,
 };
 
 use smithay::reexports::calloop::{Interest, Mode, PostAction, generic::Generic};
@@ -16,6 +18,8 @@ use crate::{config, outputs, state::Hyalo};
 pub struct IpcState {
     path: Option<PathBuf>,
     subscribers: Vec<Subscriber>,
+    /// The connections that have not read all of their replies yet.
+    replying: Vec<Rc<RefCell<Subscriber>>>,
     /// Retries the subscribers with a backlog while any has one (`flush_subscribers`).
     flush_timer: Option<smithay::reexports::calloop::RegistrationToken>,
     consent: ConsentWatch,
@@ -23,8 +27,9 @@ pub struct IpcState {
     pub observe: super::observe::Observation,
 }
 
-/// What a subscriber still has to read, and since when it has been behind. Never written to
-/// blocking: a subscriber is either drained a little at a time from the event loop or dropped.
+/// What a subscriber, or a client that asked something, still has to read, and since when it has
+/// been behind. Never written to blocking (a client that does not read would stop the whole
+/// compositor): it is either drained a little at a time from the event loop or dropped.
 struct Subscriber {
     stream: UnixStream,
     out: Vec<u8>,
@@ -35,9 +40,18 @@ struct Subscriber {
 /// got stays contiguous, and its end of the stream says it must resubscribe (observe.rs).
 const MAX_BACKLOG: usize = 1 << 20;
 const MAX_LAG: std::time::Duration = std::time::Duration::from_secs(2);
+/// A request longer than this is no request: its connection is closed.
+const MAX_REQUEST: usize = 1 << 20;
 const FLUSH_EVERY: std::time::Duration = std::time::Duration::from_millis(20);
 
 impl Subscriber {
+    /// Adds a line and writes what it can. False: close it.
+    fn say<T: serde::Serialize>(&mut self, value: &T) -> bool {
+        let Ok(text) = serde_json::to_vec(value) else { return false };
+        self.out.extend_from_slice(&text);
+        self.out.push(b'\n');
+        self.flush(std::time::Instant::now())
+    }
     /// Writes what it can without blocking. False: close it.
     fn flush(&mut self, now: std::time::Instant) -> bool {
         let _ = self.stream.set_nonblocking(true);
@@ -101,6 +115,8 @@ fn accept(state: &mut Hyalo, stream: UnixStream) {
     let _ = stream.set_nonblocking(true);
     let mut buffer = Vec::new();
     let mut warned = false;
+    let Ok(clone) = stream.try_clone() else { return };
+    let replies = Rc::new(RefCell::new(Subscriber { stream: clone, out: Vec::new(), behind_since: None }));
     let source = Generic::new(stream, Interest::READ, Mode::Level);
     let _ = state.loop_handle.insert_source(source, move |_, stream, state| {
         let mut chunk = [0u8; 4096];
@@ -112,6 +128,9 @@ fn accept(state: &mut Hyalo, stream: UnixStream) {
                 Ok(n) => buffer.extend_from_slice(&chunk[..n]),
                 Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
                 Err(_) => return Ok(PostAction::Remove),
+            }
+            if buffer.len() > MAX_REQUEST && !buffer.contains(&b'\n') {
+                return Ok(PostAction::Remove);
             }
         }
         while let Some(end) = buffer.iter().position(|b| *b == b'\n') {
@@ -125,16 +144,19 @@ fn accept(state: &mut Hyalo, stream: UnixStream) {
                 Ok(Request::EventStream { snapshot }) => {
                     match s.try_clone() {
                         Ok(clone) => {
-                            let _ = write_line(s, &Reply::Ok(Response::Handled));
+                            // After whatever it still had to read of earlier replies.
+                            if !replies.borrow_mut().say(&Reply::Ok(Response::Handled)) {
+                                return Ok(PostAction::Remove);
+                            }
                             // Queued before it joins the subscribers, in this same dispatch:
                             // nothing can be broadcast in between (observe.rs, the barrier),
                             // and nothing is written to it blocking, however large.
-                            let mut out = Vec::new();
+                            let mut out = std::mem::take(&mut replies.borrow_mut().out);
                             if snapshot {
                                 let event = state.snapshot_event();
                                 let serial = state.ipc.observe.serial();
                                 if let Ok(text) = serde_json::to_vec(&state.stamped(&event, serial)) {
-                                    out = text;
+                                    out.extend_from_slice(&text);
                                     out.push(b'\n');
                                 }
                             }
@@ -164,21 +186,18 @@ fn accept(state: &mut Hyalo, stream: UnixStream) {
                 },
                 Err(err) => Reply::Error(format!("cannot read the request: {err}")),
             };
-            if write_line(s, &reply).is_err() {
+            if !replies.borrow_mut().say(&reply) {
                 return Ok(PostAction::Remove);
+            }
+            if !replies.borrow().out.is_empty() {
+                if !state.ipc.replying.iter().any(|r| Rc::ptr_eq(r, &replies)) {
+                    state.ipc.replying.push(replies.clone());
+                }
+                arm_flush(state);
             }
         }
         Ok(PostAction::Continue)
     });
-}
-
-fn write_line<T: serde::Serialize>(s: &mut UnixStream, value: &T) -> std::io::Result<()> {
-    let mut text = serde_json::to_string(value).map_err(std::io::Error::other)?;
-    text.push('\n');
-    let _ = s.set_nonblocking(false);
-    let r = s.write_all(text.as_bytes());
-    let _ = s.set_nonblocking(true);
-    r
 }
 
 /// Exhaustive classification: adding a Request requires an explicit policy decision.
@@ -453,7 +472,16 @@ fn arm_flush(state: &mut Hyalo) {
     let token = state.loop_handle.insert_source(Timer::from_duration(FLUSH_EVERY), |_, _, state| {
         let now = std::time::Instant::now();
         state.ipc.subscribers.retain_mut(|s| s.flush(now));
-        if state.ipc.subscribers.iter().any(|s| !s.out.is_empty()) {
+        state.ipc.replying.retain(|r| {
+            let mut r = r.borrow_mut();
+            let kept = r.flush(now);
+            if !kept {
+                // Its source sees the end of the stream and goes.
+                let _ = r.stream.shutdown(std::net::Shutdown::Both);
+            }
+            kept && !r.out.is_empty()
+        });
+        if !state.ipc.replying.is_empty() || state.ipc.subscribers.iter().any(|s| !s.out.is_empty()) {
             TimeoutAction::ToDuration(FLUSH_EVERY)
         } else {
             state.ipc.flush_timer = None;
@@ -708,5 +736,41 @@ mod policy_tests {
         let json = serde_json::to_value(Reply::AccessDenied { error: "enable computer control".into(), code: "AccessDenied".into() }).unwrap();
         assert_eq!(json["code"], "AccessDenied");
         assert_eq!(json["error"], "enable computer control");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A client that never reads is dropped, and nothing waits for it.
+    #[test]
+    fn a_client_that_does_not_read_never_blocks_the_replies() {
+        let (ours, theirs) = UnixStream::pair().unwrap();
+        let mut s = Subscriber { stream: ours, out: Vec::new(), behind_since: None };
+        let line = "x".repeat(64 * 1024);
+        let start = std::time::Instant::now();
+        let kept = (0..200).take_while(|_| s.say(&line)).count();
+        assert!(kept > 0 && kept < 200, "{kept}");
+        assert!(start.elapsed() < MAX_LAG);
+        drop(theirs);
+    }
+
+    #[test]
+    fn a_client_that_reads_gets_every_reply_whole_and_in_order() {
+        let (ours, theirs) = UnixStream::pair().unwrap();
+        let mut s = Subscriber { stream: ours, out: Vec::new(), behind_since: None };
+        let reader = std::thread::spawn(move || {
+            use std::io::BufRead;
+            std::io::BufReader::new(theirs).lines().map(|l| l.unwrap().len()).collect::<Vec<_>>()
+        });
+        for n in 1..=5 {
+            assert!(s.say(&"x".repeat(n * 60_000)));
+        }
+        while !s.out.is_empty() {
+            assert!(s.flush(std::time::Instant::now()));
+        }
+        drop(s);
+        assert_eq!(reader.join().unwrap(), (1..=5).map(|n| n * 60_000 + 2).collect::<Vec<_>>());
     }
 }

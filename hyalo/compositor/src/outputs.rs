@@ -54,6 +54,7 @@ pub fn arrange(state: &mut Hyalo) {
             crate::shell::layer::arrange_output(o);
         }
     }
+    state.resize_lock_surfaces();
     state.outputs_changed();
     crate::display::changed(state);
     state.queue_redraw(None);
@@ -133,6 +134,11 @@ pub fn set_power(state: &mut Hyalo, name: Option<&str>, on: bool) -> Result<(), 
     let Backend::Tty(tty) = &mut state.backend else { return Err("power needs the hardware session".into()) };
     for o in &outputs {
         tty.set_power(o, on);
+    }
+    if !on {
+        for o in &outputs {
+            state.lock_output_gone(o);
+        }
     }
     // A source going dark transfers the scene clock to one powered follower.
     state.queue_redraw(None);
