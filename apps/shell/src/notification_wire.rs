@@ -136,7 +136,10 @@ fn watch_inner(conn: Connection, emit: &impl Fn(Update)) -> Result<(), String> {
                         .deserialize::<(u64, String)>()
                         .map_err(err)
                         .and_then(|(seq, json)| {
-                            Ok((seq, serde_json::from_str::<serde_json::Value>(&json).map_err(err)?))
+                            Ok((
+                                seq,
+                                serde_json::from_str::<serde_json::Value>(&json).map_err(err)?,
+                            ))
                         });
                     let gap = match &change {
                         Ok((seq, _)) if *seq <= sequence => continue,
@@ -175,14 +178,9 @@ fn watch_inner(conn: Connection, emit: &impl Fn(Update)) -> Result<(), String> {
 }
 /// The history `owner` holds and its sequence; None when it is not our session daemon.
 fn hydrate(conn: &Connection, owner: &str) -> Result<Option<(u64, Vec<Notice>)>, String> {
-    let xml: String = Proxy::new(
-        conn,
-        owner,
-        PATH,
-        "org.freedesktop.DBus.Introspectable",
-    )
-    .and_then(|p| p.call("Introspect", &()))
-    .map_err(err)?;
+    let xml: String = Proxy::new(conn, owner, PATH, "org.freedesktop.DBus.Introspectable")
+        .and_then(|p| p.call("Introspect", &()))
+        .map_err(err)?;
     let ours = [
         "Snapshot",
         "Changed",

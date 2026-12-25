@@ -53,7 +53,7 @@ pub struct Network {
 }
 
 /// Watches on a thread of its own; each change goes to the main thread as `Msg::Wifi`. A
-/// machine without Wi-Fi hears `None` once.
+/// machine without Wi-Fi hears `None` once, and more if one appears.
 pub fn watch(tx: Sender<Msg>) {
     std::thread::Builder::new()
         .name("lock-wifi".into())
@@ -98,10 +98,28 @@ fn watch_wifi(tx: &Sender<Msg>) -> zbus::Result<()> {
         .sender(NM)?
         .build();
     // Subscribed before the first read, so a change between the two is seen.
-    let signals = zbus::blocking::MessageIterator::for_match_rule(rule, &bus, Some(256))?;
-    let Some(device) = device(&bus) else {
-        let _ = tx.send(Msg::Wifi(None));
-        return Ok(());
+    let mut signals = zbus::blocking::MessageIterator::for_match_rule(rule, &bus, Some(256))?;
+    let device = match device(&bus) {
+        Some(device) => device,
+        None => {
+            if tx.send(Msg::Wifi(None)).is_err() {
+                return Ok(());
+            }
+            // The login screen does not wait for NetworkManager, which may start after it.
+            loop {
+                let Some(msg) = signals.next() else {
+                    return Ok(());
+                };
+                let header = msg.as_ref().map(|m| m.header());
+                let news = header.is_ok_and(|h| {
+                    h.member()
+                        .is_some_and(|m| matches!(m.as_str(), "DeviceAdded" | "StateChanged"))
+                });
+                if news && let Some(device) = device(&bus) {
+                    break device;
+                }
+            }
+        }
     };
     // A fresh list of what is in range; NetworkManager refuses it when it scanned just now.
     let _ = bus.call_method(

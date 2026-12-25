@@ -404,7 +404,10 @@ mod tests {
                 .body
         };
         assert_eq!(body("& 123456789\u{f1}"), "& 123456789\u{f1}");
-        assert_eq!(body("&\u{1f600}\u{1f600}\u{1f600}\u{1f600}"), "&\u{1f600}\u{1f600}\u{1f600}\u{1f600}");
+        assert_eq!(
+            body("&\u{1f600}\u{1f600}\u{1f600}\u{1f600}"),
+            "&\u{1f600}\u{1f600}\u{1f600}\u{1f600}"
+        );
         assert_eq!(body("if a &lt; b then <b>c</b>"), "if a < b then c");
     }
     #[test]
