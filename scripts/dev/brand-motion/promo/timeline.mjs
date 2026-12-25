@@ -22,8 +22,8 @@ export function spring(t, t0, w = 13, z = .68) {
 export const CAPTIONS = [
     { from: .45, to: 4.5, at: 'middle', lines: ['You’ve always adapted', 'to your desktop.'], step: 1.45 },
     { from: 8.05, to: 10.45, at: 'mark', lines: ['Time it adapted to you.'] },
-    { from: 13.0, to: 15.7, lines: ['Nidara. A new desktop for Linux.'] },
-    { from: 16.4, to: 20.6, lines: ['Yours to shape.'] },
+    { from: 13.9, to: 16.2, lines: ['Nidara. A new desktop for Linux.'] },
+    { from: 16.6, to: 20.6, lines: ['Yours to shape.'] },
     { from: 21.6, to: 26.0, lines: ['Make it feel like home.'] },
     { from: 27.0, to: 29.6, lines: ['Want a hand?'] },
     { from: 30.0, to: 32.2, lines: ['It understands your screen.'] },
@@ -35,7 +35,7 @@ export const CAPTIONS = [
 
 // Things that are heard as well as seen.
 export const EVENTS = [
-    [8.0, 'drop'], [10.75, 'burst'], [11.75, 'form'], [12.05, 'form'], [12.4, 'form'],
+    [8.0, 'drop'], [10.55, 'melt'], [10.9, 'form'], [11.42, 'whoosh'], [12.02, 'form'], [12.1, 'form'], [12.667, 'burst'],
     [17.0, 'click'], [17.15, 'open'], [18.6, 'click'], [21.35, 'click'], [21.45, 'cascade'],
     [22.65, 'click'], [23.4, 'click'], [23.5, 'light'], [27.35, 'open'], [28.5, 'click'], [28.7, 'wake'],
     [30.0, 'scan'], [32.65, 'touch'], [32.75, 'open'], [33.9, 'touch'], [34.1, 'whoosh'],
@@ -103,14 +103,26 @@ export function gota(T) {
     };
 }
 export const GOTA_AT = 4.72; // its drop lands (3.28 s in) on the bar line at 8.0
+// The mark becomes the bar, one piece out of another: the letter is the system menu, its dot the
+// activity island; the island gives the capsule on the right, and lets the dock fall.
+const MELT = 10.5, RISE = 11.33, ISLE = 12.0, LAND = 12.667;
+function pill(t) {
+    const x = io(RISE + .06, ISLE + .06, t), y = io(RISE, ISLE - .04, t), w = spring(t, MELT + .3, 14, .72);
+    return [mix(665, 83, x), mix(372, 27, y), mix(mix(84, 124, w), 73, x), mix(mix(58, 46, w), 19, y)];
+}
+function isle(t) {
+    const d = t - MELT, y = io(RISE, ISLE - .04, t), x = io(RISE, ISLE, t);
+    const fall = d < .4 ? (d / .4) ** 2 : 1 - .10 * Math.exp(-(d - .4) * 7) * Math.abs(Math.sin((d - .4) * 13));
+    const land = d > .4 ? Math.exp(-(d - .4) * 8) * Math.cos((d - .4) * 20) : 0, r = mix(47.6, 46, sm(0, .4, d));
+    return { x: mix(mix(861, 853, sm(0, .4, d)) + 20 * Math.sin(Math.PI * cl(d / .5)), 720, x), y: mix(mix(249, 372, fall), 27, y), rx: mix(r * (1 + .09 * land), 19, y), ry: mix(r * (1 - .09 * land), 19, y) };
+}
 const GOTA_END = 20 * BAR - 3.28;
 function mark(t) {
     if (t < 16) {
-        const m = gota(t - GOTA_AT), q = io(11.0, 12.45, t);
-        // It gathers itself, then lets the desktop go and flies to its place in the bar.
-        m.erode = -2.2 * ga((t - 10.66) * 7) + 13 * sm(11.95, 12.35, t);
-        m.x = mix(720, 33, q); m.y = mix(372, 27, io(11.0, 12.25, t)); m.zoom = mix(m.zoom, .2, q);
-        m.on = t > GOTA_AT && t < 12.5 ? 1 : 0;
+        // The letter melts into a lying capsule and its dot comes to rest beside it (`bar` has them from there).
+        const m = gota(t - GOTA_AT);
+        m.settle = 1 - sm(MELT - .3, MELT, t); m.melt = io(MELT, MELT + .62, t); m.pill = pill(t); m.dotOff = t > MELT;
+        m.on = t > GOTA_AT && t < MELT + .62 ? 1 : 0;
         return m;
     }
     // The end is the beginning again: the desktops flow into one drop, and it writes the mark.
@@ -154,7 +166,7 @@ export const card = w => rect(w.x + w.w - 262, w.y + w.h - 324, 236, 210);
 export function desktop(t, v = 0) {
     const s = { t, v, shapes: [], windows: [], accent: '#0088ff', gloss: 0, k: .01 };
     s.mark = v ? { on: 0 } : mark(t);
-    const end = !v && t > 48.4, started = v || t > 10.7;
+    const end = !v && t > 48.4, started = v || t > MELT;
     s.hue = v ? [0, .95, -.55, -1.25][v] : 0;
     // The person's slider moves the light of the whole desktop.
     const slide = t < 23.4 ? .34 : cl((human(Math.min(t, 24.95)).p[0] - 1176) / 210, .1, .98);
@@ -163,29 +175,30 @@ export function desktop(t, v = 0) {
     if (!started || end) return s;
 
     const q = v ? 1 : 0;
-    s.k = v ? .01 : mix(70, .01, sm(11.45, 12.3, t));
-    s.gloss = v ? 0 : 1 - sm(11.5, 13.4, t);
-    // Born of the mark: each piece leaves it as a drop and only then takes its shape.
-    const M = v ? 0 : mark(Math.min(t, 11.5));
-    const born = (t0, r, box, radius, u) => {
-        const from = v ? [0, 0] : [M.x + (u[0] - 99.4) * M.zoom, M.y + (u[1] - 100.1) * M.zoom];
-        const a = v ? 1 : io(t0, t0 + 1.05, t), b = v ? 1 : spring(t, t0 + .75, 10, .66);
-        if (!v && t < t0) return 0;
-        const rr = r * sm(t0, t0 + .3, t) || r;
-        s.shapes.push({ x: mix(from[0], box.x + box.w / 2, a), y: mix(from[1], box.y + box.h / 2, a), hx: Math.max(4, mix(v ? r : rr, box.w / 2, b)),
-                        hy: Math.max(4, mix(v ? r : rr, box.h / 2, b)), r: mix(r, radius, cl(b)), a: 1 });
-        return v ? 1 : sm(t0 + 1.05, t0 + 1.5, t);
-    };
+    s.k = v ? .01 : mix(.01, 34, sm(ISLE - .02, ISLE + .1, t) * (1 - sm(12.45, 12.95, t)));
+    s.gloss = v ? 0 : 1 - sm(12.35, 14.0, t);
     const h = human(t);
     const near = v ? 0 : sm(640, 730, h.p[1]) * h.on * (1 - sm(18, 18.5, t));
     s.dock = dock(t, h.p[0], near);
-    s.dockOn = born(10.75, 46, rect(720 - s.dock.half, DOCK.top, s.dock.half * 2, DOCK.h), 26, [138, 134]);
-    s.leftOn = born(11.2, 26, rect(10, 8, 146, 38), 19, [59, 70]);
+    const add = (x, y, hx, hy, r) => s.shapes.push({ x, y, hx, hy, r, a: 1 }), shown = (a, b) => v ? 1 : sm(a, b, t), T = v ? 99 : t;
+    if (T >= MELT + .62) { const p = pill(T); add(...p, p[3]); }
+    s.leftOn = shown(ISLE + .1, ISLE + .5);
     // The island: the bar's middle, which opens to ask before any agent wakes.
     const isl = v ? 0 : cl(spring(t, 27.35, 12, .74) - spring(t, 29.0, 13, .9), 0, 1.08);
     s.island = isl;
-    s.midOn = born(10.95, 30, rect(mix(658, 540, isl), 8, mix(124, 360, isl), mix(38, 108, isl)), mix(19, 32, isl), [96, 92]);
-    s.rightOn = born(11.05, 32, rect(1196, 8, 234, 38), 19, [141, 64]);
+    const I = isle(T), wide = spring(T, ISLE + .02, 11, .62);
+    add(mix(I.x, 720, wide), mix(I.y, mix(27, 62, isl), cl(wide)), mix(I.rx, mix(62, 180, isl), wide), mix(I.ry, mix(19, 54, isl), cl(wide)), mix(Math.min(I.rx, I.ry), mix(19, 32, isl), cl(wide)));
+    s.midOn = shown(ISLE + .25, ISLE + .65);
+    if (T > ISLE + .04) {
+        const a = io(ISLE + .04, LAND + .02, T), b = spring(T, LAND - .08, 11, .68), r = 17 + 2 * a;
+        add(mix(742, 1313, a), 27, mix(r + 16 * Math.sin(Math.PI * a), 117, b), mix(r - 2.5 * Math.sin(Math.PI * a), 19, cl(b)), 19);
+    }
+    s.rightOn = shown(LAND + .2, LAND + .6);
+    if (T > ISLE + .1) {
+        const q = cl((T - ISLE - .1) / (LAND - ISLE - .1)), b = spring(T, LAND, 11, .66), g = sm(0, .6, q), r = mix(15, 34, g), long = 1 + .22 * Math.sin(Math.PI * q);
+        add(720, mix(34, 761, q * q), mix(r / long, s.dock.half, b), mix(r * long, 39, cl(b)), mix(r / long, 26, cl(b)));
+    }
+    s.dockOn = shown(LAND + .12, LAND + .7);
     s.approved = v ? 0 : spring(t, 28.52, 16, .8);
     // The Control Center comes out of the bar as drops.
     s.tiles = [];
@@ -235,7 +248,7 @@ export function desktop(t, v = 0) {
 export function camera(t) {
     const full = { s: 1, x: 0, y: 0, rx: 0, ry: 0 };
     const keys = [
-        [12.3, full], [13.6, { s: .8, x: 0, y: .066, rx: -.1, ry: .16 }], [16.4, { s: .81, x: 0, y: .066, rx: -.03, ry: -.07 }],
+        [13.1, full], [14.5, { s: .8, x: 0, y: .066, rx: -.1, ry: .16 }], [16.4, { s: .81, x: 0, y: .066, rx: -.03, ry: -.07 }],
         [20.6, { s: .82, x: 0, y: .066, rx: -.03, ry: .05 }], [21.7, { s: 1.32, x: -.31, y: -.155, rx: -.02, ry: -.12 }],
         [25.2, { s: 1.35, x: -.33, y: -.17, rx: -.02, ry: -.05 }], [26.6, { s: 1.13, x: .09, y: -.06, rx: .02, ry: 0 }],
         [28.9, { s: 1.16, x: .12, y: -.075, rx: .02, ry: 0 }], [30.0, { s: .81, x: 0, y: .066, rx: -.06, ry: .1 }],

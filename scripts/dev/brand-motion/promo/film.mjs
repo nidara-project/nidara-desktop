@@ -108,21 +108,23 @@ const pBack = program(HEAD + `uniform sampler2D sheet;
 void main(){ vec2 p=vec2(v.x*W,(1.-v.y)*H); vec3 b=paper((p.x-W*.5)/H,(p.y-H*.5)/H); vec4 s=texture(sheet,v); o=vec4(b*(1.-s.a)+s.rgb,1);}`);
 
 const pGlass = program(HEAD + `uniform sampler2D back, top, mark;
-uniform float N, k, gloss, bright; uniform vec4 R[${MAX}], P[${MAX}];
+uniform float N, k, gloss, bright, melt, thick; uniform vec4 pill; uniform vec4 R[${MAX}], P[${MAX}];
 uniform vec4 M /* x y zoom on */, A /* travel settle cy stretch */, B /* drop bridge breath glint */, C /* lift erode t dot */, AG /* x y r on */, AV;
 float join(float a,float b,float k){float h=max(k-abs(a-b),0.);return max(a,b)+.25*h*h/k;}
 float ink0(vec2 p){ return texture(mark,((p-12.)*12.+.5)/2112.).r; }
 // The mark as it is written: one liquid stroke along its spine, its tip always round. Cutting the
 // finished letter with a moving stain, as gota.cpp does, leaves notches at the elbows.
 const vec2 S[20]=vec2[20](vec2(59.00,134.60),vec2(59.00,74.00),vec2(59.17,70.65),vec2(59.66,68.10),vec2(60.49,66.35),vec2(61.65,65.40),vec2(63.14,65.25),vec2(64.96,65.90),vec2(67.12,67.35),vec2(69.60,69.60),vec2(130.40,130.40),vec2(132.88,132.65),vec2(135.04,134.10),vec2(136.86,134.75),vec2(138.35,134.60),vec2(139.51,133.65),vec2(140.34,131.90),vec2(140.83,129.35),vec2(141.00,126.00),vec2(141.00,100.40));
-float stroke(vec2 p){ float left=A.x; vec3 leg[3]=vec3[3](vec3(0,0,-99),vec3(0,0,-99),vec3(0,0,-99)); vec2 tip=S[0];
-  for(int i=0;i<19;i++){ if(left<0.) break; vec2 a=S[i], e=S[i+1]-a; float l=length(e), m=min(1.,left/l); left-=l; tip=a+e*m;
-    vec2 q=p-a-e*min(m,sat(dot(p-a,e)/(l*l))); float D=14.45*C.x-length(q); int g=i<5?0:i<14?1:2; if(D>leg[g].z) leg[g]=vec3(q/max(length(q),.001),D); }
+// Melting, the spine lies down: its height goes and its width becomes the capsule's.
+vec2 spine(int i){ vec2 a=S[i]; if(melt<=0.) return a; float r=(pill.z-pill.w)/M.z, c=(pill.x-M.x)/M.z+99.38; return mix(a,vec2(c+(a.x-100.)/41.*r,(pill.y-M.y)/M.z+100.1),melt); }
+float stroke(vec2 p){ float left=A.x, R0=mix(14.45,pill.w/M.z,melt)*C.x, web=15.*(1.-melt); vec3 leg[3]=vec3[3](vec3(0,0,-99),vec3(0,0,-99),vec3(0,0,-99)); vec2 tip=spine(0);
+  for(int i=0;i<19;i++){ if(left<0.&&melt<=0.) break; vec2 a=spine(i), e=spine(i+1)-a; float l=max(length(e),1e-4), m=melt>0.?1.:min(1.,left/l); left-=l; tip=a+e*m;
+    vec2 q=p-a-e*min(m,sat(dot(p-a,e)/(l*l))); float D=R0-length(q); int g=i<5?0:i<14?1:2; if(D>leg[g].z) leg[g]=vec3(q/max(length(q),.001),D); }
   // Legs only web where they face each other, so the outside of an elbow stays true.
   float d=leg[0].z;
-  if(leg[1].z>-90.) d=join(d,leg[1].z,0.001+15.*sat(.5-.5*dot(leg[0].xy,leg[1].xy)));
-  if(leg[2].z>-90.) d=join(d,leg[2].z,0.001+15.*sat(.5-.5*dot(leg[1].xy,leg[2].xy)));
-  return join(d,(14.45+.35*sat(A.x/30.))*C.x-length(p-tip),.8); }
+  if(leg[1].z>-90.) d=join(d,leg[1].z,.001+web*sat(.5-.5*dot(leg[0].xy,leg[1].xy)));
+  if(leg[2].z>-90.) d=join(d,leg[2].z,.001+web*sat(.5-.5*dot(leg[1].xy,leg[2].xy)));
+  return melt>0.?d:join(d,(14.45+.35*sat(A.x/30.))*C.x-length(p-tip),.8); }
 // gota.cpp, Scene::sdf, in the mark's own units.
 float letter(vec2 p){
   if(M.w<.5||p.x<14.||p.y<-40.||p.x>186.||p.y>186.) return -60.;
@@ -135,7 +137,8 @@ float letter(vec2 p){
 vec2 unit(vec2 p){return (p-M.xy)/M.z+vec2(99.38,100.1);}
 float pane(vec2 p,int i){ vec2 h=R[i].zw; float r=min(P[i].x,min(h.x,h.y)); vec2 q=abs(p-R[i].xy)-h+r, m=max(q,0.);
   float n=r<min(h.x,h.y)-1.?2.5:2.; return -(pow(pow(m.x,n)+pow(m.y,n)+1e-9,1./n)+min(max(q.x,q.y),0.)-r);}
-float shape(vec2 p){ float d=-400.; if(M.w>.5) d=letter(unit(p))*M.z; for(int i=0;i<int(N);i++) d=join(d,pane(p,i),k); return d;}
+float body(vec2 p){ return letter(unit(p))*M.z; }
+float shape(vec2 p){ float d=-400.; if(M.w>.5) d=body(p); for(int i=0;i<int(N);i++) d=join(d,pane(p,i),k); return d;}
 vec3 roll(vec3 c){return mix(c,.69+.33*(1.-exp((.69-c)/.33)),step(.69,c));}
 // gota.cpp, Scene::glass: d in the mark's units, n the outward normal.
 vec3 liquid(vec2 q,vec2 n,float d,float u,float w,float t){
@@ -153,9 +156,9 @@ void main(){
   vec2 p=vec2(v.x*W,(1.-v.y)*H); float u=(p.x-W*.5)/H, w=(p.y-H*.5)/H;
   vec3 c=textureLod(back,v,0.).rgb; float d=shape(p), px=1./${DS}.;
   if(d>-60.){
-    float S=max(M.w>.5?M.z:0.,3.); float du=d/S;
+    float S=thick; float du=d/S;
     int near=0; float best=-1e4; for(int i=0;i<int(N);i++){ float q=pane(p,i); if(q>best){best=q;near=i;} }
-    float pres=N>0.5&&(M.w<.5||best>letter(unit(p))*M.z)?P[near].y:C.x;
+    float pres=N>0.5&&(M.w<.5||best>body(p))?P[near].y:C.x;
     // Light it throws round itself while it is liquid; a plain shadow once it is a pane.
     float g=ga((du+2.)/6.7); vec3 lit=c+mix(blue,ice,.38)*(.075*g)+ice*(.22*B.w*ga(length(unit(p)-vec2(141,80))/13.)*M.w); lit*=1.-.19*ga((du+2.35)/3.2);
     float sh=d<0.?.34*exp(-pow(max(0.,-shape(p-vec2(0,7)))/17.,1.25)):0.;
@@ -211,7 +214,7 @@ function drawDesktop(t, v, into) {
     s.shapes.forEach((p, i) => { R.set([p.x, p.y, p.hx, p.hy], i * 4); P.set([p.r, p.a, 0, 0], i * 4); });
     const g = v ? { on: 0, p: [0, 0], v: [0, 0], r: 1 } : agent(t);
     into.begin(); pGlass.use(); pGlass.tex({ back: A, top: upper.t, mark: field });
-    pGlass.set({ ...sky, N: s.shapes.length, k: s.k, gloss: s.shapes.length ? s.gloss : 1, bright: 1, R, P,
+    pGlass.set({ ...sky, melt: m.melt || 0, pill: m.pill || [0, 0, 1, 1], thick: m.on ? Math.max(3, mix(m.zoom, 3, m.melt || 0)) : 3, N: s.shapes.length, k: s.k, gloss: s.shapes.length ? s.gloss : 1, bright: 1, R, P,
         M: [m.x || 0, m.y || 0, m.zoom || 1, m.on ? 1 : 0], A: [m.travel || 0, m.settle ?? 1, m.cy || 0, m.stretch || 0], B: [m.drop || 0, m.bridge || .001, m.breath || 0, m.glint || 0],
         C: [m.on ? m.lift : 1, m.erode || 0, m.t || t, m.dotOff ? 0 : 1], AG: [...g.p, g.r, g.on], AV: [...g.v, 0, 0] });
     tri(); into.mip();
@@ -257,7 +260,7 @@ export function draw(t) {
     const dim = text.paint(g => words(g, conf.flat ? -1 : t, OW, OH));
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, OW, OH);
     pFinal.use(); pFinal.tex({ scene: S, text: text.t });
-    pFinal.set({ T: t, dimText: dim, fade: sm(0, .5, t) * (1 - sm(LENGTH - .7, LENGTH - .05, t)), seed: Math.round(t * 60) % 997, flash: .05 * ga((t - 53.37) * 7) + .06 * ga((t - 10.78) * 8) });
+    pFinal.set({ T: t, dimText: dim, fade: sm(0, .5, t) * (1 - sm(LENGTH - .7, LENGTH - .05, t)), seed: Math.round(t * 60) % 997, flash: .05 * ga((t - 53.37) * 7) + .06 * ga((t - 12.7) * 8) });
     tri();
 }
 await document.fonts.load('500 60px "Inter Display"');
