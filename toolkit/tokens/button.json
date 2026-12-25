@@ -2,7 +2,10 @@
   "$comment": [
     "Native row button (Browse, the font buttons): the old GTK kit's _components.scss button.nidara-btn, the secondary look \u2014 padding 5px 14px, a 1px border, the shared 20px content floor, so it is 32 tall like the Dropdown trigger beside it (whose 4px padding + 2px border was chosen to match this one). Settings uses fse-small instead of fixed fs-small, as the Dropdown does.",
     "Default applies to every component mode variant.",
-    "Primary and danger recipes are the existing nidara-btn--primary/--danger CSS. Shared focus remains components.focus (#1103 step5b).",
+    "on: a toggle that is on. A tint of the accent inside an accent border, in the normal text colour, so it is never taken for the primary button beside it.",
+    "destructive: offers to delete. A faint red with a red text, the danger colour mixed with textWhite of white or textBlack of black until it reads at 4.5:1 on a page of each mode; under the pointer and pressed it takes confirmDestructive's fills, at hoverAlpha and pressedAlpha, and its text, and as a piece of glass it has them at rest too. confirmDestructive: does delete, the last step.",
+    "small: the 24 px labelled button (nk::Button::small), as tall as the small icon one.",
+    "The primary recipe is the existing nidara-btn--primary CSS. Shared focus remains components.focus (#1103 step5b).",
     "link: nk::Link, text that goes to an address. Its text in the button's text colour (never the accent, which marks selection: an owner decision to review), underlined by underline px, underlineGap px under the text's baseline box; paddingX/paddingY around the text for the hover and pressed tones, which are the button's own. Proposed values; final values require owner live review."
   ],
   "default": {
@@ -26,13 +29,36 @@
       "hoverWhite": 0.15,
       "pressedBlack": 0.3
     },
+    "on": {
+      "color": "--nidara-accent",
+      "restAlpha": 0.24,
+      "borderAlpha": 1,
+      "hoverAlpha": 0.34,
+      "pressedAlpha": 0.44
+    },
     "destructive": {
       "color": "--nidara-danger",
       "text": "--nidara-danger",
+      "textWhite": 0.32,
+      "textBlack": 0,
       "restAlpha": 0.1,
       "borderAlpha": 0.25,
-      "hoverAlpha": 0.2,
-      "pressedAlpha": 0.3
+      "hoverAlpha": 1,
+      "pressedAlpha": 1
+    },
+    "confirmDestructive": {
+      "color": "#d70015",
+      "text": "#ffffff",
+      "borderAlpha": 0,
+      "hoverWhite": 0.08,
+      "pressedBlack": 0.25
+    },
+    "small": {
+      "paddingX": 9,
+      "paddingY": 3,
+      "minContentHeight": 16,
+      "fontSize": "fse-caption",
+      "fontWeight": "fw-medium"
     },
     "link": {
       "underline": 1,
@@ -41,5 +67,19 @@
       "paddingY": 3
     }
   },
-  "variants": []
+  "variants": [
+    {
+      "dark": false,
+      "destructive": {
+        "color": "--nidara-danger",
+        "text": "--nidara-danger",
+        "textWhite": 0,
+        "textBlack": 0.33,
+        "restAlpha": 0.1,
+        "borderAlpha": 0.25,
+        "hoverAlpha": 1,
+        "pressedAlpha": 1
+      }
+    }
+  ]
 }

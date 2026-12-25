@@ -1441,6 +1441,7 @@ impl Node {
                 label,
                 style: Some(style.into()),
                 selected: false,
+                small: false,
                 corner: Corner::Token(Radius::Sm),
                 value: None,
             })));

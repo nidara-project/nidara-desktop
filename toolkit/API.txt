@@ -95,6 +95,7 @@ nk::Button::fn reader_action(self, name: &'static str, label: impl Into<String>)
 nk::Button::fn revealed_with(self, pane: impl Into<Key>) -> Self
 nk::Button::fn role(self, r: Role) -> Self
 nk::Button::fn shown(self, state: FixedState) -> Self
+nk::Button::fn small(self) -> Self
 nk::Button::fn small_icon(key: impl Into<Key>, name: impl Into<String>, glyph: impl Into<String>, action: impl Into<String>) -> Self
 nk::Button::fn surface(self) -> Self
 nk::Button::fn swipe(self, action: impl Into<String>) -> Self
@@ -102,6 +103,7 @@ nk::Button::fn value(self, value: Value) -> Self
 nk::Button::fn wash(self, w: Wash) -> Self
 nk::Button::fn with_child(key: impl Into<Key>, name: impl Into<String>, action: impl Into<String>, child: impl Into<Node>) -> Self
 nk::ButtonAppearance (enum)
+nk::ButtonAppearance::ConfirmDestructive
 nk::ButtonAppearance::Default
 nk::ButtonAppearance::Destructive
 nk::ButtonAppearance::Flat

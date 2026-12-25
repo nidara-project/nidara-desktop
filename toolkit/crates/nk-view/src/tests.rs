@@ -7420,6 +7420,53 @@ fn glass_is_tinted_and_what_lies_on_it_or_is_on_is_exact() {
     assert_eq!(asked(tile(false), false).1, None);
 }
 
+/// A toggle that is on never looks like the default button, on a page or on glass.
+#[test]
+fn a_button_that_is_on_is_not_the_default_one() {
+    let tk = tokens();
+    let on = || {
+        crate::Button::new("it", "Bold", "x")
+            .role(Role::Toggle)
+            .marked(true)
+    };
+    let default =
+        || crate::Button::new("it", "Bold", "x").appearance(crate::ButtonAppearance::Default);
+    let asked = |view: Node, on_glass: bool| {
+        let mut s = laid(&view, (120., 60.), 1.);
+        s.set_on_glass(on_glass);
+        s.frame(&tk, Instant::now()).states[0].wash
+    };
+    assert_ne!(asked(on().into(), true), asked(default().into(), true));
+    assert_ne!(
+        asked(on().glass().into(), false),
+        asked(default().glass().into(), false)
+    );
+}
+
+/// A flat button asked to be glass is none, and asks nothing of Hyalo; a destructive one is
+/// solid from the start, so its words are read.
+#[test]
+fn a_flat_button_is_never_glass_and_a_destructive_one_is_solid_on_it() {
+    let tk = tokens();
+    let frame = |a| {
+        let b = crate::Button::new("it", "Today", "x").appearance(a).glass();
+        laid(&b.into(), (120., 60.), 1.).frame(&tk, Instant::now())
+    };
+    let flat = frame(crate::ButtonAppearance::Flat);
+    assert!(flat.panes.is_empty() && flat.states.is_empty());
+    let normal = frame(crate::ButtonAppearance::Normal);
+    assert_eq!(normal.panes.len(), 1);
+    let red = frame(crate::ButtonAppearance::Destructive);
+    assert_eq!(
+        red.states[0].wash,
+        tk.button
+            .confirm_destructive
+            .background
+            .components
+            .map(f64::from)
+    );
+}
+
 /// Whatever fills itself with a colour, on glass it asks Hyalo for it and paints none.
 #[test]
 fn on_glass_a_fill_is_asked_of_hyalo_and_never_painted() {

@@ -599,7 +599,9 @@ impl Window {
     /// Lays the page out in the frame at `now`, and the band over it.
     fn lay(&mut self, now: Instant) {
         if let (Some(modal), Some(page)) = (&self.modal_frame, &self.page) {
-            let root = modal.content(page, &self.look, self.controls);
+            let side_by_side =
+                modal.side_by_side(self.size.0, &self.look, self.scale, self.text.as_mut());
+            let root = modal.content(page, &self.look, self.controls, side_by_side);
             page!(self).set_slides(false);
             page!(self).layout(
                 &root,

@@ -871,7 +871,7 @@ fn status(cat: &Catalogue) -> Vec<Node> {
 }
 
 fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
-    use nk::ButtonAppearance::{Default, Destructive, Flat, Normal};
+    use nk::ButtonAppearance::{ConfirmDestructive, Default, Destructive, Flat, Normal};
     // One component in two materials: every kind down, every state across, in both.
     let table = |glass: bool| -> Node {
         let at = if glass { "b/g" } else { "b/p" };
@@ -884,14 +884,18 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
         ];
         type Make<'a> = &'a dyn Fn(String) -> nk::Button;
         let text = |key: String, name: &str| nk::Button::new(&key, name, "noop");
-        let kinds: [(&str, Make<'_>); 7] = [
+        let kinds: [(&str, Make<'_>); 9] = [
             ("Normal", &|k| text(k, "Browse").appearance(Normal)),
             ("Default", &|k| text(k, "Save").appearance(Default)),
             ("Destructive", &|k| {
                 text(k, "Delete").appearance(Destructive)
             }),
+            ("Confirm", &|k| {
+                text(k, "Delete").appearance(ConfirmDestructive)
+            }),
             ("Flat", &|k| text(k, "Today").appearance(Flat)),
             ("On", &|k| text(k, "Bold").role(Role::Toggle).marked(true)),
+            ("Small", &|k| text(k, "Change").small()),
             ("Icon", &|k| {
                 nk::Button::icon(k, "Search", "nd-system-search", "noop")
             }),
@@ -967,7 +971,7 @@ fn buttons(m: &Model, t: &TypeScale) -> Vec<Node> {
             "b-glass",
             "Over content, with .glass(): Hyalo draws it",
             t,
-            over_picture("b/g", (640., 260.), table(true)),
+            over_picture("b/g", (640., 440.), table(true)),
         ),
         section("b-links", "Links", t, links()),
         on_glass("b-link", t, |k| {
@@ -4668,10 +4672,11 @@ fn dialogs(m: &Model, t: &TypeScale) -> Vec<Node> {
                     nk::Row::new(
                         "dialogs/kinds",
                         vec![
-                            open("open", "Open dialog", "dialog-open"),
-                            open("alert", "Open alert", "alert-open"),
-                            open("timed", "Open timed alert", "alert-timed"),
-                            open("destructive", "Open destructive alert", "alert-delete"),
+                            open("open", "Dialog", "dialog-open"),
+                            open("alert", "Alert", "alert-open"),
+                            open("timed", "Timed alert", "alert-timed"),
+                            open("destructive", "Destructive alert", "alert-delete"),
+                            open("three", "Three answers", "alert-save"),
                         ],
                     )
                     .gap(Space::S2)

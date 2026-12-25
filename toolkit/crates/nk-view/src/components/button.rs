@@ -5,7 +5,10 @@ pub enum ButtonAppearance {
     #[default]
     Normal,
     Default,
+    /// Offers to delete or discard: a faint red, solid once the pointer is on it.
     Destructive,
+    /// Deletes or discards: the last step, solid red.
+    ConfirmDestructive,
     /// Nothing drawn until the pointer is on it (`.flat`): one among other things of a row.
     Flat,
 }
@@ -19,40 +22,50 @@ pub struct Button {
     #[serde(default)]
     pub style: Option<crate::TypeStyle>,
     pub selected: bool,
+    /// The shorter one, for a row or a header (`Button::small`).
+    #[serde(default)]
+    pub small: bool,
     pub corner: Corner,
     /// What activating it reports with its action (`Button::value`): which crumb, which row.
     #[serde(default)]
     pub value: Option<Value>,
 }
 impl Button {
-    /// What it is drawn as: one that is on takes the accent, as a chosen segment does.
-    fn drawn(&self) -> ButtonAppearance {
-        match self.appearance {
-            ButtonAppearance::Normal | ButtonAppearance::Flat if self.selected => {
-                ButtonAppearance::Default
-            }
-            other => other,
-        }
+    /// A toggle that is on, in its own look: never the default button's.
+    fn on(&self) -> bool {
+        self.selected
+            && matches!(
+                self.appearance,
+                ButtonAppearance::Normal | ButtonAppearance::Flat
+            )
+    }
+    fn flat(&self) -> bool {
+        self.appearance == ButtonAppearance::Flat && !self.selected
     }
     /// A flat one draws nothing of itself until it answers.
     fn at_rest_bare(&self, i: Interaction) -> bool {
-        self.drawn() == ButtonAppearance::Flat && !(i.enabled && (i.hover || i.pressed))
+        self.flat() && !(i.enabled && (i.hover || i.pressed))
     }
     fn colours<'a>(
         &self,
         b: &'a crate::ButtonStyle,
+        glass: bool,
     ) -> Option<&'a crate::tokens::ButtonPaintStyle> {
-        match self.drawn() {
+        match self.appearance {
+            _ if self.on() => Some(&b.on),
             ButtonAppearance::Normal | ButtonAppearance::Flat => None,
             ButtonAppearance::Default => Some(&b.primary),
+            // Red words over a tinted glass cannot be read: there it is solid from the start.
+            ButtonAppearance::Destructive if glass => Some(&b.confirm_destructive),
             ButtonAppearance::Destructive => Some(&b.destructive),
+            ButtonAppearance::ConfirmDestructive => Some(&b.confirm_destructive),
         }
     }
     /// Its fill, as it answers the pointer and fainter when disabled.
     fn fill(&self, cx: &Read<'_>) -> Color {
         let b = &cx.look.tokens.button;
         let i = cx.interaction;
-        let own = self.colours(b);
+        let own = self.colours(b, cx.is_glass());
         let c = if i.pressed {
             own.map_or(b.pressed, |a| a.pressed)
         } else if i.hover {
@@ -95,11 +108,24 @@ impl Component for Button {
         Some(Press)
     }
     fn ink(&self, look: ComponentContext<'_>, _: Interaction, _: bool) -> Option<Color> {
-        match self.drawn() {
-            ButtonAppearance::Normal | ButtonAppearance::Flat => None,
-            ButtonAppearance::Default => Some(look.tokens.button.primary.text),
-            ButtonAppearance::Destructive => Some(look.tokens.button.destructive.text),
+        if self.on() {
+            return None;
         }
+        self.colours(&look.tokens.button, false).map(|a| a.text)
+    }
+    /// A destructive one's words turn with its fill.
+    fn content_ink(&self, cx: &Read<'_>, _: Rect, ink: Color) -> Color {
+        let i = cx.interaction;
+        let lit = i.enabled && (i.hover || i.pressed);
+        if self.appearance == ButtonAppearance::Destructive && (lit || cx.is_glass()) {
+            cx.look.tokens.button.confirm_destructive.text
+        } else {
+            ink
+        }
+    }
+    /// A flat one is never a piece of glass: it draws nothing at rest.
+    fn takes_glass(&self) -> bool {
+        !self.flat()
     }
     fn selected(&self) -> bool {
         self.selected
@@ -110,33 +136,25 @@ impl Component for Button {
     fn corner(&self) -> Corner {
         self.corner
     }
-    /// A glass button (`Node::glass`): its hover and press are Hyalo's, on its own glass; a
-    /// destructive one takes the destructive washes. A button for content declares nothing.
-    /// On glass its fill is Hyalo's, in the button's colour. One that is glass itself
-    /// tints that glass, and has no colour at rest unless it is the default one.
+    /// A glass button (`Node::glass`): its hover and press are Hyalo's, on its own glass. A
+    /// button for content declares nothing. On glass its fill is Hyalo's, in the button's
+    /// colour. One that is glass itself tints that glass, and a normal one has no colour at
+    /// rest.
     fn glass(&self, cx: &Read<'_>) -> Glass {
         if !cx.over_glass() {
             return Glass::default();
         }
         let washes = &cx.look.tokens.washes;
-        if cx.is_glass() {
-            match self.drawn() {
-                ButtonAppearance::Default => {}
-                ButtonAppearance::Destructive => {
-                    return answer(cx, washes.destructive_hover, washes.destructive_press);
-                }
-                ButtonAppearance::Normal | ButtonAppearance::Flat => {
-                    return answer(cx, washes.hover, washes.press);
-                }
-            }
+        if cx.is_glass() && self.appearance == ButtonAppearance::Normal && !self.selected {
+            return answer(cx, washes.hover, washes.press);
         }
         if self.at_rest_bare(cx.interaction) {
             return Glass::default();
         }
-        let priority = match (cx.interaction, self.drawn()) {
+        let priority = match (cx.interaction, self.appearance) {
             (i, _) if i.enabled && i.pressed => 0,
             (i, _) if i.enabled && i.hover => 1,
-            (_, ButtonAppearance::Normal) => 3,
+            (_, ButtonAppearance::Normal) if !self.selected => 3,
             _ => 2,
         };
         if cx.is_glass() {
@@ -164,16 +182,27 @@ impl Component for Button {
     }
     fn body(&self, cx: &Build<'_>) -> Node {
         let b = &cx.look.tokens.button;
-        let style = self.style.clone().unwrap_or(b.font.into());
+        let (font, y, x) = if self.small {
+            (b.small.font, b.small.padding_y, b.small.padding_x)
+        } else {
+            (b.font, b.padding_y, b.padding_x)
+        };
+        let style = self.style.clone().unwrap_or(font.into());
         Node::text(cx.key("label"), self.label.clone(), style)
             .lines(1)
             .across(crate::Align::Center)
             .down(crate::Align::Center)
-            .margin_px(b.padding_y + b.border, b.padding_x + b.border)
+            .margin_px(y + b.border, x + b.border)
     }
     fn frame(&self, look: ComponentContext<'_>) -> FrameSpec {
+        let b = &look.tokens.button;
+        let height = if self.small {
+            b.small_height()
+        } else {
+            b.min_height()
+        };
         FrameSpec {
-            least: (0., look.tokens.button.min_height()),
+            least: (0., height),
         }
     }
     fn paint(&self, cx: &mut Paint<'_>, phase: PaintPhase) {
@@ -193,9 +222,10 @@ impl Component for Button {
         // surface's own hover and pressed tones; no glass, nothing for Hyalo.
         let b = &tokens.button;
 
-        let appearance = self.colours(b);
-        // Glass itself: all of it is Hyalo's, the default button's accent included.
-        if cx.read.is_glass() {
+        let appearance = self.colours(b, cx.read.is_glass());
+        // Glass itself: all of it is Hyalo's, the default button's accent included. Only the
+        // border that says a toggle is on is drawn here.
+        if cx.read.is_glass() && !self.on() {
             return;
         }
         if self.at_rest_bare(interaction) {
@@ -216,7 +246,7 @@ impl Component for Button {
         if let Some(fill) = fill {
             canvas.rounded_rect(rect(&r), radius, fill);
         }
-        if b.border > 0. && self.drawn() != ButtonAppearance::Flat {
+        if b.border > 0. && !self.flat() {
             canvas.rounded_ring(
                 rect(&r),
                 radius,

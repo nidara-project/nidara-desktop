@@ -215,6 +215,11 @@ pub fn check() -> serde_json::Value {
 pub fn button() -> serde_json::Value {
     exported(include_str!("../../../tokens/button.json"))
 }
+/// The button's style from its component, over these tests' colours.
+#[cfg(test)]
+pub(crate) fn button_style(component: &serde_json::Value) -> crate::ButtonStyle {
+    button_from(component, &colors()).unwrap()
+}
 /// A token file's default, the one every mode without its own value takes.
 fn exported(file: &str) -> serde_json::Value {
     serde_json::from_str::<serde_json::Value>(file).unwrap()["default"].clone()
@@ -293,7 +298,7 @@ pub fn frame_style() -> crate::WindowChromeStyle {
         gap: 12.,
         content: 800.,
         dialog: 480.,
-        alert: 400.,
+        alert: 280.,
     }
 }
 /// The view's pixels, BGRA, `w` by `h`.

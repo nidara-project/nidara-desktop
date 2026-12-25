@@ -521,7 +521,7 @@ impl Detail {
             rows.push(
                 confirm
                     .at(Place::Tool)
-                    .look(nk::ButtonAppearance::Destructive),
+                    .look(nk::ButtonAppearance::ConfirmDestructive),
             );
         }
         if !self.error.is_empty() {

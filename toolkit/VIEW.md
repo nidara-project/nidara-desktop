@@ -3582,7 +3582,9 @@ menu, which takes the pointer itself, does not. The private inspector
 - **`new(key, label, action)`**: labelled. The label's step is the tokens' (`button.json`
   `fontSize` and `fontWeight`: Small, Medium), the same as the dropdown and the segmented
   control beside it, whatever the button's place or importance. An app cannot change it:
-  importance is `.appearance(Default)`, never a bigger letter.
+  importance is `.appearance(Default)`, never a bigger letter. `.small()` is the only other
+  size: 24 px, as tall as `small_icon`, for a row of a list or a header. A page's own actions
+  keep the usual one.
 - **`icon(key, name, glyph, action)`**: only a glyph, round, as tall as a labelled one, with
   nothing drawn at rest. `name` is what a reader calls it. Never build one with a row and a
   padding.
@@ -3591,9 +3593,24 @@ menu, which takes the pointer itself, does not. The private inspector
 - **`with_child(key, name, action, child)`**: a card, a tile or a row that is one control. Its
   content draws itself.
 
-`.appearance` is `Normal`, `Default` (the action the page is for), `Destructive` or `Flat`
-(nothing drawn until the pointer is on it, `.flat`: one among other things of a row). `.glass()`
-makes it glass over content, and its states are then Hyalo's (§13.2). As a toggle it is
-`.role(Role::Toggle).marked(on)`, in the accent while on. Disabled, its fill, border and label
+`.appearance` says what it is for:
+
+| | For | Drawn |
+|---|---|---|
+| `Normal` | Anything else | The control's surface |
+| `Default` | The action the page is for | Solid accent |
+| `Destructive` | Offering to delete or discard | A faint red with red words; solid under the pointer |
+| `ConfirmDestructive` | The last step, the one that deletes | Solid red with white words |
+| `Flat` | One among other things of a row | Nothing until the pointer is on it |
+
+A dialog's destructive response is a `ConfirmDestructive` already, or a `Destructive` when it
+stands beside a default one. Red words read at 4.5:1 or
+more on a page of either mode (`a_destructive_button_can_be_read`).
+
+`.glass()` makes it glass over content, and its states are then Hyalo's (§13.2). There a
+`Destructive` one is solid from the start, because red words over a tinted glass cannot be read,
+and a `Flat` one stays without glass (`Component::takes_glass`). As a toggle it is
+`.role(Role::Toggle).marked(on)`: while on, a tint of the accent inside an accent border, never
+the `Default` look, so the two can stand side by side. Disabled, its fill, border and label
 fade and it answers nothing. `buttons_share_one_type_and_one_height` holds the measures; its
 states are tried in every page by `nk::audit` (§13.4).

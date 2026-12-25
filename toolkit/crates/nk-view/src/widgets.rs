@@ -1095,11 +1095,23 @@ impl Button {
         swipe(action: impl Into<String>);
     }
     /// In a page's content: `Default` for the action the page is for, in the accent (Save,
-    /// Open; `.suggested-action`, AppKit's default button), `Destructive` for one that
-    /// deletes or discards, in red (`.destructive-action`), `Flat` for one that draws nothing
-    /// until the pointer is on it (`.flat`). `Normal` otherwise (#1156).
+    /// Open; `.suggested-action`, AppKit's default button), `Destructive` for one that offers
+    /// to delete or discard, in a faint red, `ConfirmDestructive` for the last step, the one
+    /// that does it, in solid red (`.destructive-action`), `Flat` for one that draws nothing
+    /// until the pointer is on it (`.flat`), glass included. `Normal` otherwise (#1156).
     pub fn appearance(self, appearance: ButtonAppearance) -> Self {
         Self(self.0.button_appearance(appearance))
+    }
+    /// A labelled one as tall as `small_icon`, for a row of a list or a header
+    /// (`.controlSize(.small)`). A page's own actions keep the usual height.
+    pub fn small(mut self) -> Self {
+        if let Kind::Control(c) = &mut self.0.kind
+            && let Some(Part::Button(b)) = c.part.as_deref_mut()
+        {
+            b.small = true;
+            b.corner = Corner::Token(crate::tokens::Radius::Xs);
+        }
+        self
     }
 }
 widget!(

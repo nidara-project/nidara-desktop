@@ -153,10 +153,25 @@ its own sake. The root owns the glass and content uses ordinary kit nodes.
 ## Size and tokens
 
 Measure the actual expanded content, title and response row using existing kit metrics.
-A dialog is `header.dialog.form` wide and an alert `header.dialog.alert`, narrower: it asks one
-thing. Long answers, as some languages have, widen either; an alert's title goes on to more
-lines. A dialog of pictures or columns returns `true` from `DialogContent::wide` and takes up
-to a page's width. Hyalo fits a parented dialog to the usable area of its output.
+A dialog is `header.dialog.form` wide; its answers stand at its trailing end, as wide as their
+words, and long ones widen it. One of pictures or columns returns `true` from
+`DialogContent::wide` and takes up to a page's width.
+
+An alert is `header.dialog.alert` wide, narrow and upright: it asks one thing. Its answers are
+capsules across its whole width:
+
+- Two whose words fit share one row in equal halves, the way out first.
+- Three or more, or two that do not fit, are stacked: the default on top, the way out at the
+  bottom. `ModalFrame::side_by_side` measures the words, so a language with longer ones stacks
+  without the application doing anything.
+- Only a single answer wider than the alert widens it, up to a page's width.
+
+An alert's title goes on to more lines. A destructive answer is solid red
+(`ConfirmDestructive`) when it is the only coloured one, and the faint `Destructive` beside a
+default one ("Save" and "Don't save"): one answer alone asks to be pressed. Both keep the
+window's own corner, which Hyalo draws for every window.
+
+Hyalo fits a parented dialog to the usable area of its output.
 For a parentless dialog the caller also supplies size limits.
 The body can scroll between the header and the response row. If it contains a
 scrolling list or another viewport that handles the body's scrolling,

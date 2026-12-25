@@ -394,7 +394,7 @@ impl Page<'_> {
                             && model.destructive()
                             && model.review != Review::Details
                         {
-                            nk::ButtonAppearance::Destructive
+                            nk::ButtonAppearance::ConfirmDestructive
                         } else {
                             nk::ButtonAppearance::Default
                         },
