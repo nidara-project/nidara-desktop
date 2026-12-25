@@ -169,7 +169,7 @@ impl ListSource for FileRows<'_> {
                 format!("{}/tile", key.0),
                 vec![
                     // One slot for icons and pictures, so the names beside each other are level.
-                    Column::new(format!("{}/slot", key.0), vec![icon.into()])
+                    Column::new(format!("{}/art", key.0), vec![icon.into()])
                         .align(Align::Center)
                         .justify(Justify::Center)
                         .height(80.)

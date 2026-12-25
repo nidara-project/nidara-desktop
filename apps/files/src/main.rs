@@ -56,6 +56,7 @@ nk::actions! {
         Undo = "undo",
         Said = "said",
         Stop = "stop",
+        Leave = "leave",
     }
 }
 
@@ -349,6 +350,9 @@ impl App {
                     self.work(Task::Restore(undo));
                 }
             }
+            // Out of the search, then out of what is picked. It never closes the window.
+            Do::Leave if !self.folder.query.is_empty() => self.folder.search(String::new()),
+            Do::Leave => self.folder.clear_picked(),
             Do::Said => self.said = None,
             Do::Stop => {
                 self.waiting.clear();
@@ -603,6 +607,8 @@ impl WindowModel for App {
             ("<Control>x", Do::Cut),
             ("<Control>v", Do::Paste),
             ("<Control><Shift>n", Do::NewFolder),
+            // check: allow, a key's name
+            ("Escape", Do::Leave),
             ("F2", Do::Rename),
             // check: allow, a key's name
             ("Delete", Do::Trash),

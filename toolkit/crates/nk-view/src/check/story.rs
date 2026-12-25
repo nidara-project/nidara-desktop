@@ -198,7 +198,9 @@ impl<'a, M: WindowModel> Story<'a, M> {
         let (taken, action) = seen.host.key_event(&key);
         let mut actions: Vec<_> = action.map(|(_, a)| a).into_iter().collect();
         actions.extend(self.settle(n));
-        let escape = KeyInput::from_key(&key).is_none() && key.matches("Escape");
+        let escape = KeyInput::from_key(&key).is_none()
+            && key.matches("Escape")
+            && (modal.is_some() || !window_loop::is_shortcut(&self.model.shortcuts(), &key));
         if !taken && modal.is_none() {
             actions.extend(window_loop::shortcut(&self.model.shortcuts(), &key));
         }

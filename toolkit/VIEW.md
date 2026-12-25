@@ -1433,7 +1433,8 @@ reduced-motion preference before commit. Return true to rebuild. Shorten
 `ActivationRequest::try_copy` and report failure to the user.
 
 The compositor's close button and an Escape left unhandled by the controls
-both call `WindowModel::close_requested`. The default accepts immediately.
+both call `WindowModel::close_requested`. A window with a shortcut of its own on Escape
+(`WindowModel::shortcuts`) gets that action and is not asked to close. The default accepts immediately.
 An editor can keep the `nk::CloseRequest` in its model, show a confirmation in
 its content, then call `request.cancel()` to continue editing or `request.accept()`
 when its draft is safe. Dropping it cancels. Repeated requests coalesce until

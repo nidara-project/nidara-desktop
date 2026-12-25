@@ -156,3 +156,14 @@ fn hidden_files_are_shown_when_asked() {
         .sees("photo.jpg")
         .sees_no("notes.txt");
 }
+
+#[test]
+fn escape_leaves_the_search_and_what_is_picked_and_never_the_window() {
+    Story::new("escape", window(), app())
+        .change(pick("letter.txt"))
+        .sees("1 selected")
+        .key("Escape")
+        .sees("5 items")
+        .key("Escape")
+        .sees("letter.txt");
+}

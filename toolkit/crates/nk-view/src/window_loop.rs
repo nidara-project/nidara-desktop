@@ -109,6 +109,11 @@ pub(crate) fn shortcut(shortcuts: &[WindowShortcut], key: &nk_wayland::Key) -> O
     })
 }
 
+/// Whether `key`, pressed or held, is one of `shortcuts`.
+pub(crate) fn is_shortcut(shortcuts: &[WindowShortcut], key: &nk_wayland::Key) -> bool {
+    shortcuts.iter().any(|s| key.matches(&s.accelerator))
+}
+
 /// Content and actions for a window. Return true from an update to rebuild the page.
 pub trait WindowModel {
     /// Choose a layout before the first page is built.
@@ -154,7 +159,7 @@ pub trait WindowModel {
     }
     /// The window's keyboard shortcuts, each with the action it stands for. The control with
     /// the focus answers first: one it takes (a field's Ctrl+A) never arrives here. Holding the
-    /// keys does it once.
+    /// keys does it once. A window with a shortcut on Escape is not closed by it.
     fn shortcuts(&self) -> Vec<WindowShortcut> {
         vec![]
     }
@@ -675,7 +680,10 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
         }
         let (serial, escape) = match &event {
             Event::Button { serial, .. } => (Some(*serial), false),
-            Event::Key(key) => (key.serial, key.sym == 0xff1b),
+            Event::Key(key) => (
+                key.serial,
+                key.sym == 0xff1b && !is_shortcut(&self.model.shortcuts(), key),
+            ),
             _ => (None, false),
         };
         if let Some(pending) = &self.activation {
