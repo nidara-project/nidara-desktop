@@ -53,7 +53,8 @@ fn pick(name: &'static str) -> impl FnOnce(&mut App) {
 
 nk::check_app!(window(), {
     "icons" => app(),
-    "list" => with(|app| app.icons = false),
+    "list" => with(|app| app.view = View::List),
+    "gallery" => with(|app| app.view = View::Gallery),
     "picked" => with(pick("notes.txt")),
     "writing the path" => with(|app| app.written = Some("/home".into())),
     "nothing found" => with(|app| app.folder.search("zzz".into())),

@@ -1448,6 +1448,10 @@ impl Window {
                 self.paint_dirty |= page!(self).scroll(amount.into());
                 true
             }
+            Event::HorizontalScroll(amount) => {
+                self.paint_dirty |= page!(self).scroll_across(amount.into());
+                true
+            }
             // Escape closes a sidebar open over the page.
             Event::Key(key)
                 if key.sym == 0xff1b

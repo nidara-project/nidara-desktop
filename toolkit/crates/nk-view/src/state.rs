@@ -2671,6 +2671,16 @@ impl ViewState {
         self.scroll_by(s, by.pixels(self.placed[s].rect[3]))
     }
 
+    /// Scrolled sideways: only a component that scrolls across takes it.
+    pub fn scroll_across(&mut self, by: ScrollBy) -> bool {
+        let Some(i) = self.pointer.and_then(|pt| self.hit(pt)) else {
+            return false;
+        };
+        let pixels = by.pixels(self.placed[i].rect[2]);
+        self.component_input(i, |c, cx| c.scroll_across(cx, pixels))
+            .is_some_and(|o| o.handled)
+    }
+
     /// Reveal a content-space rectangle with the least vertical scroll, clamped to content.
     pub fn reveal_rect(&mut self, key: &Key, rect: Rect) -> bool {
         let Some(s) = self

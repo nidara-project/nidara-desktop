@@ -301,6 +301,8 @@ pub trait Component: Any {
     }
     /// Consume wheel motion only while an internal viewport can move.
     fn scroll(&self, _cx: &mut Input<'_>, _pixels: f64) {}
+    /// The same for a touchpad's sideways motion or a tilted wheel.
+    fn scroll_across(&self, _cx: &mut Input<'_>, _pixels: f64) {}
     fn arrange(&self, _cx: &mut Input<'_>) {}
     /// Attach a captured track or pointer displacement.
     fn drag_behavior(&self, _cx: &Input<'_>) -> Option<Drag> {

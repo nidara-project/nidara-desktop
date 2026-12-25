@@ -94,3 +94,62 @@ fn menu_selections_belong_to_one_window_and_one_revision() {
     w.set_menu_bar(Some(build("save-copy", false)));
     assert!(save(&w, &w.menu_snapshot().unwrap()).is_none());
 }
+
+/// The header's edge effect is on what has gone under it, and never there at rest.
+#[test]
+fn a_headers_edge_effect_comes_in_with_the_scroll() {
+    let f = window().look.frame;
+    assert_eq!(f.edge(0.), 0.);
+    assert!(f.graded(400., 76., 1., 0.).is_empty());
+    assert_eq!(f.fade(0., false), (0., 0.));
+    let half = f.edge(f.content_gap / 2.);
+    assert!(half > 0. && half < 1.);
+    assert_eq!(f.edge(f.content_gap), 1.);
+    assert_eq!(f.edge(4000.), 1.);
+    assert!(f.fade(1., true).0 < f.fade(1., false).0);
+}
+
+/// A page to the edges takes the window's whole height, the header's band included.
+#[test]
+fn a_page_to_the_edges_goes_under_the_header() {
+    let mut w = window().with_page_to_edges();
+    show(&mut w, vec![Node::column("rows", vec![]).height(40.)]);
+    let page = page_ref!(w).rect(&"groups".into()).unwrap();
+    assert_eq!((page[1], page[3]), (0., w.size.1));
+}
+
+/// A header of the app's own is worked from the keyboard: Tab goes on from the page to it,
+/// and back.
+#[test]
+fn tab_goes_between_the_page_and_the_headers_own_controls() {
+    let mut w = window();
+    let button = |key: &str| Node::button(key, key, key, crate::TypeStyle::BODY);
+    w.show(WindowContent {
+        sidebar: Node::spacer("unused"),
+        content: Column::new("groups", vec![button("in-page")]).into(),
+        title: "Test".into(),
+        header: Some(button("in-header")),
+        can_back: false,
+        can_forward: false,
+        foot: None,
+    });
+    assert!(band_ref!(w).rect(&"in-header".into()).is_some());
+    assert!(page!(w).focus_first_under(&"in-page".into()));
+    w.give_keys(w.page_view);
+    let tab = |shift| nk_wayland::Key {
+        serial: None,
+        sym: 0xff09,
+        text: String::new(),
+        shift,
+        ctrl: false,
+        alt: false,
+    };
+    assert!(w.tab_across(&tab(false)));
+    assert_eq!(w.views.focused(), Some(w.band_view));
+    assert!(
+        w.tab_across(&tab(true)),
+        "Tab arrived at the band's first stop"
+    );
+    assert_eq!(w.views.focused(), Some(w.page_view));
+    assert_eq!(page_ref!(w).focus(), Some(&"in-page".into()));
+}

@@ -39,6 +39,7 @@ nk::actions! {
         Open = "open",
         AsList = "as-list",
         AsIcons = "as-icons",
+        AsGallery = "as-gallery",
         Search = "search",
         Find = "find",
         More = "more",
@@ -68,6 +69,18 @@ const TILE: f64 = 116.;
 /// opens it in the path's place.
 const ROOMY: f64 = 900.;
 
+/// The side of a picture in the gallery's strip.
+const FILM: f64 = 72.;
+
+/// How the folder is shown.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum View {
+    List,
+    Icons,
+    /// One of them large, over a strip of them all.
+    Gallery,
+}
+
 /// What is being named, in its dialog.
 #[derive(Clone, PartialEq)]
 enum Naming {
@@ -79,7 +92,9 @@ struct App {
     sources: Sources,
     places: Vec<Place>,
     folder: Folder,
-    icons: bool,
+    view: View,
+    /// The first picture that shows in the gallery's strip.
+    film: usize,
     /// The path as it is being written by hand.
     written: Option<String>,
     /// The search has been opened where it has no room of its own.
@@ -115,7 +130,8 @@ impl App {
             pictures: Pictures::new(sources.clone())?,
             sources,
             places,
-            icons: true,
+            view: View::Icons,
+            film: 0,
             written: None,
             searching: false,
             held: None,
@@ -149,7 +165,7 @@ impl App {
         }
     }
     fn columns(&self) -> usize {
-        if self.icons {
+        if self.view == View::Icons {
             (((self.page_width() - 32.) / (TILE + 8.)) as usize).max(2)
         } else {
             1
@@ -310,8 +326,14 @@ impl App {
             Do::Forward => self.folder.step(false),
             Do::Refresh => self.folder.refresh(),
             Do::Hidden => self.folder.show_hidden(!self.folder.options.show_hidden),
-            Do::AsList => self.icons = false,
-            Do::AsIcons => self.icons = true,
+            Do::AsList | Do::AsIcons | Do::AsGallery => {
+                self.view = match action {
+                    Do::AsList => View::List,
+                    Do::AsIcons => View::Icons,
+                    _ => View::Gallery,
+                };
+                activation.focus(self.list_key());
+            }
             Do::NewFolder if self.writable() => {
                 self.naming = Some((Naming::Folder, String::new(), None));
             }
@@ -465,7 +487,7 @@ impl App {
             .enumerate()
             .filter_map(|(i, e)| self.folder.picked.contains(&e.path).then_some(i))
             .collect();
-        let height = if self.icons {
+        let height = if self.view == View::Icons {
             TILE
         } else {
             look.tokens.row_height
@@ -491,10 +513,90 @@ impl App {
             self.folder.position(self.folder.anchor.as_ref()),
             Do::Pick,
         );
-        if self.icons {
+        if self.view == View::Icons {
             list = list.grid(self.columns(), TILE, thumbnails);
         }
         list.fill_height().into()
+    }
+
+    /// What the gallery shows large: what is picked, else the first.
+    fn shown(&self) -> Option<&nk::files::Entry> {
+        let at = self.folder.position(self.folder.cursor.as_ref());
+        self.folder.rows.get(at.unwrap_or(0))
+    }
+
+    fn gallery(&self, look: &WindowStyle) -> Node {
+        let small = self.pictures.thumbnails();
+        let glyph = |e: &nk::files::Entry| if e.is_dir { "nd-folder" } else { "nd-file" };
+        let films = self.folder.rows.iter().map(|e| {
+            let art = small.get(&e.path).cloned().unwrap_or_default();
+            (art, e.name.clone(), glyph(e).to_owned())
+        });
+        let at = self
+            .folder
+            .position(self.folder.cursor.as_ref())
+            .unwrap_or(0);
+        let strip = nk::FilmStrip::new(
+            self.list_key(),
+            t("files"),
+            Do::Cursor,
+            films,
+            Some(at),
+            FILM,
+        )
+        .open(Do::OpenRow);
+        let gap = |s| look.tokens.spacing.px(s);
+        // The capsule at the foot has its room only while it is there.
+        let foot = if self.actions().is_some() {
+            look.frame.page_top()
+        } else {
+            gap(Space::S4)
+        };
+        let caption = look.types.style(nk::Type::Body, nk::Weight::Semibold);
+        let line = f64::from(caption.size * caption.line_height).ceil();
+        let strip_height = nk::FilmStrip::height(FILM);
+        let taken = look.frame.page_top() + foot + strip_height + 2. * gap(Space::S4) + line;
+        let room = (
+            (self.page_width() - 2. * gap(Space::S6)).max(TILE),
+            (self.height - taken).max(TILE),
+        );
+        let entry = self.shown();
+        let art: Option<Node> = entry.map(|e| {
+            // Until the picture is here its thumbnail stands for it.
+            let large = self.pictures.large(&e.path);
+            let small = || Some((small.get(&e.path)?.clone(), (TILE, TILE)));
+            match large.or_else(small) {
+                Some((id, (w, h))) => {
+                    let scale = (room.0 / w).min(room.1 / h).min(1.);
+                    nk::Picture::new("large", id, &e.name, (w * scale, h * scale))
+                        .corner(nk::Corner::Token(nk::Radius::Md))
+                        .into()
+                }
+                None => nk::Image::new("large", glyph(e), TILE).into(),
+            }
+        });
+        nk::Column::new(
+            "gallery",
+            vec![
+                nk::column![art]
+                    .align(Align::Center)
+                    .justify(nk::Justify::Center)
+                    .height(room.1)
+                    .into(),
+                nk::column![
+                    nk::Label::new("caption", entry.map_or("", |e| e.name.as_str()))
+                        .style((nk::Type::Body, nk::Weight::Semibold))
+                        .lines(1),
+                ]
+                .align(Align::Center)
+                .into(),
+                strip.into(),
+            ],
+        )
+        .gap(Space::S4)
+        .grow()
+        .margin_resolved(look.frame.page_top(), 0., foot, 0.)
+        .into()
     }
 
     /// In place of the list, when there is none to show.
@@ -545,7 +647,7 @@ impl App {
                     .into(),
             );
             items.push(button("stop", "cancel", "nd-window-close", Do::Stop));
-        } else if picked > 0 {
+        } else if picked > 0 && (self.view != View::Gallery || picked > 1) {
             items.push(words(tn("selected", picked as u64)));
             if self.in_trash() {
                 items.push(button("put-back", "put_back", "nd-edit-undo", Do::PutBack));
@@ -560,9 +662,11 @@ impl App {
         } else {
             return None;
         }
-        Some(nk::HeaderCapsule::new("actions", items)
+        Some(
+            nk::HeaderCapsule::new("actions", items)
                 .over_content()
-                .into())
+                .into(),
+        )
     }
 
     fn toast(&self) -> Option<Toast> {
@@ -577,7 +681,24 @@ impl App {
     }
 
     fn wanted_pictures(&self) -> Vec<Picture> {
-        if !self.icons {
+        let job = |e: &nk::files::Entry, large| Picture {
+            generation: self.folder.generation,
+            path: e.path.clone(),
+            large,
+        };
+        let is_picture = |e: &&nk::files::Entry| !e.is_dir && e.mime.starts_with("image/");
+        if self.view == View::Gallery {
+            let shown = self.shown().filter(is_picture).map(|e| job(e, true));
+            // The strip goes on under the sidebar.
+            let first = self.film.saturating_sub(6);
+            let count = (self.width / FILM) as usize + 8;
+            let strip = self.folder.rows.iter().skip(first).take(count);
+            return shown
+                .into_iter()
+                .chain(strip.filter(is_picture).map(|e| job(e, false)))
+                .collect();
+        }
+        if self.view == View::List {
             return vec![];
         }
         let (offset, height) = self.viewport.unwrap_or((0., self.height));
@@ -586,12 +707,8 @@ impl App {
         (self.folder.rows.iter())
             .skip(first)
             .take(count)
-            .filter(|e| !e.is_dir && e.mime.starts_with("image/"))
-            .map(|e| Picture {
-                generation: self.folder.generation,
-                path: e.path.clone(),
-                large: false,
-            })
+            .filter(is_picture)
+            .map(|e| job(e, false))
             .collect()
     }
 }
@@ -669,8 +786,27 @@ impl WindowModel for App {
             nk::HeaderCapsule::new(
                 "view",
                 vec![
-                    view("as-list", "list", "nd-view-list", Do::AsList, !self.icons),
-                    view("as-icons", "icons", "nd-view-grid", Do::AsIcons, self.icons),
+                    view(
+                        "as-list",
+                        "list",
+                        "nd-view-list",
+                        Do::AsList,
+                        self.view == View::List,
+                    ),
+                    view(
+                        "as-icons",
+                        "icons",
+                        "nd-view-grid",
+                        Do::AsIcons,
+                        self.view == View::Icons,
+                    ),
+                    view(
+                        "as-gallery",
+                        "gallery",
+                        "nd-view-gallery",
+                        Do::AsGallery,
+                        self.view == View::Gallery,
+                    ),
                 ],
             )
             .into(),
@@ -709,6 +845,9 @@ impl WindowModel for App {
 
     fn content(&self, look: &WindowStyle) -> Node {
         let files = self.nothing().unwrap_or_else(|| {
+            if self.view == View::Gallery {
+                return self.gallery(look);
+            }
             let list = self.list(look, &self.pictures.thumbnails());
             nk::column![list].grow().into()
         });
@@ -738,6 +877,7 @@ impl WindowModel for App {
             ("<Control>h", Do::Hidden),
             ("<Control>1", Do::AsList),
             ("<Control>2", Do::AsIcons),
+            ("<Control>3", Do::AsGallery),
             ("<Control>r F5", Do::Refresh),
             ("<Alt>Up", Do::Up),
         ]
@@ -887,11 +1027,17 @@ impl WindowModel for App {
         let before = (self.columns(), self.page_width() < ROOMY, self.viewport);
         (self.width, self.height) = (size.0.into(), size.1.into());
         self.viewport = host.scroll_window(&FileList::scroll_key(&self.list_key()));
+        let film = self.film;
+        if self.view == View::Gallery {
+            self.film = host.value(&self.list_key()).unwrap_or(0.) as usize;
+        }
         let pictures = self.pictures.update(&self.wanted_pictures());
         if pictures {
             host.set_pictures(self.pictures.rasters());
         }
-        pictures || before != (self.columns(), self.page_width() < ROOMY, self.viewport)
+        pictures
+            || film != self.film
+            || before != (self.columns(), self.page_width() < ROOMY, self.viewport)
     }
 }
 
@@ -901,7 +1047,9 @@ fn window() -> WindowOptions<'static> {
 
 fn main() {
     // A folder to open, as a path or as its address.
-    let start = std::env::args_os().nth(1).map(PathBuf::from).and_then(|p| {
+    let asked = std::env::args_os().nth(1);
+    let trash = asked.as_ref().is_some_and(|a| a == "trash:///");
+    let start = asked.map(PathBuf::from).and_then(|p| {
         let path = match p.to_str().and_then(|s| s.strip_prefix("file://")) {
             Some(address) => ops::decode(address),
             None => p,
@@ -910,7 +1058,10 @@ fn main() {
     });
     let run = Sources::user()
         .map_err(|e| e.to_string())
-        .and_then(|sources| nk::run_window(window(), |_| App::new(sources, start)));
+        .and_then(|sources| {
+            let start = start.or_else(|| trash.then(|| trash_files(&sources)));
+            nk::run_window(window(), |_| App::new(sources, start))
+        });
     if let Err(e) = run {
         eprintln!("nidara-files: {e}");
         std::process::exit(1);

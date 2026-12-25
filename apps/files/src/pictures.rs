@@ -10,6 +10,9 @@ use std::{
     },
 };
 
+/// The longest side of a picture shown large, in pixels.
+const LARGE: u32 = 1920;
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Job {
     pub generation: u64,
@@ -40,8 +43,12 @@ impl Pictures {
             .name("files-pictures".into())
             .spawn(move || {
                 while let Ok(job) = jobs.recv() {
-                    let picture = sources
-                        .preview(&job.path, job.large)
+                    let art = if job.large {
+                        sources.picture(&job.path, LARGE)
+                    } else {
+                        sources.preview(&job.path, false)
+                    };
+                    let picture = art
                         .and_then(|image| {
                             Raster::from_rgba(image.width, image.height, image.rgba).ok()
                         })
@@ -93,6 +100,12 @@ impl Pictures {
             .filter(|(job, image)| !job.large && image.is_some())
             .map(|(job, _)| (job.path.clone(), job.id()))
             .collect()
+    }
+    /// A picture shown large: its identifier and its size, once it is here.
+    pub fn large(&self, path: &std::path::Path) -> Option<(String, (f64, f64))> {
+        let (job, art) = (self.ready.iter()).find(|(job, _)| job.large && job.path == path)?;
+        let (width, height) = art.as_ref()?.size();
+        Some((job.id(), (width.into(), height.into())))
     }
     pub fn rasters(&self) -> HashMap<String, Arc<Raster>> {
         self.ready

@@ -298,12 +298,7 @@ impl LongList {
         if let Some(read) = &cx.context {
             cx.effects.reveal = Some(RevealRect {
                 region: Self::scroll_key(read.key),
-                rect: [
-                    0.,
-                    self.row_top(index),
-                    0.,
-                    self.row_height + self.clear.1,
-                ],
+                rect: [0., self.row_top(index), 0., self.row_height + self.clear.1],
             });
         }
         if before != Some(index) {
@@ -579,6 +574,8 @@ impl Component for LongList {
             (None, Some(header)) => ((**header).clone(), crate::Space::S1),
             (None, None) => return rows.across(crate::Align::Stretch),
         };
+        // Under a header a row fades out as it leaves, instead of being cut by its edge.
+        let rows = rows.soft_top();
         let key = cx.key("header");
         let header = Node::row(
             key.clone(),
@@ -634,8 +631,7 @@ impl Component for LongList {
         {
             let top = self.row_top(index);
             let row = self.row_height + self.clear.1;
-            wanted_offset =
-                crate::layout::reveal_under(offset, viewport[3], self.lead(), top, row);
+            wanted_offset = crate::layout::reveal_under(offset, viewport[3], self.lead(), top, row);
             cx.effects.reveal = Some(RevealRect {
                 region: Self::scroll_key(read.key),
                 rect: [0., top, 0., row],

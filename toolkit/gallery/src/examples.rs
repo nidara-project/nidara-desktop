@@ -665,6 +665,25 @@ mod sidebar {
             }))
             .into()
     }
+
+    // The window's own controls, from the model's `header`: capsules in its title band,
+    // in place of the title. A page of `Window::with_page_to_edges` scrolls under them.
+    fn header(as_icons: bool) -> nk::Node {
+        let view = |key: &str, name: &str, icon: &str, on: bool| -> nk::Node {
+            nk::Button::icon(key, name, icon, key)
+                .role(nk::Role::Radio)
+                .marked(on)
+                .into()
+        };
+        nk::HeaderCapsule::new(
+            "view",
+            vec![
+                view("as-list", "List", "nd-view-list", !as_icons),
+                view("as-icons", "Icons", "nd-view-grid", as_icons),
+            ],
+        )
+        .into()
+    }
 }
 
 mod dialog {
@@ -828,6 +847,15 @@ mod people {
         if let Some(new) = ImageCropper::apply(*crop, (1200, 800), action.value.as_ref()) {
             *crop = new;
         }
+    }
+
+    // All of them in one row that scrolls across, the chosen one in the middle.
+    fn strip(names: &[String], chosen: usize) -> nk::Node {
+        let film = |name: &String| (name.clone(), name.clone(), "nd-file".to_owned());
+        let films = names.iter().map(film);
+        nk::FilmStrip::new("strip", "Album", "choose", films, Some(chosen), 72.)
+            .open("open")
+            .into()
     }
 }
 

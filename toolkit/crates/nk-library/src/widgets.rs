@@ -116,6 +116,60 @@ impl HeaderCapsule {
     }
 }
 widget!(
+    /// Pictures in one row that scrolls across (a gallery's thumbnails, the frames of a film),
+    /// one of them chosen: a press or the arrows report `action` with `Value::Index`, and the
+    /// chosen one comes to the middle. The wheel and a touchpad's sideways scroll move it. It
+    /// is as wide as its place and draws past its start up to the window's edge, so in a page
+    /// that goes to the edges (`Window::with_page_to_edges`) it passes under the sidebar.
+    ///
+    /// The app holds the rasters (`Window::set_pictures`): `Window::value` of its key is the
+    /// first picture that shows, to decode from there on.
+    FilmStrip
+);
+impl FilmStrip {
+    /// `films` are each picture's raster identifier, its name, and the glyph shown while there
+    /// is no raster; `side` is how large each is.
+    pub fn new(
+        key: impl Into<Key>,
+        name: impl Into<String>,
+        action: impl Into<String>,
+        films: impl IntoIterator<Item = (String, String, String)>,
+        selected: Option<usize>,
+        side: f64,
+    ) -> Self {
+        let films = (films.into_iter())
+            .map(|(picture, name, icon)| crate::components::Film {
+                picture,
+                name,
+                icon,
+            })
+            .collect();
+        let key = key.into();
+        let body = Node::spacer(format!("{}/body", key.0));
+        let part = Part::custom(crate::components::FilmStrip {
+            films,
+            selected,
+            side,
+            open: None,
+        });
+        Self(Node::control(key, name.into(), action.into(), body).part(part))
+    }
+    /// How tall the strip is with pictures of `side`: the ring round the chosen one included.
+    pub fn height(side: f64) -> f64 {
+        side + 2. * crate::components::film_strip::RING
+    }
+    /// Reported with the index on a second click or Enter.
+    pub fn open(mut self, action: impl Into<String>) -> Self {
+        if let Kind::Control(c) = &mut self.0.kind
+            && let Some(strip) =
+                (c.part.as_mut()).and_then(|p| p.as_custom_mut::<crate::components::FilmStrip>())
+        {
+            strip.open = Some(action.into());
+        }
+        self
+    }
+}
+widget!(
     /// Pages pushed one over another, the top one on show (`Adw.NavigationView`, SwiftUI's
     /// `NavigationStack`, VIEW.md §21). The app holds the path; pushing slides the new page
     /// in from the end, popping brings the one under it back from the start with the state

@@ -29,9 +29,9 @@ pub use style::{
 };
 pub use tab_overview::TabButton;
 pub use widgets::{
-    Avatar, Badge, CapacityBar, ColorSwatches, EmptyState, FontButton, HeaderCapsule, ImageCropper,
-    InlineFeedback, Map, NavigationPage, NavigationStack, Section, SidebarEntry, SidebarList,
-    Toast, ToastOverlay,
+    Avatar, Badge, CapacityBar, ColorSwatches, EmptyState, FilmStrip, FontButton, HeaderCapsule,
+    ImageCropper, InlineFeedback, Map, NavigationPage, NavigationStack, Section, SidebarEntry,
+    SidebarList, Toast, ToastOverlay,
 };
 
 /// The desktop's own words in the session's language, each by its key, with the English to use

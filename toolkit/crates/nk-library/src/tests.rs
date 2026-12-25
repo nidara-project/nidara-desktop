@@ -1346,3 +1346,107 @@ fn a_tall_slider_shows_its_value_over_its_icon_inside_the_tile() {
         assert!((r[0] + r[2] / 2. - tile.cell / 2.).abs() <= 1., "{r:?}");
     }
 }
+
+/// The search over a sidebar's list is glass on a layer of its own; the list starts below it,
+/// goes on under it, and a line leaving by the top fades out instead of being cut.
+#[test]
+fn a_sidebars_search_is_glass_its_list_passes_under() {
+    let look = nk_view::testing::window().look().clone();
+    let list = || -> Node {
+        SidebarList::new("side")
+            .search(
+                SearchEntry::new("find", "Search", "find", "", "Clear"),
+                &look,
+            )
+            .entries((0..30).map(|i| {
+                SidebarEntry::new(format!("side/{i}"), format!("Page {i}"), "nd-globe", "page")
+            }))
+            .into()
+    };
+    let (t, ty) = (tokens(), types());
+    let mut s = ViewState::new(1000);
+    let lay = |s: &mut ViewState| {
+        let look = t.with_types(&ty);
+        s.layout(
+            &list(),
+            (240., 300.),
+            1.,
+            look,
+            &mut backend(),
+            Instant::now(),
+        );
+    };
+    lay(&mut s);
+    let field = rect(&s, "find/glass");
+    let first = rect(&s, "side/0")[1];
+    assert!(first >= field[1] + field[3], "below the field at rest");
+    assert_eq!(rect(&s, "side/scroll")[1], 0., "the list goes under it");
+    s.scroll_region(&"side/scroll".into(), ScrollBy::Pixels(first + 10.));
+    lay(&mut s);
+    assert!(rect(&s, "side/0")[1] < 0.);
+    let alpha = |key: &str| placed(&s, key).alpha;
+    assert!(alpha("side/0") > 0. && alpha("side/0") < 1.);
+    assert_eq!(alpha("side/3"), 1.);
+}
+
+/// The strip brings its chosen picture to the middle, builds only what shows, goes on under
+/// what lies before it, and answers the wheel, the pointer and the arrows.
+#[test]
+fn a_film_strip_centres_its_choice_and_scrolls_across() {
+    let (t, ty) = (tokens(), types());
+    let strip = |chosen: usize| -> Node {
+        let films = (0..200).map(|i| (format!("p{i}"), format!("Picture {i}"), String::new()));
+        let strip = FilmStrip::new("strip", "Pictures", "choose", films, Some(chosen), 72.);
+        Node::from(nk_view::Row::new(
+            "page",
+            vec![strip.open("open").grow().into()],
+        ))
+        .margin_resolved(0., 0., 0., 100.)
+    };
+    let mut s = ViewState::new(1000);
+    let settle = |s: &mut ViewState, chosen: usize| {
+        for _ in 0..4 {
+            let look = t.with_types(&ty);
+            s.set_reduced_motion(true);
+            s.layout(
+                &strip(chosen),
+                (500., 78.),
+                1.,
+                look,
+                &mut backend(),
+                Instant::now(),
+            );
+        }
+    };
+    settle(&mut s, 0);
+    assert_eq!(rect(&s, "strip/film/0")[0], 100.);
+    settle(&mut s, 50);
+    let film = rect(&s, "strip/film/50");
+    assert!(
+        (film[0] + 36. - 300.).abs() <= 1.,
+        "in the middle: {film:?}"
+    );
+    let first = (0..200).find(|i| s.rect(&format!("strip/film/{i}").into()).is_some());
+    let first = rect(&s, &format!("strip/film/{}", first.unwrap()));
+    assert!(first[0] < 100., "it goes on before its start");
+    assert!(s.rect(&"strip/film/80".into()).is_none(), "only what shows");
+    s.pointer_motion(300., 30.);
+    assert!(s.scroll(ScrollBy::Pixels(80.)));
+    settle(&mut s, 50);
+    assert_eq!(rect(&s, "strip/film/50")[0], film[0] - 80.);
+    assert!(s.scroll_across(ScrollBy::Pixels(-80.)));
+    settle(&mut s, 50);
+    assert_eq!(rect(&s, "strip/film/50")[0], film[0]);
+    let press = |s: &mut ViewState| {
+        let down = s.button(true, Instant::now());
+        down.or(s.button(false, Instant::now()))
+    };
+    let chosen = press(&mut s).expect("a press chooses");
+    assert_eq!(
+        (chosen.action.as_str(), chosen.value),
+        ("choose", Some(Value::Index(50)))
+    );
+    assert_eq!(press(&mut s).expect("again opens").action, "open");
+    let next = s.key(nk_view::KeyInput::Right).expect("an arrow chooses");
+    assert_eq!(next.value, Some(Value::Index(51)));
+}
