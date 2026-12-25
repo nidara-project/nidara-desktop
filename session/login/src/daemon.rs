@@ -55,6 +55,8 @@ pub enum Event {
     GreeterConnected(UnixStream),
     /// LEAVE_WITHIN after `start`: the login screen should have ended by now.
     LeaveTimeout(WorkerId),
+    /// It was asked to end then, and LEAVE_WITHIN later it still has not.
+    KillGreeter(WorkerId),
     /// After RESTART_PAUSE.
     RestartGreeter,
     /// The active session asked for a login screen (bus.rs).
@@ -169,7 +171,7 @@ pub async fn run(config: Config) -> i32 {
     }
     // Stopping: the login screen goes. Users' sessions are logind's and stay.
     if let Some(id) = m.greeter {
-        m.kill_session(id);
+        m.kill_session(id, libc::SIGTERM);
     }
     0
 }
@@ -309,7 +311,14 @@ impl Manager {
                     eprintln!(
                         "nidara-login: the login screen did not end after a login; ending it"
                     );
-                    self.kill_session(greeter);
+                    self.kill_session(greeter, libc::SIGTERM);
+                    self.later(Event::KillGreeter(greeter));
+                }
+            }
+            Event::KillGreeter(greeter) => {
+                if self.greeter == Some(greeter) {
+                    eprintln!("nidara-login: the login screen ignored that; killing it");
+                    self.kill_session(greeter, libc::SIGKILL);
                 }
             }
             Event::RestartGreeter => {
@@ -450,12 +459,8 @@ impl Manager {
                     return;
                 }
                 // The screen ends itself; if it has not let go in time, it is ended.
-                let tx = self.tx.clone();
                 if let Some(g) = self.greeter {
-                    tokio::spawn(async move {
-                        tokio::time::sleep(LEAVE_WITHIN).await;
-                        let _ = tx.send(Event::LeaveTimeout(g));
-                    });
+                    self.later(Event::LeaveTimeout(g));
                 }
             }
         }
@@ -576,7 +581,7 @@ impl Manager {
         remember(&login.user);
         if let Some(open) = login.open {
             // This login's worker has nothing to open.
-            self.kill_session(login.worker);
+            self.kill_session(login.worker, libc::SIGTERM);
             let switched = match &self.bus {
                 Some(bus) => crate::logind::activate(bus, &open).await,
                 None => Err(zbus::Error::Failure("no system bus".into())),
@@ -614,7 +619,7 @@ impl Manager {
 
     fn drop_login(&mut self) {
         if let Some(l) = self.login.take() {
-            self.kill_session(l.worker);
+            self.kill_session(l.worker, libc::SIGTERM);
         }
     }
 
@@ -758,14 +763,23 @@ impl Manager {
         crate::pam::wipe(&mut text);
     }
 
+    /// Sends itself `event` in LEAVE_WITHIN.
+    fn later(&self, event: Event) {
+        let tx = self.tx.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(LEAVE_WITHIN).await;
+            let _ = tx.send(event);
+        });
+    }
+
     /// Ends a worker's session: its first process if it has started, the worker otherwise.
-    fn kill_session(&mut self, id: WorkerId) {
+    fn kill_session(&mut self, id: WorkerId, signal: i32) {
         let Some(w) = self.workers.get_mut(&id) else {
             return;
         };
         match w.pid {
             Some(pid) => unsafe {
-                libc::kill(pid, libc::SIGTERM);
+                libc::kill(pid, signal);
             },
             None => {
                 let _ = w.child.start_kill();
