@@ -1,5 +1,5 @@
 {
-  "$comment": "Settings SearchInput: ui/shell/styles/_settings.scss .settings-search and ui/shell/surfaces/settings/Settings.tsx custom box. Selection uses _components.scss selection: accent at .30, text ink. No new visual values.",
+  "$comment": "Settings SearchInput: ui/shell/styles/_settings.scss .settings-search and ui/shell/surfaces/settings/Settings.tsx custom box. Selection uses _components.scss selection: accent at .30, text ink. No new visual values. clearButton: the visible circle of a field's own button; clearEdge: the room round it, for its focus ring.",
   "default": {
     "paddingX": 12,
     "border": 1,
@@ -15,6 +15,8 @@
     "selection": "--nidara-accent-30",
     "selectionText": "--nidara-text",
     "clearIcon": "nd-window-close",
+    "clearButton": 24,
+    "clearEdge": 4,
     "decreaseIcon": "nd-value-decrease",
     "increaseIcon": "nd-value-increase",
     "submitIcon": "nd-pan-end",

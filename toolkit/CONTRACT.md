@@ -1545,9 +1545,9 @@ composition consumes that operation's one-shot boundary and preserves the
 committed query.
 
 Settings' D7 header geometry is exported from tokens/header.json, sourced from
-Main.dc.html in the owner's 23-10 artifact. Header controls are 32 high at y=8;
-the title band is 48 and the separate window-control capsule remains 72x24 at
-12. Do not change Hyalo SSD geometry to match a header button. The title layer
+Main.dc.html in the owner's 23-10 artifact. Header controls are 40 high at y=8;
+the title band is 56 and the separate window controls are 96x24, 16 from both sides
+of their corner. Do not change Hyalo SSD geometry to match a header button. The title layer
 uses TitlebarStyle's blur-only grade and Hyalo's background fade (`set_layer_fade`), with
 no panel tone/rim.
 A configured title text box reserves the actual floating controls; its caption

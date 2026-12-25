@@ -1384,7 +1384,7 @@ minimize and close (60×24), a dialog maximize and close or close alone, About c
   capsule is centred on it, **12 from both edges of its corner, on either side** (4 inside the
   card's 8, concentric with its radius 16) — header `padding-right: 12`, the sidebar row's left
   margin, `leftSlot.margin_start` (with the tools row's 4) when the sidebar is not docked, About's
-  controls row; the divider 48 from the top. Until #921: row 48, capsule 32, 16/16, divider 64. ⚠️ A slot's margin is a WIDGET margin: a CSS margin is taken
+  controls row; the divider 48 from the top. Until #921: row 48, capsule 32, 16/16, divider 64. **In the Rust kit since 2026-12-25**: buttons 40, band 56, so the 24 px window buttons are 16 from both edges of the corner and 8 inside the sidebar's card, whose radius is 20 (`toolkit/tokens/header.json`); the reference's own are 36 in 52. ⚠️ A slot's margin is a WIDGET margin: a CSS margin is taken
   out of the size the slot requests, and the capsule drawn in it overlapped the toggle — so a window built on it gets the
   controls by passing its close button as `header.end`, as before. About, which has no header,
   places its own two slots beside its close button. `NIDARA_WINDOW_CONTROLS=0` turns it off.

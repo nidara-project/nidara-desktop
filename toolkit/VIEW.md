@@ -2258,7 +2258,7 @@ unless the nearest enclosing component supplies an editor frame. Keys identify n
 so a slash in a key cannot redirect focus painting.
 Shared padding, height and colors come from components.search. The clear glyph comes from
 search.clearIcon. The clear control keeps its existing hit area; its visible circle uses
-header.navigation.button (24) with header.navigation.edge (4), so its external focus ring
+search.clearButton (24) with search.clearEdge (4), so its external focus ring
 fits within the 32 px field. State, keyboard, semantics and painting are shared, not a second editor.
 
 Secrets keep the owner-edited display field and the CC's existing bounded/paste/no-copy

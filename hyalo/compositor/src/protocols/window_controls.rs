@@ -210,8 +210,8 @@ pub fn dark_ink(surface: &WlSurface) -> bool {
 /// (#921: keeps the bar thin).
 pub const BAR_MARGIN: f64 = 4.0;
 const _: () = assert!(crate::wm::TITLE_BAR_H as f64 == BUTTON_H + 2.0 * BAR_MARGIN);
-/// Their distance from the window's side in that bar: the same as in a kit window
-/// (`capsule.windowInset`). Until #1128 it was `BAR_MARGIN`, which pressed the buttons into
+/// Their distance from the window's side in that bar. A kit window's header is taller and has
+/// its own (`capsule.windowInset`, 16). Until #1128 it was `BAR_MARGIN`, which pressed the buttons into
 /// the window's rounded corner.
 pub const BAR_SIDE: f64 = 12.0;
 

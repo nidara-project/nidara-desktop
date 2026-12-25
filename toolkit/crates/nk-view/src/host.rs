@@ -41,11 +41,7 @@ impl Tokens {
             )?,
             segmented: segmented_from(&set.components["choices"]["segmented"], &colors, &radii)?,
             card: crate::tokens::card_from(&set.components["choices"]["card"], &colors)?,
-            entry: entry_from(
-                &set.components["search"],
-                &colors,
-                &set.components["header"]["navigation"],
-            )?,
+            entry: entry_from(&set.components["search"], &colors)?,
             disclosure: disclosure_from(set.components, &e.statics)?,
             radii,
             motion: Motion::from_static(&e.statics)?,

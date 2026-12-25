@@ -2921,9 +2921,9 @@ client background fade); it does not reuse the sidebar's panel glass. The demo's
 provisional recipe is identified in `titlebar-provisional.json`, not in transport.
 The sidebar's margin/radius come from `Tree::set_sidebar_frame` with app tokens.
 Native Settings supplies that title style explicitly from `toolkit/tokens/header.json`
-(via components.json), including reduced-transparency fallback. Its 48px band,
-32px header controls and 60×32 navigation are distinct from the 96×24 window controls (three 24 px circles, #1128)
-at y12. A sidebar icon keeps its full accessible name without painting that name.
+(via components.json), including reduced-transparency fallback. Its 56px band,
+40px header controls and 76×40 navigation are distinct from the 96×24 window controls (three 24 px circles, #1128)
+at y16. A sidebar icon keeps its full accessible name without painting that name.
 `Composition::sync_with_layout` positions floating controls on the same sampled
 sidebar timeline before painting. A SearchInput inside ControlCapsule uses that
 capsule's text-input surface and local caret coordinates; selection pixels stay

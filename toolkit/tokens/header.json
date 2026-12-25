@@ -1,19 +1,20 @@
 {
   "$comment": [
-    "Owner 23-10 artifact https://claude.ai/artifact/PMiqz1sR5drU9GgiwPgpBV, Main.dc.html, default 32px header and right-side controls.",
-    "Header geometry is separate from capsule.json's 72x24 window controls and Hyalo's SSD.",
+    "Owner 23-10 artifact https://claude.ai/artifact/PMiqz1sR5drU9GgiwPgpBV, Main.dc.html, right-side controls.",
+    "Sizes (2026-12-25): buttons 40, inset 8, so the band is 56 and the 24 px window buttons, centred in it, are 16 from both sides of the window's corner (capsule.windowInset) and 8 from both sides of the sidebar's card. sidebarRadius is that 8 and a window button's 12: the two curves share a centre. Change one and the others follow.",
+    "Header geometry is separate from capsule.json's 96x24 window controls and Hyalo's SSD.",
     "Title grade follows the provisional owner choice in PHASE1 D7 (20-10); native visual tuning remains required.",
     "dialog: the widths of a dialog with fields (form) and of an alert, a question with its answers as capsules across it (DIALOGS.md).",
     "navigation (owner, #1156, 2026-11-20): each button is shaped as the bar's items (barmodel.rs): pad + icon + pad wide, button (the capsule less 2 x edge) high, a rule in the gap between them; the icon as large as the sidebar toggle's."
   ],
   "default": {
-    "band": 48,
+    "band": 56,
     "inset": 8,
-    "button": 32,
-    "icon": 16,
-    "sidebarRadius": 16,
+    "button": 40,
+    "icon": 18,
+    "sidebarRadius": 20,
     "contentTopGap": 16,
-    "navigation": { "button": 24, "edge": 4, "gap": 4, "height": 32, "icon": 16, "pad": 7 },
+    "navigation": { "button": 32, "edge": 4, "gap": 4, "height": 40, "icon": 18, "pad": 7 },
     "titleGap": 14,
     "dialog": { "form": 480, "alert": 280 },
     "titleSize": 15,

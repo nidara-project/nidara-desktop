@@ -1745,7 +1745,7 @@ pub struct EntryStyle {
     /// The buttons inside a password field that show its characters and hide them again.
     pub reveal_icon: String,
     pub conceal_icon: String,
-    /// Visible icon button follows header.navigation; the hit frame is unchanged.
+    /// The visible circle of a field's own button (clear, reveal); the hit frame is unchanged.
     pub clear_button: f64,
     pub clear_edge: f64,
     pub background: Color,
@@ -1755,11 +1755,7 @@ pub struct EntryStyle {
     pub selection: Color,
     pub selection_text: Color,
 }
-pub(crate) fn entry_from(
-    component: &Value,
-    set: &Value,
-    navigation: &Value,
-) -> Result<EntryStyle, String> {
+pub(crate) fn entry_from(component: &Value, set: &Value) -> Result<EntryStyle, String> {
     let n = |k: &str| {
         component[k]
             .as_f64()
@@ -1800,14 +1796,8 @@ pub(crate) fn entry_from(
         submit_icon: name("submitIcon")?,
         reveal_icon: name("revealIcon")?,
         conceal_icon: name("concealIcon")?,
-        clear_button: navigation["button"]
-            .as_f64()
-            .filter(|v| v.is_finite() && *v > 0.)
-            .ok_or("entry: navigation.button")?,
-        clear_edge: navigation["edge"]
-            .as_f64()
-            .filter(|v| v.is_finite() && *v >= 0.)
-            .ok_or("entry: navigation.edge")?,
+        clear_button: n("clearButton")?,
+        clear_edge: n("clearEdge")?,
         background: color("background")?,
         border_color: color("borderColor")?,
         text: color("text")?,
