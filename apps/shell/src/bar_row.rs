@@ -312,7 +312,8 @@ pub fn semantics(
         .collect();
     // The desktop's name is the row's one label outside a button: the kit names controls by
     // key, and a label by what it says.
-    if !by_key.contains_key(&Item::Title)
+    let opens_menu = by_key.contains_key(&Item::Title);
+    if !opens_menu
         && let Some(id) = kit
             .nodes
             .values()
@@ -344,9 +345,7 @@ pub fn semantics(
                     }
                     // The clock opens the Notification Center/calendar.
                     Item::Clock => node.states.expandable = true,
-                    Item::Title => {
-                        node.states.expandable = node.role != nk_a11y::Role::Label;
-                    }
+                    Item::Title => node.states.expandable = opens_menu,
                     // Its own panel says it is open where the panel's semantics join.
                     Item::Widget(w) => node.states.expandable = w.own_panel().is_some(),
                     _ => {}

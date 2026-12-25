@@ -543,10 +543,10 @@ impl Bar {
             return 0.;
         };
         // A font without the weight is drawn at its regular one, and is that wide.
-        let regular = TextStyle {
-            weight: 400.,
-            ..style.clone()
-        };
+        let regular = look
+            .window
+            .types
+            .style(nk::Type::Small, nk::Weight::Regular);
         (look.text.layout(text, &style, f32::MAX))
             .or_else(|_| look.text.layout(text, &regular, f32::MAX))
             .map_or(0., |l| f64::from(l.measured_size().width))
