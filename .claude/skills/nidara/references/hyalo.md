@@ -1865,12 +1865,11 @@ headers, the title centred. `render/title_bar.rs`.
 - **Its place**: on top of the client's box, INSIDE the window's — `Managed::bar()` (32, 0 in
   fullscreen), `frame()` = the box with the bar. 32 = the buttons' 24 and 4 px above and
   below them (`window_controls::BAR_MARGIN`; #921, owner 2026-10-23: keeps the bar thin — it was
-  48 with the 32 px capsule 8 from the edges), and **12 beside them** (`BAR_SIDE`, #1128, owner
-  2026-11-21: at 4 they pressed into the window's rounded corner; 12 is a kit window's
-  `windowInset`). A kit window's header starts 8 below the window's edge (its floating sidebar
-  card's margin), Hyalo's bar at the edge, so the buttons are 12/12 from the corner in ours
-  (inside the sidebar card) and 12 across, 4 down in the bar — centred on its row's line in
-  both, as macOS centres its window buttons in whatever bar they are in. A tiled or maximized window's tile is the frame
+  48 with the 32 px capsule 8 from the edges), and **16 beside them** (`BAR_SIDE`, 12
+  until 2026-12-25; at 4 they pressed into the window's rounded corner, #1128): a kit window's
+  `capsule.windowInset`, so the buttons are as far in on every window; change both together. The
+  buttons are 16/16 from the corner in ours (inside the sidebar card) and 16 across, 4 down in
+  the bar — centred on its row's line in both. A tiled or maximized window's tile is the frame
   and the client gets the rest; a floating window keeps the size it asked for and the bar sits
   above it, clamped by the frame (`clamp_floating_with_bar`: the bar, not the client, may never
   leave by the top). Placement, cascading, centring, dropping after a drag all use the frame.

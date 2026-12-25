@@ -210,10 +210,10 @@ pub fn dark_ink(surface: &WlSurface) -> bool {
 /// (#921: keeps the bar thin).
 pub const BAR_MARGIN: f64 = 4.0;
 const _: () = assert!(crate::wm::TITLE_BAR_H as f64 == BUTTON_H + 2.0 * BAR_MARGIN);
-/// Their distance from the window's side in that bar. A kit window's header is taller and has
-/// its own (`capsule.windowInset`, 16). Until #1128 it was `BAR_MARGIN`, which pressed the buttons into
-/// the window's rounded corner.
-pub const BAR_SIDE: f64 = 12.0;
+/// Their distance from the window's side in that bar: a kit window's (`capsule.windowInset`), so
+/// the buttons are as far in on every window. As little as `BAR_MARGIN` pressed them into the
+/// window's rounded corner (#1128).
+pub const BAR_SIDE: f64 = 16.0;
 
 /// Where a window's controls are, surface-local logical px, and its buttons: in Hyalo's title
 /// bar when it has one (above the surface, so `y` is negative), else where the app placed them.
