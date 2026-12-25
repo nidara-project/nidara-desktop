@@ -183,18 +183,18 @@ impl Popup {
             .map(|(i, row)| {
                 let key = format!("menu/{i}");
                 let label = look.text_of(&row.label);
-                match row.mark {
-                    Mark::Separator => nk::MenuSeparator::new(key).into(),
-                    Mark::Plain => nk::MenuItem::action(key.clone(), label, key)
-                        .enabled(row.enabled)
-                        .into(),
-                    Mark::Check(on) => nk::MenuItem::check(key.clone(), label, key, on)
-                        .enabled(row.enabled)
-                        .into(),
-                    Mark::Radio(on) => nk::MenuItem::radio(key.clone(), label, key, on)
-                        .enabled(row.enabled)
-                        .into(),
+                let item = match row.mark {
+                    Mark::Separator => return nk::MenuSeparator::new(key).into(),
+                    Mark::Plain => nk::MenuItem::action(key.clone(), label, key),
+                    Mark::Check(on) => nk::MenuItem::check(key.clone(), label, key, on),
+                    Mark::Radio(on) => nk::MenuItem::radio(key.clone(), label, key, on),
+                };
+                let item = item.enabled(row.enabled);
+                match row.icon {
+                    Some(icon) => item.icon(icon),
+                    None => item,
                 }
+                .into()
             })
             .collect();
         let menu = PopupMenu::open(
@@ -328,9 +328,9 @@ impl Overlay {
         look: &mut Look,
     ) -> Result<bool, String> {
         match self {
-            Overlay::Menu(_) => {
-                held_menu(host).map_or(Ok(false), |m| m.sync(w, &look.window, &mut look.text))
-            }
+            Overlay::Menu(_) => held_menu(host).map_or(Ok(false), |m| {
+                m.paint(w, &look.window, &mut look.text, Some(&mut look.glyphs))
+            }),
             Overlay::Chooser(c) => held_popover(host).map_or(Ok(false), |p| c.sync(p, w, look)),
         }
     }

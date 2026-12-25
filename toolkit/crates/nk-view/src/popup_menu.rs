@@ -494,15 +494,20 @@ impl PopupMenu {
         look: &WindowStyle,
         text: &mut dyn TextBackend,
     ) -> Result<bool> {
+        self.paint(window, look, text, None)
+    }
+
+    fn paint_popup(
+        &mut self,
+        window: &mut Surface,
+        look: &WindowStyle,
+        text: &mut dyn TextBackend,
+        glyphs: Option<&mut Glyphs>,
+    ) -> Result<bool> {
         let tokens = look.tokens.with_types(&look.types);
         let radius = self.rows.list.radius;
-        let shell = match &mut self.place {
-            Place::Popup(shell) => shell,
-            Place::Layer(layer, _, _) => {
-                let layer = *layer;
-                return self.paint_layer(window, layer, look, text, None);
-            }
-            Place::List { .. } => return self.paint_list(window, look, text, None),
+        let Place::Popup(shell) = &mut self.place else {
+            return Ok(false);
         };
         match shell.place(window, look, radius) {
             None => return Ok(false),
@@ -518,9 +523,16 @@ impl PopupMenu {
         }
         let states = self.rows.states(shell.on_glass(window), look);
         let view = &self.rows.view;
-        if shell.present_with(window, radius, self.rows.list.background, states, |c| {
-            view.paint(c, tokens, &mut |_, _| None, None)
-        })? {
+        if shell.present_with(
+            window,
+            radius,
+            self.rows.list.background,
+            states,
+            |c| match glyphs {
+                Some(g) => view.paint_with_glyphs(c, tokens, g, None, false),
+                None => view.paint(c, tokens, &mut |_, _| None, None),
+            },
+        )? {
             self.rows.dirty = false;
             return Ok(true);
         }
@@ -542,9 +554,9 @@ impl PopupMenu {
         Some(self.rows.semantics(size, origin))
     }
 
-    /// Paints it on its layer, when anything changed, with the surface's glyphs (an icon in a
-    /// row): its rows on the panel glass, its border drawn, and without the compositor's glass
-    /// (D5) its own opaque ground. True when a new frame went out. On a popup, `sync`.
+    /// Paints it, on its popup or its layer, when anything changed, with the surface's glyphs
+    /// (an icon in a row): its rows on the panel glass, its border drawn, and without the
+    /// compositor's glass (D5) its own opaque ground. True when a new frame went out.
     pub fn paint(
         &mut self,
         window: &mut Surface,
@@ -555,7 +567,7 @@ impl PopupMenu {
         match self.place {
             Place::Layer(layer, _, _) => self.paint_layer(window, layer, look, text, glyphs),
             Place::List { .. } => self.paint_list(window, look, text, glyphs),
-            Place::Popup(_) => self.sync(window, look, text),
+            Place::Popup(_) => self.paint_popup(window, look, text, glyphs),
         }
     }
 

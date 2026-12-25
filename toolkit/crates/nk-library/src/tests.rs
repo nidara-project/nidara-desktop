@@ -1169,6 +1169,51 @@ fn a_tile_with_no_control_is_one_named_group_saying_what_it_shows() {
     );
 }
 
+/// A toggle whose badge shows its state is told as on, and its glass is any other tile's.
+#[test]
+fn a_tile_lit_in_its_badge_leaves_its_own_glass_alone() {
+    use crate::assemblies::{Tile, TileContent, TileSize};
+    let tokens = tokens();
+    let style = tokens.tile();
+    let base = TextStyle::default();
+    let tile = |lit| {
+        Tile::new(
+            "dark",
+            TileSize::Wide,
+            TileContent::Badge {
+                icon: "nd-weather-clear-night".into(),
+                title: "Appearance".into(),
+                subtitle: "Dark".into(),
+                toggle: None,
+                lit,
+            },
+            &style,
+            &base,
+        )
+        .control("dark/tile", "Appearance")
+        .toggle_in_badge()
+    };
+    for lit in [false, true] {
+        let mut state = laid(&tile(lit).into(), (200., 100.), 1.);
+        let whole = state.rect(&Key::from("dark/tile")).unwrap();
+        let frame = state.frame(&tokens, std::time::Instant::now());
+        let over: Vec<_> = frame
+            .states
+            .iter()
+            .filter(|s| [s.bounds.x, s.bounds.y, s.bounds.width, s.bounds.height] == whole)
+            .collect();
+        assert!(!over.is_empty());
+        assert!(over.iter().all(|s| s.wash[3] == 0.), "lit {lit}: {over:?}");
+        let tree = state.semantics(nk_a11y::Node::new(1, nk_a11y::Role::Window, "Test"), 2);
+        let told = tree
+            .nodes
+            .values()
+            .find(|n| n.name == "Appearance")
+            .unwrap();
+        assert_eq!(told.states.checked, lit);
+    }
+}
+
 /// A sidebar keeps its chosen page in view when the choice changes, as a page opened from
 /// elsewhere would otherwise be chosen out of sight; the same choice laid out again leaves a
 /// scroll the user made where it is.

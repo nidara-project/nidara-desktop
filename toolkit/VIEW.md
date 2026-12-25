@@ -2502,7 +2502,8 @@ commands and the host owns it.
   item. Every menu says "this one" with the tick, never with a dot. They are
   the dropdown's rows (`Part::MenuRow`, `dropdown.menu`), so the row under the pointer or the
   keyboard is filled with the accent; a disabled row is drawn in `look.disabled` and is never
-  lit. A separator is a 1 px rule with `S1` above and below it.
+  lit. A separator is a 1 px rule with `S1` above and below it. `MenuItem::icon` puts an
+  interface glyph before the label: give one to every command of a menu or to none.
 - **Its panel is one**: `PopupMenu::drawn(key, rows, style)` is the same panel drawn in place,
   for a page that shows what a menu looks like. Never build it from a `Frame`.
 - **Placement** (`MenuPlacement`): the anchor in the host surface's coordinates, the side,
@@ -3114,7 +3115,8 @@ other; `nk::Separator::vertical(key)` is a line down, between two beside each ot
 (`Gtk.Separator`, SwiftUI's `Divider`).
 
 - **It is the kit's one line.** Its body is the rule a list draws between its rows and a menu
-  between its sections (`list.separator`): one device pixel in `--nidara-border`. Every line in
+  between its sections (`list.separator`): one device pixel in `--nidara-border`, and over
+  glass in `--nidara-surface`, because that grey is lost on glass. Every line in
   a window is the same, and none has tokens of its own.
 - **It spans what holds it** and takes no room around itself: the app gives a margin or a
   stack's gap.

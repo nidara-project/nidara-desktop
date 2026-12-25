@@ -1299,6 +1299,15 @@ impl ViewState {
             text: &self.text,
         }
     }
+    /// The colour of the line at `i`. The separator's grey is lost over glass, which is grey
+    /// itself over most of what lies behind it: there it is a step of the surface's own ink.
+    fn line(&self, i: usize, tokens: &Tokens) -> nk_render::Color {
+        if self.on_glass || self.placed[i].pane.is_some() {
+            tokens.look.surface
+        } else {
+            tokens.list.separator
+        }
+    }
     /// Resolve the enclosing control state once, including the gallery fixture.
     fn interaction(&self, i: usize) -> Interaction {
         let Some(owner) = self.placed[i].control else {
@@ -3684,7 +3693,7 @@ impl ViewState {
                         [r[0], r[1] + (r[3] - width) / 2., r[2], width]
                     };
                     canvas.clip(rect(&visible));
-                    canvas.rect(rect(&line), ink(tokens.list.separator));
+                    canvas.rect(rect(&line), ink(self.line(i, tokens)));
                     canvas.pop_clip();
                 }
             }
@@ -3710,7 +3719,7 @@ impl ViewState {
                         canvas.clip(rect(&clip));
                         canvas.rect(
                             rect(&[start, y, end - start, width]),
-                            ink(tokens.list.separator),
+                            ink(self.line(i, tokens)),
                         );
                         canvas.pop_clip();
                     }
