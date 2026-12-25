@@ -6,7 +6,7 @@
 //! the kit's. Their timers, and holding them while one is under the pointer, are the hub's.
 use crate::{
     nc,
-    nc_view::{self, plain, thumbnail},
+    nc_view::{self, thumbnail},
     notification_card::{Artwork, Target},
     notifications::Banner,
     popup::Look,
@@ -218,8 +218,8 @@ pub fn act(a: &Activated) -> Option<(u64, u64, Target)> {
 fn card(b: &Banner, tokens: &Tokens, text: &TextStyle, now: u64) -> Node {
     let (i, c) = (b.instance, b.content);
     let app = b.notice.app_name.clone();
-    let summary = plain(&b.notice.summary);
-    let body = plain(&b.notice.body);
+    let summary = b.notice.summary.clone();
+    let body = b.notice.body.clone();
     let title = if summary.is_empty() {
         app.clone()
     } else {

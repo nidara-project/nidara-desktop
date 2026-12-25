@@ -395,6 +395,18 @@ mod tests {
     fn n(id: u32, timeout: i32, critical: bool) -> Notice {
         Notice::parse(&serde_json::json!({"id":id,"summary":format!("notice{id}"),"expire_timeout":timeout,"hints":{"urgency":if critical {2}else{1}}}).to_string()).unwrap()
     }
+    /// The text is cleaned here, once: a card shows it as it is.
+    #[test]
+    fn a_notice_keeps_its_words_whatever_follows_an_ampersand() {
+        let body = |s: &str| {
+            Notice::parse(&serde_json::json!({"id": 1, "body": s}).to_string())
+                .unwrap()
+                .body
+        };
+        assert_eq!(body("& 123456789\u{f1}"), "& 123456789\u{f1}");
+        assert_eq!(body("&\u{1f600}\u{1f600}\u{1f600}\u{1f600}"), "&\u{1f600}\u{1f600}\u{1f600}\u{1f600}");
+        assert_eq!(body("if a &lt; b then <b>c</b>"), "if a < b then c");
+    }
     #[test]
     fn errors_belong_only_to_current_content_and_can_be_cleared_for_retry() {
         let mut s = Stack::default();
