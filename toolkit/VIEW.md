@@ -2529,7 +2529,7 @@ commands and the host owns it.
   places in the host surface. Its nodes join the host's reader tree; there is no second window.
   Activating one chooses it.
 
-The window menu bar (§41) shares these command rows. Submenus, icons, accelerator labels
+The window menu bar (§41) shares these command rows, without their icons yet. Submenus, accelerator labels
 and typing to find a row remain open.
 
 ## 20. Page deck (#1278)
@@ -3613,6 +3613,7 @@ more on a page of either mode (`a_destructive_button_can_be_read`).
 `Destructive` one is solid from the start, because red words over a tinted glass cannot be read,
 and a `Flat` one stays without glass (`Component::takes_glass`). As a toggle it is
 `.role(Role::Toggle).marked(on)`: while on, a tint of the accent inside an accent border, never
-the `Default` look, so the two can stand side by side. Disabled, its fill, border and label
+the `Default` look, so the two can stand side by side. A toggle over glass that shows its state
+in a mark of its own adds `.mark_inside()`: its glass then stays as its neighbours'. Disabled, its fill, border and label
 fade and it answers nothing. `buttons_share_one_type_and_one_height` holds the measures; its
 states are tried in every page by `nk::audit` (§13.4).
