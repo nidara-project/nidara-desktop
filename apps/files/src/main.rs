@@ -11,7 +11,9 @@ mod pictures;
 use about::{About, Size};
 use folder::Folder;
 use job::{Job, Outcome, Task, Trouble};
-use nk::assemblies::{DialogAnswer, DialogButton, FileList, PathBar, PlacesSidebar, SidebarLayout};
+use nk::assemblies::{
+    Alert, DialogAnswer, DialogButton, FileList, PathBar, PlacesSidebar, SidebarLayout,
+};
 use nk::files::{Location, Place, PlaceKind, Sort, Sources};
 use nk::menu::Item;
 use nk::prelude::*;
@@ -68,6 +70,8 @@ nk::actions! {
         Paste = "paste",
         Trash = "trash",
         PutBack = "put-back",
+        Erase = "erase",
+        EmptyTrash = "empty-trash",
         Undo = "undo",
         Said = "said",
         Stop = "stop",
@@ -121,6 +125,8 @@ struct App {
     /// The apps to open what is chosen with, while one is being chosen.
     choosing: Option<Choosing>,
     about: Option<About>,
+    /// Asked before it is deleted for good: these, or all the Trash has.
+    erasing: Option<Option<Vec<PathBuf>>>,
     /// What is asked of others meanwhile, each on a thread of its own.
     errands: Vec<Receiver<Errand>>,
     job: Option<Job>,
@@ -163,7 +169,7 @@ impl App {
         let path = start.unwrap_or_else(|| sources.home.clone());
         let mime = Arc::new(sources.mime_db());
         Ok(Self {
-            folder: Folder::new(path, mime.clone()),
+            folder: Folder::new(path, trash_files(&sources), mime.clone()),
             mime,
             pictures: Pictures::new(sources.clone())?,
             sources,
@@ -176,6 +182,7 @@ impl App {
             naming: None,
             choosing: None,
             about: None,
+            erasing: None,
             errands: vec![],
             job: None,
             waiting: VecDeque::new(),
@@ -302,6 +309,8 @@ impl App {
             self.say(tn("moved", outcome.moved.len() as u64), outcome.moved);
         } else if outcome.restored > 0 {
             self.say(tn("restored", outcome.restored as u64), vec![]);
+        } else if outcome.erased > 0 {
+            self.say(tn("erased", outcome.erased as u64), vec![]);
         }
         if let Some(trouble) = &outcome.error {
             self.trouble(trouble);
@@ -370,6 +379,12 @@ impl App {
         add(picked == 1 && !trash, "rename", Do::Rename);
         add(picked > 0 && trash, "put_back", Do::PutBack);
         add(picked > 0 && !trash, "to_trash", Do::Trash);
+        add(picked > 0 && trash, "erase", Do::Erase);
+        add(
+            trash && !self.folder.rows.is_empty(),
+            "empty_it",
+            Do::EmptyTrash,
+        );
         add(true, "about", Do::About);
         rows
     }
@@ -381,7 +396,7 @@ impl App {
             &[Do::Open, Do::OpenWith, Do::PutBack],
             &[Do::NewFolder],
             &[Do::Cut, Do::Copy, Do::Paste],
-            &[Do::Rename, Do::Trash],
+            &[Do::Rename, Do::Trash, Do::Erase, Do::EmptyTrash],
             &[Do::About],
         ];
         let chosen = self.folder.chosen().next().is_some();
@@ -391,7 +406,7 @@ impl App {
             let before = rows.len();
             for action in group {
                 // What is for the folder is offered on the folder.
-                if chosen && matches!(action, Do::NewFolder | Do::Paste) {
+                if chosen && matches!(action, Do::NewFolder | Do::Paste | Do::EmptyTrash) {
                     continue;
                 }
                 if let Some((words, _)) = commands.iter().find(|(_, a)| a == action) {
@@ -405,7 +420,7 @@ impl App {
                 rows.insert(before, Item::separator(format!("line/{before}")));
             }
         }
-        if !chosen {
+        if !chosen && !self.in_trash() {
             let at = rows.len().saturating_sub(1);
             let hidden = self.folder.options.show_hidden;
             rows.insert(at, Item::check("hidden", t("hidden"), Do::Hidden, hidden));
@@ -531,6 +546,13 @@ impl App {
                 from: picked,
                 data: self.sources.data.clone(),
             }),
+            // The same key, where the Trash is behind already.
+            Do::Trash | Do::Erase if !picked.is_empty() && self.in_trash() => {
+                self.erasing = Some(Some(picked));
+            }
+            Do::EmptyTrash if self.in_trash() && !self.folder.rows.is_empty() => {
+                self.erasing = Some(None);
+            }
             Do::PutBack if self.in_trash() => {
                 let known: Vec<_> = picked
                     .iter()
@@ -583,7 +605,10 @@ impl App {
         let mut rows: Vec<String> = self.commands().iter().map(|r| r.0.to_owned()).collect();
         let commands = rows.len();
         rows.extend(Self::VIEWS.iter().map(|(key, _)| t(key).to_owned()));
-        rows.push(t("hidden").into());
+        // The Trash hides nothing.
+        if !self.in_trash() {
+            rows.push(t("hidden").into());
+        }
         let sorted = Self::VIEWS
             .iter()
             .position(|(_, s)| {
@@ -591,7 +616,7 @@ impl App {
             })
             .unwrap_or(0);
         let mut on = vec![commands + sorted];
-        if self.folder.options.show_hidden {
+        if self.folder.options.show_hidden && !self.in_trash() {
             on.push(rows.len() - 1);
         }
         nk::MenuButton::new("more", t("more"), Do::More, "nd-view-more", rows)
@@ -806,8 +831,7 @@ impl App {
                 })
                 .into()
         };
-        if let Some((job, moving)) = self.job.as_ref().and_then(|j| Some((j, j.moving?))) {
-            let doing = if moving { t("moving") } else { t("copying") };
+        if let Some((job, doing)) = self.job.as_ref().and_then(|j| Some((j, t(j.doing?)))) {
             items.push(words(doing.into()));
             items.push(
                 nk::ProgressBar::new("progress", job.progress().unwrap_or(0.))
@@ -820,6 +844,7 @@ impl App {
             items.push(words(tn("selected", picked as u64)));
             if self.in_trash() {
                 items.push(button("put-back", "put_back", "nd-edit-undo", Do::PutBack));
+                items.push(button("erase", "erase", "nd-user-trash", Do::Erase));
             } else {
                 items.push(button("copy", "copy", "nd-edit-copy", Do::Copy));
                 items.push(button("cut", "cut", "nd-edit-cut", Do::Cut));
@@ -828,6 +853,9 @@ impl App {
         } else if let Some((held, _)) = self.held.as_ref().filter(|_| self.writable()) {
             items.push(words(tn("held", held.len() as u64)));
             items.push(button("paste", "paste", "nd-edit-paste", Do::Paste));
+        } else if self.in_trash() && !self.folder.rows.is_empty() {
+            items.push(words(tn("items", self.folder.rows.len() as u64)));
+            items.push(nk::Button::new("empty-trash", t("empty_it"), Do::EmptyTrash).into());
         } else {
             return None;
         }
@@ -1196,6 +1224,39 @@ impl WindowModel for App {
         true
     }
 
+    fn alert(&self) -> Option<(Key, Alert)> {
+        let these = self.erasing.as_ref()?;
+        let (title, action) = match these.as_deref() {
+            None => (t("empty_ask").into(), t("empty_it")),
+            Some([one]) => {
+                let name = one.file_name().unwrap_or_default().to_string_lossy();
+                (tf("erase_ask", &[("name", &name)]), t("erase"))
+            }
+            Some(several) => (tn("erase_these", several.len() as u64), t("erase")),
+        };
+        let alert = Alert {
+            title,
+            message: t("erase_text").into(),
+            detail: None,
+            countdown: None,
+            buttons: vec![
+                DialogButton::cancel("cancel", t("cancel")),
+                DialogButton::destructive("erase", action),
+            ],
+        };
+        Some((self.list_key(), alert))
+    }
+
+    fn answered(&mut self, answer: DialogAnswer) {
+        let these = self.erasing.take();
+        if let (Some(these), DialogAnswer::Button(id)) = (these, answer)
+            && id == "erase"
+        {
+            let files = trash_files(&self.sources);
+            self.work(Task::Erase { these, files });
+        }
+    }
+
     fn dialog(&self) -> Option<WindowDialog<Self>> {
         if self.about.is_some() {
             return Some(
@@ -1223,8 +1284,16 @@ impl WindowModel for App {
                         .naming
                         .as_ref()
                         .map_or(("", None), |(_, name, wrong)| (name, *wrong));
+                    let entry = nk::Entry::new("name", field, Do::Name, name).placeholder(field);
+                    let entry = match app.naming.as_ref().map(|n| &n.0) {
+                        // Its extension says what it is: it is seldom what changes.
+                        Some(Naming::File(path)) if !path.is_dir() => {
+                            entry.selecting(0..nk::files::stem(name))
+                        }
+                        _ => entry,
+                    };
                     nk::column![
-                        nk::Entry::new("name", field, Do::Name, name).placeholder(field),
+                        entry,
                         wrong.map(|w| nk::InlineFeedback::error("wrong", t(w)).for_field("name")),
                     ]
                     .gap(Space::S2)
@@ -1276,7 +1345,7 @@ impl WindowModel for App {
         let mut changed = self.folder.poll();
         changed |= self.answers();
         if let Some(job) = &self.job {
-            changed |= job.moving.is_some();
+            changed |= job.doing.is_some();
             if let Some(outcome) = job.poll() {
                 self.job = None;
                 self.finished(outcome);

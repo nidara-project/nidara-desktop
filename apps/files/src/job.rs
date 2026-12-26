@@ -12,10 +12,24 @@ use std::{
 };
 
 pub enum Task {
-    Copy { from: Vec<PathBuf>, to: PathBuf },
-    Move { from: Vec<PathBuf>, to: PathBuf },
-    Trash { from: Vec<PathBuf>, data: PathBuf },
+    Copy {
+        from: Vec<PathBuf>,
+        to: PathBuf,
+    },
+    Move {
+        from: Vec<PathBuf>,
+        to: PathBuf,
+    },
+    Trash {
+        from: Vec<PathBuf>,
+        data: PathBuf,
+    },
     Restore(Vec<Away>),
+    /// For good, out of the Trash's folder `files`: these, or all there is in it.
+    Erase {
+        these: Option<Vec<PathBuf>>,
+        files: PathBuf,
+    },
 }
 
 /// What a job left: what it made, where; what went to the Trash or moved; and what stopped it.
@@ -25,6 +39,7 @@ pub struct Outcome {
     pub trashed: Vec<Away>,
     pub moved: Vec<Away>,
     pub restored: usize,
+    pub erased: usize,
     pub error: Option<Trouble>,
 }
 
@@ -39,8 +54,8 @@ impl From<io::Error> for Trouble {
 }
 
 pub struct Job {
-    /// Copying and moving say how far they are.
-    pub moving: Option<bool>,
+    /// What it is doing, when it can take long: the key of its words. It says how far it is.
+    pub doing: Option<&'static str>,
     work: Arc<Work>,
     done: Receiver<Outcome>,
 }
@@ -49,9 +64,10 @@ impl Job {
     pub fn start(task: Task) -> io::Result<Self> {
         let (send, done) = mpsc::channel();
         let work = Arc::new(Work::default());
-        let moving = match task {
-            Task::Copy { .. } => Some(false),
-            Task::Move { .. } => Some(true),
+        let doing = match task {
+            Task::Copy { .. } => Some("copying"),
+            Task::Move { .. } => Some("moving"),
+            Task::Erase { .. } => Some("erasing"),
             _ => None,
         };
         let theirs = work.clone();
@@ -62,7 +78,7 @@ impl Job {
                 outcome.error = run(task, &theirs, &mut outcome).err();
                 let _ = send.send(outcome);
             })?;
-        Ok(Self { moving, work, done })
+        Ok(Self { doing, work, done })
     }
 
     /// How much is done, 0 to 1, once it is known how much there is.
@@ -101,6 +117,26 @@ fn run(task: Task, work: &Work, out: &mut Outcome) -> Result<(), Trouble> {
                 out.restored += 1;
             }
             Ok(())
+        }
+        Task::Erase { these, files } => {
+            let all = || {
+                let found = std::fs::read_dir(&files)?;
+                found
+                    .map(|item| Ok(item?.path()))
+                    .collect::<io::Result<_>>()
+            };
+            let these: Vec<PathBuf> = these.map_or_else(all, Ok)?;
+            work.total.store(these.len() as u64, Ordering::Relaxed);
+            // One that cannot be deleted does not keep the others.
+            let mut wrong = None;
+            for path in these {
+                match ops::erase(&path, &files) {
+                    Ok(()) => out.erased += 1,
+                    Err(e) => wrong = wrong.or(Some(e)),
+                }
+                work.step(1)?;
+            }
+            wrong.map_or(Ok(()), |e| Err(e.into()))
         }
     }
 }

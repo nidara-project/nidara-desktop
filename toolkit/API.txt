@@ -300,6 +300,7 @@ nk::Entry::fn new(key: impl Into<Key>, name: impl Into<String>, changed: impl In
 nk::Entry::fn placeholder(self, text: impl Into<String>) -> Self
 nk::Entry::fn reader_action(self, name: &'static str, label: impl Into<String>) -> Self
 nk::Entry::fn revealed_with(self, pane: impl Into<Key>) -> Self
+nk::Entry::fn selecting(self, part: Range<usize>) -> Self
 nk::Entry::fn shown(self, state: FixedState) -> Self
 nk::Entry::fn submit(self, action: impl Into<String>) -> Self
 nk::Entry::fn value(self, value: Value) -> Self
@@ -1795,6 +1796,7 @@ nk::files::file_uri = fn file_uri(path: &Path) -> Option<String>
 nk::files::read = fn read(path: &Path) -> Result<(Vec<u8>, Version)>
 nk::files::save = fn save(path: &Path, bytes: &[u8]) -> Result<Version>
 nk::files::size_text = fn size_text(bytes: u64) -> String
+nk::files::stem = fn stem(name: impl AsRef<OsStr>) -> usize
 nk::files::uri_list = fn uri_list<'a>(paths: impl IntoIterator<Item = &'a Path>) -> String
 nk::files::uri_paths = fn uri_paths(list: &[u8]) -> Option<Vec<PathBuf>>
 nk::menu::Heading (struct)
