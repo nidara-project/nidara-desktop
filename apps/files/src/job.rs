@@ -3,6 +3,7 @@
 use crate::ops::{self, Away, Work};
 use std::{
     io,
+    os::unix::fs::MetadataExt,
     path::PathBuf,
     sync::{
         Arc,
@@ -81,6 +82,18 @@ impl Job {
         Ok(Self { doing, work, done })
     }
 
+    /// One that ends when the test says so.
+    #[cfg(test)]
+    pub fn held(doing: &'static str) -> (Self, mpsc::Sender<Outcome>) {
+        let (send, done) = mpsc::channel();
+        let job = Self {
+            doing: Some(doing),
+            work: Arc::default(),
+            done,
+        };
+        (job, send)
+    }
+
     /// How much is done, 0 to 1, once it is known how much there is.
     pub fn progress(&self) -> Option<f64> {
         let total = self.work.total.load(Ordering::Relaxed);
@@ -88,6 +101,9 @@ impl Job {
     }
     pub fn stop(&self) {
         self.work.stop.store(true, Ordering::Relaxed);
+    }
+    pub fn stopping(&self) -> bool {
+        self.work.stop.load(Ordering::Relaxed)
     }
     pub fn poll(&self) -> Option<Outcome> {
         match self.done.try_recv() {
@@ -154,13 +170,15 @@ fn transfer(
     {
         return Err(Trouble::IntoItself);
     }
-    if !moves {
-        let mut total = 0;
-        for path in &from {
+    // Moved within its disk, there is nothing to copy and nothing to measure.
+    let there = to.metadata()?.dev();
+    let mut total = 0;
+    for path in &from {
+        if !moves || path.symlink_metadata()?.dev() != there {
             total += ops::measure(path)?;
         }
-        work.total.store(total, Ordering::Relaxed);
     }
+    work.total.store(total, Ordering::Relaxed);
     for path in from {
         // Cut and pasted where it already is: nothing to do.
         if moves && path.parent() == Some(&to) {

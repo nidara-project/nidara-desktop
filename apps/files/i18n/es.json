@@ -93,5 +93,8 @@
   "erase_text": "Esto no se puede deshacer.",
   "erased.one": "{n} elemento eliminado",
   "erased.other": "{n} elementos eliminados",
-  "erasing": "Eliminando…"
+  "erasing": "Eliminando…",
+  "close_ask": "¿Parar y cerrar?",
+  "close_text": "Archivos no ha terminado. Lo hecho se queda; el resto se deja como estaba.",
+  "stop_and_close": "Parar y cerrar"
 }

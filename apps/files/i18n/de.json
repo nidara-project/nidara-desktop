@@ -93,5 +93,8 @@
   "erase_text": "Das lässt sich nicht rückgängig machen.",
   "erased.one": "{n} Element gelöscht",
   "erased.other": "{n} Elemente gelöscht",
-  "erasing": "Wird gelöscht …"
+  "erasing": "Wird gelöscht …",
+  "close_ask": "Anhalten und schließen?",
+  "close_text": "Dateien ist noch nicht fertig. Erledigtes bleibt, der Rest bleibt unverändert.",
+  "stop_and_close": "Anhalten und schließen"
 }

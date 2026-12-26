@@ -93,5 +93,8 @@
   "erase_text": "Isso não pode ser desfeito.",
   "erased.one": "{n} item excluído",
   "erased.other": "{n} itens excluídos",
-  "erasing": "Excluindo…"
+  "erasing": "Excluindo…",
+  "close_ask": "Parar e fechar?",
+  "close_text": "O Arquivos ainda não terminou. O que foi feito permanece; o resto fica como estava.",
+  "stop_and_close": "Parar e fechar"
 }

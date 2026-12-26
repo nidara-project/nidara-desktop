@@ -83,5 +83,8 @@
   "erase_these.other": "{n} 個の項目を完全に削除しますか？",
   "erase_text": "この操作は取り消せません。",
   "erased.other": "{n} 個を削除しました",
-  "erasing": "削除中…"
+  "erasing": "削除中…",
+  "close_ask": "中止して閉じますか？",
+  "close_text": "処理が終わっていません。完了した分はそのまま残り、残りは元のままです。",
+  "stop_and_close": "中止して閉じる"
 }

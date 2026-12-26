@@ -93,5 +93,8 @@
   "erase_text": "Cette action est irréversible.",
   "erased.one": "{n} élément supprimé",
   "erased.other": "{n} éléments supprimés",
-  "erasing": "Suppression…"
+  "erasing": "Suppression…",
+  "close_ask": "Arrêter et fermer ?",
+  "close_text": "Fichiers n’a pas terminé. Ce qui est fait est conservé ; le reste demeure tel quel.",
+  "stop_and_close": "Arrêter et fermer"
 }

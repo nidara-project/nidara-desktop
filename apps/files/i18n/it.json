@@ -93,5 +93,8 @@
   "erase_text": "L’operazione non si può annullare.",
   "erased.one": "{n} elemento eliminato",
   "erased.other": "{n} elementi eliminati",
-  "erasing": "Eliminazione in corso…"
+  "erasing": "Eliminazione in corso…",
+  "close_ask": "Interrompere e chiudere?",
+  "close_text": "File non ha finito. Ciò che è fatto resta; il resto rimane com’era.",
+  "stop_and_close": "Interrompi e chiudi"
 }

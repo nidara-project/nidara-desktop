@@ -133,6 +133,8 @@ struct App {
     errands: Vec<Receiver<Errand>>,
     job: Option<Job>,
     waiting: VecDeque<Task>,
+    /// The window was asked to close while there is work: held until that is done or stopped.
+    closing: Option<nk::CloseRequest>,
     /// What has just been done or went wrong, said once, with what `Undo` puts back.
     said: Option<(u64, String, Vec<Away>)>,
     said_before: u64,
@@ -188,6 +190,7 @@ impl App {
             errands: vec![],
             job: None,
             waiting: VecDeque::new(),
+            closing: None,
             said: None,
             said_before: 0,
             viewport: None,
@@ -292,6 +295,9 @@ impl App {
     fn work(&mut self, task: Task) {
         self.waiting.push_back(task);
         self.next_job();
+    }
+    fn idle(&self) -> bool {
+        self.job.is_none() && self.waiting.is_empty()
     }
     fn next_job(&mut self) {
         while self.job.is_none()
@@ -1226,7 +1232,33 @@ impl WindowModel for App {
         true
     }
 
+    /// Work cut in the middle would leave half a file under its whole name. What is quick is
+    /// waited for; what takes long is asked about.
+    fn close_requested(&mut self, request: nk::CloseRequest) {
+        if self.idle() {
+            request.accept();
+        } else {
+            self.closing = Some(request);
+        }
+    }
+
     fn alert(&self) -> Option<(Key, Alert)> {
+        if self.closing.is_some()
+            && let Some(job) = self.job.as_ref().filter(|j| j.doing.is_some())
+            && !job.stopping()
+        {
+            let alert = Alert {
+                title: t("close_ask").into(),
+                message: t("close_text").into(),
+                detail: None,
+                countdown: None,
+                buttons: vec![
+                    DialogButton::cancel("cancel", t("cancel")),
+                    DialogButton::destructive("stop", t("stop_and_close")),
+                ],
+            };
+            return Some(("".into(), alert));
+        }
         let these = self.erasing.as_ref()?;
         let (title, action) = match these.as_deref() {
             None => (t("empty_ask").into(), t("empty_it")),
@@ -1250,6 +1282,18 @@ impl WindowModel for App {
     }
 
     fn answered(&mut self, answer: DialogAnswer) {
+        if self.closing.is_some() {
+            if answer == DialogAnswer::Button("stop".into()) {
+                self.waiting.clear();
+                if let Some(job) = &self.job {
+                    job.stop();
+                }
+            } else {
+                // Let go of, the request is refused.
+                self.closing = None;
+            }
+            return;
+        }
         let these = self.erasing.take();
         if let (Some(these), DialogAnswer::Button(id)) = (these, answer)
             && id == "erase"
@@ -1353,6 +1397,11 @@ impl WindowModel for App {
                 self.finished(outcome);
                 changed = true;
             }
+        }
+        if self.idle()
+            && let Some(request) = self.closing.take()
+        {
+            request.accept();
         }
         if changed {
             self.keep_one_picked();

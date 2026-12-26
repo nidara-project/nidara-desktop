@@ -93,5 +93,8 @@
   "erase_text": "Dit kan niet ongedaan worden gemaakt.",
   "erased.one": "{n} item verwijderd",
   "erased.other": "{n} items verwijderd",
-  "erasing": "Verwijderen…"
+  "erasing": "Verwijderen…",
+  "close_ask": "Stoppen en sluiten?",
+  "close_text": "Bestanden is nog niet klaar. Wat gedaan is, blijft; de rest blijft zoals het was.",
+  "stop_and_close": "Stoppen en sluiten"
 }

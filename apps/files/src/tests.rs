@@ -473,3 +473,33 @@ fn a_name_is_changed_without_its_extension() {
         .picture("rename");
     drop(story);
 }
+
+#[test]
+fn closing_during_a_copy_asks_first_and_waits_for_it_to_stop() {
+    let mut app = app();
+    let (job, end) = Job::held("copying");
+    app.job = Some(job);
+    let story = Story::new("closing", window(), app)
+        .close()
+        .sees("Stop and close?")
+        .answer("cancel")
+        .sees_no("Stop and close?");
+    assert!(story.model().closing.is_none() && !story.model().job.as_ref().unwrap().stopping());
+    let story = story
+        .close()
+        .answer("stop")
+        .sees_no("Stop and close?")
+        .change(|app| {
+            app.poll();
+        });
+    assert!(story.model().job.as_ref().unwrap().stopping() && story.model().closing.is_some());
+    end.send(Outcome::default()).unwrap();
+    let _ = story.until(still).is_closed();
+}
+
+#[test]
+fn closing_with_nothing_left_to_do_closes() {
+    let _ = Story::new("closing-idle", window(), app())
+        .close()
+        .is_closed();
+}
