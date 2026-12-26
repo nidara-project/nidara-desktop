@@ -941,6 +941,7 @@ nk::ShortcutHint: Widget
 nk::ShortcutHint::fn new(key: impl Into<Key>, accelerator: &str) -> Self
 nk::SidebarEntry (struct)
 nk::SidebarEntry: From<SidebarEntry>
+nk::SidebarEntry::fn button(self, name: impl Into<String>, glyph: impl Into<String>, action: impl Into<String>) -> Self
 nk::SidebarEntry::fn enabled(self, on: bool) -> Self
 nk::SidebarEntry::fn new(key: impl Into<Key>, title: impl Into<String>, glyph: impl Into<String>, action: impl Into<String>) -> Self
 nk::SidebarEntry::fn selected(self, on: bool) -> Self
@@ -1604,6 +1605,7 @@ nk::assemblies::PathBar::fn written(self, text: impl Into<String>, changed: impl
 nk::assemblies::PlacesSidebar (struct)<'a>
 nk::assemblies::PlacesSidebar: From<PlacesSidebar<'_>>
 nk::assemblies::PlacesSidebar::fn current(self, path: &'a Path) -> Self
+nk::assemblies::PlacesSidebar::fn eject(self, words: &'a str, action: impl Into<String>) -> Self
 nk::assemblies::PlacesSidebar::fn headings(self, headings: [&'a str; 3]) -> Self
 nk::assemblies::PlacesSidebar::fn new(key: impl Into<Key>, places: &'a [Place], action: impl Into<String>) -> Self
 nk::assemblies::Shortcut (struct)
@@ -1739,6 +1741,7 @@ nk::files::Listing::fn start(path: PathBuf, options: Options, mime: Arc<MimeDb>)
 nk::files::Location (enum)
 nk::files::Location::Local(PathBuf)
 nk::files::Location::Remote(String)
+nk::files::Location::Unmounted(String)
 nk::files::MimeDb (struct)
 nk::files::MimeDb::fn description(&self, kind: &str, language: &str) -> Option<String>
 nk::files::MimeDb::fn kinds(&self, kind: &str) -> Vec<String>
@@ -1749,10 +1752,12 @@ nk::files::Options.directories_only: bool
 nk::files::Options.filter: Option<Filter>
 nk::files::Options.show_hidden: bool
 nk::files::Options.sort: Sort
+nk::files::Options::fn sort(&self, entries: &mut [Entry])
 nk::files::Place (struct)
 nk::files::Place.kind: PlaceKind
 nk::files::Place.location: Location
 nk::files::Place.name: String
+nk::files::Place.removable: bool
 nk::files::Place::fn path(&self) -> Option<&Path>
 nk::files::PlaceKind (enum)
 nk::files::PlaceKind::Bookmark
@@ -1780,6 +1785,7 @@ nk::files::Sources.home: PathBuf
 nk::files::Sources.media: Option<PathBuf>
 nk::files::Sources.mountinfo: PathBuf
 nk::files::Sources::fn mime_db(&self) -> MimeDb
+nk::files::Sources::fn mounts(&self, disks: bool) -> Vec<PathBuf>
 nk::files::Sources::fn picture(&self, path: &Path, side: u32) -> Option<Preview>
 nk::files::Sources::fn places(&self) -> Vec<Place>
 nk::files::Sources::fn preview(&self, path: &Path, large: bool) -> Option<Preview>

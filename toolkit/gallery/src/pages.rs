@@ -786,7 +786,11 @@ fn sidebar(m: &Model, t: &TypeScale, look: &nk::WindowStyle) -> Vec<Node> {
                     "nd-preferences-desktop-wallpaper",
                     chosen == "pictures",
                 ),
-                entry("music", "Music", "nd-audio-x-generic", chosen == "music"),
+                entry("stick", "USB stick", "nd-drive-harddisk", chosen == "stick").button(
+                    "Eject",
+                    "nd-media-eject",
+                    "noop",
+                ),
             ],
         );
     vec![

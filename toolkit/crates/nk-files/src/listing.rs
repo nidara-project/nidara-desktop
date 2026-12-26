@@ -42,6 +42,10 @@ pub struct Options {
     pub filter: Option<Filter>,
 }
 impl Options {
+    /// Orders entries of several folders shown as one.
+    pub fn sort(&self, entries: &mut [Entry]) {
+        entries.sort_unstable_by(|a, b| self.compare(a, b));
+    }
     fn compare(&self, a: &Entry, b: &Entry) -> Ordering {
         let name = || {
             a.name_key

@@ -96,5 +96,10 @@
   "erasing": "Wird gelöscht …",
   "close_ask": "Anhalten und schließen?",
   "close_text": "Dateien ist noch nicht fertig. Erledigtes bleibt, der Rest bleibt unverändert.",
-  "stop_and_close": "Anhalten und schließen"
+  "stop_and_close": "Anhalten und schließen",
+  "drive_sized": "Datenträger mit {size}",
+  "eject": "Auswerfen",
+  "ejecting": "„{name}“ wird abgeschlossen. Noch nicht trennen.",
+  "ejected": "„{name}“ kann jetzt getrennt werden.",
+  "drive_busy": "„{name}“ wird verwendet. Schließe, was davon geöffnet ist, und versuche es noch einmal."
 }

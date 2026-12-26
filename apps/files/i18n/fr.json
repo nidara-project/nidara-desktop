@@ -96,5 +96,10 @@
   "erasing": "Suppression…",
   "close_ask": "Arrêter et fermer ?",
   "close_text": "Fichiers n’a pas terminé. Ce qui est fait est conservé ; le reste demeure tel quel.",
-  "stop_and_close": "Arrêter et fermer"
+  "stop_and_close": "Arrêter et fermer",
+  "drive_sized": "Disque de {size}",
+  "eject": "Éjecter",
+  "ejecting": "Finalisation de « {name} ». Ne le débranchez pas encore.",
+  "ejected": "Vous pouvez débrancher « {name} ».",
+  "drive_busy": "« {name} » est utilisé. Fermez ce qui en est ouvert et réessayez."
 }

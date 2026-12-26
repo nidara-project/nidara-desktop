@@ -74,6 +74,23 @@ fn choosing(all: bool) -> Choosing {
     }
 }
 
+/// One of the computer, one plugged in and one plugged in that is not mounted.
+fn drives(app: &App) -> Vec<Drive> {
+    let stick = app.sources.home.join("Pictures/Stick");
+    fs::create_dir_all(&stick).unwrap();
+    let drive = |name: &str, path, removable| Drive {
+        id: format!("/{name}"),
+        name: name.into(),
+        path,
+        removable,
+    };
+    vec![
+        drive("Data", Some("/mnt/Data".into()), false),
+        drive("New", None, true),
+        drive("Stick", Some(stick), true),
+    ]
+}
+
 nk::check_app!(window(), {
     "icons" => app(),
     "list" => with(|app| app.view = View::List),
@@ -104,6 +121,11 @@ nk::check_app!(window(), {
     "about a folder" => with(about),
     "opening with" => with(|app| app.choosing = Some(choosing(false))),
     "opening with any" => with(|app| app.choosing = Some(choosing(true))),
+    "drives" => with(|app| {
+        let (send, news) = channel();
+        send.send(drives(app)).unwrap();
+        app.news = Some(news);
+    }),
     "said" => with(|app| app.say(t("no_permission").into(), vec![])),
 });
 
@@ -502,4 +524,64 @@ fn closing_with_nothing_left_to_do_closes() {
     let _ = Story::new("closing-idle", window(), app())
         .close()
         .is_closed();
+}
+
+#[test]
+fn a_disk_comes_and_goes_in_the_sidebar_while_the_window_is_open() {
+    let mut app = app();
+    let all = drives(&app);
+    let (send, news) = channel();
+    app.news = Some(news);
+    send.send(all.clone()).unwrap();
+    let story = Story::new("drives", window(), app)
+        .until(|app| app.drives.is_some())
+        .sees("Stick")
+        .sees("New")
+        .sees(t("eject"));
+    let app = story.model();
+    let removable: Vec<_> = (app.places.iter().filter(|p| p.removable))
+        .map(|p| p.name.as_str())
+        .collect();
+    assert_eq!(
+        removable,
+        ["Stick"],
+        "only what is mounted and can be taken out"
+    );
+    let last = app.places.last().unwrap();
+    assert_eq!(last.kind, PlaceKind::Trash);
+    send.send(all[..1].to_vec()).unwrap();
+    let _ = story
+        .until(|app| app.drives.as_ref().is_some_and(|d| d.len() == 1))
+        .sees("Data")
+        .sees_no("Stick")
+        .sees_no(t("eject"));
+}
+
+#[test]
+fn the_trash_shows_and_empties_what_every_disk_has() {
+    let mut app = app();
+    let disk = tempfile::tempdir().unwrap();
+    let theirs = disk.path().join("files");
+    fs::create_dir(&theirs).unwrap();
+    fs::write(theirs.join("alone.txt"), "x").unwrap();
+    let beside = theirs.clone();
+    app.folder.beside = Box::new(move || vec![beside.clone()]);
+    // The home's own is not made yet.
+    app.folder.go(trash_files(&app.sources));
+    wait(&mut app);
+    assert!(!app.folder.failed());
+    let names =
+        |app: &App| -> Vec<String> { app.folder.rows.iter().map(|e| e.name.clone()).collect() };
+    assert_eq!(names(&app), ["alone.txt"]);
+    let from = vec![app.sources.home.join("letter.txt")];
+    let data = app.sources.data.clone();
+    app.work(Task::Trash { from, data });
+    wait(&mut app);
+    app.folder.refresh();
+    wait(&mut app);
+    assert_eq!(names(&app), ["alone.txt", "letter.txt"], "as one folder");
+    app.erasing = Some(None);
+    app.answered(DialogAnswer::Button("erase".into()));
+    wait(&mut app);
+    assert!(app.folder.rows.is_empty() && !theirs.join("alone.txt").exists());
 }

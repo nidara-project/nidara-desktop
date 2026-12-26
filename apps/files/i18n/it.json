@@ -96,5 +96,10 @@
   "erasing": "Eliminazione in corso…",
   "close_ask": "Interrompere e chiudere?",
   "close_text": "File non ha finito. Ciò che è fatto resta; il resto rimane com’era.",
-  "stop_and_close": "Interrompi e chiudi"
+  "stop_and_close": "Interrompi e chiudi",
+  "drive_sized": "Disco da {size}",
+  "eject": "Espelli",
+  "ejecting": "Completamento di «{name}» in corso. Non scollegarlo ancora.",
+  "ejected": "Ora puoi scollegare «{name}».",
+  "drive_busy": "«{name}» è in uso. Chiudi ciò che è aperto da lì e riprova."
 }

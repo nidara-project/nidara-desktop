@@ -24,12 +24,14 @@ pub struct Place {
     pub kind: PlaceKind,
     pub name: String,
     pub location: Location,
+    /// It can be taken out of the computer: a sidebar offers to eject it.
+    pub removable: bool,
 }
 impl Place {
     pub fn path(&self) -> Option<&Path> {
         match &self.location {
             Location::Local(path) => Some(path),
-            Location::Remote(_) => None,
+            Location::Remote(_) | Location::Unmounted(_) => None,
         }
     }
 }
@@ -38,6 +40,8 @@ impl Place {
 pub enum Location {
     Local(PathBuf),
     Remote(String),
+    /// A disk that is connected and not mounted yet, by the name the app mounts it with.
+    Unmounted(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -116,11 +120,35 @@ impl Sources {
         )
     }
 
+    /// Where something is mounted. `disks` leaves out what is not a disk of this computer: the
+    /// system's own file systems and those of the network.
+    pub fn mounts(&self, disks: bool) -> Vec<PathBuf> {
+        let Ok(mounts) = fs::read(&self.mountinfo) else {
+            return vec![];
+        };
+        let point = |line: &[u8]| {
+            let fields: Vec<_> = line
+                .split(u8::is_ascii_whitespace)
+                .filter(|field| !field.is_empty())
+                .collect();
+            // After the dash: the kind of file system, then where it comes from.
+            let dash = fields.iter().position(|f| *f == b"-");
+            let source = dash.and_then(|dash| fields.get(dash + 2));
+            let disk = source.is_some_and(|s| s.starts_with(b"/dev/"));
+            (!disks || disk).then(|| fields.get(4).map(|field| mount_path(field)))?
+        };
+        mounts
+            .split(|&byte| byte == b'\n')
+            .filter_map(point)
+            .collect()
+    }
+
     pub fn places(&self) -> Vec<Place> {
         let mut places = vec![Place {
             kind: PlaceKind::Home,
             name: "Home".into(),
             location: Location::Local(self.home.clone()),
+            removable: false,
         }];
         if let Ok(dirs) = fs::read_to_string(self.config.join("user-dirs.dirs")) {
             for line in dirs.lines() {
@@ -134,16 +162,8 @@ impl Sources {
         if let Ok(bookmarks) = fs::read_to_string(self.config.join("gtk-3.0/bookmarks")) {
             places.extend(bookmarks.lines().filter_map(bookmark));
         }
-        if let (Some(media), Ok(mounts)) = (&self.media, fs::read(&self.mountinfo)) {
-            for path in mounts
-                .split(|&byte| byte == b'\n')
-                .filter_map(|line| {
-                    line.split(u8::is_ascii_whitespace)
-                        .filter(|field| !field.is_empty())
-                        .nth(4)
-                })
-                .map(mount_path)
-            {
+        if let Some(media) = &self.media {
+            for path in self.mounts(false) {
                 if path.parent() == Some(media)
                     && fs::read_dir(&path).is_ok()
                     && !places
@@ -212,6 +232,7 @@ fn place(path: PathBuf, kind: PlaceKind, label: Option<&str>) -> Place {
             .map_or_else(|| crate::listing::name(&path), str::to_owned),
         location: Location::Local(path),
         kind,
+        removable: false,
     }
 }
 
@@ -232,6 +253,7 @@ fn bookmark(line: &str) -> Option<Place> {
             .unwrap_or_else(|| parsed.host_str().unwrap_or(parsed.scheme()))
             .to_owned(),
         location: Location::Remote(uri.to_owned()),
+        removable: false,
     })
 }
 
@@ -345,6 +367,29 @@ fn files_go_from_one_app_to_another_whole_or_not_at_all() {
     assert_eq!(with("# a note"), Some(paths.to_vec()));
     assert_eq!(with("https://example.org/a"), None);
     assert_eq!(uri_paths(b""), None);
+}
+
+#[cfg(test)]
+#[test]
+fn the_disks_are_told_from_the_rest_of_what_is_mounted() {
+    let home = tempfile::tempdir().unwrap();
+    let mountinfo = home.path().join("mountinfo");
+    let mounts = "36 1 8:1 / / rw shared:1 - ext4 /dev/sda1 rw\n\
+                  40 36 0:5 / /proc rw - proc proc rw\n\
+                  41 36 0:9 / /mnt/far rw - nfs4 server:/far rw\n\
+                  42 36 8:17 / /run/media/ana/My\\040stick rw - vfat /dev/sdb1 rw\n";
+    fs::write(&mountinfo, mounts).unwrap();
+    let sources = Sources {
+        config: home.path().into(),
+        data: home.path().into(),
+        cache: home.path().into(),
+        home: home.path().into(),
+        media: None,
+        mountinfo,
+    };
+    let disks = ["/", "/run/media/ana/My stick"].map(PathBuf::from);
+    assert_eq!(sources.mounts(true), disks);
+    assert_eq!(sources.mounts(false).len(), 4);
 }
 
 #[cfg(test)]

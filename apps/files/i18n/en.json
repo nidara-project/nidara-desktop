@@ -96,5 +96,10 @@
   "erasing": "Deleting…",
   "close_ask": "Stop and close?",
   "close_text": "Files has not finished. What is done stays; the rest is left as it was.",
-  "stop_and_close": "Stop and close"
+  "stop_and_close": "Stop and close",
+  "drive_sized": "{size} disk",
+  "eject": "Eject",
+  "ejecting": "Finishing with “{name}”. Do not unplug it yet.",
+  "ejected": "You can unplug “{name}” now.",
+  "drive_busy": "“{name}” is in use. Close what is open from it and try again."
 }

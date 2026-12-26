@@ -304,6 +304,11 @@ in multiple mode click replaces the selection, Ctrl+click and Space toggle, Shif
 extends from the anchor, and Ctrl+A selects all. Keep the cursor and anchor by path.
 `FileList` takes the `TypeScale` and picks its own type; give it `.headers(..)`, or nothing says what its
 columns are. No sidebar piece takes a glyph size: it is the kit's.
+Files' drives come from UDisks2 (`apps/files/src/drives.rs`), read on a thread and sent to the
+window at each change; nothing mounts a disk by itself, pressing it does. To try it without a
+disk, run Files with `DBUS_SYSTEM_BUS_ADDRESS` on a private bus that has a pretend
+`org.freedesktop.UDisks2`. Its Trash is the home's and that of every mounted disk
+(`ops::other_trashes`), shown as one folder.
 `nidara-files` (`apps/files`) is the session's folder handler (`config/mimeapps/`), and shows how a
 window with one row of controls is made: `WindowModel::header` with `nk::HeaderCapsule` and
 `PathBar::glass`, `Window::with_page_to_edges` with `.clear(page_top, …)`, and `nk::FilmStrip` for

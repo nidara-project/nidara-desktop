@@ -86,5 +86,10 @@
   "erasing": "削除中…",
   "close_ask": "中止して閉じますか？",
   "close_text": "処理が終わっていません。完了した分はそのまま残り、残りは元のままです。",
-  "stop_and_close": "中止して閉じる"
+  "stop_and_close": "中止して閉じる",
+  "drive_sized": "{size} のディスク",
+  "eject": "取り出す",
+  "ejecting": "「{name}」の処理を終えています。まだ取り外さないでください。",
+  "ejected": "「{name}」を取り外せます。",
+  "drive_busy": "「{name}」は使用中です。開いているものを閉じて、もう一度お試しください。"
 }

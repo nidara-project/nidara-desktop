@@ -18,6 +18,8 @@ pub struct Folder {
     pub options: Options,
     /// A folder that hides nothing: the Trash, where what is hidden would be deleted unseen.
     whole: PathBuf,
+    /// The folders shown with `whole` as if they were one: the other disks' Trash.
+    pub beside: Box<dyn Fn() -> Vec<PathBuf>>,
     pub query: String,
     /// The names in sight: those the search finds, all of them without one.
     pub rows: Vec<Entry>,
@@ -30,13 +32,16 @@ pub struct Folder {
     pub forward: Vec<PathBuf>,
     mime: Arc<MimeDb>,
     entries: Vec<Entry>,
-    listing: Option<Listing>,
+    listings: Vec<Listing>,
     /// The first reading of this folder: rows appear as they come. Later ones replace them whole.
     fresh: bool,
     failed: bool,
-    seen: Option<SystemTime>,
+    seen: Seen,
     looked: Instant,
 }
+
+/// The folders read, each with when it last changed.
+type Seen = Vec<(PathBuf, Option<SystemTime>)>;
 
 fn changed_at(path: &Path) -> Option<SystemTime> {
     path.metadata().and_then(|m| m.modified()).ok()
@@ -49,6 +54,7 @@ impl Folder {
             generation: 0,
             options: Options::default(),
             whole,
+            beside: Box::new(Vec::new),
             query: String::new(),
             rows: vec![],
             cursor: None,
@@ -59,24 +65,36 @@ impl Folder {
             forward: vec![],
             mime,
             entries: vec![],
-            listing: None,
+            listings: vec![],
             fresh: true,
             failed: false,
-            seen: None,
+            seen: vec![],
             looked: Instant::now(),
         };
         folder.read();
         folder
     }
 
+    fn now(&self) -> Seen {
+        let mut folders = vec![self.path.clone()];
+        if self.path == self.whole {
+            folders.extend((self.beside)());
+        }
+        let changed = |path: PathBuf| (path.clone(), changed_at(&path));
+        folders.into_iter().map(changed).collect()
+    }
+
     fn read(&mut self) {
-        self.seen = changed_at(&self.path);
+        self.seen = self.now();
         self.looked = Instant::now();
         let mut options = self.options.clone();
         options.show_hidden |= self.path == self.whole;
-        let listing = Listing::start(self.path.clone(), options, self.mime.clone());
-        self.failed = listing.is_err();
-        self.listing = listing.ok();
+        self.listings = (self.seen.iter())
+            .filter_map(|(path, _)| {
+                Listing::start(path.clone(), options.clone(), self.mime.clone()).ok()
+            })
+            .collect();
+        self.failed = self.listings.is_empty();
     }
 
     fn turn_to(&mut self, path: PathBuf) {
@@ -119,10 +137,10 @@ impl Folder {
     }
 
     pub fn loading(&self) -> bool {
-        self.fresh && self.listing.is_some()
+        self.fresh && self.busy()
     }
     pub fn busy(&self) -> bool {
-        self.listing.is_some()
+        !self.listings.is_empty()
     }
     pub fn failed(&self) -> bool {
         self.failed
@@ -130,27 +148,34 @@ impl Folder {
 
     /// Takes what has been read; true when the rows changed.
     pub fn poll(&mut self) -> bool {
-        let Some(listing) = &mut self.listing else {
+        if self.listings.is_empty() {
             if self.looked.elapsed() >= LOOK {
                 self.looked = Instant::now();
-                if changed_at(&self.path) != self.seen {
+                if self.now() != self.seen {
                     self.read();
                 }
             }
             return false;
-        };
-        let mut news = false;
-        while listing.poll() {
-            news = true;
         }
-        let done = !listing.loading();
+        let mut news = false;
+        for listing in &mut self.listings {
+            while listing.poll() {
+                news = true;
+            }
+        }
+        let done = !self.listings.iter().any(Listing::loading);
         if !news || !(done || self.fresh) {
             return false;
         }
-        self.entries = listing.entries().to_vec();
-        self.failed = listing.error().is_some();
+        self.entries = (self.listings.iter())
+            .flat_map(|l| l.entries().iter().cloned())
+            .collect();
+        if self.listings.len() > 1 {
+            self.options.sort(&mut self.entries);
+        }
+        self.failed = self.listings.iter().all(|l| l.error().is_some());
         if done {
-            self.listing = None;
+            self.listings.clear();
             self.fresh = false;
         }
         self.sift();

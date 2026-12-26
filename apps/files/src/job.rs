@@ -26,10 +26,10 @@ pub enum Task {
         data: PathBuf,
     },
     Restore(Vec<Away>),
-    /// For good, out of the Trash's folder `files`: these, or all there is in it.
+    /// For good, out of the Trash's folders `files`, one for each disk: these, or all there is.
     Erase {
         these: Option<Vec<PathBuf>>,
-        files: PathBuf,
+        files: Vec<PathBuf>,
     },
 }
 
@@ -136,17 +136,29 @@ fn run(task: Task, work: &Work, out: &mut Outcome) -> Result<(), Trouble> {
         }
         Task::Erase { these, files } => {
             let all = || {
-                let found = std::fs::read_dir(&files)?;
-                found
-                    .map(|item| Ok(item?.path()))
-                    .collect::<io::Result<_>>()
+                let mut found = vec![];
+                for folder in &files {
+                    match std::fs::read_dir(folder) {
+                        Ok(items) => {
+                            for item in items {
+                                found.push(item?.path());
+                            }
+                        }
+                        // The home's is made the first time something goes to it.
+                        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                        Err(e) => return Err(e),
+                    }
+                }
+                Ok::<_, io::Error>(found)
             };
             let these: Vec<PathBuf> = these.map_or_else(all, Ok)?;
             work.total.store(these.len() as u64, Ordering::Relaxed);
             // One that cannot be deleted does not keep the others.
             let mut wrong = None;
             for path in these {
-                match ops::erase(&path, &files) {
+                let folder = files.iter().find(|f| path.parent() == Some(f));
+                let erased = folder.ok_or(io::ErrorKind::InvalidInput.into());
+                match erased.and_then(|folder| ops::erase(&path, folder)) {
                     Ok(()) => out.erased += 1,
                     Err(e) => wrong = wrong.or(Some(e)),
                 }
