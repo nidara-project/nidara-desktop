@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-//! Text paste on the window's queue. The offer owns the write end of the pipe.
+//! Pastes on the window's queue: text, or data of any type. The offer owns the write end of the pipe.
 use super::{Event, MIME, Result, Surface};
 use std::fs::File;
 use std::io::{self, Read};
@@ -9,23 +9,28 @@ use std::time::{Duration, Instant};
 const BYTE_LIMIT: usize = 16 * 1024 * 1024;
 const READ_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// Who is told what was read.
+enum Asked {
+    Text(Option<u64>),
+    Data(String),
+}
 pub(super) struct PasteRead {
-    request: Option<u64>,
+    asked: Asked,
     file: File,
     bytes: Vec<u8>,
     deadline: Instant,
 }
 impl PasteRead {
-    fn new(request: Option<u64>, file: File, now: Instant) -> Self {
+    fn new(asked: Asked, file: File, now: Instant) -> Self {
         Self {
-            request,
+            asked,
             file,
             bytes: Vec::new(),
             deadline: now + READ_TIMEOUT,
         }
     }
 
-    fn poll(&mut self, now: Instant) -> Option<Result<String>> {
+    fn poll(&mut self, now: Instant) -> Option<Result<Vec<u8>>> {
         if now >= self.deadline {
             return Some(Err("clipboard read timed out".into()));
         }
@@ -33,10 +38,7 @@ impl PasteRead {
         loop {
             match self.file.read(&mut chunk) {
                 Ok(0) => {
-                    return Some(
-                        String::from_utf8(std::mem::take(&mut self.bytes))
-                            .map_err(|_| "clipboard text is not UTF-8".into()),
-                    );
+                    return Some(Ok(std::mem::take(&mut self.bytes)));
                 }
                 Ok(n) if n > BYTE_LIMIT - self.bytes.len() => {
                     return Some(Err("clipboard exceeds 16 MiB".into()));
@@ -54,6 +56,10 @@ impl PasteRead {
             }
         }
     }
+}
+
+fn text(data: Vec<u8>) -> Result<String> {
+    String::from_utf8(data).map_err(|_| "clipboard text is not UTF-8".into())
 }
 
 impl Surface {
@@ -86,14 +92,45 @@ impl Surface {
         Ok(request)
     }
 
+    /// The types the clipboard holds, as far as this window was told: with the keyboard.
+    pub fn clipboard_types(&self) -> &[String] {
+        let offer = self
+            .offers
+            .iter()
+            .find(|o| self.selection.as_ref() == Some(&o.proxy));
+        offer.map_or(&[], |o| &o.mimes)
+    }
+
+    /// Reads the clipboard in the first of `types` it holds. `Event::PasteData` always answers,
+    /// with None when it holds none of them or the read fails.
+    pub fn paste_data(&mut self, types: &[String]) -> Result<()> {
+        if self.closed || self.lock_surface.is_some() {
+            return Err("clipboard request on a closed or locked window".into());
+        }
+        self.cancel_paste();
+        let held = types.iter().find(|t| self.clipboard_types().contains(t));
+        let Some(mime) = held.cloned() else {
+            self.finish_paste(Asked::Data(String::new()), None);
+            return Ok(());
+        };
+        match self.open_offer(Asked::Data(mime.clone()), &mime) {
+            Ok(read) => self.receive = read,
+            Err(error) => {
+                eprintln!("nk-wayland: clipboard pipe: {error}");
+                self.finish_paste(Asked::Data(mime), None);
+            }
+        }
+        Ok(())
+    }
+
     fn start_paste(&mut self, request: Option<u64>) {
         self.cancel_paste();
         match self.open_paste(request) {
             Ok(Some(read)) => self.receive = Some(read),
-            Ok(None) => self.finish_paste(request, None),
+            Ok(None) => self.finish_paste(Asked::Text(request), None),
             Err(error) => {
                 eprintln!("nk-wayland: clipboard pipe: {error}");
-                self.finish_paste(request, None);
+                self.finish_paste(Asked::Text(request), None);
             }
         }
     }
@@ -112,37 +149,50 @@ impl Surface {
         } else {
             return Ok(None);
         };
+        self.open_offer(Asked::Text(request), mime)
+    }
+
+    fn open_offer(&self, asked: Asked, mime: &str) -> io::Result<Option<PasteRead>> {
+        let Some(selection) = self.selection.as_ref() else {
+            return Ok(None);
+        };
         let (read, write) = rustix::pipe::pipe_with(rustix::pipe::PipeFlags::CLOEXEC)?;
         rustix::fs::fcntl_setfl(&read, rustix::fs::OFlags::NONBLOCK)?;
         selection.receive(mime.into(), write.as_fd());
-        Ok(Some(PasteRead::new(request, read.into(), Instant::now())))
+        Ok(Some(PasteRead::new(asked, read.into(), Instant::now())))
     }
 
     pub(super) fn cancel_paste(&mut self) {
         if let Some(read) = self.receive.take() {
-            self.finish_paste(read.request, None);
+            self.finish_paste(read.asked, None);
         }
     }
 
     pub(super) fn poll_paste(&mut self) {
-        let Some(read) = &mut self.receive else {
+        let Some(mut read) = self.receive.take() else {
             return;
         };
-        if let Some(result) = read.poll(Instant::now()) {
-            let request = read.request;
-            self.receive = None;
-            let text = match result {
-                Ok(text) => Some(text),
-                Err(error) => {
-                    eprintln!("nk-wayland: {error}");
-                    None
-                }
-            };
-            self.finish_paste(request, text);
-        }
+        let Some(result) = read.poll(Instant::now()) else {
+            self.receive = Some(read);
+            return;
+        };
+        let data = result.inspect_err(|error| eprintln!("nk-wayland: {error}"));
+        self.finish_paste(read.asked, data.ok());
     }
 
-    fn finish_paste(&mut self, request: Option<u64>, text: Option<String>) {
+    fn finish_paste(&mut self, asked: Asked, data: Option<Vec<u8>>) {
+        let request = match asked {
+            Asked::Text(request) => request,
+            Asked::Data(mime) => {
+                self.events.push(Event::PasteData { mime, data });
+                return;
+            }
+        };
+        let text = data.and_then(|data| {
+            text(data)
+                .inspect_err(|e| eprintln!("nk-wayland: {e}"))
+                .ok()
+        });
         if let Some(request) = request {
             self.events.push(Event::PasteReply { request, text });
         } else if let Some(text) = text {
@@ -159,7 +209,10 @@ mod tests {
     fn pipe(request: Option<u64>, now: Instant) -> (PasteRead, File) {
         let (read, write) = rustix::pipe::pipe_with(rustix::pipe::PipeFlags::CLOEXEC).unwrap();
         rustix::fs::fcntl_setfl(&read, rustix::fs::OFlags::NONBLOCK).unwrap();
-        (PasteRead::new(request, read.into(), now), write.into())
+        (
+            PasteRead::new(Asked::Text(request), read.into(), now),
+            write.into(),
+        )
     }
 
     #[test]
@@ -172,15 +225,14 @@ mod tests {
             assert!(read.poll(now).is_none());
             write.write_all(&bytes[5..]).unwrap();
             drop(write);
-            assert_eq!(read.poll(now), Some(Ok("Español 日本語".into())));
+            let data = read.poll(now).unwrap().unwrap();
+            assert_eq!(text(data), Ok("Español 日本語".into()));
 
             let (mut read, mut write) = pipe(request, now);
             write.write_all(&[0xff]).unwrap();
             drop(write);
-            assert_eq!(
-                read.poll(now),
-                Some(Err("clipboard text is not UTF-8".into()))
-            );
+            let data = read.poll(now).unwrap().unwrap();
+            assert!(text(data).is_err());
         }
     }
 

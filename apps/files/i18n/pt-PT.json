@@ -101,5 +101,10 @@
   "eject": "Ejetar",
   "ejecting": "A terminar com “{name}”. Não o desligue ainda.",
   "ejected": "Já pode desligar “{name}”.",
-  "drive_busy": "“{name}” está a ser utilizado. Feche o que estiver aberto a partir dele e tente novamente."
+  "drive_busy": "“{name}” está a ser utilizado. Feche o que estiver aberto a partir dele e tente novamente.",
+  "not_copied.one": "Não foi possível copiar “{name}”.",
+  "not_copied.other": "Não foi possível copiar {n} itens, entre eles “{name}”.",
+  "not_moved.one": "Não foi possível mover “{name}”, que continua onde estava.",
+  "not_moved.other": "Não foi possível mover {n} itens, que continuam onde estavam, entre eles “{name}”.",
+  "not_files": "O que foi copiado não são ficheiros deste computador."
 }

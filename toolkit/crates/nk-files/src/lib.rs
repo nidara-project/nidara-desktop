@@ -10,7 +10,8 @@ pub use contents::{Version, read, save};
 pub use listing::{Entry, Listing, Options, Sort, size_text};
 pub use mime::{Filter, MimeDb};
 pub use places::{
-    Location, Place, PlaceKind, Recent, Sources, URI_LIST, data_dir, file_uri, uri_list, uri_paths,
+    COPIED_FILES, Location, Place, PlaceKind, Recent, Sources, URI_LIST, copied_files,
+    copied_paths, data_dir, file_uri, uri_list, uri_paths,
 };
 pub use thumbnails::Preview;
 

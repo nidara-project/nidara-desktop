@@ -309,6 +309,10 @@ window at each change; nothing mounts a disk by itself, pressing it does. To try
 disk, run Files with `DBUS_SYSTEM_BUS_ADDRESS` on a private bus that has a pretend
 `org.freedesktop.UDisks2`. Its Trash is the home's and that of every mounted disk
 (`ops::other_trashes`), shown as one folder.
+A copy in Files goes on past what cannot be read and names it (`ops::copy` returns what it left
+out). A move to another disk is whole or not at all, and is on the disk before the original goes.
+Copy and cut go to other apps through `ActivationRequest::try_copy_data` (VIEW.md → "The
+clipboard, for more than text").
 `nidara-files` (`apps/files`) is the session's folder handler (`config/mimeapps/`), and shows how a
 window with one row of controls is made: `WindowModel::header` with `nk::HeaderCapsule` and
 `PathBar::glass`, `Window::with_page_to_edges` with `.clear(page_top, …)`, and `nk::FilmStrip` for

@@ -101,5 +101,10 @@
   "eject": "Éjecter",
   "ejecting": "Finalisation de « {name} ». Ne le débranchez pas encore.",
   "ejected": "Vous pouvez débrancher « {name} ».",
-  "drive_busy": "« {name} » est utilisé. Fermez ce qui en est ouvert et réessayez."
+  "drive_busy": "« {name} » est utilisé. Fermez ce qui en est ouvert et réessayez.",
+  "not_copied.one": "Impossible de copier « {name} ».",
+  "not_copied.other": "{n} éléments n’ont pas pu être copiés, dont « {name} ».",
+  "not_moved.one": "Impossible de déplacer « {name} », qui reste à sa place.",
+  "not_moved.other": "{n} éléments n’ont pas pu être déplacés et restent à leur place, dont « {name} ».",
+  "not_files": "Ce qui a été copié ne correspond pas à des fichiers de cet ordinateur."
 }

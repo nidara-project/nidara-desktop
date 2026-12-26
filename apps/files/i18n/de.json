@@ -101,5 +101,10 @@
   "eject": "Auswerfen",
   "ejecting": "„{name}“ wird abgeschlossen. Noch nicht trennen.",
   "ejected": "„{name}“ kann jetzt getrennt werden.",
-  "drive_busy": "„{name}“ wird verwendet. Schließe, was davon geöffnet ist, und versuche es noch einmal."
+  "drive_busy": "„{name}“ wird verwendet. Schließe, was davon geöffnet ist, und versuche es noch einmal.",
+  "not_copied.one": "„{name}“ konnte nicht kopiert werden.",
+  "not_copied.other": "{n} Elemente konnten nicht kopiert werden, darunter „{name}“.",
+  "not_moved.one": "„{name}“ konnte nicht verschoben werden und ist noch am alten Ort.",
+  "not_moved.other": "{n} Elemente konnten nicht verschoben werden und sind noch am alten Ort, darunter „{name}“.",
+  "not_files": "Das Kopierte sind keine Dateien auf diesem Computer."
 }

@@ -346,6 +346,28 @@ pub fn uri_list<'a>(paths: impl IntoIterator<Item = &'a Path>) -> String {
     uris.map(|uri| uri + "\r\n").collect()
 }
 
+/// Files copied or cut, as file managers write them for one another: which of the two, then a
+/// URI on each line.
+pub const COPIED_FILES: &str = "x-special/gnome-copied-files";
+
+/// `paths` as `COPIED_FILES`.
+pub fn copied_files<'a>(cut: bool, paths: impl IntoIterator<Item = &'a Path>) -> String {
+    let uris = paths.into_iter().filter_map(file_uri);
+    let what = if cut { "cut" } else { "copy" };
+    uris.fold(what.into(), |list, uri| list + "\n" + &uri)
+}
+
+/// The files a `COPIED_FILES` names, and whether they were cut. None as in `uri_paths`.
+pub fn copied_paths(list: &[u8]) -> Option<(bool, Vec<PathBuf>)> {
+    let end = list.iter().position(|b| *b == b'\n')?;
+    let cut = match list[..end].trim_ascii() {
+        b"cut" => true,
+        b"copy" => false,
+        _ => return None,
+    };
+    Some((cut, uri_paths(&list[end..])?))
+}
+
 /// The files a `URI_LIST` names. None when it names something that is not a file here: some
 /// of what was given is never taken for all of it.
 pub fn uri_paths(list: &[u8]) -> Option<Vec<PathBuf>> {
@@ -363,6 +385,12 @@ fn files_go_from_one_app_to_another_whole_or_not_at_all() {
     let paths = [PathBuf::from("/a/two words.txt"), PathBuf::from("/a/ñ#1")];
     let list = uri_list(paths.iter().map(PathBuf::as_path));
     assert_eq!(uri_paths(list.as_bytes()), Some(paths.to_vec()));
+    for cut in [true, false] {
+        let list = copied_files(cut, paths.iter().map(PathBuf::as_path));
+        assert_eq!(copied_paths(list.as_bytes()), Some((cut, paths.to_vec())));
+    }
+    assert_eq!(copied_paths(b"other\nfile:///a"), None);
+    assert_eq!(copied_paths(b"cut"), None);
     let with = |line: &str| uri_paths(format!("{list}{line}\r\n").as_bytes());
     assert_eq!(with("# a note"), Some(paths.to_vec()));
     assert_eq!(with("https://example.org/a"), None);

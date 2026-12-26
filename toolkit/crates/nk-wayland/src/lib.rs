@@ -181,6 +181,12 @@ pub enum Event {
         request: u64,
         text: Option<String>,
     },
+    /// What `paste_data` read, in the type it found. None: it holds none of those asked for,
+    /// or it could not be read.
+    PasteData {
+        mime: String,
+        data: Option<Vec<u8>>,
+    },
     /// A drag from any client came over the window, at (x, y) in the root surface's
     /// coordinates also when a layer of it is what lies there (going from one to another is a
     /// leave and an enter),
@@ -552,6 +558,8 @@ pub enum DragFailure {
     /// Nothing offered, or an icon whose pixels do not match its size.
     Invalid,
 }
+/// What is offered, in each of its types.
+type Offers = Vec<(String, Vec<u8>)>;
 /// A drag this window started: its source, what it offers, and its picture.
 struct DragOut {
     source: wl_data_source::WlDataSource,
@@ -655,7 +663,7 @@ pub struct Surface {
     data: Option<wl_data_device::WlDataDevice>,
     offers: Vec<Offer>,
     selection: Option<wl_data_offer::WlDataOffer>,
-    sources: Vec<(wl_data_source::WlDataSource, String)>,
+    sources: Vec<(wl_data_source::WlDataSource, Offers)>,
     drag_out: Option<DragOut>,
     receive: Option<clipboard::PasteRead>,
     next_paste_request: u64,
@@ -928,6 +936,15 @@ impl Surface {
     /// Admit a selection offer before its caller commits a destructive cut. Wayland
     /// acknowledges neither selection ownership nor a future read by another client.
     pub fn try_copy(&mut self, text: String) -> Result<()> {
+        let text = text.into_bytes();
+        self.try_copy_data(vec![
+            (MIME.into(), text.clone()),
+            ("text/plain".into(), text),
+        ])
+    }
+
+    /// `try_copy` of anything, in each of its types. With none, the clipboard is left empty.
+    pub fn try_copy_data(&mut self, offers: Offers) -> Result<()> {
         if self.closed
             || self.lock_surface.is_some()
             || !self.has_keyboard_focus()
@@ -938,12 +955,17 @@ impl Surface {
         let (Some(m), Some(d)) = (&self.data_manager, &self.data) else {
             return Err("clipboard unavailable".into());
         };
+        if offers.is_empty() {
+            d.set_selection(None, self.serial);
+            return Ok(());
+        }
         let source = m.create_data_source(&self.qh, ());
         if !source.is_alive() {
             return Err("clipboard source unavailable".into());
         }
-        source.offer(MIME.into());
-        source.offer("text/plain".into());
+        for (mime, _) in &offers {
+            source.offer(mime.clone());
+        }
         if d.send_request(wl_data_device::Request::SetSelection {
             source: Some(source.clone()),
             serial: self.serial,
@@ -953,7 +975,7 @@ impl Surface {
             source.destroy();
             return Err("clipboard offer failed".into());
         }
-        self.sources.push((source, text));
+        self.sources.push((source, offers));
         Ok(())
     }
     /// Whether a drop now would be taken, and as which of the drag's types: `Some(mime)`
@@ -3288,15 +3310,14 @@ impl Dispatch<wl_data_source::WlDataSource, ()> for Surface {
             return;
         }
         match e {
-            wl_data_source::Event::Send { mime_type, fd }
-                if mime_type == MIME || mime_type == "text/plain" =>
-            {
-                if let Some((_, s)) = w.sources.iter().find(|(proxy, _)| proxy == p)
+            wl_data_source::Event::Send { mime_type, fd } => {
+                if let Some((_, offers)) = w.sources.iter().find(|(proxy, _)| proxy == p)
+                    && let Some((_, data)) = offers.iter().find(|(m, _)| *m == mime_type)
                     && rustix::fs::fcntl_setfl(&fd, rustix::fs::OFlags::NONBLOCK).is_ok()
                 {
                     w.sends.push(Send {
                         file: fd.into(),
-                        bytes: s.as_bytes().to_vec(),
+                        bytes: data.clone(),
                         written: 0,
                     });
                 }

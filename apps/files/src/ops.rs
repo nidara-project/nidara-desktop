@@ -84,25 +84,59 @@ pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
     }
 }
 
-/// The bytes of `path` and all it holds.
-pub fn measure(path: &Path) -> io::Result<u64> {
-    let metadata = path.symlink_metadata()?;
-    if !metadata.is_dir() {
-        return Ok(if metadata.is_file() {
-            metadata.len()
-        } else {
-            0
-        });
+/// The bytes of `path` and all it holds, as far as it can be read.
+pub fn measure(path: &Path) -> u64 {
+    let Ok(metadata) = path.symlink_metadata() else {
+        return 0;
+    };
+    if metadata.is_dir() {
+        let items = fs::read_dir(path).into_iter().flatten().flatten();
+        items.map(|item| measure(&item.path())).sum()
+    } else if metadata.is_file() {
+        metadata.len()
+    } else {
+        0
     }
-    fs::read_dir(path)?.try_fold(0, |sum, item| Ok(sum + measure(&item?.path())?))
 }
 
-/// Copies `from` to `to`, which must not exist. A copy that fails or is stopped leaves nothing.
-pub fn copy(from: &Path, to: &Path, work: &Work) -> io::Result<()> {
-    let mut made = Vec::new();
-    let copied = copy_into(from, to, work, &mut made);
-    if copied.is_err() {
-        for path in made.iter().rev() {
+/// Whether what goes wrong with one thing leaves the rest as good: it cannot be read, or where
+/// it goes cannot hold it (a name, a link, a size the disk has no way to keep).
+fn only_itself(kind: io::ErrorKind) -> bool {
+    use io::ErrorKind::*;
+    matches!(
+        kind,
+        InvalidInput | InvalidFilename | FileTooLarge | Unsupported
+    )
+}
+
+/// Copies `from` to `to`, which must not exist, and says what it left out: what could not be
+/// read or cannot be kept there does not keep the rest from being copied. A copy that fails or
+/// is stopped leaves nothing.
+pub fn copy(from: &Path, to: &Path, work: &Work) -> io::Result<Vec<PathBuf>> {
+    let mut copy = Copy::default();
+    let copied = copy.take(from, to, work);
+    if let Err(e) = copied {
+        copy.undo();
+        return Err(e);
+    }
+    Ok(copy.left)
+}
+
+#[derive(Default)]
+struct Copy {
+    made: Vec<PathBuf>,
+    left: Vec<PathBuf>,
+}
+
+impl Copy {
+    fn undo(&self) {
+        // A folder that lets nothing out of it was given its permissions already.
+        for path in &self.made {
+            if path.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+                let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o700));
+            }
+        }
+        for path in self.made.iter().rev() {
             let _ = match path.symlink_metadata() {
                 Ok(m) if m.is_dir() => fs::remove_dir(path),
                 Ok(_) => fs::remove_file(path),
@@ -110,61 +144,129 @@ pub fn copy(from: &Path, to: &Path, work: &Work) -> io::Result<()> {
             };
         }
     }
-    copied
-}
 
-fn copy_into(from: &Path, to: &Path, work: &Work, made: &mut Vec<PathBuf>) -> io::Result<()> {
-    let metadata = from.symlink_metadata()?;
-    let kind = metadata.file_type();
-    if kind.is_symlink() {
-        std::os::unix::fs::symlink(fs::read_link(from)?, to)?;
-        made.push(to.into());
-        return work.step(0);
+    fn leave(&mut self, from: &Path) -> io::Result<()> {
+        self.left.push(from.into());
+        Ok(())
     }
-    if kind.is_dir() {
-        // Read before the copy is made: a folder is never copied into its own copy.
-        let items = fs::read_dir(from)?.collect::<io::Result<Vec<_>>>()?;
-        fs::DirBuilder::new().mode(0o700).create(to)?;
-        made.push(to.into());
-        for item in items {
-            copy_into(&item.path(), &to.join(item.file_name()), work, made)?;
+
+    fn take(&mut self, from: &Path, to: &Path, work: &Work) -> io::Result<()> {
+        work.step(0)?;
+        let Ok(metadata) = from.symlink_metadata() else {
+            return self.leave(from);
+        };
+        let kind = metadata.file_type();
+        if kind.is_symlink() {
+            let Ok(points) = fs::read_link(from) else {
+                return self.leave(from);
+            };
+            return match std::os::unix::fs::symlink(points, to) {
+                Ok(()) => {
+                    self.made.push(to.into());
+                    Ok(())
+                }
+                // A disk without links says it is not allowed.
+                Err(e) if only_itself(e.kind()) || e.kind() == io::ErrorKind::PermissionDenied => {
+                    self.leave(from)
+                }
+                Err(e) => Err(e),
+            };
         }
-    } else if kind.is_file() {
-        let mut source = File::open(from)?;
-        let mut target = OpenOptions::new().write(true).create_new(true).open(to)?;
-        made.push(to.into());
-        let mut buffer = vec![0; 256 * 1024];
-        loop {
-            let n = source.read(&mut buffer)?;
-            if n == 0 {
-                break;
+        if kind.is_dir() {
+            // Read before the copy is made: a folder is never copied into its own copy.
+            let items = fs::read_dir(from).and_then(|all| all.collect::<io::Result<Vec<_>>>());
+            let Ok(items) = items else {
+                return self.leave(from);
+            };
+            match fs::DirBuilder::new().mode(0o700).create(to) {
+                Err(e) if only_itself(e.kind()) => return self.leave(from),
+                made => made?,
             }
-            target.write_all(&buffer[..n])?;
-            work.step(n as u64)?;
+            self.made.push(to.into());
+            for item in items {
+                self.take(&item.path(), &to.join(item.file_name()), work)?;
+            }
+        } else if kind.is_file() {
+            let Ok(mut source) = File::open(from) else {
+                return self.leave(from);
+            };
+            let mut target = match OpenOptions::new().write(true).create_new(true).open(to) {
+                Err(e) if only_itself(e.kind()) => return self.leave(from),
+                made => made?,
+            };
+            self.made.push(to.into());
+            let mut buffer = vec![0; 256 * 1024];
+            loop {
+                let written = match source.read(&mut buffer) {
+                    Ok(0) => break,
+                    Ok(n) => target.write_all(&buffer[..n]).map(|()| Some(n)),
+                    Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                    Err(_) => Ok(None),
+                };
+                match written {
+                    Ok(Some(n)) => work.step(n as u64)?,
+                    // Half a file is worse than none.
+                    Err(e) if !only_itself(e.kind()) => return Err(e),
+                    Ok(None) | Err(_) => {
+                        fs::remove_file(to)?;
+                        self.made.pop();
+                        return self.leave(from);
+                    }
+                }
+            }
+            if let Ok(modified) = metadata.modified() {
+                // A disk that keeps no dates keeps the file all the same.
+                let _ = target.set_modified(modified);
+            }
+        } else {
+            // A pipe, a socket or a device: there is nothing to copy.
+            return self.leave(from);
         }
-        if let Ok(modified) = metadata.modified() {
-            target.set_modified(modified)?;
+        let mode = fs::Permissions::from_mode(metadata.mode() & 0o777);
+        match fs::set_permissions(to, mode) {
+            // Nor permissions.
+            Err(e) if only_itself(e.kind()) || e.kind() == io::ErrorKind::PermissionDenied => {
+                Ok(())
+            }
+            other => other,
         }
-    } else {
-        // A pipe, a socket or a device: there is nothing to copy.
-        return Err(io::ErrorKind::Unsupported.into());
     }
-    fs::set_permissions(to, fs::Permissions::from_mode(metadata.mode() & 0o777))
 }
 
-/// Moves `from` to `to`, to another disk too: copied whole first, then taken from here.
-pub fn relocate(from: &Path, to: &Path, work: &Work) -> io::Result<()> {
+/// Waits until what was written to the disk that holds `path` is on it.
+pub fn settle(path: &Path) -> io::Result<()> {
+    Ok(rustix::fs::syncfs(File::open(path)?)?)
+}
+
+/// Moves `from` to `to`, to another disk too: copied whole first, then taken from here. False
+/// when something in it cannot be copied: it stays where it was, all of it.
+pub fn relocate(from: &Path, to: &Path, work: &Work) -> io::Result<bool> {
     match rename(from, to) {
-        Err(e) if e.kind() == io::ErrorKind::CrossesDevices => {
-            copy(from, to, work)?;
-            if from.symlink_metadata()?.is_dir() {
-                fs::remove_dir_all(from)
-            } else {
-                fs::remove_file(from)
-            }
-        }
-        other => other,
+        Err(e) if e.kind() == io::ErrorKind::CrossesDevices => relocate_across(from, to, work),
+        Err(e) if only_itself(e.kind()) => Ok(false),
+        other => other.map(|()| true),
     }
+}
+
+fn relocate_across(from: &Path, to: &Path, work: &Work) -> io::Result<bool> {
+    let mut copy = Copy::default();
+    let copied = copy.take(from, to, work).and_then(|()| {
+        // The only one there will be: it is on the disk before the other goes.
+        match to.parent().filter(|_| copy.left.is_empty()) {
+            Some(folder) => settle(folder),
+            None => Ok(()),
+        }
+    });
+    if copied.is_err() || !copy.left.is_empty() {
+        copy.undo();
+        return copied.map(|()| false);
+    }
+    if from.symlink_metadata()?.is_dir() {
+        fs::remove_dir_all(from)?;
+    } else {
+        fs::remove_file(from)?;
+    }
+    Ok(true)
 }
 
 /// Whether `path` is `folder` or lies inside it: nothing is copied or moved into itself.
@@ -420,7 +522,9 @@ pub fn restore(item: &Away) -> io::Result<PathBuf> {
     let name = item.from.file_name().ok_or(io::ErrorKind::InvalidInput)?;
     fs::create_dir_all(parent)?;
     let to = free_name(parent, name)?;
-    relocate(&item.file, &to, &Work::default())?;
+    if !relocate(&item.file, &to, &Work::default())? {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
     if let (Some(trash), Some(name)) = (
         // Only a Trash keeps a note of what it holds.
         (item.file.parent())
@@ -507,11 +611,37 @@ mod tests {
         fs::set_permissions(from.join("in/a"), fs::Permissions::from_mode(0o750)).unwrap();
         std::os::unix::fs::symlink("in/a", from.join("link")).unwrap();
         let work = Work::default();
-        copy(&from, &to, &work).unwrap();
+        assert!(copy(&from, &to, &work).unwrap().is_empty());
         assert_eq!(read(to.join("in/a")), "hello");
         assert_eq!(to.join("in/a").metadata().unwrap().mode() & 0o777, 0o750);
         assert_eq!(fs::read_link(to.join("link")).unwrap(), Path::new("in/a"));
-        assert_eq!(work.done.load(Ordering::Relaxed), measure(&from).unwrap());
+        assert_eq!(work.done.load(Ordering::Relaxed), measure(&from));
+    }
+
+    #[test]
+    fn what_cannot_be_read_does_not_undo_the_rest() {
+        let dir = tempfile::tempdir().unwrap();
+        let (from, to) = (dir.path().join("from"), dir.path().join("to"));
+        fs::create_dir_all(from.join("shut")).unwrap();
+        fs::write(from.join("a"), "hello").unwrap();
+        fs::write(from.join("secret"), "x").unwrap();
+        fs::write(from.join("shut/b"), "x").unwrap();
+        let _socket = std::os::unix::net::UnixListener::bind(from.join("socket")).unwrap();
+        for shut in ["secret", "shut"] {
+            fs::set_permissions(from.join(shut), fs::Permissions::from_mode(0o000)).unwrap();
+        }
+        let mut left = copy(&from, &to, &Work::default()).unwrap();
+        left.sort();
+        assert_eq!(left, ["secret", "shut", "socket"].map(|n| from.join(n)));
+        assert_eq!(read(to.join("a")), "hello");
+        assert_eq!(fs::read_dir(&to).unwrap().count(), 1);
+        // To another disk it is moved whole or not at all.
+        let moved = dir.path().join("moved");
+        assert!(!relocate_across(&from, &moved, &Work::default()).unwrap());
+        assert!(!moved.exists() && from.join("a").exists());
+        assert!(relocate_across(&to, &moved, &Work::default()).unwrap());
+        assert!(!to.exists() && moved.join("a").exists());
+        fs::set_permissions(from.join("shut"), fs::Permissions::from_mode(0o700)).unwrap();
     }
 
     #[test]

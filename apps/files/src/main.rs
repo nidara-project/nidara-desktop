@@ -16,7 +16,10 @@ use job::{Job, Outcome, Task, Trouble};
 use nk::assemblies::{
     Alert, DialogAnswer, DialogButton, FileList, PathBar, PlacesSidebar, SidebarLayout,
 };
-use nk::files::{Location, Place, PlaceKind, Sort, Sources};
+use nk::files::{
+    COPIED_FILES, Location, Place, PlaceKind, Sort, Sources, URI_LIST, copied_files, copied_paths,
+    uri_list, uri_paths,
+};
 use nk::menu::Item;
 use nk::prelude::*;
 use nk::{
@@ -105,6 +108,12 @@ enum View {
     Gallery,
 }
 
+const TEXT: &str = "text/plain;charset=utf-8";
+/// The type that says the clipboard holds what this window put there.
+fn ours() -> String {
+    format!("application/x-nidara-files-{}", std::process::id())
+}
+
 /// What is being named, in its dialog.
 #[derive(Clone, PartialEq)]
 enum Naming {
@@ -131,6 +140,10 @@ struct App {
     searching: bool,
     /// Cut or copied here, until it is pasted.
     held: Option<(Vec<PathBuf>, bool)>,
+    /// Another app, or another window of this one, has files to be pasted.
+    offered: bool,
+    /// Where what is being read from the clipboard goes.
+    pasting: Option<PathBuf>,
     naming: Option<(Naming, String, Option<&'static str>)>,
     /// The apps to open what is chosen with, while one is being chosen.
     choosing: Option<Choosing>,
@@ -195,6 +208,8 @@ impl App {
             written: None,
             searching: false,
             held: None,
+            offered: false,
+            pasting: None,
             naming: None,
             choosing: None,
             about: None,
@@ -359,6 +374,28 @@ impl App {
         });
     }
 
+    /// Copies or cuts, for other apps too.
+    fn hold(&mut self, paths: Vec<PathBuf>, cut: bool, to: &mut ActivationRequest<'_>) {
+        let list = || paths.iter().map(PathBuf::as_path);
+        let text: Vec<_> = list().map(|p| p.to_string_lossy()).collect();
+        let offers = vec![
+            (COPIED_FILES.into(), copied_files(cut, list()).into_bytes()),
+            (URI_LIST.into(), uri_list(list()).into_bytes()),
+            (TEXT.into(), text.join("\n").into_bytes()),
+            (ours(), vec![]),
+        ];
+        // Refused, it can still be pasted here.
+        let _ = to.try_copy_data(offers);
+        self.held = Some((paths, cut));
+    }
+    fn put(&mut self, from: Vec<PathBuf>, cut: bool, to: PathBuf) {
+        self.work(if cut {
+            Task::Move { from, to }
+        } else {
+            Task::Copy { from, to }
+        });
+    }
+
     fn work(&mut self, task: Task) {
         self.waiting.push_back(task);
         self.next_job();
@@ -378,6 +415,8 @@ impl App {
     }
     fn finished(&mut self, outcome: Outcome) {
         let n = outcome.trashed.len() as u64;
+        // What went wrong is said instead of what went well, which can be undone all the same.
+        let moved = outcome.moved.clone();
         if n > 0 {
             self.say(tn("trashed", n), outcome.trashed);
         } else if !outcome.moved.is_empty() {
@@ -387,8 +426,22 @@ impl App {
         } else if outcome.erased > 0 {
             self.say(tn("erased", outcome.erased as u64), vec![]);
         }
+        if let Some(one) = outcome.left.first() {
+            let key = if outcome.moving {
+                "not_moved"
+            } else {
+                "not_copied"
+            };
+            let name = one.file_name().unwrap_or(one.as_os_str()).to_string_lossy();
+            let words = tn(key, outcome.left.len() as u64).replace("{name}", &name);
+            self.say(words, moved.clone());
+        }
         if let Some(trouble) = &outcome.error {
+            let before = self.said_before;
             self.trouble(trouble);
+            if let Some((_, _, undo)) = self.said.as_mut().filter(|s| s.0 > before) {
+                *undo = moved;
+            }
         }
         let here = |p: &PathBuf| p.parent() == Some(&self.folder.path);
         let made: Vec<_> = outcome.made.into_iter().filter(here).collect();
@@ -448,7 +501,11 @@ impl App {
         add(picked > 0 && !trash, "open", Do::Open);
         add(files && !trash, "open_with", Do::OpenWith);
         add(self.writable(), "new_folder", Do::NewFolder);
-        add(self.writable() && self.held.is_some(), "paste", Do::Paste);
+        add(
+            self.writable() && (self.held.is_some() || self.offered),
+            "paste",
+            Do::Paste,
+        );
         add(picked > 0, "copy", Do::Copy);
         add(picked > 0 && !trash, "cut", Do::Cut);
         add(picked == 1 && !trash, "rename", Do::Rename);
@@ -603,18 +660,26 @@ impl App {
                 };
                 self.naming = Some((Naming::File(picked[0].clone()), name, None));
             }
-            Do::Copy if !picked.is_empty() => self.held = Some((picked, false)),
-            Do::Cut if !picked.is_empty() && self.writable() => self.held = Some((picked, true)),
+            Do::Copy if !picked.is_empty() => self.hold(picked, false, activation),
+            Do::Cut if !picked.is_empty() && self.writable() => {
+                self.hold(picked, true, activation);
+            }
             Do::Paste if self.writable() => {
-                let Some((from, cut)) = self.held.clone() else {
-                    return false;
-                };
                 let to = self.folder.path.clone();
-                if cut {
-                    self.held = None;
-                    self.work(Task::Move { from, to });
-                } else {
-                    self.work(Task::Copy { from, to });
+                match self.held.clone() {
+                    Some((from, cut)) => {
+                        if cut {
+                            // It is somewhere else from now on, for the other apps too.
+                            let _ = activation.try_copy_data(vec![]);
+                            self.held = None;
+                        }
+                        self.put(from, cut, to);
+                    }
+                    None if self.offered => {
+                        self.pasting = Some(to);
+                        activation.paste(&[COPIED_FILES, URI_LIST]);
+                    }
+                    None => return false,
                 }
             }
             Do::Trash if !picked.is_empty() && self.writable() => self.work(Task::Trash {
@@ -1210,6 +1275,29 @@ impl WindowModel for App {
             })
             .grow()
             .into()
+    }
+
+    fn clipboard_changed(&mut self, types: &[String]) -> bool {
+        let has = |mime: &str| types.iter().any(|t| t == mime);
+        if !has(&ours()) {
+            self.held = None;
+        }
+        self.offered = has(COPIED_FILES) || has(URI_LIST);
+        true
+    }
+    fn pasted(&mut self, what: Option<(String, Vec<u8>)>) -> bool {
+        let Some(to) = self.pasting.take() else {
+            return false;
+        };
+        let files = what.and_then(|(mime, data)| match mime.as_str() {
+            COPIED_FILES => copied_paths(&data),
+            _ => Some((false, uri_paths(&data)?)),
+        });
+        match files {
+            Some((cut, from)) => self.put(from, cut, to),
+            None => self.say(t("not_files").into(), vec![]),
+        }
+        true
     }
 
     fn shortcuts(&self) -> Vec<WindowShortcut> {

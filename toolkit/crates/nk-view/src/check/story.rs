@@ -67,6 +67,7 @@ pub struct Story<'a, M> {
     closed: bool,
     /// A close the app has not answered yet.
     closing: Option<std::sync::mpsc::Receiver<()>>,
+    clipboard: Vec<(String, Vec<u8>)>,
 }
 
 impl<'a, M: WindowModel> Story<'a, M> {
@@ -84,6 +85,7 @@ impl<'a, M: WindowModel> Story<'a, M> {
             taken: 0,
             closed: false,
             closing: None,
+            clipboard: vec![],
         };
         story.show(None);
         story
@@ -104,6 +106,24 @@ impl<'a, M: WindowModel> Story<'a, M> {
         strings::heard(language, || change(&mut self.model));
         self.show(None);
         self
+    }
+
+    /// Another app copies this, in each of its types.
+    pub fn copied_elsewhere(mut self, offers: Vec<(String, Vec<u8>)>) -> Self {
+        self.copied(offers);
+        self.show(None);
+        self
+    }
+    /// What the clipboard holds as `mime`.
+    pub fn clipboard(&self, mime: &str) -> Option<&[u8]> {
+        let found = self.clipboard.iter().find(|(m, _)| m == mime)?;
+        Some(&found.1)
+    }
+    fn copied(&mut self, offers: Vec<(String, Vec<u8>)>) {
+        self.clipboard = offers;
+        let types: Vec<_> = self.clipboard.iter().map(|o| o.0.clone()).collect();
+        let language = self.language;
+        strings::heard(language, || self.model.clipboard_changed(&types));
     }
 
     /// Clicks the control `key` in its middle.
@@ -535,6 +555,7 @@ impl<'a, M: WindowModel> Story<'a, M> {
         }
         let dialog = self.seen[n].part == Part::Dialog;
         let mut focus = None;
+        let mut asked = vec![];
         strings::heard(self.language, || {
             for action in actions {
                 if dialog {
@@ -542,12 +563,26 @@ impl<'a, M: WindowModel> Story<'a, M> {
                         changed(&mut self.model, action);
                     }
                 } else {
-                    focus = window_loop::activate_alone(&mut self.model, action)
-                        .1
-                        .or(focus.take());
+                    let (to, clipboard) = window_loop::activate_alone(&mut self.model, action);
+                    focus = to.or(focus.take());
+                    asked.push(clipboard);
                 }
             }
         });
+        for ask in asked {
+            if let Some(offers) = ask.copied {
+                self.copied(offers);
+            }
+            if let Some(types) = ask.paste {
+                let mut held = types.iter().filter_map(|t| {
+                    let data = self.clipboard(t)?.to_vec();
+                    Some((t.clone(), data))
+                });
+                let what = held.next();
+                drop(held);
+                strings::heard(self.language, || self.model.pasted(what));
+            }
+        }
         self.show(focus);
     }
     fn answered(mut self, answer: DialogAnswer) -> Self {

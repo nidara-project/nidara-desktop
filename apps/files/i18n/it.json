@@ -101,5 +101,10 @@
   "eject": "Espelli",
   "ejecting": "Completamento di «{name}» in corso. Non scollegarlo ancora.",
   "ejected": "Ora puoi scollegare «{name}».",
-  "drive_busy": "«{name}» è in uso. Chiudi ciò che è aperto da lì e riprova."
+  "drive_busy": "«{name}» è in uso. Chiudi ciò che è aperto da lì e riprova.",
+  "not_copied.one": "Impossibile copiare «{name}».",
+  "not_copied.other": "Impossibile copiare {n} elementi, tra cui «{name}».",
+  "not_moved.one": "Impossibile spostare «{name}», che resta dov’era.",
+  "not_moved.other": "Impossibile spostare {n} elementi, che restano dov’erano, tra cui «{name}».",
+  "not_files": "Ciò che è stato copiato non sono file di questo computer."
 }
