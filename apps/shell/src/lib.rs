@@ -26,6 +26,7 @@ pub mod geometry;
 pub mod hub;
 pub mod hyalo;
 pub mod indicator;
+pub mod island;
 pub mod keys;
 pub mod launcher;
 pub mod material;

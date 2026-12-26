@@ -655,6 +655,7 @@ impl Cc {
             let groups =
                 crate::material::piece(tokens, "controlCenter", true, reduce_transparency, pane)
                     .map(|m| Group {
+                        fusion: None,
                         clip: None,
                         opacity: 1.,
                         tone: m.tone,
@@ -682,6 +683,7 @@ impl Cc {
                     pane,
                 )?;
                 Some(Group {
+                    fusion: None,
                     clip: Some(MaterialRect {
                         x: self.editor.viewport[0],
                         y: self.editor.viewport[1],
@@ -786,7 +788,7 @@ impl Cc {
     }
 
     /// The track's cover, for the tiles and the page that name it (`COVER`).
-    fn supply_cover(&mut self, status: &Status, glyphs: &mut nk::Glyphs) {
+    pub(crate) fn supply_cover(&mut self, status: &Status, glyphs: &mut nk::Glyphs) {
         let cover = self.cover(status);
         glyphs.set_pictures(cover.map(|c| (COVER.to_owned(), c)).into_iter().collect());
     }

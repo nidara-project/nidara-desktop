@@ -3,6 +3,7 @@
     "Owner 23-10 artifact https://claude.ai/artifact/PMiqz1sR5drU9GgiwPgpBV, Main.dc.html, right-side controls.",
     "Sizes (2026-12-25): buttons 40, inset 8, so the band is 56 and the 24 px window buttons, centred in it, are 16 from both sides of the window's corner (capsule.windowInset) and 8 from both sides of the sidebar's card. sidebarRadius is that 8 and a window button's 12: the two curves share a centre. Change one and the others follow.",
     "Header geometry is separate from capsule.json's 96x24 window controls and Hyalo's SSD.",
+    "titlebar: the edge effect, on what has scrolled under the header and never at rest. backgroundUnderGlass is its background where the header holds controls of the app's own, each on its glass.",
     "Title grade follows the provisional owner choice in PHASE1 D7 (20-10); native visual tuning remains required.",
     "dialog: the widths of a dialog with fields (form) and of an alert, a question with its answers as capsules across it (DIALOGS.md).",
     "navigation (owner, #1156, 2026-11-20): each button is shaped as the bar's items (barmodel.rs): pad + icon + pad wide, button (the capsule less 2 x edge) high, a rule in the gap between them; the icon as large as the sidebar toggle's."
@@ -20,7 +21,7 @@
     "titleSize": 15,
     "titleWeight": 600,
     "search": { "width": 200, "padding": 14, "size": 13, "gap": 12 },
-    "titlebar": { "extraHeight": 20, "curve": [1,1,0.5,0], "backgroundOpacity": 0.85, "doubleClickMs": 400 }
+    "titlebar": { "extraHeight": 20, "curve": [1,1,0.5,0], "backgroundOpacity": 0.85, "backgroundUnderGlass": 0.5, "doubleClickMs": 400 }
   },
   "variants": []
 }

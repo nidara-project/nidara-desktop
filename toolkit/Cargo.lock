@@ -1275,6 +1275,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "nidara-files"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "nidara-kit",
+ "nk-platform",
+ "nk-render",
+ "rustix",
+ "tempfile",
+ "zbus",
+]
+
+[[package]]
 name = "nidara-hyalo-ipc"
 version = "0.1.0"
 dependencies = [

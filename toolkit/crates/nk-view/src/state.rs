@@ -195,29 +195,34 @@ pub struct DeclaredPane {
     pub clip: Option<Rect>,
     pub opacity: f64,
     pub kind: crate::GlassKind,
+    /// The group of glass it is one silhouette with (`nk::GlassGroup`).
+    pub fusion: Option<nk_wayland::Fusion>,
 }
 impl Declaration {
     /// The panes as material groups in the surface's tone and shadow, in order: one group
-    /// per run of panes that share a clip and an opacity (`add_shape_clipped`).
+    /// per run of panes that share a clip, an opacity and a group of glass.
     pub fn groups(&self, tone: Tone, shadow: Shadow) -> Vec<Group> {
         self.kinds(tone, shadow).into_iter().map(|g| g.1).collect()
     }
     /// The same, each group with its kind of glass: a run of one kind is one group.
     pub fn kinds(&self, tone: Tone, shadow: Shadow) -> Vec<(crate::GlassKind, Group)> {
-        type Run = (crate::GlassKind, Option<Rect>, f64, Vec<Pane>);
+        type Shared = (
+            crate::GlassKind,
+            Option<Rect>,
+            f64,
+            Option<nk_wayland::Fusion>,
+        );
+        type Run = (Shared, Vec<Pane>);
         let mut out: Vec<Run> = vec![];
         for p in &self.panes {
+            let shared = (p.kind, p.clip, p.opacity, p.fusion);
             match out.last_mut() {
-                Some((kind, clip, opacity, shapes))
-                    if *kind == p.kind && *clip == p.clip && *opacity == p.opacity =>
-                {
-                    shapes.push(p.pane)
-                }
-                _ => out.push((p.kind, p.clip, p.opacity, vec![p.pane])),
+                Some((same, shapes)) if *same == shared => shapes.push(p.pane),
+                _ => out.push((shared, vec![p.pane])),
             }
         }
         out.into_iter()
-            .map(|(kind, clip, opacity, shapes)| {
+            .map(|((kind, clip, opacity, fusion), shapes)| {
                 (
                     kind,
                     Group {
@@ -230,6 +235,7 @@ impl Declaration {
                         opacity,
                         tone,
                         shadow,
+                        fusion,
                         shapes,
                     },
                 )
@@ -540,6 +546,12 @@ impl ViewState {
         let keys: HashSet<&Key> = (0..self.placed.len())
             .filter(|&i| self.under(i, root))
             .map(|i| &self.placed[i].key)
+            .chain(
+                self.motion
+                    .groups
+                    .ghosts(&self.placed[root].key)
+                    .map(|(k, _)| k),
+            )
             .collect();
         let ids: HashSet<u32> = keys
             .iter()
@@ -582,10 +594,7 @@ impl ViewState {
         (0..self.placed.len())
             .filter(|&i| {
                 let p = &self.placed[i];
-                p.over
-                    && p.alpha > 0.
-                    && self.shown(i)
-                    && !sidebar.is_some_and(|root| self.under(i, root))
+                p.over && p.alpha > 0. && self.shown(i) && Some(i) != sidebar
             })
             .map(|i| self.placed[i].key.clone())
             .collect()
@@ -603,12 +612,37 @@ impl ViewState {
     /// The place of such a pane's layer in the surface, with room for a focus ring, and what
     /// of it may show.
     pub(crate) fn over_rect(&self, key: &Key) -> Option<(Rect, Option<Rect>)> {
-        let p = &self.placed[self.index(key)?];
-        let r = p.rect;
+        let i = self.index(key)?;
+        let p = &self.placed[i];
+        // A group of glass takes what its panes do while they move, past its own place too.
+        let mut r = p.rect;
+        let panes = self
+            .placed
+            .iter()
+            .filter(|q| q.glass_group == Some(i) && matches!(q.what, What::Pane(_)))
+            .map(|q| q.rect);
+        for q in panes.chain(self.motion.groups.ghosts(key).map(|(_, g)| g.rect)) {
+            let (x, y) = (r[0].min(q[0]), r[1].min(q[1]));
+            r = [
+                x,
+                y,
+                (r[0] + r[2]).max(q[0] + q[2]) - x,
+                (r[1] + r[3]).max(q[1] + q[3]) - y,
+            ];
+        }
         let (x, y) = ((r[0] - OVER_ROOM).floor(), (r[1] - OVER_ROOM).floor());
         let right = (r[0] + r[2] + OVER_ROOM).ceil();
         let bottom = (r[1] + r[3] + OVER_ROOM).ceil();
         Some(([x, y, right - x, bottom - y], p.clip))
+    }
+    /// What a pane over the surface's own content goes on a layer with: its group of glass, or
+    /// itself. None: it is the surface's.
+    fn over_of<'a>(&'a self, p: &'a Placed) -> Option<&'a Key> {
+        if p.over {
+            return Some(&p.key);
+        }
+        let group = &self.placed[p.glass_group?];
+        group.over.then_some(&group.key)
     }
     /// The pane on a layer that node `i` is drawn with. None: the surface.
     fn layer_of(&self, i: usize) -> Option<usize> {
@@ -624,7 +658,7 @@ impl ViewState {
         self.over_painted.clear();
         let sidebar = self.lifted_root();
         for i in 0..self.placed.len() {
-            if !self.placed[i].over || sidebar.is_some_and(|root| self.under(i, root)) {
+            if !self.placed[i].over || Some(i) == sidebar {
                 continue;
             }
             let key = self.placed[i].key.clone();
@@ -868,7 +902,7 @@ impl ViewState {
         let previous = self.view.replace(expanded);
         self.bounds = bounds;
         self.scale = scale;
-        let before = self.slides.then_some(&before);
+        let before = Some((&before, self.slides));
         let mut remeasured = self.relayout(tokens, text, now, before, previous.as_ref());
         if keep_focus
             && let Some(i) = self.focus.as_ref().and_then(|k| self.index(k))
@@ -1066,14 +1100,15 @@ impl ViewState {
         tokens: &Tokens,
         text: &mut dyn nk_text::TextBackend,
         now: Instant,
-        rebuilt: Option<&HashMap<Key, Rect>>,
+        // Where the panes were drawn before a rebuild, and whether they slide from there.
+        rebuilt: Option<(&HashMap<Key, Rect>, bool)>,
         previous: Option<&Node>,
     ) -> usize {
         let Some(view) = &self.view else {
             return 0;
         };
         let reveals = self.motion.progress(now);
-        let anchors = if rebuilt.is_some() {
+        let anchors = if rebuilt.is_some_and(|r| r.1) {
             self.anchors()
         } else {
             vec![]
@@ -1141,11 +1176,25 @@ impl ViewState {
             .collect();
         self.bars.retain(|k, _| self.offsets.contains_key(k));
         self.pending = false;
-        if let Some(before) = rebuilt {
-            self.motion.moved(before, &placed, now);
+        crate::glass_group::GlassGroups::lift(&mut placed);
+        let still = self.motion.reduced;
+        if let Some((before, slides)) = rebuilt {
+            if slides {
+                self.motion.moved(before, &placed, now);
+            }
+            self.motion
+                .groups
+                .rebuilt(before, &placed, now, &tokens.glass_group, still);
         }
         self.motion
             .slide(&mut placed, now, &tokens.motion, self.scale);
+        self.motion.groups.place(
+            &mut placed,
+            now,
+            &tokens.glass_group,
+            &tokens.motion.ease,
+            still,
+        );
         self.now = now;
         self.control_marks.clear();
         self.control_marks.resize(placed.len(), false);
@@ -2378,6 +2427,86 @@ impl ViewState {
         self.activated(i, effects)
     }
 
+    /// What Tab stops at, in order: each control that takes keys, a choice group once.
+    fn tab_stops(&self) -> Vec<usize> {
+        let order: Vec<usize> = self
+            .controls()
+            .filter(|&i| self.enabled(i) && self.control(i).keys)
+            .collect();
+        self.stops_of(&order)
+            .into_iter()
+            .map(|j| order[j])
+            .collect()
+    }
+    /// The run of `order` that position `j` is in: its choice group, or itself.
+    fn run_of(&self, order: &[usize], j: usize) -> std::ops::RangeInclusive<usize> {
+        let grouped = |j: usize| !matches!(self.membership(order[j]), Membership::None);
+        let joined = |j: usize| match (self.membership(order[j]), self.membership(order[j + 1])) {
+            (Membership::Adjacent { .. }, Membership::Adjacent { .. }) => true,
+            (Membership::Named { key: a, .. }, Membership::Named { key: b, .. })
+            | (Membership::List { key: a, .. }, Membership::List { key: b, .. })
+            | (Membership::Grid { key: a, .. }, Membership::Grid { key: b, .. })
+            | (Membership::Strip { key: a, .. }, Membership::Strip { key: b, .. }) => a == b,
+            _ => false,
+        };
+        let (mut a, mut b) = (j, j);
+        while a > 0 && grouped(a - 1) && joined(a - 1) {
+            a -= 1;
+        }
+        while b + 1 < order.len() && grouped(b + 1) && joined(b) {
+            b += 1;
+        }
+        a..=b
+    }
+    /// The positions of `order` Tab stops at. A choice group is one: its chosen item, else its
+    /// first.
+    fn stops_of(&self, order: &[usize]) -> Vec<usize> {
+        let grouped = |j: usize| !matches!(self.membership(order[j]), Membership::None);
+        (0..order.len())
+            .filter(|&j| {
+                if !grouped(j) {
+                    return true;
+                }
+                let g = self.run_of(order, j);
+                match g.clone().find(|&r| {
+                    matches!(
+                        self.membership(order[r]),
+                        Membership::Adjacent { selected: true }
+                            | Membership::Named { selected: true, .. }
+                            | Membership::List { selected: true, .. }
+                            | Membership::Grid { selected: true, .. }
+                            | Membership::Strip { selected: true, .. }
+                    )
+                }) {
+                    Some(chosen) => chosen == j,
+                    None => *g.start() == j,
+                }
+            })
+            .collect()
+    }
+    /// Whether Tab (or, `back`, Shift+Tab) has nothing further in this view: the focus is on
+    /// the last stop, or the first.
+    pub(crate) fn tab_leaves(&self, back: bool) -> bool {
+        let order: Vec<usize> = self
+            .controls()
+            .filter(|&i| self.enabled(i) && self.control(i).keys)
+            .collect();
+        let at = self
+            .focus
+            .as_ref()
+            .and_then(|f| order.iter().position(|&i| &self.placed[i].key == f));
+        let Some(at) = at else {
+            // Nothing focused: Tab starts here, Shift+Tab goes to the other view's end.
+            return back || order.is_empty();
+        };
+        let run = self.run_of(&order, at);
+        let stops = self.stops_of(&order);
+        let end = if back { stops.first() } else { stops.last() };
+        end.is_none_or(|s| run.contains(s))
+    }
+    pub(crate) fn takes_tab(&self) -> bool {
+        !self.tab_stops().is_empty()
+    }
     /// Tab and Shift+Tab move focus through every enabled control in tree order, revealed or
     /// not, with one stop per choice group. Enter or Space activates the focused control.
     /// Arrows choose within radio groups and move focus within lists.
@@ -2440,24 +2569,7 @@ impl ViewState {
             .and_then(|f| order.iter().position(|&i| &self.placed[i].key == f));
         // Adjacent radios and named choices each share a single Tab stop.
         let grouped = |j: usize| !matches!(self.membership(order[j]), Membership::None);
-        let joined = |j: usize| match (self.membership(order[j]), self.membership(order[j + 1])) {
-            (Membership::Adjacent { .. }, Membership::Adjacent { .. }) => true,
-            (Membership::Named { key: a, .. }, Membership::Named { key: b, .. })
-            | (Membership::List { key: a, .. }, Membership::List { key: b, .. })
-            | (Membership::Grid { key: a, .. }, Membership::Grid { key: b, .. })
-            | (Membership::Strip { key: a, .. }, Membership::Strip { key: b, .. }) => a == b,
-            _ => false,
-        };
-        let run = |j: usize| {
-            let (mut a, mut b) = (j, j);
-            while a > 0 && grouped(a - 1) && joined(a - 1) {
-                a -= 1;
-            }
-            while b + 1 < order.len() && grouped(b + 1) && joined(b) {
-                b += 1;
-            }
-            a..=b
-        };
+        let run = |j: usize| self.run_of(&order, j);
         match k {
             KeyInput::Left | KeyInput::Right | KeyInput::Up | KeyInput::Down => {
                 // A search field and the list of its suggestions are one column to the arrows.
@@ -2525,28 +2637,7 @@ impl ViewState {
                 })
             }
             KeyInput::Tab | KeyInput::ShiftTab => {
-                // A choice group is one stop: its chosen item, else its first.
-                let stops: Vec<usize> = (0..order.len())
-                    .filter(|&j| {
-                        if !grouped(j) {
-                            return true;
-                        }
-                        let g = run(j);
-                        match g.clone().find(|&r| {
-                            matches!(
-                                self.membership(order[r]),
-                                Membership::Adjacent { selected: true }
-                                    | Membership::Named { selected: true, .. }
-                                    | Membership::List { selected: true, .. }
-                                    | Membership::Grid { selected: true, .. }
-                                    | Membership::Strip { selected: true, .. }
-                            )
-                        }) {
-                            Some(chosen) => chosen == j,
-                            None => *g.start() == j,
-                        }
-                    })
-                    .collect();
+                let stops = self.stops_of(&order);
                 let n = stops.len();
                 let here = at.map(|a| {
                     let g = if grouped(a) { run(a) } else { a..=a };
@@ -2641,6 +2732,16 @@ impl ViewState {
         self.scroll_by(s, by.pixels(self.placed[s].rect[3]))
     }
 
+    /// Scrolled sideways: only a component that scrolls across takes it.
+    pub fn scroll_across(&mut self, by: ScrollBy) -> bool {
+        let Some(i) = self.pointer.and_then(|pt| self.hit(pt)) else {
+            return false;
+        };
+        let pixels = by.pixels(self.placed[i].rect[2]);
+        self.component_input(i, |c, cx| c.scroll_across(cx, pixels))
+            .is_some_and(|o| o.handled)
+    }
+
     /// Reveal a content-space rectangle with the least vertical scroll, clamped to content.
     pub fn reveal_rect(&mut self, key: &Key, rect: Rect) -> bool {
         let Some(s) = self
@@ -2654,7 +2755,11 @@ impl ViewState {
         }
         let offset = self.offset(s);
         let height = self.placed[s].rect[3];
-        let target = crate::layout::reveal_offset(offset, height, rect[1], rect[3]);
+        let floating = match self.placed[s].what {
+            What::Scroll { floating, .. } => floating,
+            _ => 0.,
+        };
+        let target = crate::layout::reveal_under(offset, height, floating, rect[1], rect[3]);
         self.scroll_by(s, target - offset)
     }
     /// The surface scrolled the region `key` itself, the pointer anywhere: a panel whose
@@ -2689,6 +2794,14 @@ impl ViewState {
             .then(|| (self.offset(s), self.placed[s].rect[3]))
     }
 
+    /// How far what scrolls at the very top of the view has gone past it: 0 at rest, and where
+    /// nothing that scrolls starts there.
+    pub(crate) fn gone_past_top(&self) -> f64 {
+        self.regions()
+            .filter(|&s| self.placed[s].rect[1] <= 0.5 && self.shown(s))
+            .map(|s| self.offset(s))
+            .fold(0., f64::max)
+    }
     fn regions(&self) -> impl Iterator<Item = usize> + '_ {
         self.placed
             .iter()
@@ -2929,6 +3042,44 @@ impl ViewState {
             .or_insert_with(|| (next..).find(|n| !used.contains(n)).unwrap_or(next))
     }
 
+    /// The silhouette the glass of the group at `g` is drawn as.
+    fn fusion(&self, g: usize, tokens: &Tokens) -> nk_wayland::Fusion {
+        nk_wayland::Fusion {
+            // One number per group on the surface: a view's region ids start apart too.
+            group: self.id_base + g as u32 + 1,
+            spacing: tokens.glass_group.spacing,
+            merge: self.motion.groups.merge(&self.placed[g].key),
+        }
+    }
+    /// The panes that left a group of glass and are still going back into it.
+    fn leaving<'a>(&'a self, tokens: &'a Tokens) -> impl Iterator<Item = DeclaredPane> + 'a {
+        self.placed
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.glass_change.is_some() && p.formed > 0.)
+            .flat_map(move |(g, p)| {
+                self.motion.groups.ghosts(&p.key).map(move |(key, ghost)| {
+                    let [x, y, width, height] = ghost.rect;
+                    DeclaredPane {
+                        key: key.clone(),
+                        pane: Pane {
+                            x,
+                            y,
+                            width,
+                            height,
+                            radius: ghost.corner.of(width, height, &tokens.radii),
+                            exponent: 2.,
+                            pointer: None,
+                        },
+                        clip: p.clip,
+                        opacity: p.formed,
+                        kind: ghost.kind,
+                        fusion: Some(self.fusion(g, tokens)),
+                    }
+                })
+            })
+    }
+
     /// The panes inside the viewport, and the state regions in Hyalo's order: per pane, the
     /// shown washes by priority (press, hover, fading, markers), never more than eight, then
     /// every other control at rest (alpha 0, so a hover fades in).
@@ -2968,10 +3119,12 @@ impl ViewState {
                         .filter(|c| *c != r),
                         opacity: p.formed,
                         kind: p.glass_kind,
+                        fusion: p.glass_group.map(|g| self.fusion(g, tokens)),
                     })
                 }
                 _ => None,
             })
+            .chain(self.leaving(tokens))
             .collect();
         // What one control asks of the glass; priority 4 is rest.
         struct Asked {
@@ -3798,7 +3951,7 @@ impl ViewState {
                 continue;
             }
             match &p.what {
-                What::Pane(corner) if p.over && layer.is_none() => {
+                What::Pane(corner) if layer.is_none() && self.over_of(p).is_some() => {
                     // Glass over the surface's own content with no layer to be had: a ground
                     // that hides it, as a menu's without the compositor's glass, and its washes.
                     let m = &tokens.dropdown.menu;
@@ -3806,7 +3959,12 @@ impl ViewState {
                     canvas.clip(rect(&visible));
                     canvas.rounded_rect(rect(&p.rect), r, ink(m.background));
                     canvas.rounded_ring(rect(&p.rect), r, m.border, ink(m.border_color));
-                    for s in self.over_painted.get(&p.key).into_iter().flatten() {
+                    for s in self
+                        .over_painted
+                        .get(self.over_of(p).expect("over content"))
+                        .into_iter()
+                        .flatten()
+                    {
                         let b = [s.bounds.x, s.bounds.y, s.bounds.width, s.bounds.height];
                         let wash = nk_render::Color::new(s.wash.map(|v| v as f32));
                         canvas.rounded_rect(rect(&b), s.radius, ink(wash));

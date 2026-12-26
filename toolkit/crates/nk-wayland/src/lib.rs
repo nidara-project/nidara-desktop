@@ -50,8 +50,8 @@ pub use ime::{ImeBatch, TextInput};
 use keyboard::Keyboard;
 pub use keyboard::{Key, PointerModifiers};
 pub use material::{
-    Blur, Glass, GradedPane, Group, Material, Pane, Pointer, Shadow, Tone, Veil, WindowBackground,
-    WindowLevel,
+    Blur, Fusion, Glass, GradedPane, Group, Material, Pane, Pointer, Shadow, Tone, Veil,
+    WindowBackground, WindowLevel,
 };
 use material::{send_background, send_material};
 use memmap2::MmapMut;

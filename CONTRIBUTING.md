@@ -44,8 +44,8 @@ PR on your behalf. It will:
 3. Gather evidence — especially your hardware and what you verified.
 4. **Ask for your explicit confirmation** before opening anything.
 5. Open the PR with the personal bits stripped out, forking on your behalf if you don't already
-   have one (you don't need push access to this repo). The `agent-submitted` label is applied
-   automatically — you don't need label permissions.
+   have one (you don't need push access to this repo). A maintainer applies the `agent-submitted`
+   label — you don't need label permissions.
 
 You stay in control: nothing is pushed or opened without your say-so, and nothing is merged
 automatically — a maintainer always reviews.
@@ -75,8 +75,9 @@ automatically — a maintainer always reviews.
 
 ### Automated triage
 
-Every PR gets a deterministic triage pass (a GitHub Action — no AI reads your PR, and none
-of your PR's code is executed). It applies labels and maintains **one** summary comment that
+Every PR from a branch of this repository gets a deterministic triage pass (a GitHub Action —
+no AI reads your PR, and none of your PR's code is executed). GitHub gives the Action no
+permission to label a PR from a fork, so there a maintainer applies the same labels by hand. It applies labels and maintains **one** summary comment that
 updates in place whenever you edit the PR description or push commits:
 
 | Label | Meaning | What you should do |

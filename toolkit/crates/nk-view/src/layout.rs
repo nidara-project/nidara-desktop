@@ -464,6 +464,10 @@ pub struct Placed {
     pub pane: Option<usize>,
     /// The kind of glass it is or lies in: whose colours it takes (`Tokens::on`).
     pub glass_kind: crate::GlassKind,
+    /// The group of glass it is or lies in (`Node::glass_group`).
+    pub(crate) glass_group: Option<usize>,
+    /// What a group of glass shows, on the group's own node.
+    pub(crate) glass_change: Option<String>,
     /// The nearest control this node lies in (itself for a control).
     pub control: Option<usize>,
     /// What of it may show: the reveals it lies in, intersected. None: all of it.
@@ -546,6 +550,7 @@ struct Ctx {
     parent: Option<usize>,
     pane: Option<usize>,
     glass_kind: crate::GlassKind,
+    glass_group: Option<usize>,
     control: Option<usize>,
     clip: Option<Rect>,
     focus_clip: Option<Rect>,
@@ -554,6 +559,8 @@ struct Ctx {
     scroll: Option<usize>,
     /// Placed off the device-pixel grid (`OverlayChild::frame`).
     exact: bool,
+    /// The top a scroll region's lines fade at (`Scroll::soft_top`).
+    soft_top: Option<f64>,
 }
 impl Ctx {
     fn clipped(mut self, bounds: Rect, focus_bounds: Rect) -> Self {
@@ -657,6 +664,7 @@ impl Layouter<'_> {
             parent: None,
             pane: None,
             glass_kind: crate::GlassKind::Panel,
+            glass_group: None,
             control: None,
             clip: None,
             focus_clip: None,
@@ -664,6 +672,7 @@ impl Layouter<'_> {
             formed: 1.,
             scroll: None,
             exact: false,
+            soft_top: None,
         };
         self.place(root, &m, bounds, ctx, &mut out);
         let live: std::collections::HashSet<Key> = out.iter().map(|p| p.key.clone()).collect();
@@ -1337,7 +1346,7 @@ impl Layouter<'_> {
         [x0, y0, (x1 - x0).max(0.), (y1 - y0).max(0.)]
     }
 
-    fn place(&mut self, n: &Node, m: &Measure, r: Rect, ctx: Ctx, out: &mut Vec<Placed>) {
+    fn place(&mut self, n: &Node, m: &Measure, r: Rect, mut ctx: Ctx, out: &mut Vec<Placed>) {
         let r = if n.place.margin.is_none() {
             r
         } else {
@@ -1350,6 +1359,17 @@ impl Layouter<'_> {
             ]
         };
         let index = out.len();
+        // A line leaving a soft top is gone by the time half of it is past.
+        if let Some(edge) = ctx.soft_top.filter(|_| {
+            matches!(
+                n.kind,
+                Kind::Control(_) | Kind::Text(_) | Kind::Icon(_) | Kind::Drawing(_)
+            )
+        }) {
+            let half = (r[3] / 2.).max(1.);
+            ctx.alpha *= ((r[1] + half - edge) / half).clamp(0., 1.);
+            ctx.soft_top = None;
+        }
         let what = match &n.kind {
             Kind::Stack(s) => match (&s.list_name, &s.region) {
                 (Some(name), _) => What::ListBox(name.clone()),
@@ -1412,6 +1432,8 @@ impl Layouter<'_> {
                 Kind::Frame(p) if p.glass => p.kind,
                 _ => ctx.glass_kind,
             },
+            glass_group: n.glass_group.as_ref().map(|_| index).or(ctx.glass_group),
+            glass_change: n.glass_group.clone(),
             control: if matches!(n.kind, Kind::Control(_)) {
                 Some(index)
             } else {
@@ -1427,6 +1449,7 @@ impl Layouter<'_> {
         });
         let mut inner = Ctx {
             parent: Some(index),
+            glass_group: out[index].glass_group,
             ..ctx
         };
         match &n.kind {
@@ -1488,6 +1511,9 @@ impl Layouter<'_> {
                 };
                 inner = inner.clipped(rect, rect);
                 inner.scroll = Some(index);
+                if sc.soft_top {
+                    inner.soft_top = Some(rect[1]);
+                }
                 self.place(
                     &sc.child,
                     child,
@@ -1739,6 +1765,17 @@ pub fn first_line_centre(cache: &TextCache, p: &Placed) -> Option<f64> {
 
 /// Minimum vertical offset needed to expose a content-space extent. Oversized items
 /// align their leading edge. Callers validate finite input and clamp to content bounds.
+/// `reveal_offset` in a region whose top `floating` lies under something else.
+pub(crate) fn reveal_under(
+    offset: f64,
+    viewport: f64,
+    floating: f64,
+    top: f64,
+    height: f64,
+) -> f64 {
+    let f = floating.min(viewport);
+    reveal_offset(offset + f, viewport - f, top, height) - f
+}
 pub(crate) fn reveal_offset(offset: f64, viewport: f64, top: f64, height: f64) -> f64 {
     if top < offset || height > viewport {
         top

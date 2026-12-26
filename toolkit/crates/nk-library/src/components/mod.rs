@@ -16,8 +16,10 @@ mod cropper;
 mod desktop_chooser;
 mod empty_state;
 mod feedback;
+pub(crate) mod film_strip;
 mod icon_chooser;
 pub(crate) mod map;
+mod path_trail;
 mod swatch;
 mod swatches;
 mod tab_overview;
@@ -34,10 +36,12 @@ pub use cropper::{Crop, CropArea, Cropper};
 pub use desktop_chooser::{DesktopChooser, DesktopEntry};
 pub use empty_state::{EmptyArt, EmptyState};
 pub use feedback::{FeedbackKind, InlineFeedback};
+pub use film_strip::{Film, FilmStrip};
 pub use icon_chooser::{IconChooser, IconEntry};
 pub use map::{
     MapArea, MapBack, MapFrame, MapLabels, MapMarker, MapPlace, MapShape, MapShapes, MapView,
 };
+pub use path_trail::{Crumb, PathTrail, Written};
 pub use swatches::SwatchRow;
 pub use tab_overview::{TabButton, TabCardSpec, TabGrid};
 pub use toast::{ToastOverlay, ToastSpec, ToastTimeout};

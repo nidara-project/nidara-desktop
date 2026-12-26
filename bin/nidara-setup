@@ -354,17 +354,17 @@ if command -v dconf >/dev/null 2>&1; then
 fi
 
 # Default file manager: `xdg-open <folder>` (the dock's Files item, apps' "open
-# containing folder", …) needs inode/directory to point at nautilus. A fresh Arch
+# containing folder", …) needs inode/directory to point at Files. A fresh Arch
 # has no association — BUT kitty ships `kitty-open.desktop`, which auto-claims
 # inode/directory, so the Files item would open the TERMINAL (clean-install bug,
-# VM 06-22). Seed nautilus when there's no association yet OR when it's that kitty
+# VM 06-22). Seed Nidara's Files when there's no association yet OR when it's that kitty
 # default; never override a real user choice.
 # (fail-soft under set -e: this also runs unattended at session start via
 # --user, where an xdg-mime hiccup must not abort the rest of the seeding)
 _fm_default="$(run_user xdg-mime query default inode/directory 2>/dev/null || true)"
 if [ -z "$_fm_default" ] || [ "$_fm_default" = "kitty-open.desktop" ]; then
-    run_user xdg-mime default org.gnome.Nautilus.desktop inode/directory 2>/dev/null \
-        && echo "  [Init] Default file manager → nautilus (inode/directory, was: ${_fm_default:-none})" \
+    run_user xdg-mime default nidara-files.desktop inode/directory 2>/dev/null \
+        && echo "  [Init] Default file manager → Files (inode/directory, was: ${_fm_default:-none})" \
         || echo "  [WARN] could not set default file manager (xdg-mime failed)"
 fi
 

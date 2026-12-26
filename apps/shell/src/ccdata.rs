@@ -15,6 +15,8 @@ pub struct Choice {
     pub icon: String,
     pub kind: String,
     pub bus: String,
+    /// A player's desktop entry, as it says it.
+    pub entry: String,
     pub capabilities: Vec<String>,
     pub track_revision: u64,
     pub length: i64,
@@ -92,6 +94,7 @@ pub fn objects(
             icon: text("AppIcon"),
             kind: text("Kind"),
             bus: text("BusName"),
+            entry: text("DesktopEntry"),
             track_revision: p
                 .get("TrackRevision")
                 .and_then(|v| u64::try_from(v).ok())

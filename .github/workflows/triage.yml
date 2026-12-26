@@ -7,10 +7,10 @@
 #   - The judgment half runs on the maintainer's machine: a private (non-shipped)
 #     skill drives an AI review of the diff/evidence/CI artifacts on demand.
 #
-# What it does on every PR (opened / reopened / edited / synchronize):
+# What it does on every PR from a branch of this repository (opened / reopened / edited /
+# synchronize):
 #   1. Detects agent-submitted PRs (template checkbox OR Co-Authored-By trailer)
-#      and applies `agent-submitted`. External contributors can't self-label —
-#      labelling needs triage permission they don't have — so we do it for them.
+#      and applies `agent-submitted`.
 #   2. Applies/removes `guardian-files` when the diff touches CODEOWNERS-protected
 #      paths (skills / CI / CONTRIBUTING / install.sh / scripts / bin).
 #   3. Applies/removes `needs-evidence` when the PR template is incomplete. The
@@ -18,13 +18,11 @@
 #   4. Upserts ONE sticky summary comment (anchor: <!-- nidara-triage -->) —
 #      updated in place on every run, never a second comment.
 #
-# Why `pull_request_target` (not `pull_request`): for PRs opened from a fork, the
-# default `pull_request` token is read-only and runs in the fork's context, so it
-# can't label or comment. `pull_request_target` runs in THIS repo's context with a
-# writable token. It's safe here because we NEVER check out or execute the PR's
-# code — we only read PR metadata via the API. Consequently same-repo and fork PRs
-# behave identically for this workflow (base-repo token, base-branch workflow file,
-# no PR checkout).
+# Why `pull_request`: GitHub blocks `pull_request_target` on public repositories by
+# default, and with it every run of this workflow. With `pull_request`, a PR whose branch
+# is in this repository gets the writable token it needs below. A PR from a fork (and
+# Dependabot's) gets a read-only one, so the job is skipped there: a maintainer labels
+# those by hand.
 #
 # Security invariants — keep these when editing:
 #   - No actions/checkout. Ever. PR code must not reach this runner.
@@ -37,7 +35,7 @@
 name: PR triage (deterministic)
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, edited, synchronize]
 
 permissions:
@@ -52,6 +50,10 @@ concurrency:
 jobs:
   triage:
     name: Compute triage labels and summary
+    # A fork's or Dependabot's token cannot label or comment.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The bar's row of capsules as a view of the bar's host (#1296 step 2b): three panes of glass
-//! (the left group, the island, the right group), each item a kit `Button` holding a glyph, a
+//! (the left group, the island, the right group; the island's chips are glass of their own, in
+//! one `nk::GlassGroup` with its capsule), each item a kit `Button` holding a glyph, a
 //! picture, a label or a painted slot. The kit places, washes, hit-tests and reads them; the
 //! bar keeps only its model (`barmodel.rs` says where each capsule and item goes) and what a
 //! click on an item does.
@@ -10,6 +11,7 @@
 //! item's hover pill (`m::pill`), so the kit's hover wash covers what the bar's painted one did.
 use crate::bar::{Item, Widget};
 use crate::barmodel::{self as m, Dot};
+use crate::island::Activity;
 use nk::prelude::Widget as _;
 use nk_a11y::{NodeId, Tree};
 use nk_render::Canvas;
@@ -25,6 +27,15 @@ pub const FIRST_ID: NodeId = 2;
 pub const MARK: &str = "nidara-mark";
 /// The pictures the row names (`Glyphs::set_pictures`).
 pub const LAUNCHER: &str = "bar/launcher";
+/// The playing track's cover.
+pub const COVER: &str = "bar/cover";
+/// Its corner, in the capsule's round end.
+const COVER_RADIUS: u32 = 6;
+/// The bars that move with the music: how wide each is, how fast each goes, and how tall they
+/// all are at rest.
+const BAR_W: f64 = 3.;
+const BAR_SPEED: [f64; 3] = [1., 1.35, 0.8];
+const BAR_REST: f64 = 0.28;
 /// Dot inks: the active one full, an occupied one dim, an empty one faint (the TS bar's
 /// text, text-dim and surface-hover in the dark skin).
 const DOT_OCCUPIED: f32 = 0.55;
@@ -43,7 +54,10 @@ pub fn key(item: Item) -> String {
     match item {
         Item::Logo => "bar/logo".into(),
         Item::Title => "bar/title".into(),
-        Item::Island => "bar/island".into(),
+        Item::Island(Activity::Desktops) => "bar/island".into(),
+        Item::Island(Activity::Media) => "bar/island/media".into(),
+        Item::Chip(Activity::Desktops) => "bar/chip/desktops".into(),
+        Item::Chip(Activity::Media) => "bar/chip/media".into(),
         Item::Tray(i) => format!("bar/tray/{i}"),
         Item::Widget(Widget::Focus) => "bar/widget/focus".into(),
         Item::Widget(Widget::Battery) => "bar/widget/battery".into(),
@@ -60,7 +74,10 @@ pub fn item(key: &str) -> Option<Item> {
     Some(match rest {
         "logo" => Item::Logo,
         "title" => Item::Title,
-        "island" => Item::Island,
+        "island" => Item::Island(Activity::Desktops),
+        "island/media" => Item::Island(Activity::Media),
+        "chip/desktops" => Item::Chip(Activity::Desktops),
+        "chip/media" => Item::Chip(Activity::Media),
         "widget/focus" => Item::Widget(Widget::Focus),
         "widget/battery" => Item::Widget(Widget::Battery),
         "widget/wifi" => Item::Widget(Widget::Wifi),
@@ -85,6 +102,11 @@ pub struct Content<'a> {
     pub title: &'a str,
     pub clock: &'a str,
     pub dots: &'a [Dot],
+    /// The track's title as the island shows it, its cover ready, and how far the bars that
+    /// move with it are (None: still).
+    pub track: &'a str,
+    pub cover: bool,
+    pub bars: Option<f64>,
     pub status: &'a crate::status::Status,
     pub tray: &'a [crate::tray::TrayItem],
     /// The launcher's own picture is ready: it shows instead of the mark.
@@ -108,7 +130,16 @@ fn name(item: Item, c: &Content<'_>) -> (String, String) {
             String::new(),
         ),
         Item::Title => (c.title.to_owned(), String::new()),
-        Item::Island => {
+        Item::Island(Activity::Media) | Item::Chip(Activity::Media) => {
+            let media = c.status.media.as_deref();
+            let said = media.map(|m| [m.title.as_str(), &m.artist]);
+            let said = said.into_iter().flatten().filter(|s| !s.is_empty());
+            (
+                crate::i18n::text("cc.media.name"),
+                said.collect::<Vec<_>>().join(", "),
+            )
+        }
+        Item::Island(Activity::Desktops) | Item::Chip(Activity::Desktops) => {
             let active = c.dots.iter().position(|d| *d == Dot::Active);
             (
                 crate::i18n::text("shell.bar.desktops"),
@@ -142,6 +173,10 @@ pub fn tree(c: &Content<'_>) -> nk::Node {
     let mut overlay = nk::Overlay::new("bar/row", base);
     for (n, g) in c.glass.iter().enumerate() {
         let shown = c.shown.get(n).copied().unwrap_or(1.);
+        if n == 1 {
+            overlay = overlay.layer_at(g[0], g[1], island(*g, shown, c));
+            continue;
+        }
         if shown <= 0. {
             continue;
         }
@@ -151,39 +186,141 @@ pub fn tree(c: &Content<'_>) -> nk::Node {
             .filter(|(_, b)| b[0] >= g[0] && b[0] < g[0] + g[2])
             .map(|(item, b)| button(*item, *b, c))
             .collect();
-        let pane_key = ["bar/left", "bar/centre", "bar/right"]
-            .get(n)
-            .copied()
-            .unwrap_or("bar/pane");
-        // The island fills its capsule; a group holds its items in the 4 px rhythm.
-        let capsule: nk::Node = if n == 1 && items.len() == 1 {
-            let island = items.into_iter().next().unwrap();
-            nk::Frame::new(pane_key, nk::Corner::Pill, island)
-                .glass()
-                .opacity(shown)
-                .into()
-        } else {
-            nk::shell::BarCapsule::new(pane_key, items)
-                .opacity(shown)
-                .into()
-        };
+        let pane_key = if n == 0 { "bar/left" } else { "bar/right" };
+        // A group holds its items in the 4 px rhythm.
+        let capsule = nk::shell::BarCapsule::new(pane_key, items).opacity(shown);
         overlay = overlay.layer_at(g[0], g[1], capsule);
     }
     overlay.into()
+}
+
+/// The island: its capsule, which what is going on fills, and a chip for each other thing. While
+/// the overview's strip has its place (`shown` 0) only the capsule's room stays, and the chips
+/// come out of it again when the strip has gone.
+fn island(g: [f64; 4], shown: f64, c: &Content<'_>) -> nk::Node {
+    let mut front = Activity::Desktops;
+    let mut content: nk::Node = nk::Spacer::new("bar/centre/room")
+        .width(g[2])
+        .height(g[3])
+        .into();
+    let mut chips = vec![];
+    for (item, b) in c.items.iter().filter(|_| shown > 0.) {
+        match item {
+            Item::Island(a) => {
+                front = *a;
+                content = button(*item, *b, c);
+            }
+            Item::Chip(_) => chips.push(button(*item, *b, c)),
+            _ => {}
+        }
+    }
+    let capsule = nk::Frame::new("bar/centre", nk::Corner::Pill, content).glass();
+    let pieces = std::iter::once(capsule.into()).chain(chips).collect();
+    let row = nk::Row::new("bar/island/row", pieces).gap(nk::Space::S2);
+    nk::GlassGroup::new(row).change(format!("{front:?}")).into()
+}
+
+/// What the island's capsule holds with music: the cover, the title and the bars.
+fn track(key: &str, b: [f64; 4], c: &Content<'_>) -> nk::Node {
+    let cover = if c.cover { COVER } else { "" };
+    let phase = c.bars;
+    nk::Row::new(
+        format!("{key}/box"),
+        vec![
+            nk::Picture::new(format!("{key}/cover"), cover, "", (m::COVER, m::COVER))
+                .corner(nk::Corner::Fixed(COVER_RADIUS))
+                .icon("nd-audio-x-generic", 14.)
+                .into(),
+            nk::Label::new(format!("{key}/title"), c.track)
+                .style(c.style.clone())
+                .into(),
+            nk::DrawingArea::painted(
+                format!("{key}/bars"),
+                "",
+                (m::BARS, m::BARS),
+                move |canvas, f| paint_bars(canvas, f.origin, phase, &f.ink),
+            )
+            .into(),
+        ],
+    )
+    .gap(nk::Space::S2)
+    .justify(nk::Justify::Center)
+    .align(nk::Align::Center)
+    .width(b[2])
+    .height(b[3])
+    .into()
+}
+
+/// The bars that move with the music, from their foot.
+fn paint_bars(c: &mut Canvas, origin: (f64, f64), phase: Option<f64>, inks: &nk::shell::InkStyle) {
+    let gap = (m::BARS - 3. * BAR_W) / 2.;
+    for (i, speed) in BAR_SPEED.iter().enumerate() {
+        let i = i as f64;
+        let level = phase.map_or(BAR_REST, |p| {
+            0.35 + 0.65 * (p * speed + i * 1.7).sin().abs()
+        });
+        let h = (level * m::BARS).max(BAR_W);
+        c.rounded_rect(
+            Rect {
+                x: (origin.0 + i * (BAR_W + gap)) as f32,
+                y: (origin.1 + m::BARS - h) as f32,
+                width: BAR_W as f32,
+                height: h as f32,
+            },
+            BAR_W / 2.,
+            inks.primary,
+        );
+    }
 }
 
 /// One item: a button the size of its hover pill, or the title's label in that room.
 fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
     let key = key(item);
     let (name, description) = name(item, c);
-    if item == Item::Island {
-        // The capsule itself: the dots fill it. A press opens the desktops' overview, which
-        // Hyalo draws (#1105); the capsule is never lit.
+    if let Item::Chip(a) = item {
+        // Glass of its own, as round as the capsule is tall: pressed, it changes places with it.
+        let glyph: nk::Node = match a {
+            Activity::Media => {
+                nk::Image::new(format!("{key}/glyph"), "nd-audio-x-generic", m::ICON).into()
+            }
+            Activity::Desktops => {
+                let size = (m::DOT_ACTIVE, m::DOT);
+                nk::DrawingArea::painted(format!("{key}/glyph"), "", size, move |canvas, f| {
+                    paint_dot(
+                        canvas,
+                        [f.origin.0, f.origin.1, size.0, size.1],
+                        Dot::Active,
+                        &f.ink,
+                    )
+                })
+                .into()
+            }
+        };
+        let content = nk::Row::new(format!("{key}/box"), vec![glyph])
+            .justify(nk::Justify::Center)
+            .align(nk::Align::Center)
+            .width(b[2])
+            .height(b[3]);
+        return nk::Button::with_child(&*key, name, &*key, content)
+            .description(description)
+            .corner(nk::Corner::Pill)
+            .glass()
+            .width(b[2])
+            .height(b[3])
+            .into();
+    }
+    if let Item::Island(a) = item {
+        // The capsule itself: what it shows fills it, and a press opens that (the desktops'
+        // overview, which Hyalo draws, #1105; the player). The capsule is never lit.
         let dots = c.dots.to_vec();
-        let slot =
+        let slot: nk::Node = if a == Activity::Media {
+            track(&key, b, c)
+        } else {
             nk::DrawingArea::painted(format!("{key}/dots"), "", (b[2], b[3]), move |canvas, f| {
                 paint_dots(canvas, f.origin, &dots, &f.ink)
-            });
+            })
+            .into()
+        };
         return nk::Button::with_child(&*key, name, &*key, slot)
             .description(description)
             .wash(nk::Wash::None)
@@ -236,7 +373,7 @@ fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
                 .height(m::ICON)
                 .into(),
         },
-        Item::Island => unreachable!(),
+        Item::Island(_) | Item::Chip(_) => unreachable!(),
     };
     let content: nk::Node = if matches!(item, Item::Clock | Item::Title) {
         glyph
@@ -259,32 +396,38 @@ fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
 fn paint_dots(c: &mut Canvas, origin: (f64, f64), dots: &[Dot], inks: &nk::shell::InkStyle) {
     let capsule = [origin.0, origin.1, 0., m::CAPSULE_H];
     for (d, r) in dots.iter().zip(m::dot_rects(capsule, dots)) {
-        let alpha = match d {
-            Dot::Active => 1.,
-            Dot::Occupied => DOT_OCCUPIED,
-            Dot::Empty => DOT_EMPTY,
-        };
-        c.rounded_rect(
-            Rect {
-                x: r[0] as f32,
-                y: r[1] as f32,
-                width: r[2] as f32,
-                height: r[3] as f32,
-            },
-            m::DOT / 2.,
-            inks.primary.multiply_alpha(alpha),
-        );
+        paint_dot(c, r, *d, inks);
     }
 }
 
-/// The pictures the row names: the launcher's and the tray's, as they are ready.
+fn paint_dot(c: &mut Canvas, r: [f64; 4], d: Dot, inks: &nk::shell::InkStyle) {
+    let alpha = match d {
+        Dot::Active => 1.,
+        Dot::Occupied => DOT_OCCUPIED,
+        Dot::Empty => DOT_EMPTY,
+    };
+    c.rounded_rect(
+        Rect {
+            x: r[0] as f32,
+            y: r[1] as f32,
+            width: r[2] as f32,
+            height: r[3] as f32,
+        },
+        m::DOT / 2.,
+        inks.primary.multiply_alpha(alpha),
+    );
+}
+
+/// The pictures the row names: the launcher's, the cover and the tray's, as they are ready.
 pub fn pictures(
     launcher: Option<&Arc<crate::icon_memory::Asset>>,
+    cover: Option<&Arc<crate::icon_memory::Asset>>,
     tray: &[crate::tray::TrayItem],
 ) -> HashMap<String, Arc<nk_render::Raster>> {
     launcher
         .map(|a| (LAUNCHER.to_owned(), a.raster.clone()))
         .into_iter()
+        .chain(cover.map(|a| (COVER.to_owned(), a.raster.clone())))
         .chain(tray.iter().enumerate().filter_map(|(i, t)| {
             let asset = t.icon.as_ref()?.asset()?;
             Some((tray_picture(i), asset.raster.clone()))
@@ -347,8 +490,7 @@ pub fn semantics(
                     Item::Clock => node.states.expandable = true,
                     Item::Title => node.states.expandable = opens_menu,
                     // Its own panel says it is open where the panel's semantics join.
-                    Item::Widget(w) => node.states.expandable = w.own_panel().is_some(),
-                    _ => {}
+                    item => node.states.expandable = item.own_panel().is_some(),
                 }
                 root.children.push(id);
                 ids.insert(id, *item);
@@ -371,6 +513,8 @@ pub fn semantics(
 mod tests {
     use super::*;
     use crate::barmodel::Content as C;
+
+    const ISLAND: Item = Item::Island(Activity::Desktops);
 
     const DOTS: [Dot; 5] = [
         Dot::Occupied,
@@ -398,7 +542,7 @@ mod tests {
             items: vec![
                 (Item::Logo, left_items[0]),
                 (Item::Title, left_items[1]),
-                (Item::Island, island),
+                (Item::Island(Activity::Desktops), island),
                 (Item::Widget(Widget::Wifi), r[0]),
                 (Item::Widget(Widget::Battery), r[1]),
                 (Item::ControlCenter, r[2]),
@@ -414,6 +558,9 @@ mod tests {
             title: "Files",
             clock: "10:41",
             dots: &DOTS,
+            track: "",
+            cover: false,
+            bars: None,
             status,
             tray: &[],
             launcher: false,
@@ -497,7 +644,7 @@ mod tests {
                 _ => key(*item),
             };
             let r = view.state().rect(&nk::Key::from(k)).unwrap();
-            let want = if *item == Item::Island {
+            let want = if matches!(item, Item::Island(_)) {
                 *b
             } else {
                 m::pill(*b)
@@ -559,9 +706,50 @@ mod tests {
         let frame = view.declare().clone();
         assert!(!frame.states.is_empty(), "the row declares its washes");
         std::mem::swap(&mut view, host.view_mut(id));
-        host.motion(centre(Item::Island));
+        host.motion(centre(ISLAND));
         let island = host.view(id).state().hover().and_then(|k| item(&k.0));
-        assert_eq!(island, Some(Item::Island));
+        assert_eq!(island, Some(ISLAND));
+    }
+
+    /// The bar with music: the row as barmodel lays it with a chip beside the capsule.
+    #[test]
+    fn a_chip_is_glass_of_its_own_and_changes_places_with_the_capsule() {
+        let s = status();
+        let (Some((mut host, id, mut layout)), Some(mut text)) = (laid(1272., &s), text()) else {
+            return;
+        };
+        let (capsule, chips) = m::island(1272., m::media_width(80.), 1);
+        layout.glass[1] = capsule;
+        layout.items[2] = (Item::Island(Activity::Media), capsule);
+        layout
+            .items
+            .insert(3, (Item::Chip(Activity::Desktops), chips[0]));
+        let tree = row(&layout, &s, 1272.);
+        host.view_mut(id)
+            .show(&tree, [0., 0., 1272., m::BAR_H], 1., &mut text);
+        assert!(host.view(id).animating(), "it joins and parts again");
+        let state = host.view(id).state();
+        let r = state.rect(&nk::Key::from("bar/chip/desktops")).unwrap();
+        assert!(r[0] < chips[0][0], "it comes out of the capsule: {r:?}");
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while host.view(id).animating() && std::time::Instant::now() < end {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            host.view_mut(id).tick(&mut text);
+        }
+        let rect = |k: &str| host.view(id).state().rect(&nk::Key::from(k)).unwrap();
+        assert!(near(rect("bar/centre"), capsule));
+        assert!(near(rect("bar/chip/desktops"), chips[0]));
+        let glass = host.view_mut(id).declare();
+        let fused: Vec<_> = glass.panes.iter().filter(|p| p.fusion.is_some()).collect();
+        assert_eq!(fused.len(), 2, "the capsule and its chip, and no other");
+        let at = (chips[0][0] + 16., 20.);
+        host.motion(at);
+        host.press(at, std::time::Instant::now());
+        let (_, a) = host.release(std::time::Instant::now()).unwrap();
+        assert_eq!(
+            a.and_then(|a| item(&a.key.0)),
+            Some(Item::Chip(Activity::Desktops))
+        );
     }
 
     #[test]
@@ -590,7 +778,7 @@ mod tests {
         assert_eq!(node(Item::Title).role, nk_a11y::Role::Label);
         assert_eq!(node(Item::Title).name, "Files");
         // It opens the overview: a reader hears a button it can press.
-        let island = node(Item::Island);
+        let island = node(ISLAND);
         assert!(!island.states.disabled && island.actions.contains(&nk_a11y::Action::Activate));
         assert_eq!(node(Item::Widget(Widget::Battery)).description, "50%");
         assert_eq!(
@@ -604,7 +792,10 @@ mod tests {
         for item in [
             Item::Logo,
             Item::Title,
-            Item::Island,
+            ISLAND,
+            Item::Island(Activity::Media),
+            Item::Chip(Activity::Desktops),
+            Item::Chip(Activity::Media),
             Item::Tray(12),
             Item::Widget(Widget::Volume),
             Item::ControlCenter,

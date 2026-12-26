@@ -15,6 +15,8 @@ pub enum PlaceKind {
     UserDir,
     Bookmark,
     Drive,
+    /// The Trash. `Sources::places` does not list it: an app that can show it adds it.
+    Trash,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

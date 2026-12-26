@@ -1,0 +1,15 @@
+{
+  "$comment": [
+    "The Kit's group of glass (nk::GlassGroup, VIEW.md): pieces drawn as one silhouette. spacing is how close, in logical pixels, two pieces join by themselves; durationMs how long the group takes to change; edge the share of it in which the pieces become one shape, and the same again to part; travel the share in which a piece reaches its new place, before they part; contentFrom and contentTo when what is new inside a piece comes into view.",
+    "Default applies to every dark/reduceTransparency variant; variants override whole fields like list.json. Exported once as glassGroup in each components.json mode variant."
+  ],
+  "default": {
+    "spacing": 2,
+    "durationMs": 420,
+    "edge": 0.3,
+    "travel": 0.7,
+    "contentFrom": 0.3,
+    "contentTo": 0.75
+  },
+  "variants": []
+}

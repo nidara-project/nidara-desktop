@@ -907,6 +907,48 @@ pub(crate) fn tooltip_from(component: &Value) -> Result<TooltipStyle, String> {
     }
     Ok(style)
 }
+/// A group of glass's join and timing (`components.json` `glassGroup`, from
+/// `toolkit/tokens/glass-group.json`): `nk::GlassGroup`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GlassGroupStyle {
+    /// Two pieces closer than this join by themselves.
+    pub spacing: f64,
+    /// How long the group takes to change.
+    pub duration: std::time::Duration,
+    /// The share of it in which the pieces become one shape, and the same again to part.
+    pub edge: f64,
+    /// The share of it in which a piece reaches its new place.
+    pub travel: f64,
+    /// When what is new in a piece starts to show, and when it is all there.
+    pub content_from: f64,
+    pub content_to: f64,
+}
+pub(crate) fn glass_group_from(component: &Value) -> Result<GlassGroupStyle, String> {
+    let n = |k: &str| {
+        component[k]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v >= 0.)
+            .ok_or_else(|| format!("glassGroup: no {k}"))
+    };
+    let style = GlassGroupStyle {
+        spacing: n("spacing")?,
+        duration: std::time::Duration::from_millis(n("durationMs")? as u64),
+        edge: n("edge")?,
+        travel: n("travel")?,
+        content_from: n("contentFrom")?,
+        content_to: n("contentTo")?,
+    };
+    if style.edge <= 0.
+        || style.edge > 0.5
+        || style.travel <= 0.
+        || style.travel > 1.
+        || style.content_from >= style.content_to
+        || style.content_to > 1.
+    {
+        return Err("glassGroup: its shares do not fit in its duration".into());
+    }
+    Ok(style)
+}
 /// The popover's measures (`components.json` `popover`, from `toolkit/tokens/popover.json`):
 /// `nk::Popover` (VIEW.md §28). Its corner, ground and border are a menu's.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1845,6 +1887,8 @@ pub struct Tokens {
     pub tooltip: TooltipStyle,
     /// The popover's (`toolkit/tokens/popover.json`).
     pub popover: PopoverStyle,
+    /// A group of glass's (`toolkit/tokens/glass-group.json`).
+    pub glass_group: GlassGroupStyle,
     /// A bar's items (`toolkit/tokens/bar.json`).
     pub bar: BarStyle,
     /// The colour editor's (`toolkit/tokens/color.json`).

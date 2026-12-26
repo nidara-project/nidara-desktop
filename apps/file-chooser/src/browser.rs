@@ -991,6 +991,7 @@ impl Browser {
                 .padding(nk::Padding::all(Space::S3))
                 .into(),
             title: self.title.clone(),
+            header: None,
             can_back: !self.back.is_empty(),
             can_forward: !self.forward.is_empty(),
             foot: None,

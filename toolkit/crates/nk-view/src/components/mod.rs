@@ -301,6 +301,8 @@ pub trait Component: Any {
     }
     /// Consume wheel motion only while an internal viewport can move.
     fn scroll(&self, _cx: &mut Input<'_>, _pixels: f64) {}
+    /// The same for a touchpad's sideways motion or a tilted wheel.
+    fn scroll_across(&self, _cx: &mut Input<'_>, _pixels: f64) {}
     fn arrange(&self, _cx: &mut Input<'_>) {}
     /// Attach a captured track or pointer displacement.
     fn drag_behavior(&self, _cx: &Input<'_>) -> Option<Drag> {
@@ -875,6 +877,7 @@ impl StateStore {
                 let corner = part(n).map_or(Corner::Pill, |p| p.component().corner());
                 let mut inner = std::mem::replace(n, Node::spacer(Key(String::new())));
                 inner.glass = false;
+                let over = std::mem::take(&mut inner.glass_over);
                 let mut pane = Node::pane(
                     Key(format!("{}/glass", inner.key.0)),
                     corner,
@@ -889,6 +892,7 @@ impl StateStore {
                 pane.row_floor = std::mem::take(&mut inner.row_floor);
                 pane.presentation = true;
                 if let Kind::Frame(p) = &mut pane.kind {
+                    p.over = over;
                     *p.child = inner;
                 }
                 *n = pane;

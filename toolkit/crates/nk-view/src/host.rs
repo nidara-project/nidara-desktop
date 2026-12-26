@@ -58,6 +58,7 @@ impl Tokens {
             table: crate::tokens::table_from(&set.components["table"])?,
             tabs: crate::tokens::tabs_from(&set.components["tabs"])?,
             tooltip: crate::tokens::tooltip_from(&set.components["tooltip"])?,
+            glass_group: crate::tokens::glass_group_from(&set.components["glassGroup"])?,
             popover: crate::tokens::popover_from(&set.components["popover"])?,
             bar: crate::tokens::bar_from(&set.components["bar"])?,
             color: crate::tokens::color_from(&set.components["color"])?,
@@ -84,7 +85,11 @@ impl KeyInput {
     /// arrows, Page Up and Page Down, Home and End (with Ctrl: a region's ends). None for a
     /// key the view has no meaning for; the surface handles that one itself. A surface that
     /// gives an arrow another meaning (a list's Down as the next row) maps it before this.
+    /// None with Alt held: Alt and an arrow is a shortcut, never a step in a list.
     pub fn from_key(key: &nk_wayland::Key) -> Option<Self> {
+        if key.alt {
+            return None;
+        }
         Some(match key.sym {
             0xff09 if key.shift => Self::ShiftTab,
             0xff09 => Self::Tab,

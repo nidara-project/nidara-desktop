@@ -35,7 +35,8 @@ the tree with `.into()`. The setters every piece has (`grow`, `width`, `height`,
 | Areas of the world to choose from (§43) | `nk::Map`, `nk::MapShapes`, `nk::MapMarker` |
 | Room; a row not built; room a surface or an app paints (§12.3) | `nk::Spacer`, `nk::Placeholder`, `nk::DrawingArea` (`DrawingArea::painted`, `nk::DrawingAreaFrame`) |
 | Text; a glyph | `nk::Label`, `nk::Image` |
-| A picture at a size; pictures to choose one of | `nk::Picture`, `nk::PictureGrid` |
+| A picture at a size; pictures to choose one of; a row of them that scrolls across | `nk::Picture`, `nk::PictureGrid`, `nk::FilmStrip` |
+| The window's own controls in its header | `WindowModel::header`, `nk::HeaderCapsule` |
 | A button (labelled, or `with_child` anything) | `nk::Button` |
 | On/off; checkbox or radio | `nk::Switch`, `nk::CheckButton` |
 | One of several; one of a few; colour samples | `nk::DropDown`, `nk::SegmentedControl`, `nk::ColorSwatches` |
@@ -259,7 +260,7 @@ What this table records:
 |---|---|---|
 | 0 | `nk-wayland` (toplevel, layer shell, popups, `nidara-layers-v1` sublayers, session lock), `nk-render`, `nk-text` (`TextStyle`, `FontFace`), `nk-a11y`, `nk-icons`, `nk-platform` (portal appearance, token exports, materials), `nk-files`, `nk-world` (the countries `nk::Map` draws, added by the apps that show one) | In place. → `TextStyle` and `FontFace` are re-exported to apps; they should come through a host or a widget |
 | 1 | Nodes `Stack` (`Row`, `Column`), `Grid`, `Constraints`, `Overlay` (with its `OverlayChild` items), `Scroll`, `Reveal`, `Text`, `Icon`, `Spacer`, `Frame` (glass or painted), `Drawing` and `DrawingArea` (`Painter`); `Align`, `Axis`, `Justify`, `Padding`, `Corner`, `Space`, `Ink`, `Wash`; `Key`, `Role`, `Notice`; `ViewState` with its input, focus and motion (`Activated`, `KeyInput`, `ScrollBy`, `Ticked`, `Transition`); `Tokens`, `Radii`, `Motion`, `Bezier` | `view.rs`, `state.rs`, `layout.rs`, `motion.rs`, `transition.rs`, `tokens.rs`. → `Kind::Group` ("Settings' card") is a widget: level 2, made from a level 1 box with a background. → `Kind::Control` grows with every widget: split into #1200's pieces. → `Kind::Placeholder` belongs to `ListView`. → Five ways to place: one (#1200, "The pieces a widget is made from") |
-| 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `LevelRing`, `BatteryIcon`, `ProgressBar`, `CapacityBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `ComboBox`, `MenuButton`, `shell::BarCapsule`, `PopoverButton`, `FontButton`, `TimeField`, `Calendar`, `NumberField`; `Entry`, `TextView`, `PasswordEntry`, `SearchEntry`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `FlowBox`, `Paned`, `ActionBar`, `ImageCropper`, `Map`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. ✅ A widget reads its measures and its type from its host, never passed in ("Every piece brings its type") |
+| 2 | `Label`, `Image`, `Picture`, `Avatar`, `Spinner`, `Badge`, `ShortcutHint`, `Separator`, `LevelBar`, `LevelRing`, `BatteryIcon`, `ProgressBar`, `CapacityBar`, `InlineFeedback`; `Button`, `Link`, `CheckButton`, `Switch`, `Slider`, `SliderEnd`, `SegmentedControl`, `ColorSwatches`, `DropDown`, `ComboBox`, `MenuButton`, `shell::BarCapsule`, `GlassGroup`, `PopoverButton`, `FontButton`, `TimeField`, `Calendar`, `NumberField`; `Entry`, `TextView`, `PasswordEntry`, `SearchEntry`; `Expander`, `Revealer`; `Group`, `ListRow`, `ListBox`, `ListView`, `Table`, `PictureGrid`, `FilmStrip`, `HeaderCapsule`, `FlowBox`, `Paned`, `ActionBar`, `ImageCropper`, `Map`, `ColorEditor`, `Arrangement`, `Adaptive`; `TabView`, `Tab`, `TabButton`, `PageDeck`, `NavigationStack`, `SidebarList`; `Popover`, `PopupMenu` and `MenuItem`, `Tooltip`, `Toast`, `ToastOverlay`, `EmptyState`; the scroll bar | Made three ways: builders in `widgets.rs`, retained components in `components/`, and modules of their own (`popover.rs`, `popup_menu.rs`, `tooltip.rs`). → One way: #1200's component base. → ✅ `LayerMenu` is `PopupMenu` again for surfaces without popups: one menu, placed by its host. ✅ The `*_from` style loaders (`button_from`…) left the public API: the host's `Tokens` carries every widget's measures, and the six a surface with no kit host reads itself (or a test) are `TooltipStyle::from_tokens`, `TileStyle`, `IconGridStyle`, `NotificationStyle`, `PictureStyle`, `DropdownStyle` alike. ✅ A widget reads its measures and its type from its host, never passed in ("Every piece brings its type") |
 | 3 | The floating sidebar and navigation (`nk::assemblies::SidebarLayout`); `Dialog`, `Alert`, `FontDialog`, `ColorDialog`, `ShortcutsDialog`, `About`; `FileList`, `PathBar`, `PlacesSidebar`; `TabOverview`; `WindowChooser`; `NotificationCard`; `Tile`, `SliderTile`; `IconItem`, `IconGridLayout` | ✅ The sidebar assembly can be placed inside a window (`NavigationSplitView`'s role). ✅ All of them are in `nk::assemblies` (#1296 point 5), off the root beside `Button`, under today's names: #1294 decides the names (`IconGridLayout` is proposed as `IconGridLayout`) |
 | Host | The window (`AppWindow` with `run_single_page`; `nk::Window` and `run_window` from #1295); popups opened by a window | → Only a toplevel has one. Every other surface is hosted by hand: the shell's control centre (`cc.rs`, `ccedit.rs`, `ccdetail.rs`), launcher, notification centre and banners, and the lock screen. Each keeps its own `ViewState`, paint, reader tree, pointer and keys, and the catalogue's "Desktop layer" row says "hand". → One host for every surface kind |
 
@@ -535,6 +536,18 @@ in measurement and placement. A body with spacing references uses `Node::margin`
 **A bar's capsule** is `nk::shell::BarCapsule::new(key, items)`: a pill of glass, its items one `S1`
 apart and in from its edge. `nk::MenuButton::in_bar()` is an item of it, whose menu hangs clear of the
 capsule. The desktop's bar and the login screen's use it; the measures are `toolkit/tokens/bar.json`.
+
+**A group of glass** is `nk::GlassGroup::new(content).change("what it shows")`: the panes of glass in
+`content` (frames with `.glass()`, glass buttons; a pane inside another is its own) are one silhouette to
+the compositor. At rest each is a piece of its own. When the group's `change` is another one, or a pane
+comes or goes, the group becomes one shape, its panes travel and it parts again: a new pane comes out of
+the edge of the nearest one, one that leaves goes back into it, and what is new on them fades in
+(`glass_group.rs`; measures in `toolkit/tokens/glass-group.json`). Hyalo draws the join
+(`set_fusion`, `set_fusion_merge`); the kit never imitates it, and without the protocol the panes only
+travel. Rules: up to eight panes, all on one surface; every pane keeps its key while it stays, and what a
+person presses takes its new place at once in the model. Over an app's own content the whole group goes on
+one layer. A group that only moves with its page (a scroll, something unfolding above) is not a change.
+With Reduce motion it lands at once.
 
 The parent decides the slot. The child's `Place` decides where the child sits in that slot:
 - A stack's slot is one band of its main axis.
@@ -1433,7 +1446,8 @@ reduced-motion preference before commit. Return true to rebuild. Shorten
 `ActivationRequest::try_copy` and report failure to the user.
 
 The compositor's close button and an Escape left unhandled by the controls
-both call `WindowModel::close_requested`. The default accepts immediately.
+both call `WindowModel::close_requested`. A window with a shortcut of its own on Escape
+(`WindowModel::shortcuts`) gets that action and is not asked to close. The default accepts immediately.
 An editor can keep the `nk::CloseRequest` in its model, show a confirmation in
 its content, then call `request.cancel()` to continue editing or `request.accept()`
 when its draft is safe. Dropping it cancels. Repeated requests coalesce until
@@ -1518,7 +1532,8 @@ reference. What it does:
   window's size. Paint, hit-testing, focus, the material (glass and state regions) and the
   semantic tree all come from that one layout.
 - **Input goes to the view**: pointer motion, buttons, scroll, and keys through
-  `KeyInput::from_key`. An activated control comes back as its named action.
+  `KeyInput::from_key`. A key with Alt held
+  is none of them: it is the window's shortcut. An activated control comes back as its named action.
 - **Readers** get `ViewState::semantics` through `nk_a11y::bridge::Bridge`.
 - **Window controls are Hyalo's** (`nidara-window-controls-v1`, commandment 12). Without the
   protocol, the compositor's own title bar (`xdg-decoration`, server-side); never buttons of the kit's.
@@ -1531,6 +1546,22 @@ reference. What it does:
   placed by `controls_at` on the side the user chose. Its measures are the exported `header`
   component's (`toolkit/tokens/header.json`); an app passes its sidebar, its content and its
   title. A press on the band where nothing else is moves the window; two toggle maximised.
+- **A header of the app's own controls** (`WindowModel::header`, or `WindowContent::header`):
+  the node it returns takes the band's room after the back and forward buttons, in place of the
+  title, which stays the window's name for the taskbar and readers. One row, never a second one
+  under it: capsules of glass as tall as the arrows (`nk::HeaderCapsule` for buttons, `PathBar::glass`
+  for a path, a `SearchEntry` in the glass field), what does different work in different
+  capsules. The band is a view like the page: its menus, tooltips and fields work, Tab goes on
+  from the page's end to it and back, and a field pressed there takes the keyboard.
+- **A page to the window's edges** (`Window::with_page_to_edges`): the page starts at the
+  window's top and left edge, under the header and the sidebar, and keeps clear of both by
+  itself (`ListView::clear`, `FileList::clear` with `look.frame.page_top()`: the first row
+  starts below the header and scrolls under it). The header's graded blur and fade come in with
+  the scroll (`WindowChromeStyle::edge`): at rest there is nothing under the header and nothing
+  is blurred. Glass over the page's content, a capsule at its foot, needs a layer of its own:
+  `HeaderCapsule::over_content`. Without it the glass would show what is behind the window, never the page.
+- **A sidebar's search is glass over its list** (`SidebarList::search(field, &look)`): the list
+  scrolls under it and its lines fade out as they leave by the top (`Scroll::soft_top`).
 - For a wizard with its own Back and Continue actions, use
   `Window::with_layout(SidebarLayout::new(labels).without_history_buttons())`.
   This keeps the sidebar toggle and keyboard shortcuts and omits the two header arrows.
@@ -2003,6 +2034,14 @@ is there. It is the one drawing a reader hears on its own: an image named by `de
 row that stretches its children it is stretched too. `.corner(corner)` cuts it to a corner of its
 own with no border: a cover beside its title, whose description is empty because the title says it.
 `.icon(name, size)` is the glyph shown in its place while the raster is not there.
+
+`nk::FilmStrip::new(key, name, action, films, chosen, side)` is pictures in one row that scrolls
+across: a gallery's thumbnails under the picture shown large. The wheel and a sideways scroll
+move it (`Component::scroll_across`), Left, Right, Home and End choose, and the chosen one comes
+to the middle; `open` is reported on a second click or Enter. It builds only the pictures that
+show, those before its own start included: it draws up to the window's edge, so in a page to the
+edges it passes under the sidebar's glass. `Window::value` of its key is the first that shows,
+for the app to decode from there; until a raster is there its glyph stands for it.
 
 `nk::PictureGrid::new(key, name, action, pictures, chosen, columns)` is pictures to choose one
 of (a `Gtk.FlowBox` of picture buttons, GNOME Settings' backgrounds): tiles in rows of
@@ -3161,7 +3200,8 @@ SwiftUI's `Link`).
 - **Its host opens it.** Activated (a press, Enter, Space or a reader), it asks its host
   (`HostRequest::OpenUri`) and the host hands the address to the desktop's `OpenURI` portal
   (`nk_platform::open_uri`) on a thread of its own, so the interface never waits for the bus. The
-  portal picks the app and may ask the person, so a sandboxed app opens links the same way. Only
+  portal picks the app and may ask the person, so a sandboxed app opens links the same way. A
+  file of the person's goes the same way with `open_uri::open_file(path)`, off the window's thread. Only
   an absolute address (`https:`, `mailto:`…) is opened. A lock surface opens none.
 - **`.action(name)`: the app takes it.** For an address inside the app, activating reports
   `name` with the address as its value, and the host opens nothing (GTK's `activate-link`

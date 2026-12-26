@@ -9,6 +9,7 @@ fn show(w: &mut Window, groups: Vec<Node>) {
         sidebar: Node::spacer("unused"),
         content: Column::new("groups", groups).into(),
         title: "Test".into(),
+        header: None,
         can_back: false,
         can_forward: false,
         foot: None,
@@ -212,6 +213,7 @@ fn a_windows_messages_stay_at_its_foot_over_a_short_or_a_long_page() {
         sidebar: Node::spacer("unused"),
         content: Column::new("content", vec![]).height(height).into(),
         title: "Test".into(),
+        header: None,
         can_back: false,
         can_forward: false,
         foot: Some(

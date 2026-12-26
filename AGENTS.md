@@ -58,7 +58,7 @@ that could reach another part, and the area's sheet if it has one.
 | Path | What |
 |---|---|
 | `toolkit/` | The kit in Rust (#818), LGPL: its crates, tokens and gallery; start at `toolkit/CONTRACT.md` |
-| `apps/` | The desktop's Rust applications on the kit, GPL: `shell` (bar, dock, panels), `settings`, `lockscreen` (→ `nidara-lock`, also the login screen), `file-chooser`, `installer` (the live medium's) |
+| `apps/` | The desktop's Rust applications on the kit, GPL: `shell` (bar, dock, panels), `settings`, `lockscreen` (→ `nidara-lock`, also the login screen), `file-chooser`, `files` (the explorer), `installer` (the live medium's) |
 | `session/` | The session daemon (`Config1`, Applications1, notifications…), `nidara-ipc`, and the login manager `nidara-login` (`session/login/`, replaces greetd) |
 | `hyalo/` | Hyalo, the compositor (Rust) |
 | `lib/` | Our own C libraries with GIR typelibs (PAM auth, Wayland protocols) |

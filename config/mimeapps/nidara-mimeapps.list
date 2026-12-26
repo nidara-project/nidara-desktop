@@ -9,6 +9,6 @@
 # ⚠️ The prefix is XDG_CURRENT_DESKTOP lowercased: "nidara-", not "Nidara-" (spec;
 # GIO and xdg-mime both read this name, measured).
 #
-# Nautilus until Nidara has a file manager of its own; it is a dependency of the package.
+# Nidara's own Files; Nautilus where it is missing.
 [Default Applications]
-inode/directory=org.gnome.Nautilus.desktop
+inode/directory=nidara-files.desktop;org.gnome.Nautilus.desktop;

@@ -154,6 +154,8 @@ pub fn watch(emit: impl Fn(Prefs) + 'static) {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Bar {
     pub show_title: bool,
+    /// A chip of the island also opens what it stands for.
+    pub chip_opens: bool,
     pub launcher: Option<String>,
     pub hidden_tray: std::collections::HashSet<String>,
 }
@@ -162,6 +164,7 @@ impl Default for Bar {
     fn default() -> Self {
         Self {
             show_title: true,
+            chip_opens: false,
             launcher: None,
             hidden_tray: Default::default(),
         }
@@ -176,6 +179,7 @@ impl Bar {
     ) -> Self {
         Self {
             show_title,
+            chip_opens: false,
             launcher: std::path::Path::new(launcher)
                 .is_absolute()
                 .then(|| launcher.to_owned()),
@@ -200,7 +204,7 @@ pub fn watch_bar(emit: impl Fn(Bar) + 'static) {
         let get = {
             let (title, launcher, widgets) = (title.clone(), launcher.clone(), widgets.clone());
             move || {
-                Bar::read(
+                let mut bar = Bar::read(
                     title.as_ref().is_none_or(|s| s.boolean("show-app-title")),
                     &launcher
                         .as_ref()
@@ -210,11 +214,17 @@ pub fn watch_bar(emit: impl Fn(Bar) + 'static) {
                         .map_or_else(glib::StrV::default, |s| s.strv("bar-hidden"))
                         .iter()
                         .map(|key| key.as_str()),
-                )
+                );
+                let chip = title
+                    .as_ref()
+                    .is_some_and(|s| s.boolean("chip-opens-panel"));
+                bar.chip_opens = chip;
+                bar
             }
         };
         let watched = [
-            (title, "show-app-title"),
+            (title.clone(), "show-app-title"),
+            (title, "chip-opens-panel"),
             (launcher, "launcher-icon"),
             (widgets, "bar-hidden"),
         ];

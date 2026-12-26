@@ -1333,6 +1333,27 @@ impl BarCapsule {
     }
 }
 widget!(
+    /// Glass that is one piece when it changes (SwiftUI's `GlassEffectContainer`): every pane in
+    /// `content` is drawn with the others as one silhouette. At rest each stands on its own.
+    /// When what the group shows changes (`change`), or a pane comes or goes, they become one
+    /// shape, trade places and part: a new one comes out of the edge of the nearest, and one
+    /// that leaves goes back into it. Up to eight panes, on one surface.
+    GlassGroup
+);
+impl GlassGroup {
+    pub fn new(content: impl Into<Node>) -> Self {
+        let mut n = content.into();
+        n.glass_group = Some(String::new());
+        Self(n)
+    }
+    /// What the group shows, by a name of the app's own: the panes trade when it is another
+    /// one, though the same panes stay (a capsule that now shows what its button showed).
+    pub fn change(mut self, shows: impl Into<String>) -> Self {
+        self.0.glass_group = Some(shows.into());
+        self
+    }
+}
+widget!(
     /// A button with a glyph that opens a popover (`Gtk.MenuButton` with a `Gtk.Popover`,
     /// VIEW.md §28): `content`, the app's controls, in a popup pointing at the button. What
     /// they do reaches the app as its own controls' do; the button reports nothing itself.
@@ -2087,6 +2108,13 @@ impl<'a, S: ListSource + ?Sized> ListView<'a, S> {
     /// their columns); it does not scroll.
     pub fn header(mut self, header: impl Into<Node>) -> Self {
         self.list.header = Some(Box::new(header.into()));
+        self
+    }
+    /// Something floats over the list's ends (a window's header, a capsule at its foot): `top`
+    /// and `bottom` stay clear before the first row and after the last, and scroll away with
+    /// them, so the rows pass under what floats.
+    pub fn clear(mut self, top: f64, bottom: f64) -> Self {
+        self.list.clear = (top, bottom);
         self
     }
     /// In a grid (`columns` > 1), every tile this wide, centred in its column.

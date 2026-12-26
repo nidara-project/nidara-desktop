@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect width="12" height="9.3333" x="2" y="2" rx="1.3333" class="foreground-stroke transparent-fill" />
+  <path d="M 2.6667 14 h 0.6667" class="foreground-stroke transparent-fill" />
+  <path d="M 6 14 h 0.6667" class="foreground-stroke transparent-fill" />
+  <path d="M 9.3333 14 h 0.6667" class="foreground-stroke transparent-fill" />
+  <path d="M 12.6667 14 h 0.6667" class="foreground-stroke transparent-fill" />
+</svg>
