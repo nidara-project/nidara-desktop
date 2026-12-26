@@ -195,7 +195,7 @@ impl Gallery {
                 self.model.deck = *i;
                 return self.rebuild();
             }
-            if a.key.0 == format!("ck/live/r{i}/mark") {
+            if a.key.0 == pages::choice_key(*i) {
                 self.model.choice = *i;
                 return self.rebuild();
             }

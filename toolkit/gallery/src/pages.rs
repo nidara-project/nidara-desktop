@@ -1179,7 +1179,7 @@ fn rows(m: &Model, t: &TypeScale) -> Vec<Node> {
         ],
     );
     let said = format!(
-        "Opened {} times, Bluetooth {}",
+        "Try it: opened {} times, Bluetooth {}",
         m.opened,
         if m.row_on { "on" } else { "off" }
     );
@@ -1355,14 +1355,9 @@ fn checks(m: &Model, t: &TypeScale) -> Vec<Node> {
         .iter()
         .enumerate()
         .map(|(i, label)| {
-            nk::CheckButton::radio(
-                format!("ck/live/r{i}"),
-                *label,
-                format!("choice:{i}"),
-                m.choice == i,
-            )
-            .value(nk::Value::Index(i))
-            .into()
+            nk::CheckButton::radio(choice_key(i), *label, format!("choice:{i}"), m.choice == i)
+                .value(nk::Value::Index(i))
+                .into()
         })
         .collect();
     let live = nk::Column::new(
@@ -2652,7 +2647,16 @@ fn swatches(m: &Model, t: &TypeScale, colors: &[(String, nk_render::Color)]) -> 
         ),
         section("sw-live", "Try it", t, live.into()),
         on_glass("sw", t, |k| {
-            vec![nk::ColorSwatches::new(k("g"), "Accent colour", "noop", colors.to_vec(), 0).into()]
+            vec![
+                nk::ColorSwatches::new(
+                    k("g"),
+                    "Accent colour on glass",
+                    "noop",
+                    colors.to_vec(),
+                    0,
+                )
+                .into(),
+            ]
         }),
     ]
 }
@@ -4984,6 +4988,11 @@ fn system_dialogs(m: &Model, t: &TypeScale) -> Vec<Node> {
         .gap(Space::S3)
         .into(),
     )]
+}
+
+/// A size on the checkbox page: the window answers the key the page made.
+pub fn choice_key(i: usize) -> String {
+    format!("ck/live/r{i}")
 }
 
 #[cfg(test)]
