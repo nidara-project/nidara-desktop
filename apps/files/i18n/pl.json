@@ -121,5 +121,14 @@
   "eject": "Wysuń",
   "ejecting": "Kończenie pracy z „{name}”. Jeszcze nie odłączaj.",
   "ejected": "Możesz już odłączyć „{name}”.",
-  "drive_busy": "„{name}” jest w użyciu. Zamknij to, co jest z niego otwarte, i spróbuj ponownie."
+  "drive_busy": "„{name}” jest w użyciu. Zamknij to, co jest z niego otwarte, i spróbuj ponownie.",
+  "not_copied.one": "Nie można skopiować „{name}”.",
+  "not_copied.few": "Nie można skopiować {n} elementów, w tym „{name}”.",
+  "not_copied.many": "Nie można skopiować {n} elementów, w tym „{name}”.",
+  "not_copied.other": "Nie można skopiować {n} elementu, w tym „{name}”.",
+  "not_moved.one": "Nie można przenieść „{name}”. Element pozostał na swoim miejscu.",
+  "not_moved.few": "Nie można przenieść {n} elementów, w tym „{name}”. Pozostały na swoim miejscu.",
+  "not_moved.many": "Nie można przenieść {n} elementów, w tym „{name}”. Pozostały na swoim miejscu.",
+  "not_moved.other": "Nie można przenieść {n} elementu, w tym „{name}”. Pozostały na swoim miejscu.",
+  "not_files": "To, co skopiowano, nie jest plikami na tym komputerze."
 }

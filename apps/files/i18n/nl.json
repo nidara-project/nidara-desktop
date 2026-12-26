@@ -101,5 +101,10 @@
   "eject": "Uitwerpen",
   "ejecting": "Bezig met afronden van ‘{name}’. Koppel nog niet los.",
   "ejected": "Je kunt ‘{name}’ nu loskoppelen.",
-  "drive_busy": "‘{name}’ is in gebruik. Sluit wat ervan geopend is en probeer het opnieuw."
+  "drive_busy": "‘{name}’ is in gebruik. Sluit wat ervan geopend is en probeer het opnieuw.",
+  "not_copied.one": "‘{name}’ kon niet worden gekopieerd.",
+  "not_copied.other": "{n} items konden niet worden gekopieerd, waaronder ‘{name}’.",
+  "not_moved.one": "‘{name}’ kon niet worden verplaatst en staat nog waar het stond.",
+  "not_moved.other": "{n} items konden niet worden verplaatst en staan nog waar ze stonden, waaronder ‘{name}’.",
+  "not_files": "Wat is gekopieerd, zijn geen bestanden op deze computer."
 }

@@ -3581,6 +3581,23 @@ scrolls near an edge; the model answers three questions:
   `drag_asked`, `drop_asked` and `take_dropped` of its `Window` after each event and each `idle`.
 - Dragging has no keys: offer the same with commands (cut and paste, a menu).
 
+### The clipboard, for more than text
+
+A field copies and pastes its text by itself. What a page copies that is not text goes through
+`nk::ActivationRequest`, in `WindowModel::activate`:
+
+- `try_copy_data(offers)` copies it in each type another app may ask for. With none, the clipboard
+  is left empty: what was cut has been pasted.
+- `paste(types)` reads the first of those types the clipboard has, and `WindowModel::pasted` is
+  told once what came, or None.
+- `WindowModel::clipboard_changed(types)` says what there is to paste, so that a Paste button or
+  menu row is enabled only when there is something. The app's own copies are told too: add a type
+  of your own to know them.
+- Files go as `nk::files::COPIED_FILES` (`copied_files`, `copied_paths`), which says whether they
+  were cut, and as `URI_LIST`.
+- In a test, `Story::copied_elsewhere(offers)` is another app copying, and `Story::clipboard(mime)`
+  what this one copied.
+
 ## 42. Constraint layout (#1079)
 
 Use `nk::ConstraintLayout` when a child's position or size follows the measured

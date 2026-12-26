@@ -101,5 +101,10 @@
   "eject": "Expulsar",
   "ejecting": "Terminando con «{name}». No lo desconectes todavía.",
   "ejected": "Ya puedes desconectar «{name}».",
-  "drive_busy": "«{name}» se está usando. Cierra lo que tengas abierto de ahí y vuelve a intentarlo."
+  "drive_busy": "«{name}» se está usando. Cierra lo que tengas abierto de ahí y vuelve a intentarlo.",
+  "not_copied.one": "«{name}» no se pudo copiar.",
+  "not_copied.other": "{n} elementos no se pudieron copiar, como «{name}».",
+  "not_moved.one": "«{name}» no se pudo mover y sigue donde estaba.",
+  "not_moved.other": "{n} elementos no se pudieron mover y siguen donde estaban, como «{name}».",
+  "not_files": "Lo que se copió no son archivos de este equipo."
 }

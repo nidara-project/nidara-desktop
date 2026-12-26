@@ -101,5 +101,10 @@
   "eject": "Eject",
   "ejecting": "Finishing with “{name}”. Do not unplug it yet.",
   "ejected": "You can unplug “{name}” now.",
-  "drive_busy": "“{name}” is in use. Close what is open from it and try again."
+  "drive_busy": "“{name}” is in use. Close what is open from it and try again.",
+  "not_copied.one": "“{name}” could not be copied.",
+  "not_copied.other": "{n} items could not be copied, “{name}” among them.",
+  "not_moved.one": "“{name}” could not be moved and is still where it was.",
+  "not_moved.other": "{n} items could not be moved and are still where they were, “{name}” among them.",
+  "not_files": "What was copied is not files on this computer."
 }

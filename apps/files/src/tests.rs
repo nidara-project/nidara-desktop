@@ -585,3 +585,74 @@ fn the_trash_shows_and_empties_what_every_disk_has() {
     wait(&mut app);
     assert!(app.folder.rows.is_empty() && !theirs.join("alone.txt").exists());
 }
+
+#[test]
+fn files_go_to_and_come_from_other_apps_through_the_clipboard() {
+    let app = app();
+    let home = app.sources.home.clone();
+    let story = Story::new("clipboard", window(), app)
+        .change(pick("letter.txt"))
+        .key("<Control>x");
+    let letter = home.join("letter.txt");
+    let cut = story.clipboard(COPIED_FILES).and_then(copied_paths);
+    assert_eq!(cut, Some((true, vec![letter.clone()])));
+    let list = story.clipboard(URI_LIST).and_then(uri_paths);
+    assert_eq!(list, Some(vec![letter.clone()]));
+    let path = letter.to_str().unwrap().as_bytes();
+    assert_eq!(story.clipboard(TEXT), Some(path));
+    // Another app copies something else: what was cut here is not to be pasted any more.
+    let notes = home.join("notes.txt");
+    let list = copied_files(false, [notes.as_path()]);
+    let story = story
+        .copied_elsewhere(vec![(COPIED_FILES.into(), list.into_bytes())])
+        .sees_no(&tn("held", 1))
+        .change(|app| app.folder.go(app.sources.home.join("Documents")))
+        .until(still)
+        .key("<Control>v")
+        .until(still)
+        .sees("notes.txt");
+    assert!(letter.exists() && notes.exists());
+    // What cannot be a file here is said, and nothing is made.
+    let far = b"https://example.org/a\r\n".to_vec();
+    let story = story
+        .copied_elsewhere(vec![(URI_LIST.into(), far)])
+        .key("<Control>v")
+        .sees(t("not_files"))
+        .copied_elsewhere(vec![(TEXT.into(), b"words".to_vec())]);
+    assert!(!story.model().offered);
+}
+
+#[test]
+fn what_was_cut_is_pasted_once() {
+    let story = Story::new("cut", window(), app())
+        .change(pick("letter.txt"))
+        .key("<Control>x")
+        .change(|app| app.folder.go(app.sources.home.join("Documents")))
+        .until(still)
+        .key("<Control>v")
+        .until(still)
+        .sees("letter.txt");
+    assert_eq!(story.clipboard(COPIED_FILES), None);
+    assert!(story.model().held.is_none() && !story.model().offered);
+}
+
+#[test]
+fn a_file_that_cannot_be_read_is_named_and_the_rest_is_copied() {
+    use std::os::unix::fs::PermissionsExt;
+    let app = app();
+    let secret = app.sources.home.join("Pictures/secret");
+    fs::write(&secret, "x").unwrap();
+    fs::write(app.sources.home.join("Pictures/seen"), "x").unwrap();
+    fs::set_permissions(&secret, fs::Permissions::from_mode(0o000)).unwrap();
+    let story = Story::new("unreadable", window(), app)
+        .change(pick("Pictures"))
+        .key("<Control>c")
+        .change(|app| app.folder.go(app.sources.home.join("Documents")))
+        .until(still)
+        .key("<Control>v")
+        .until(still)
+        .sees("Pictures")
+        .sees(&tn("not_copied", 1).replace("{name}", "secret"));
+    let copy = story.model().sources.home.join("Documents/Pictures");
+    assert!(copy.join("seen").exists() && !copy.join("secret").exists());
+}

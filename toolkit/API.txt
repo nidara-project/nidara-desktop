@@ -16,8 +16,10 @@ nk::Activated::fn of<A: AppAction>(&self) -> Option<A>
 nk::Activated::fn text(&self) -> Option<&str>
 nk::ActivationRequest (struct)<'a>
 nk::ActivationRequest::fn focus(&mut self, key: impl Into<Key>)
+nk::ActivationRequest::fn paste(&mut self, types: &[&str])
 nk::ActivationRequest::fn request(&mut self, app_id: &str, then: impl FnOnce(Option<String>) + 'static)
 nk::ActivationRequest::fn try_copy(&mut self, text: String) -> Result<()>
+nk::ActivationRequest::fn try_copy_data(&mut self, offers: Vec<(String, Vec<u8>)>) -> Result<()>
 nk::Adaptive (struct)
 nk::Adaptive: From<Adaptive>
 nk::Adaptive: Widget
@@ -1377,6 +1379,7 @@ nk::WindowModel (trait)
 nk::WindowModel::fn activate(&mut self, action: Activated, activation: &mut ActivationRequest<'_>) -> bool (required)
 nk::WindowModel::fn alert(&self) -> Option<(Key, Alert)>
 nk::WindowModel::fn answered(&mut self, answer: DialogAnswer)
+nk::WindowModel::fn clipboard_changed(&mut self, types: &[String]) -> bool
 nk::WindowModel::fn close_requested(&mut self, request: CloseRequest)
 nk::WindowModel::fn configure_window(&self, window: Window) -> Window
 nk::WindowModel::fn content(&self, look: &WindowStyle) -> Node (required)
@@ -1391,6 +1394,7 @@ nk::WindowModel::fn file_question(&self) -> Option<FileQuestion>
 nk::WindowModel::fn foot(&self) -> Option<Node>
 nk::WindowModel::fn header(&self, look: &WindowStyle) -> Option<Node>
 nk::WindowModel::fn menu_bar(&self) -> Option<Model>
+nk::WindowModel::fn pasted(&mut self, what: Option<(String, Vec<u8>)>) -> bool
 nk::WindowModel::fn poll(&mut self) -> bool
 nk::WindowModel::fn poll_interval_ms(&self) -> u32
 nk::WindowModel::fn shortcuts(&self) -> Vec<WindowShortcut>
@@ -1655,7 +1659,9 @@ nk::check::Story::fn change(self, change: impl FnOnce(&mut M)) -> Self
 nk::check::Story::fn choose(self, key: impl Into<Key>, label: &str) -> Self
 nk::check::Story::fn choose_in_menu(self, key: impl Into<Key>, label: &str) -> Self
 nk::check::Story::fn click(self, key: impl Into<Key>) -> Self
+nk::check::Story::fn clipboard(&self, mime: &str) -> Option<&[u8]>
 nk::check::Story::fn close(self) -> Self
+nk::check::Story::fn copied_elsewhere(self, offers: Vec<(String, Vec<u8>)>) -> Self
 nk::check::Story::fn drag(self, from: impl Into<Key>, to: impl Into<Key>, copy: bool) -> Self
 nk::check::Story::fn file(self, path: impl Into<PathBuf>) -> Self
 nk::check::Story::fn is_closed(self) -> Self
@@ -1720,6 +1726,7 @@ nk::drag::Take.action: DropAction
 nk::drag::Take.mime: String
 nk::drag::Take::fn copy(mime: impl Into<String>) -> Self
 nk::drag::Take::fn moving(mime: impl Into<String>) -> Self
+nk::files::COPIED_FILES: &str
 nk::files::Entry (struct)
 nk::files::Entry.icon: String
 nk::files::Entry.is_dir: bool
@@ -1797,6 +1804,8 @@ nk::files::URI_LIST: &str
 nk::files::Version (struct)
 nk::files::Version: From<&Metadata>
 nk::files::Version::fn of(path: &Path) -> Result<Option<Self>>
+nk::files::copied_files = fn copied_files<'a>(cut: bool, paths: impl IntoIterator<Item = &'a Path>) -> String
+nk::files::copied_paths = fn copied_paths(list: &[u8]) -> Option<(bool, Vec<PathBuf>)>
 nk::files::data_dir = fn data_dir(app_id: &str) -> Result<PathBuf>
 nk::files::file_uri = fn file_uri(path: &Path) -> Option<String>
 nk::files::read = fn read(path: &Path) -> Result<(Vec<u8>, Version)>

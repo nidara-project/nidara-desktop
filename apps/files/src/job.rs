@@ -41,6 +41,9 @@ pub struct Outcome {
     pub moved: Vec<Away>,
     pub restored: usize,
     pub erased: usize,
+    /// What could not be copied, or moved, while the rest was.
+    pub left: Vec<PathBuf>,
+    pub moving: bool,
     pub error: Option<Trouble>,
 }
 
@@ -182,14 +185,13 @@ fn transfer(
     {
         return Err(Trouble::IntoItself);
     }
-    // Moved within its disk, there is nothing to copy and nothing to measure.
+    out.moving = moves;
     let there = to.metadata()?.dev();
-    let mut total = 0;
-    for path in &from {
-        if !moves || path.symlink_metadata()?.dev() != there {
-            total += ops::measure(path)?;
-        }
-    }
+    let elsewhere = |p: &PathBuf| p.symlink_metadata().is_ok_and(|m| m.dev() != there);
+    let crosses = from.iter().any(elsewhere);
+    // Moved within its disk, there is nothing to copy and nothing to measure.
+    let read = from.iter().filter(|p| !moves || elsewhere(p));
+    let total = read.map(|p| ops::measure(p)).sum();
     work.total.store(total, Ordering::Relaxed);
     for path in from {
         // Cut and pasted where it already is: nothing to do.
@@ -200,16 +202,24 @@ fn transfer(
             .file_name()
             .ok_or(io::Error::from(io::ErrorKind::InvalidInput))?;
         let target = ops::free_name(&to, name)?;
-        if moves {
-            ops::relocate(&path, &target, work)?;
+        if !moves {
+            out.left.extend(ops::copy(&path, &target, work)?);
+            if target.symlink_metadata().is_ok() {
+                out.made.push(target);
+            }
+        } else if path.symlink_metadata().is_ok() && ops::relocate(&path, &target, work)? {
+            out.made.push(target.clone());
             out.moved.push(Away {
-                file: target.clone(),
+                file: target,
                 from: path,
             });
         } else {
-            ops::copy(&path, &target, work)?;
+            out.left.push(path);
         }
-        out.made.push(target);
+    }
+    // A stick is pulled out as soon as this says it is done.
+    if crosses && !moves {
+        ops::settle(&to)?;
     }
     Ok(())
 }
@@ -255,6 +265,13 @@ mod tests {
             to: dir.path().into(),
         });
         assert_eq!(moved.made, [dir.path().join("f")]);
-        assert!(!folder.join("f").exists());
+        // One that is not there any more does not keep the others.
+        let moved = finish(Task::Move {
+            from: vec![dir.path().join("gone"), dir.path().join("f")],
+            to: folder.clone(),
+        });
+        assert_eq!(moved.left, [dir.path().join("gone")]);
+        assert_eq!(moved.made, [folder.join("f")]);
+        assert!(moved.error.is_none());
     }
 }

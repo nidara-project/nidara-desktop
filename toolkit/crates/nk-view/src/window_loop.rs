@@ -247,6 +247,18 @@ pub trait WindowModel {
         false
     }
 
+    /// The clipboard holds something else, in these types: whether there is something to paste
+    /// here. It is told when it changes and the window has the keyboard, the app's own copies
+    /// included. True when it changes the page.
+    fn clipboard_changed(&mut self, _types: &[String]) -> bool {
+        false
+    }
+    /// What `ActivationRequest::paste` asked for: the type it came in and its data. None when
+    /// the clipboard has none of those types or could not be read. True when it changes the page.
+    fn pasted(&mut self, _what: Option<(String, Vec<u8>)>) -> bool {
+        false
+    }
+
     /// The files the person is being asked for (`nk::FileQuestion`), if any: which to open, or
     /// where to save one. The desktop shows it over this window, which goes on working, then the
     /// loop calls `file_answered`. Return it from the state that waits for the answer; None
@@ -270,24 +282,35 @@ pub struct ActivationRequest<'a> {
     serial: Option<u32>,
     pending: &'a mut Option<PendingActivation>,
     focus: &'a mut Option<crate::Key>,
+    clipboard: &'a mut ClipboardAsk,
 }
 
-/// `model.activate` with no surface: whether the page changes, and where the focus goes.
+/// What an action asked of the clipboard.
+#[derive(Default)]
+pub(crate) struct ClipboardAsk {
+    /// Copied in a story, where there is no window to do it.
+    pub(crate) copied: Option<Vec<(String, Vec<u8>)>>,
+    pub(crate) paste: Option<Vec<String>>,
+}
+
+/// `model.activate` with no surface: where the focus goes, and what it asks of the clipboard.
 pub(crate) fn activate_alone(
     model: &mut impl WindowModel,
     action: Activated,
-) -> (bool, Option<crate::Key>) {
+) -> (Option<crate::Key>, ClipboardAsk) {
     let (mut pending, mut focus) = (None, None);
-    let changed = model.activate(
+    let mut clipboard = ClipboardAsk::default();
+    model.activate(
         action,
         &mut ActivationRequest {
             window: None,
             serial: None,
             pending: &mut pending,
             focus: &mut focus,
+            clipboard: &mut clipboard,
         },
     );
-    (changed, focus)
+    (focus, clipboard)
 }
 
 struct PendingActivation {
@@ -308,6 +331,24 @@ impl ActivationRequest<'_> {
             Some(window) => window.try_copy(text),
             None => Ok(()),
         }
+    }
+
+    /// Copies something that is not only text, in each type another app may ask for, the one
+    /// that says most first. With none, the clipboard is left empty: what was cut has gone.
+    pub fn try_copy_data(&mut self, offers: Vec<(String, Vec<u8>)>) -> Result<()> {
+        match &mut self.window {
+            Some(window) => window.try_copy_data(offers),
+            None => {
+                self.clipboard.copied = Some(offers);
+                Ok(())
+            }
+        }
+    }
+
+    /// Reads what was copied, here or in another app, in the first of `types` it has.
+    /// `WindowModel::pasted` is told once.
+    pub fn paste(&mut self, types: &[&str]) {
+        self.clipboard.paste = Some(types.iter().map(|t| (*t).into()).collect());
     }
 
     /// Run `then` with a compositor-issued token, or with None on failure.
@@ -415,6 +456,7 @@ pub(crate) fn run_page<Model: WindowModel>(
         startup_token: options.startup_token,
         activation: None,
         focus: None,
+        clipboard: vec![],
         dirty: false,
         configured: false,
         reduced_motion,
@@ -467,6 +509,8 @@ struct WindowLoop<'a, Model> {
     startup_token: Option<String>,
     activation: Option<PendingActivation>,
     focus: Option<crate::Key>,
+    /// The types the clipboard had when the model was last told.
+    clipboard: Vec<String>,
     dirty: bool,
     configured: bool,
     reduced_motion: bool,
@@ -474,14 +518,21 @@ struct WindowLoop<'a, Model> {
 
 impl<Model: WindowModel> WindowLoop<'_, Model> {
     fn actions(&mut self, actions: Vec<Activated>, serial: Option<u32>, window: &mut Surface) {
+        let mut clipboard = ClipboardAsk::default();
         let mut activation = ActivationRequest {
             window: Some(window),
             serial,
             pending: &mut self.activation,
             focus: &mut self.focus,
+            clipboard: &mut clipboard,
         };
         for action in actions {
             self.dirty |= self.model.activate(action, &mut activation);
+        }
+        if let Some(types) = clipboard.paste
+            && window.paste_data(&types).is_err()
+        {
+            self.dirty |= self.model.pasted(None);
         }
     }
 
@@ -719,6 +770,10 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
             self.dirty = true;
         }
         self.dirty |= self.model.poll();
+        if self.clipboard != window.clipboard_types() {
+            self.clipboard = window.clipboard_types().to_vec();
+            self.dirty |= self.model.clipboard_changed(&self.clipboard);
+        }
         self.refresh_if_dirty(window)?;
         let actions = self.host.idle()?;
         self.actions(actions, None, window);
@@ -767,6 +822,17 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
             Event::Key(key) => shortcut(&self.model.shortcuts(), key),
             _ => None,
         };
+        let event = match event {
+            Event::PasteData { mime, data } => {
+                self.dirty |= self.model.pasted(data.map(|data| (mime, data)));
+                return self.commit(window);
+            }
+            event => event,
+        };
+        if self.clipboard != window.clipboard_types() {
+            self.clipboard = window.clipboard_types().to_vec();
+            self.dirty |= self.model.clipboard_changed(&self.clipboard);
+        }
         let (taken, mut actions) = self.host.event(event, window)?;
         if escape && !taken {
             return window.request_close(self);
