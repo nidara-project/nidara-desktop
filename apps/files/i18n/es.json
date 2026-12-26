@@ -83,5 +83,15 @@
   "size_of": "{size} en {files}",
   "files_in.one": "{n} archivo",
   "files_in.other": "{n} archivos",
-  "at_least": "Al menos {size}"
+  "at_least": "Al menos {size}",
+  "erase": "Eliminar para siempre",
+  "empty_it": "Vaciar la papelera",
+  "empty_ask": "¿Vaciar la papelera?",
+  "erase_ask": "¿Eliminar «{name}» para siempre?",
+  "erase_these.one": "¿Eliminar {n} elemento para siempre?",
+  "erase_these.other": "¿Eliminar {n} elementos para siempre?",
+  "erase_text": "Esto no se puede deshacer.",
+  "erased.one": "{n} elemento eliminado",
+  "erased.other": "{n} elementos eliminados",
+  "erasing": "Eliminando…"
 }

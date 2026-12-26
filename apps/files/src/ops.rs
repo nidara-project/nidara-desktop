@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What is done to files: names, copying, moving, the Trash (freedesktop's Trash specification).
-//! Nothing here replaces a file that exists, and nothing here deletes one for good, but for the
-//! original of a move to another disk, once its copy is whole.
+//! Nothing here replaces a file that exists. Only `erase` deletes one for good, out of the Trash,
+//! besides the original of a move to another disk, once its copy is whole.
 use rustix::fs::{CWD, RenameFlags, renameat_with};
 use std::{
     ffi::{OsStr, OsString},
@@ -24,7 +24,7 @@ pub struct Work {
 }
 
 impl Work {
-    fn step(&self, bytes: u64) -> io::Result<()> {
+    pub fn step(&self, bytes: u64) -> io::Result<()> {
         self.done.fetch_add(bytes, Ordering::Relaxed);
         if self.stop.load(Ordering::Relaxed) {
             return Err(io::ErrorKind::Interrupted.into());
@@ -57,9 +57,7 @@ pub fn free_name(dir: &Path, name: &OsStr) -> io::Result<PathBuf> {
         return Ok(first);
     }
     let bytes = name.as_bytes();
-    // A dot at the start is a hidden file's, not an extension's.
-    let dot = bytes.iter().rposition(|&b| b == b'.').filter(|&i| i > 0);
-    let (stem, extension) = bytes.split_at(dot.unwrap_or(bytes.len()));
+    let (stem, extension) = bytes.split_at(nk::files::stem(name));
     for n in 2..10_000 {
         let mut next = stem.to_vec();
         next.extend_from_slice(format!(" ({n})").as_bytes());
@@ -320,6 +318,47 @@ pub fn trash(path: &Path, data: &Path) -> io::Result<Away> {
     unreachable!()
 }
 
+/// Deletes `file` for good, with its note. It must lie in `files`, a Trash's own folder: nothing
+/// else can be deleted this way. A link is deleted, never what it points to.
+pub fn erase(file: &Path, files: &Path) -> io::Result<()> {
+    let (Some(trash), Some(name), true) = (
+        files.parent().filter(|_| files.ends_with("files")),
+        file.file_name(),
+        file.parent() == Some(files),
+    ) else {
+        return Err(io::ErrorKind::InvalidInput.into());
+    };
+    if file.symlink_metadata()?.is_dir() {
+        match fs::remove_dir_all(file) {
+            // The person's own folders that let nothing out of them.
+            Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
+                unlock(file)?;
+                fs::remove_dir_all(file)?;
+            }
+            other => other?,
+        }
+    } else {
+        fs::remove_file(file)?;
+    }
+    match fs::remove_file(info_of(trash, name)) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// Lets the folders in `dir` be emptied.
+fn unlock(dir: &Path) -> io::Result<()> {
+    let mode = dir.symlink_metadata()?.mode() & 0o7777;
+    fs::set_permissions(dir, fs::Permissions::from_mode(mode | 0o700))?;
+    for item in fs::read_dir(dir)? {
+        let item = item?;
+        if item.file_type()?.is_dir() {
+            unlock(&item.path())?;
+        }
+    }
+    Ok(())
+}
+
 /// Where `file`, in the home's Trash, came from.
 pub fn origin(file: &Path) -> Option<PathBuf> {
     let trash = file.parent()?.parent()?;
@@ -436,6 +475,36 @@ mod tests {
         let gone = trash(&dir.path().join("a"), &data).unwrap();
         assert_eq!(read(data.join("Trash/info/a.trashinfo")), "old");
         assert_eq!(origin(&gone.file), Some(dir.path().join("a")));
+    }
+
+    #[test]
+    fn only_what_is_in_the_trash_is_erased_and_never_what_a_link_points_to() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("data");
+        let kept = dir.path().join("kept");
+        fs::create_dir(&kept).unwrap();
+        fs::write(kept.join("a"), "mine").unwrap();
+        let folder = dir.path().join("folder");
+        fs::create_dir_all(folder.join("in")).unwrap();
+        fs::write(folder.join("in/b"), "").unwrap();
+        std::os::unix::fs::symlink(&kept, folder.join("in/link")).unwrap();
+        let link = dir.path().join("link");
+        std::os::unix::fs::symlink(&kept, &link).unwrap();
+        // It lets nothing out of it.
+        fs::set_permissions(folder.join("in"), fs::Permissions::from_mode(0o500)).unwrap();
+        let files = home_trash(&data).join("files");
+        for path in [&folder, &link] {
+            assert!(erase(path, &files).is_err());
+            assert!(erase(path, dir.path()).is_err());
+            assert!(path.symlink_metadata().is_ok());
+            erase(&trash(path, &data).unwrap().file, &files).unwrap();
+        }
+        assert_eq!(read(kept.join("a")), "mine");
+        assert!(erase(&files.join(".."), &files).is_err());
+        for left in ["files", "info"] {
+            let left = home_trash(&data).join(left);
+            assert_eq!(fs::read_dir(left).unwrap().count(), 0);
+        }
     }
 
     #[test]

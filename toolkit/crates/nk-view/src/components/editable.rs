@@ -32,6 +32,9 @@ pub struct EditableField {
     pub style: Option<Box<nk_text::TextStyle>>,
     pub chrome: bool,
     pub escape_clears: bool,
+    /// What is selected when the keyboard arrives at it; all of it without this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selecting: Option<std::ops::Range<usize>>,
     /// A number field's input (`NumberField`): its text is a number in a range.
     #[serde(default)]
     pub number: Option<NumberSpec>,
@@ -106,6 +109,7 @@ impl EditableField {
             style: None,
             chrome: true,
             escape_clears: false,
+            selecting: None,
             number: None,
             options: None,
             search_glyph: None,
@@ -694,9 +698,23 @@ impl Component for EditableField {
     }
     fn arrive(&self, cx: &mut Input<'_>) {
         let state = cx.state.as_deref().and_then(|s| s.downcast_ref::<State>());
-        if state.is_some_and(|s| s.editor.is_some()) {
-            self.edit_command(cx, EditCommand::SelectAll);
-        }
+        let Some(e) = state.and_then(|s| s.editor.as_ref()) else {
+            return;
+        };
+        let part = self
+            .selecting
+            .clone()
+            .filter(|r| e.text().get(r.clone()).is_some());
+        let Some(part) = part else {
+            return self.edit_command(cx, EditCommand::SelectAll);
+        };
+        self.edit(cx, |s| {
+            let caret = |offset, affinity| Caret { offset, affinity };
+            s.editor.as_mut().unwrap().set_selection(
+                caret(part.start, Affinity::Downstream),
+                caret(part.end, Affinity::Upstream),
+            )
+        });
     }
     fn edit_command(&self, cx: &mut Input<'_>, command: EditCommand<'_>) {
         use EditCommand::*;

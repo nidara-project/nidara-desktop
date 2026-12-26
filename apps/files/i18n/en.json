@@ -83,5 +83,15 @@
   "size_of": "{size} in {files}",
   "files_in.one": "{n} file",
   "files_in.other": "{n} files",
-  "at_least": "At least {size}"
+  "at_least": "At least {size}",
+  "erase": "Delete for good",
+  "empty_it": "Empty Trash",
+  "empty_ask": "Empty the Trash?",
+  "erase_ask": "Delete “{name}” for good?",
+  "erase_these.one": "Delete {n} item for good?",
+  "erase_these.other": "Delete {n} items for good?",
+  "erase_text": "This cannot be undone.",
+  "erased.one": "{n} item deleted",
+  "erased.other": "{n} items deleted",
+  "erasing": "Deleting…"
 }

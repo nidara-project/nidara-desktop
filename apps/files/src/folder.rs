@@ -16,6 +16,8 @@ pub struct Folder {
     /// Another folder, another list: it starts at its top.
     pub generation: u64,
     pub options: Options,
+    /// A folder that hides nothing: the Trash, where what is hidden would be deleted unseen.
+    whole: PathBuf,
     pub query: String,
     /// The names in sight: those the search finds, all of them without one.
     pub rows: Vec<Entry>,
@@ -41,11 +43,12 @@ fn changed_at(path: &Path) -> Option<SystemTime> {
 }
 
 impl Folder {
-    pub fn new(path: PathBuf, mime: Arc<MimeDb>) -> Self {
+    pub fn new(path: PathBuf, whole: PathBuf, mime: Arc<MimeDb>) -> Self {
         let mut folder = Self {
             path,
             generation: 0,
             options: Options::default(),
+            whole,
             query: String::new(),
             rows: vec![],
             cursor: None,
@@ -69,7 +72,9 @@ impl Folder {
     fn read(&mut self) {
         self.seen = changed_at(&self.path);
         self.looked = Instant::now();
-        let listing = Listing::start(self.path.clone(), self.options.clone(), self.mime.clone());
+        let mut options = self.options.clone();
+        options.show_hidden |= self.path == self.whole;
+        let listing = Listing::start(self.path.clone(), options, self.mime.clone());
         self.failed = listing.is_err();
         self.listing = listing.ok();
     }
@@ -244,7 +249,11 @@ mod tests {
         for name in ["a", "b", "c", ".hidden"] {
             std::fs::write(dir.path().join(name), name).unwrap();
         }
-        let mut f = Folder::new(dir.path().into(), Arc::new(MimeDb::load([""; 0])));
+        let mut f = Folder::new(
+            dir.path().into(),
+            PathBuf::new(),
+            Arc::new(MimeDb::load([""; 0])),
+        );
         wait(&mut f);
         assert_eq!(names(&f), ["a", "b", "c"]);
         f.pick(1, 0, [0, 1].into());
@@ -274,7 +283,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let inside = dir.path().join("in");
         std::fs::create_dir(&inside).unwrap();
-        let mut f = Folder::new(dir.path().into(), Arc::new(MimeDb::load([""; 0])));
+        let mut f = Folder::new(
+            dir.path().into(),
+            PathBuf::new(),
+            Arc::new(MimeDb::load([""; 0])),
+        );
         f.go(inside.clone());
         f.step(true);
         assert_eq!(f.path, dir.path());

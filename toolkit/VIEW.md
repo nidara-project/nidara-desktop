@@ -1217,6 +1217,8 @@ its stepping, clamping and keys are written once:
 clipboard and the input method are the kit's, and the app hears the new text. There is no field
 an app edits by itself and the kit only shows.
 
+- **Arriving selects it all**, or the part `Entry::selecting(range)` says: a file's name without
+  its extension is `0..nk::files::stem(name)`.
 - **A secret never enters the view.** The view is `Debug` and serializable, so `PasswordEntry`
   keeps its text apart. Its reader node is a `Password` with no text.
 - **Width.** Every framed field, a search and a password included, prefers 7.5 field heights

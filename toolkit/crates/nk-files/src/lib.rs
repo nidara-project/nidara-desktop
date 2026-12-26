@@ -14,6 +14,31 @@ pub use places::{
 };
 pub use thumbnails::Preview;
 
+/// Where a file's name ends and its extension begins, in bytes: the whole name when it has none.
+/// A dot at the start is a hidden file's, and a packed archive has two (`.tar.gz`).
+pub fn stem(name: impl AsRef<std::ffi::OsStr>) -> usize {
+    let name = name.as_ref().as_encoded_bytes();
+    let dot = |name: &[u8]| name.iter().rposition(|&b| b == b'.').filter(|&i| i > 0);
+    let Some(at) = dot(name) else {
+        return name.len();
+    };
+    match dot(&name[..at]) {
+        Some(tar) if name[tar..at].eq_ignore_ascii_case(b".tar") => tar,
+        _ => at,
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn a_name_ends_where_its_extension_begins() {
+    let stems = [
+        "a.txt", "a.b.txt", ".hidden", ".a.b", "plain", "a.tar.gz", ".tar.gz", "ñ.md",
+    ]
+    .map(|n| &n[..stem(n)]);
+    let expected = ["a", "a.b", ".hidden", ".a", "plain", "a", ".tar", "ñ"];
+    assert_eq!(stems, expected);
+}
+
 #[cfg(test)]
 #[test]
 fn lists_filtered_files_and_reads_shared_bookmarks() -> std::io::Result<()> {

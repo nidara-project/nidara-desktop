@@ -89,6 +89,13 @@ nk::check_app!(window(), {
         wait(app);
         app.folder.go(trash_files(&app.sources));
     }),
+    "emptying" => with(|app| {
+        let from = vec![app.sources.home.join("notes.txt")];
+        app.work(Task::Trash { from, data: app.sources.data.clone() });
+        wait(app);
+        app.folder.go(trash_files(&app.sources));
+        app.erasing = Some(None);
+    }),
     "naming" => with(|app| app.naming = Some((Naming::Folder, "Documents".into(), Some("taken")))),
     "about a file" => with(|app| {
         pick("letter.txt")(app);
@@ -271,7 +278,7 @@ fn the_secondary_buttons_menu_is_about_the_files_or_the_folder() {
     pick("Documents")(&mut one);
     assert!(!words(&one, one.list_key()).contains(&"Open with…".into()));
     one.folder.go(trash_files(&one.sources));
-    assert_eq!(words(&one, "".into()), ["Show hidden files", "Properties"]);
+    assert_eq!(words(&one, "".into()), ["Properties"]);
 }
 
 #[test]
@@ -417,4 +424,52 @@ fn what_is_dragged_never_goes_where_it_is_nor_into_itself() {
     // From another app it is only copied.
     let there = landing(at("Pictures"), false).unwrap();
     assert_eq!(there.action, nk::drag::DropAction::Copy);
+}
+
+#[test]
+fn emptying_the_trash_asks_first_and_takes_what_is_hidden_too() {
+    let app = with(|app| {
+        let home = app.sources.home.clone();
+        let from = ["letter.txt", "notes.txt", ".config"].map(|n| home.join(n));
+        let data = app.sources.data.clone();
+        app.work(Task::Trash {
+            from: from.into(),
+            data,
+        });
+        wait(app);
+        app.said = None;
+        app.folder.go(trash_files(&app.sources));
+    });
+    let files = app.folder.path.clone();
+    let left = move || fs::read_dir(&files).unwrap().count();
+    let story = Story::new("emptying", window(), app)
+        .sees(".config")
+        .choose_in_menu("", "Empty Trash")
+        .answer("cancel")
+        .until(still);
+    assert_eq!(left(), 3);
+    let story = story
+        .change(pick("letter.txt"))
+        .key("Delete")
+        .answer("erase")
+        .until(still)
+        .sees("1 item deleted")
+        .sees_no("letter.txt");
+    assert_eq!(left(), 2);
+    let _ = story
+        .change(|app| app.folder.clear_picked())
+        .click("empty-trash")
+        .answer("erase")
+        .until(still)
+        .sees("The Trash is empty");
+    assert_eq!(left(), 0);
+}
+
+#[test]
+fn a_name_is_changed_without_its_extension() {
+    let story = Story::new("extension", window(), app())
+        .change(pick("letter.txt"))
+        .key("F2")
+        .picture("rename");
+    drop(story);
 }

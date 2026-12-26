@@ -1339,3 +1339,21 @@ fn a_selection_may_start_on_the_search_glyph() {
     s.button(false, Instant::now());
     assert_eq!(selected(&s), (0, 4));
 }
+
+#[test]
+fn arriving_selects_the_part_asked_for_or_all_of_it() {
+    for (part, left) in [
+        (Some(0..6), "x.txt"),
+        (None, "x"),
+        // Not a part of this text.
+        (Some(0..90), "x"),
+    ] {
+        let mut field = EditableField::new("letter.txt");
+        field.selecting = part;
+        let mut s = ViewState::new(100);
+        lay(&mut s, &field.node("edit", "Name", "changed"), 180.);
+        s.focus_arriving(&"edit".into());
+        key(&mut s, 0x78, "x", false, false);
+        assert_eq!(text(&s), left);
+    }
+}

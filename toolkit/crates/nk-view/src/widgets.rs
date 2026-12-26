@@ -1566,6 +1566,14 @@ impl Entry {
         }
         self
     }
+    /// The bytes of its text selected when the keyboard arrives at it, in place of all of
+    /// them: a file's name without its extension (`nk::files::stem`).
+    pub fn selecting(mut self, part: std::ops::Range<usize>) -> Self {
+        if let Some(e) = self.editable() {
+            e.selecting = Some(part);
+        }
+        self
+    }
     /// Escape empties it.
     pub fn escape_clears(mut self) -> Self {
         if let Some(e) = self.editable() {
