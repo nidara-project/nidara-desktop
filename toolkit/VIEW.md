@@ -2395,13 +2395,14 @@ Retained layout and the GPU path are not decided by it.
 
 **What one change costs to draw (#1200 point 3, #1262).** `cargo run --release -p nk-view
 --example render-cost` lays out and paints a settings page (a text field, two buttons, three
-groups of rows with switches) and the 5,000-row list at four sizes, two ways:
+groups of rows with switches), a longer one that scrolls (twenty groups) and the 5,000-row list at
+four sizes, two ways:
 - **whole** (`Canvas::finish`): the whole frame rastered, and the whole buffer copied (the least
   handing it over costs). No window and no surface of the shell paints this way; menus and
   popovers do, at their small size;
 - **retained** (`RetainedFrame`), as every window, the bar, the dock, Apps and the lock screen do.
 
-It checks that both give the same pixels, and records how much of the frame really changed.
+It checks that both give the same pixels (a scrolled page, to 2 of 255), and records how much of the frame really changed.
 Medians, release build, a Ryzen 5 5600X; in brackets, the part of the frame painted again:
 
 | Turn | 1272×688 @1 | 1280×720 @1.25 | 1920×1080 @2 (4K) | 3840×2160 @1 |
@@ -2411,7 +2412,10 @@ Medians, release build, a Ryzen 5 5600X; in brackets, the part of the frame pain
 | — retained | 0.39 ms (2.9 %) | 0.53 ms (2.8 %) | 0.98 ms (1.8 %) | 0.63 ms (1.0 %) |
 | Page, the text cursor blinks: retained | 0.38 ms (0.01 %) | 0.49 ms (0.01 %) | 0.86 ms (under 0.01 %) | 0.55 ms (under 0.01 %) |
 | Page, a title and a far switch change: retained | 0.40 ms (3.0 %) | 0.50 ms (2.7 %) | 0.98 ms (1.8 %) | 0.66 ms (1.0 %) |
-| List, scrolled by most of a row: retained | 0.94 ms (92 %) | 1.45 ms (92 %) | 10.9 ms (94 %) | 11.9 ms (97 %) |
+| List, scrolled by most of a row: whole raster | 1.6 ms | 1.7 ms | 8.6 ms | 9.0 ms |
+| — retained | 0.26 ms | 0.39 ms | 3.4 ms | 3.5 ms |
+| Long page, scrolled: whole raster | 3.1 ms | 4.0 ms | 14.0 ms | 14.6 ms |
+| — retained | 0.57 ms | 0.96 ms | 3.9 ms | 3.7 ms |
 | Page, first frame (cold): layout | 69 ms | 51 ms | 54 ms | 53 ms |
 
 How a frame is compared with the last one (`nk-render`, `retained.rs`):
@@ -2423,11 +2427,22 @@ How a frame is compared with the last one (`nk-render`, `retained.rs`):
 - The change is told as up to four rectangles, not one around them all: two things far apart do
   not repaint what lies between. They reach the buffer and `wl_surface.damage_buffer` as they are.
 
+A page that scrolls:
+- The view tells the canvas where each scrolled page shows and how far it is
+  (`Canvas::scrolled`). When only the offset changed, the frame moves those pixels and compares
+  what shows in the page with where it was before the move.
+- Painted again: the strip that came into view, and what did not move with the page (its bar, a
+  lit row, a pane drawn over it), where it was carried to and where it is. A ground wider than the
+  page is the same everywhere in it and is left alone.
+- It needs a page on whole device pixels moved by whole ones, which layout and `scroll_by` give;
+  otherwise, or when it saves nothing, the frame is compared as any other.
+- What was moved was rasterized at another height, so a pixel can be 1 of 255 from a whole paint.
+
 What it says:
 - **Layout is not the cost.** After the first frame it takes about half a millisecond or less at
   every size; the first frame's 50–70 ms is the text being shaped for the first time.
-- **Scrolling still repaints the list.** Every row moves. The fix is to move the pixels already
-  drawn (a copy within the buffer) and raster only the strip that comes into view; it comes next.
+- **A scrolled page moves the pixels it has** and rasters what came into view. What is left at 4K
+  is memory: the page moved, then copied to the surface's buffer.
 - **A hover changes no pixel here.** Washes are Hyalo's (state regions); the kit paints them
   only as the fallback without the compositor's glass.
 - **The GPU** makes a whole raster cheaper but would still composite a whole frame per change;

@@ -3967,6 +3967,9 @@ impl ViewState {
             let Some(visible) = p.visible().filter(|_| p.alpha > 0.) else {
                 continue;
             };
+            if let What::Scroll { offset, shows, .. } = &p.what {
+                canvas.scrolled(rect(shows), *offset);
+            }
             // What lies on glass takes that glass's colours (`Tokens::on`).
             let look = look.on(p.glass_kind);
             let tokens = look.tokens;

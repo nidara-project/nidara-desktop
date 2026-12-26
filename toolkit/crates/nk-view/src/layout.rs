@@ -538,6 +538,8 @@ pub enum What {
     Scroll {
         offset: f64,
         content: f64,
+        /// Where its content is cut.
+        shows: Rect,
         floating: f64,
         follows_choice: bool,
     },
@@ -1404,6 +1406,7 @@ impl Layouter<'_> {
             Kind::Overlay(_) | Kind::Grid(_) | Kind::Constraints(_) => What::Stack,
             Kind::Scroll(s) => What::Scroll {
                 offset: 0.,
+                shows: r,
                 content: m.children[0].h,
                 floating: s.floating,
                 follows_choice: s.follows_choice,
@@ -1507,12 +1510,6 @@ impl Layouter<'_> {
                     Kind::Scroll(s) => (s.floating, s.follows_choice),
                     _ => (0., false),
                 };
-                out[index].what = What::Scroll {
-                    offset,
-                    content: height,
-                    floating,
-                    follows_choice,
-                };
                 let mut shows = rect;
                 if let Some((start, edge)) = inner.under
                     && (rect[0] - start).abs() < 1.
@@ -1523,6 +1520,13 @@ impl Layouter<'_> {
                     inner.under = Some((rect[0] + sc.starts_in, rect[0]));
                 }
                 inner = inner.clipped(shows, shows);
+                out[index].what = What::Scroll {
+                    offset,
+                    content: height,
+                    shows: inner.clip.unwrap_or(shows),
+                    floating,
+                    follows_choice,
+                };
                 inner.scroll = Some(index);
                 if sc.soft_top {
                     inner.soft_top = Some(rect[1]);

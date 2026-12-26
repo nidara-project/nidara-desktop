@@ -740,7 +740,9 @@ over: the `Arc` is released at once so the next frame writes in place (#1262).
 `RetainedFrame` compares two frames piece by piece (a draw, or a clip, fade or zoom with all it
 holds), so what comes or goes repaints its own place; the random-scene test in `retained.rs`
 proves the pixels are a whole paint's. A new paint command that opens a scope must be added to
-`siblings` there. Costs: `toolkit/VIEW.md` → "What one change costs to draw".
+`siblings` there, and any new command to `Command::moved` (without it a scrolled page paints it
+again on every step). A scrolled page moves the pixels it has (`Canvas::scrolled`, which the view
+calls): never compare those frames byte for byte, a pixel may be 1 of 255 apart. Costs: `toolkit/VIEW.md` → "What one change costs to draw".
 A component that fails preparation logs once and leaves an empty layout slot. Its controls
 and reader nodes stay absent until a later build succeeds. Window retries AT-SPI
 publication after two seconds when the bus or registry is lost, including while idle.
