@@ -986,3 +986,33 @@ fn a_press_where_no_row_is_empties_a_selection_of_several() {
     assert_eq!(on, Some("list".into()));
     assert_eq!(told.and_then(|a| a.value), none);
 }
+
+#[test]
+fn a_press_on_one_of_several_picked_waits_for_the_release_and_a_drag_keeps_them() {
+    let source = Source::default();
+    let at = |s: &mut ViewState, row: f64| s.pointer_motion(30., 16. + 32. * row);
+    let picked = |told: Option<Activated>| match told.and_then(|a| a.value) {
+        Some(Value::Selection { indices, .. }) => Some(indices),
+        _ => None,
+    };
+    let mut s = ViewState::new(100);
+    lay_multiple(&mut s, &source, &[1, 3], 3);
+    at(&mut s, 3.);
+    assert_eq!(s.button(true, Instant::now()), None, "both stay");
+    let (on, row) = s.pressable((30., 16. + 32. * 3.)).unwrap();
+    assert_eq!((on.key, on.value), ("list".into(), Some(Value::Index(3))));
+    assert!(s.set_drop_on(Some(&row)) && !s.set_drop_on(Some(&row)));
+    assert!(s.set_drop_on(Some(&"list".into())), "never as a whole");
+    assert!(!s.set_drop_on(None));
+    s.let_go();
+    assert_eq!(s.button(false, Instant::now()), None, "the drag took it");
+    // Let go where it was, it is chosen alone.
+    at(&mut s, 3.);
+    s.button(true, Instant::now());
+    let told = s.button(false, Instant::now());
+    assert_eq!(picked(told), Some([3].into()));
+    // One that is not chosen is at once.
+    at(&mut s, 5.);
+    let told = s.button(true, Instant::now());
+    assert_eq!(picked(told), Some([5].into()));
+}

@@ -1269,12 +1269,15 @@ nk::Widget::fn width(self, px: f64) -> Self
 nk::Window (struct)
 nk::Window: RequestSink
 nk::Window::CONTENT: &str
+nk::Window::fn answer_drop(&mut self, take: Option<Take>, window: &mut Surface)
 nk::Window::fn cancel_menu(&mut self)
 nk::Window::fn captured(&self) -> Option<&Key>
 nk::Window::fn commit(&mut self, window: &mut Surface, rebuild: impl FnMut(&Self) -> WindowContent) -> Result<()>
 nk::Window::fn context_asked(&self) -> Option<&Key>
 nk::Window::fn dialog_enter(&mut self, key: &Key) -> Option<(bool, Vec<Activated>)>
 nk::Window::fn dismiss_popover(&mut self)
+nk::Window::fn drag_asked(&self) -> Option<&Activated>
+nk::Window::fn drop_asked(&self) -> Option<(&Activated, Over<'_>)>
 nk::Window::fn edit_layout<L: WindowLayout>(&mut self, edit: impl FnOnce(&mut L))
 nk::Window::fn editing(&mut self) -> bool
 nk::Window::fn event(&mut self, event: Event, window: &mut Surface) -> Result<(bool, Vec<Activated>)>
@@ -1304,6 +1307,8 @@ nk::Window::fn set_pictures(&mut self, pictures: HashMap<String, Arc<Raster>>)
 nk::Window::fn show(&mut self, page: WindowContent)
 nk::Window::fn show_context_menu(&mut self, rows: Vec<Item>)
 nk::Window::fn sidebar_open(&self) -> bool
+nk::Window::fn start_drag(&mut self, carried: Option<Carried>, window: &mut Surface)
+nk::Window::fn take_dropped(&mut self) -> Option<(Activated, Dropped)>
 nk::Window::fn to_top(&mut self)
 nk::Window::fn value(&self, key: &Key) -> Option<f64>
 nk::Window::fn window_background(&self) -> Option<WindowBackground>
@@ -1376,6 +1381,9 @@ nk::WindowModel::fn content(&self, look: &WindowStyle) -> Node (required)
 nk::WindowModel::fn context_menu(&self, on: &Key) -> Vec<Item>
 nk::WindowModel::fn decorate(&self, look: &WindowStyle, page: &mut WindowContent)
 nk::WindowModel::fn dialog(&self) -> Option<WindowDialog<Self>>
+nk::WindowModel::fn drag(&self, from: &Activated) -> Option<Carried>
+nk::WindowModel::fn drop_over(&self, on: &Activated, over: &Over<'_>) -> Option<Take>
+nk::WindowModel::fn dropped(&mut self, on: Activated, what: Dropped) -> bool
 nk::WindowModel::fn file_answered(&mut self, answer: FileAnswer)
 nk::WindowModel::fn file_question(&self) -> Option<FileQuestion>
 nk::WindowModel::fn foot(&self) -> Option<Node>
@@ -1645,6 +1653,7 @@ nk::check::Story::fn choose(self, key: impl Into<Key>, label: &str) -> Self
 nk::check::Story::fn choose_in_menu(self, key: impl Into<Key>, label: &str) -> Self
 nk::check::Story::fn click(self, key: impl Into<Key>) -> Self
 nk::check::Story::fn close(self) -> Self
+nk::check::Story::fn drag(self, from: impl Into<Key>, to: impl Into<Key>, copy: bool) -> Self
 nk::check::Story::fn file(self, path: impl Into<PathBuf>) -> Self
 nk::check::Story::fn is_closed(self) -> Self
 nk::check::Story::fn key(self, accelerator: &str) -> Self
@@ -1685,6 +1694,29 @@ nk::constraint::Rule::Match(Key)
 nk::constraint::Rule::Start
 nk::diagnostics::critical = fn critical(message: String)
 nk::diagnostics::warning = fn warning(message: String)
+nk::drag::Carried (struct)
+nk::drag::Carried::fn data(&self, mime: &str) -> Option<&[u8]>
+nk::drag::Carried::fn icon(self, icon: Image) -> Self
+nk::drag::Carried::fn movable(self) -> Self
+nk::drag::Carried::fn new(words: impl Into<String>) -> Self
+nk::drag::Carried::fn offer(self, mime: impl Into<String>, data: impl Into<Vec<u8>>) -> Self
+nk::drag::DropAction (enum)
+nk::drag::DropAction::Copy
+nk::drag::DropAction::Move
+nk::drag::Dropped (struct)
+nk::drag::Dropped.action: DropAction
+nk::drag::Dropped.data: Vec<u8>
+nk::drag::Dropped.mime: String
+nk::drag::Over (struct)<'a>
+nk::drag::Over.copy: bool
+nk::drag::Over::fn data(&self, mime: &str) -> Option<&[u8]>
+nk::drag::Over::fn of(carried: &'a Carried, copy: bool) -> Self
+nk::drag::Over::fn offers(&self, mime: &str) -> bool
+nk::drag::Take (struct)
+nk::drag::Take.action: DropAction
+nk::drag::Take.mime: String
+nk::drag::Take::fn copy(mime: impl Into<String>) -> Self
+nk::drag::Take::fn moving(mime: impl Into<String>) -> Self
 nk::files::Entry (struct)
 nk::files::Entry.icon: String
 nk::files::Entry.is_dir: bool
@@ -1754,6 +1786,7 @@ nk::files::Sources::fn recents(&self) -> Result<Vec<Recent>>
 nk::files::Sources::fn thumbnail(&self, path: &Path, large: bool) -> Option<PathBuf>
 nk::files::Sources::fn thumbnail_uri(&self, uri: &str, large: bool) -> Option<PathBuf>
 nk::files::Sources::fn user() -> Result<Self>
+nk::files::URI_LIST: &str
 nk::files::Version (struct)
 nk::files::Version: From<&Metadata>
 nk::files::Version::fn of(path: &Path) -> Result<Option<Self>>
@@ -1762,6 +1795,8 @@ nk::files::file_uri = fn file_uri(path: &Path) -> Option<String>
 nk::files::read = fn read(path: &Path) -> Result<(Vec<u8>, Version)>
 nk::files::save = fn save(path: &Path, bytes: &[u8]) -> Result<Version>
 nk::files::size_text = fn size_text(bytes: u64) -> String
+nk::files::uri_list = fn uri_list<'a>(paths: impl IntoIterator<Item = &'a Path>) -> String
+nk::files::uri_paths = fn uri_paths(list: &[u8]) -> Option<Vec<PathBuf>>
 nk::menu::Heading (struct)
 nk::menu::Heading.key: Key
 nk::menu::Heading.label: String

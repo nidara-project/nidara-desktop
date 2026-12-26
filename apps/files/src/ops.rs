@@ -175,9 +175,9 @@ pub fn within(path: &Path, folder: &Path) -> bool {
     real(path).starts_with(real(folder))
 }
 
-/// Something in the Trash: where it is and where it came from.
+/// Something that is not where it was, in the Trash or moved: where it is and where it came from.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Trashed {
+pub struct Away {
     pub file: PathBuf,
     pub from: PathBuf,
 }
@@ -256,7 +256,7 @@ fn info_of(trash: &Path, name: &OsStr) -> PathBuf {
 }
 
 /// Moves `path` to its disk's Trash.
-pub fn trash(path: &Path, data: &Path) -> io::Result<Trashed> {
+pub fn trash(path: &Path, data: &Path) -> io::Result<Away> {
     let (trash, top) = trash_for(path, data)?;
     for dir in [&trash, &trash.join("files"), &trash.join("info")] {
         match fs::DirBuilder::new().mode(0o700).create(dir) {
@@ -312,7 +312,7 @@ pub fn trash(path: &Path, data: &Path) -> io::Result<Trashed> {
             let _ = fs::remove_file(&info);
             return Err(e);
         }
-        return Ok(Trashed {
+        return Ok(Away {
             file,
             from: path.into(),
         });
@@ -329,14 +329,17 @@ pub fn origin(file: &Path) -> Option<PathBuf> {
 }
 
 /// Puts something back where it was, under a numbered name when that one is taken again.
-pub fn restore(item: &Trashed) -> io::Result<PathBuf> {
+pub fn restore(item: &Away) -> io::Result<PathBuf> {
     let parent = item.from.parent().ok_or(io::ErrorKind::InvalidInput)?;
     let name = item.from.file_name().ok_or(io::ErrorKind::InvalidInput)?;
     fs::create_dir_all(parent)?;
     let to = free_name(parent, name)?;
     relocate(&item.file, &to, &Work::default())?;
     if let (Some(trash), Some(name)) = (
-        item.file.parent().and_then(Path::parent),
+        // Only a Trash keeps a note of what it holds.
+        (item.file.parent())
+            .filter(|p| p.ends_with("files"))
+            .and_then(Path::parent),
         item.file.file_name(),
     ) {
         let _ = fs::remove_file(info_of(trash, name));
@@ -417,7 +420,7 @@ mod tests {
         fs::write(&file, "new").unwrap();
         let first = data.join("Trash/files/ñ 100%.txt");
         let from = origin(&first).unwrap();
-        let back = restore(&Trashed { file: first, from }).unwrap();
+        let back = restore(&Away { file: first, from }).unwrap();
         assert_eq!(back, dir.path().join("ñ 100% (2).txt"));
         assert_eq!((read(&back), read(&file)), ("one".into(), "new".into()));
         assert_eq!(fs::read_dir(data.join("Trash/info")).unwrap().count(), 1);

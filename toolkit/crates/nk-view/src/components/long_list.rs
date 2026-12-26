@@ -701,6 +701,18 @@ impl Component for LongList {
     }
     /// A row not chosen is chosen; one of those chosen leaves them all. Where no row is,
     /// nothing is chosen.
+    fn keeps_choice(&self) -> bool {
+        true
+    }
+    fn keeps_picked(
+        &self,
+        state: Option<&dyn Any>,
+        index: usize,
+        modifiers: nk_wayland::PointerModifiers,
+    ) -> bool {
+        let several = self.multiple.as_ref().is_some_and(|m| m.selected.len() > 1);
+        several && !modifiers.ctrl && !modifiers.shift && self.is_selected(index, state)
+    }
     fn context(&self, cx: &mut Input<'_>, item: Option<usize>, _at: (f64, f64)) {
         match item {
             Some(i) if !self.is_selected(i, cx.state.as_deref()) => {

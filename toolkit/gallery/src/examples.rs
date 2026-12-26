@@ -199,6 +199,35 @@ mod menu {
     }
 }
 
+mod drag {
+    use nk::Activated;
+    use nk::drag::{Carried, Dropped, Over, Take};
+
+    const NOTE: &str = "text/plain;charset=utf-8";
+
+    // For the model's `drag`: what goes with the pointer from a row of the list "notes".
+    fn drag(from: &Activated, notes: &[String]) -> Option<Carried> {
+        let row = from.index().filter(|_| from.key.0 == "notes")?;
+        let note = notes.get(row)?;
+        Some(Carried::new(note).offer(NOTE, note.clone()).movable())
+    }
+
+    // For its `drop_over`: whether it can be let go there, and as what.
+    fn drop_over(on: &Activated, over: &Over<'_>) -> Option<Take> {
+        let here = on.key.0 == "archive" && over.offers(NOTE);
+        here.then(|| match over.copy {
+            true => Take::copy(NOTE),
+            false => Take::moving(NOTE),
+        })
+    }
+
+    // For its `dropped`: what was let go. True when the page changes.
+    fn dropped(what: Dropped, archive: &mut Vec<String>) -> bool {
+        archive.extend(String::from_utf8(what.data).ok());
+        true
+    }
+}
+
 mod color {
     fn editor(color: nk::Hsv) -> nk::Node {
         nk::ColorEditor::new("ink", "ink", color).into()

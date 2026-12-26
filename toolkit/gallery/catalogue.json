@@ -101,6 +101,7 @@
         {"name": "Menu and item", "nk": ["nk::shell::PopupMenu", "nk::MenuItem", "nk::MenuSeparator"], "gtk": "Gtk.PopoverMenu", "appkit": "NSMenu", "swiftui": "Menu / .contextMenu", "status": "view", "users": "dropdown lists; dock, bar, tray and Apps menus (nk::shell::PopupMenu)", "page": "menu"},
         {"name": "App menu bar", "nk": ["nk::PopoverMenuBar"], "gtk": "Gtk.PopoverMenuBar", "appkit": "NSMenu (main)", "swiftui": "Commands / CommandMenu", "status": "view", "users": "this gallery", "page": "menu"},
         {"name": "Context menu", "nk": ["nk::menu::Item"], "gtk": "Gtk.PopoverMenu (with a Gtk.GestureClick)", "appkit": "NSView.menu(for:)", "swiftui": ".contextMenu", "status": "view", "users": "Files, any app (WindowModel::context_menu)", "page": "menu"},
+        {"name": "Drag and drop", "nk": ["nk::drag::Carried", "nk::drag::Over", "nk::drag::Take", "nk::drag::Dropped"], "gtk": "Gtk.DragSource / Gtk.DropTarget", "appkit": "NSDraggingSource / NSDraggingDestination", "swiftui": ".draggable / .dropDestination", "status": "view", "users": "Files, any app (WindowModel::drag, drop_over, dropped)", "page": "drag"},
         {"name": "Tooltip", "nk": ["nk::shell::Tooltip"], "gtk": "Gtk.Tooltip", "appkit": "toolTip", "swiftui": ".help(_:)", "status": "view", "users": "any control (Node::tooltip); the dock's items (#1186)", "page": "tooltips"}
       ]
     },

@@ -43,6 +43,7 @@ pub use auxiliary::AuxiliaryWindow;
 mod window_dialog;
 mod window_loop;
 pub use nk_wayland::{CloseRequest, CursorShape};
+pub use window::drag;
 pub use window_dialog::{DialogHost, DialogModel, OwnDialog, WindowDialog, window_dialog};
 pub use window_loop::{ActivationRequest, WindowModel, WindowOptions, WindowShortcut, run_window};
 mod transient;

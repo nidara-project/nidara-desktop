@@ -79,6 +79,8 @@ pub(super) struct Layer {
     pub buffers: Vec<Buffer>,
     attached: Option<wl_buffer::WlBuffer>,
     size: (u32, u32),
+    /// Where it was last put, in the window's surface.
+    pub at: (f64, f64),
     /// The logical size last staged on the viewport. Below scale 1 two sizes can share a
     /// buffer size, so a kept buffer may still need a new destination.
     destination: Option<(u32, u32)>,
@@ -203,6 +205,7 @@ impl Surface {
             buffers: Vec::new(),
             attached: None,
             size,
+            at: (0., 0.),
             destination: None,
             pending: true,
         });
@@ -389,6 +392,7 @@ impl Surface {
         fixed(&[x, y])?;
         let l = self.layer(id)?;
         l.proxy.set_position(x, y);
+        l.at = (x, y);
         l.pending = true;
         Ok(())
     }

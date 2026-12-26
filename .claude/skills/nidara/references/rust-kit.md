@@ -119,6 +119,13 @@ For what the secondary button opens, return `nk::menu::Item`s from `WindowModel:
 (VIEW.md §41, "Context menu"). A control that has something to choose first answers
 `Component::context`, as `LongList` does; never read the button in an app.
 
+For dragging, answer `WindowModel::drag`, `drop_over` and `dropped` (`nk::drag`, VIEW.md §41, "Drag
+and drop"); never call `Surface::start_drag` from an app. A component that keeps the choice of
+others answers `keeps_choice` (it is never outlined whole) and `keeps_picked` (a press on one of
+several chosen waits for the release). A drag over a window's layer (its sidebar, its header)
+arrives in the root surface's coordinates. A private desktop's own window has no pointer picture:
+capture it from inside, with `grim -c` on Hyalo's `WAYLAND_DISPLAY`.
+
 For a modeless inspector or palette (VIEW.md §40), keep an `nk::AuxiliaryWindow` in
 the owner model. Use `present` from `activate`, collect completion with `poll` and use
 `request_close` for a cancellable close. Owner teardown ends the companion. Its

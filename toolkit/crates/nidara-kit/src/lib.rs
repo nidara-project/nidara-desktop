@@ -56,7 +56,7 @@ pub use nk_view::{
     TransitionState, TransitionStyle, Type, TypeScale, TypeStyle, Value, Wash, Weight, Widget,
     Window, WindowAppearance, WindowChromeStyle, WindowContent, WindowDialog, WindowModel,
     WindowOptions, WindowShortcut, WindowStyle, actions, calendar, children, column, constraint,
-    diagnostics, menu, parse_color, row, run_window, text,
+    diagnostics, drag, menu, parse_color, row, run_window, text,
 };
 
 /// For a program that puts views on surfaces of its own: the desktop's shell and lock screen.

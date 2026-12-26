@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Files: the person's folders and what is in them, on the kit's own file views.
 mod about;
+mod drag;
 mod folder;
 mod job;
 mod open;
@@ -19,7 +20,7 @@ use nk::{
     Window, WindowContent, WindowDialog, WindowModel, WindowOptions, WindowShortcut, WindowStyle,
 };
 use open::Opener;
-use ops::Trashed;
+use ops::Away;
 use pictures::{Job as Picture, Pictures};
 use std::{
     collections::{HashMap, VecDeque},
@@ -125,7 +126,7 @@ struct App {
     job: Option<Job>,
     waiting: VecDeque<Task>,
     /// What has just been done or went wrong, said once, with what `Undo` puts back.
-    said: Option<(u64, String, Vec<Trashed>)>,
+    said: Option<(u64, String, Vec<Away>)>,
     said_before: u64,
     pictures: Pictures,
     viewport: Option<(f64, f64)>,
@@ -215,7 +216,7 @@ impl App {
         format!("files/{}/{}", self.folder.generation, self.columns()).into()
     }
 
-    fn say(&mut self, words: String, undo: Vec<Trashed>) {
+    fn say(&mut self, words: String, undo: Vec<Away>) {
         self.said_before += 1;
         self.said = Some((self.said_before, words, undo));
     }
@@ -297,6 +298,8 @@ impl App {
         let n = outcome.trashed.len() as u64;
         if n > 0 {
             self.say(tn("trashed", n), outcome.trashed);
+        } else if !outcome.moved.is_empty() {
+            self.say(tn("moved", outcome.moved.len() as u64), outcome.moved);
         } else if outcome.restored > 0 {
             self.say(tn("restored", outcome.restored as u64), vec![]);
         }
@@ -533,7 +536,7 @@ impl App {
                     .iter()
                     .filter_map(|file| {
                         let from = ops::origin(file)?;
-                        Some(Trashed {
+                        Some(Away {
                             file: file.clone(),
                             from,
                         })
@@ -1118,6 +1121,16 @@ impl WindowModel for App {
         } else {
             vec![]
         }
+    }
+
+    fn drag(&self, from: &Activated) -> Option<nk::drag::Carried> {
+        self.carried(from)
+    }
+    fn drop_over(&self, on: &Activated, over: &nk::drag::Over<'_>) -> Option<nk::drag::Take> {
+        self.take(on, over)
+    }
+    fn dropped(&mut self, on: Activated, what: nk::drag::Dropped) -> bool {
+        self.landed(&on, &what)
     }
 
     fn activate(&mut self, action: Activated, activation: &mut ActivationRequest<'_>) -> bool {

@@ -181,7 +181,9 @@ pub enum Event {
         request: u64,
         text: Option<String>,
     },
-    /// A drag from any client came over the root surface, at (x, y) in its coordinates,
+    /// A drag from any client came over the window, at (x, y) in the root surface's
+    /// coordinates also when a layer of it is what lies there (going from one to another is a
+    /// leave and an enter),
     /// offering these types. Nothing is accepted until the app says so (`accept_drop`).
     DragEnter {
         x: f64,
@@ -208,6 +210,8 @@ pub enum Event {
     Drop {
         mime: String,
         data: Vec<u8>,
+        /// What the app accepted it as.
+        action: DropAction,
         /// The drag's enter serial: what an activation token for what the drop starts
         /// is made with (`request_activation_token`). A drop is something the user did.
         serial: u32,
@@ -224,6 +228,29 @@ pub enum Event {
     /// press outside it, which also reaches what it landed on.
     FocusGrabCleared,
     Error(String),
+}
+/// What is done with what is dropped: a copy, or the thing itself, which leaves where it was.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DropAction {
+    Copy,
+    Move,
+}
+impl DropAction {
+    fn wire(self) -> wl_data_device_manager::DndAction {
+        match self {
+            Self::Copy => wl_data_device_manager::DndAction::Copy,
+            Self::Move => wl_data_device_manager::DndAction::Move,
+        }
+    }
+    /// `self` as the source allows it: what it does not let go is copied, and what it only
+    /// lets go is never taken for a copy.
+    fn of(self, source: wl_data_device_manager::DndAction) -> Option<Self> {
+        let has = |a: Self| source.contains(a.wire());
+        match self {
+            Self::Move if has(Self::Move) => Some(Self::Move),
+            _ => has(Self::Copy).then_some(Self::Copy),
+        }
+    }
 }
 /// Destination intent, separate from Wayland's Copy negotiation. Pin requests
 /// Alias on Hyalo; another compositor without the optional protocol shows Copy.
@@ -457,13 +484,18 @@ struct Offer {
     plain: bool,
     /// Every type it offers, in order (a drag's offer is described by these).
     mimes: Vec<String>,
+    /// What a drag's source lets be done with it.
+    actions: wl_data_device_manager::DndAction,
 }
 /// A drag from any client over the root surface, until it leaves or its drop is read.
 struct Drag {
     offer: wl_data_offer::WlDataOffer,
     serial: u32,
+    /// Where the surface it is over lies in the window's.
+    at: (f64, f64),
     /// The type the app accepts now (`accept_drop`), if any.
     accepted: Option<String>,
+    action: DropAction,
     preview_requested: bool,
     preview: Option<(String, drop_preview::Preview)>,
     cached: Option<(String, Vec<u8>)>,
@@ -473,6 +505,7 @@ struct Dropped {
     offer: wl_data_offer::WlDataOffer,
     serial: u32,
     mime: String,
+    action: DropAction,
     transfer: Transfer,
 }
 struct Transfer {
@@ -931,6 +964,7 @@ impl Surface {
         d.offer.accept(d.serial, mime.map(str::to_owned));
         d.offer.set_actions(action, action);
         d.accepted = mime.map(str::to_owned);
+        d.action = DropAction::Copy;
         let serial = d.serial;
         self.send_drag_feedback(
             serial,
@@ -940,6 +974,27 @@ impl Surface {
                 DragFeedback::None
             },
         );
+    }
+    /// `accept_drop`, as a copy or a move: what it will be taken as, which is a copy where the
+    /// source does not let the thing go. None when it is refused.
+    pub fn accept_drop_as(&mut self, mime: Option<&str>, action: DropAction) -> Option<DropAction> {
+        let source = self.drag_actions();
+        let action = action.of(source).filter(|_| mime.is_some());
+        self.accept_drop(mime.filter(|_| action.is_some()));
+        let d = self.drag.as_mut()?;
+        d.accepted.as_ref()?;
+        d.action = action?;
+        d.offer.set_actions(d.action.wire(), d.action.wire());
+        action
+    }
+    fn drag_actions(&self) -> wl_data_device_manager::DndAction {
+        let offer = self.drag.as_ref().map(|d| &d.offer);
+        let found = self.offers.iter().find(|o| Some(&o.proxy) == offer);
+        found.map_or(wl_data_device_manager::DndAction::empty(), |o| o.actions)
+    }
+    /// The modifier keys held now, as far as the window is told (it has the keyboard).
+    pub fn held_modifiers(&self) -> PointerModifiers {
+        self.keyboard.pointer_modifiers()
     }
     fn send_drag_feedback(&self, serial: u32, intent: DragFeedback) {
         if let (Some(feedback), Some(surface)) = (&self.drag_feedback, &self.surface) {
@@ -987,13 +1042,15 @@ impl Surface {
     }
 
     /// Start a drag from the root surface with the press `serial` (a button held now):
-    /// it offers each `(mime, data)` as a copy, and `icon` follows the pointer. The data
+    /// it offers each `(mime, data)` as a copy, or to be moved too where `movable`, and `icon`
+    /// follows the pointer. The data
     /// is handed to whoever asks for it while the drag lasts; `Event::DragEnded` says how
     /// it ended. Ours, not a toolkit look: the app paints the icon.
     pub fn start_drag(
         &mut self,
         serial: u32,
         offers: Vec<(String, Vec<u8>)>,
+        movable: bool,
         icon: Option<DragIcon>,
     ) -> std::result::Result<(), DragFailure> {
         let (Some(m), Some(d), Some(origin), Some(compositor)) = (
@@ -1020,7 +1077,11 @@ impl Surface {
         for (mime, _) in &offers {
             source.offer(mime.clone());
         }
-        source.set_actions(wl_data_device_manager::DndAction::Copy);
+        let mut actions = DropAction::Copy.wire();
+        if movable {
+            actions |= DropAction::Move.wire();
+        }
+        source.set_actions(actions);
         let icon = icon.and_then(|i| {
             let shm = self.shm.as_ref()?;
             let size = i.pixels.len();
@@ -1119,6 +1180,7 @@ impl Surface {
                         self.events.push(Event::Drop {
                             mime: d.mime,
                             data: d.transfer.bytes,
+                            action: d.action,
                             serial: d.serial,
                         });
                         break;
@@ -3013,6 +3075,7 @@ impl Dispatch<wl_data_device::WlDataDevice, ()> for Surface {
                 utf8: false,
                 plain: false,
                 mimes: Vec::new(),
+                actions: wl_data_device_manager::DndAction::empty(),
             }),
             wl_data_device::Event::Selection { id } => {
                 w.selection = id;
@@ -3030,7 +3093,7 @@ impl Dispatch<wl_data_device::WlDataDevice, ()> for Surface {
                     keep
                 });
             }
-            // Drag and drop: only over the root surface (its layers and popups take none).
+            // Drag and drop: over the root surface and its layers (a popup takes none).
             wl_data_device::Event::Enter {
                 serial,
                 surface,
@@ -3040,9 +3103,13 @@ impl Dispatch<wl_data_device::WlDataDevice, ()> for Surface {
             } => {
                 w.end_drag();
                 let Some(offer) = id else { return };
-                if w.surface.as_ref() != Some(&surface) {
+                let at = if w.surface.as_ref() == Some(&surface) {
+                    (0., 0.)
+                } else if let Some(layer) = w.layers.iter().find(|l| l.surface == surface) {
+                    layer.at
+                } else {
                     return;
-                }
+                };
                 let mimes = w
                     .offers
                     .iter()
@@ -3054,15 +3121,24 @@ impl Dispatch<wl_data_device::WlDataDevice, ()> for Surface {
                 w.drag = Some(Drag {
                     offer,
                     serial,
+                    at,
                     accepted: None,
+                    action: DropAction::Copy,
                     preview_requested: false,
                     preview: None,
                     cached: None,
                 });
-                w.events.push(Event::DragEnter { x, y, mimes });
+                w.events.push(Event::DragEnter {
+                    x: x + at.0,
+                    y: y + at.1,
+                    mimes,
+                });
             }
-            wl_data_device::Event::Motion { x, y, .. } if w.drag.is_some() => {
-                w.events.push(Event::DragMotion(x, y));
+            wl_data_device::Event::Motion { x, y, .. } => {
+                if let Some(d) = &w.drag {
+                    let (x, y) = (x + d.at.0, y + d.at.1);
+                    w.events.push(Event::DragMotion(x, y));
+                }
             }
             wl_data_device::Event::Leave => w.end_drag(),
             wl_data_device::Event::Drop => {
@@ -3093,6 +3169,7 @@ impl Dispatch<wl_data_device::WlDataDevice, ()> for Surface {
                     w.events.push(Event::Drop {
                         mime,
                         data,
+                        action: d.action,
                         serial: d.serial,
                     });
                     return;
@@ -3112,6 +3189,7 @@ impl Dispatch<wl_data_device::WlDataDevice, ()> for Surface {
                     offer: d.offer,
                     serial: d.serial,
                     mime,
+                    action: d.action,
                     transfer: Transfer {
                         file: read.into(),
                         bytes: Vec::new(),
@@ -3132,9 +3210,15 @@ impl Dispatch<wl_data_offer::WlDataOffer, ()> for Surface {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if let wl_data_offer::Event::Offer { mime_type } = e
-            && let Some(o) = w.offers.iter_mut().find(|o| o.proxy == *p)
+        let Some(o) = w.offers.iter_mut().find(|o| o.proxy == *p) else {
+            return;
+        };
+        if let wl_data_offer::Event::SourceActions {
+            source_actions: wayland_client::WEnum::Value(actions),
+        } = e
         {
+            o.actions = actions;
+        } else if let wl_data_offer::Event::Offer { mime_type } = e {
             if o.mimes.len() < 64 {
                 o.mimes.push(mime_type.clone());
             }
@@ -3360,6 +3444,17 @@ mod tests {
             assert!(feedback.action(false).is_empty());
         }
         assert!(DragFeedback::None.action(true).is_empty());
+    }
+    #[test]
+    fn what_a_source_does_not_let_go_is_copied_and_what_it_only_moves_is_not() {
+        let (copy, moved) = (DropAction::Copy, DropAction::Move);
+        let both = copy.wire() | moved.wire();
+        assert_eq!(moved.of(both), Some(moved));
+        assert_eq!(copy.of(both), Some(copy));
+        assert_eq!(moved.of(copy.wire()), Some(copy));
+        assert_eq!(copy.of(moved.wire()), None);
+        let none = wl_data_device_manager::DndAction::empty();
+        assert_eq!(moved.of(none), None);
     }
     #[test]
     fn every_protocol_on_hyalo() {

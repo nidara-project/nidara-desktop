@@ -68,6 +68,8 @@ impl Window {
 
 #[path = "context_menu.rs"]
 mod context_menu;
+#[path = "drag.rs"]
+pub mod drag;
 #[path = "menu_bar.rs"]
 mod menu_bar;
 
@@ -269,6 +271,7 @@ pub struct Window {
     convergence: Convergence,
     bar: menu_bar::BarState,
     context: context_menu::ContextState,
+    drags: drag::DragState,
     /// What the turn asked of the list, done in `commit`.
     menu_request: Option<MenuRequest>,
     popover_request: Option<PopoverRequest>,
@@ -461,6 +464,7 @@ impl Window {
             pending: vec![],
             convergence: Convergence::default(),
             bar: Default::default(),
+            drags: Default::default(),
             context: Default::default(),
             menu_request: None,
             popover_request: None,
@@ -1003,7 +1007,12 @@ impl Window {
             .is_some_and(|m| m.animating())
             || self.views.held().is_some_and(crate::Held::animating)
             || self.views.popover().is_some_and(|(_, _, p)| p.animating());
-        if page_ref!(self).animating() || band_ref!(self).animating() || sliding || menu {
+        if page_ref!(self).animating()
+            || band_ref!(self).animating()
+            || sliding
+            || menu
+            || self.drag_scrolls()
+        {
             16
         } else {
             // Awake when a tooltip falls due.
@@ -1029,6 +1038,7 @@ impl Window {
             return Ok(vec![]);
         }
         let mut out = self.take_actions();
+        self.drag_turn();
         let now = Instant::now();
         for request in self.views.reader_requests() {
             let request = if let Some(modal) = &self.modal_frame {
@@ -1219,6 +1229,9 @@ impl Window {
             }
             event
         };
+        if self.drag_event(&event, window) {
+            return Ok((true, vec![]));
+        }
         if let Event::Focus(active) = &event {
             self.active = *active;
             if !active {
@@ -1415,7 +1428,10 @@ impl Window {
                 true
             }
             Event::Button {
-                pressed, modifiers, ..
+                pressed,
+                modifiers,
+                serial,
+                ..
             } => {
                 let routed = match (pressed, self.pointer) {
                     (true, Some(p)) => self.views.press_with_modifiers(p, now, modifiers),
@@ -1447,6 +1463,9 @@ impl Window {
                         self.route(a, &mut out);
                     }
                     self.paint_dirty = true;
+                    if pressed {
+                        self.drag_press(serial);
+                    }
                 }
                 true
             }

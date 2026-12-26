@@ -457,6 +457,20 @@ pub trait Component: Any {
         _modifiers: nk_wayland::PointerModifiers,
     ) {
     }
+    /// It keeps the choice of others (`pick`): a list, whose rows are pressed for it.
+    fn keeps_choice(&self) -> bool {
+        false
+    }
+    /// Whether a press on its `item` waits for the release to choose: one of several chosen,
+    /// which may be the start of dragging them all.
+    fn keeps_picked(
+        &self,
+        _state: Option<&dyn Any>,
+        _item: usize,
+        _modifiers: nk_wayland::PointerModifiers,
+    ) -> bool {
+        false
+    }
     /// The secondary button went down on it, or on a member of its selection (`item`): what a
     /// menu there will be about is chosen. What was chosen already stays, all of it.
     fn context(&self, _cx: &mut Input<'_>, _item: Option<usize>, _at: (f64, f64)) {}

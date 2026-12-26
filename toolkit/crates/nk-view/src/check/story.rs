@@ -5,7 +5,7 @@ use crate::audit::Nowhere;
 use crate::dialogs::DialogAnswer;
 use crate::host_view::{Host, HostView, Takes, ViewId};
 use crate::{
-    Activated, Key, KeyInput, Node, ViewState, What, WindowModel, WindowOptions, window_loop,
+    Activated, Key, KeyInput, Node, ViewState, What, WindowModel, WindowOptions, drag, window_loop,
 };
 use nk_platform::{file_chooser::FileAnswer, strings};
 use std::fmt::Write;
@@ -114,6 +114,56 @@ impl<'a, M: WindowModel> Story<'a, M> {
         let actions = self.settle(n);
         self.activated(n, actions);
         self
+    }
+    /// Drags the control `from` to `to` and lets go there, both by their middles, with Control
+    /// held for a `copy`. A list's row is `list/item/<its key>`; an empty `to` is the page where
+    /// there is no control.
+    #[track_caller]
+    pub fn drag(mut self, from: impl Into<Key>, to: impl Into<Key>, copy: bool) -> Self {
+        let (from, n) = self.control(from.into());
+        let actions = self.hold(n, &from);
+        self.activated(n, actions);
+        let held = self.under(&from);
+        self.seen[n].state_mut().let_go();
+        let Some(carried) = held.and_then(|h| self.model.drag(&h)) else {
+            self.stop(&format!("{} cannot be dragged", from.0));
+        };
+        let to = to.into();
+        let on = if to.0.is_empty() {
+            Activated {
+                key: to.clone(),
+                action: String::new(),
+                value: None,
+            }
+        } else {
+            let (to, _) = self.control(to.clone());
+            self.under(&to).unwrap_or_else(|| {
+                self.stop(&format!("{} is not under the pointer", to.0));
+            })
+        };
+        let over = drag::Over::of(&carried, copy);
+        let Some((take, data)) = (self.model.drop_over(&on, &over))
+            .and_then(|take| carried.data(&take.mime).map(|d| (take.clone(), d.to_vec())))
+        else {
+            self.stop(&format!("nothing can be dropped on {}", to.0));
+        };
+        let what = drag::Dropped {
+            mime: take.mime,
+            data,
+            action: take.action,
+        };
+        let language = self.language;
+        strings::heard(language, || self.model.dropped(on, what));
+        self.show(None);
+        self
+    }
+    /// What a press in the middle of the control `key` reports.
+    fn under(&self, key: &Key) -> Option<Activated> {
+        self.seen.iter().find_map(|s| {
+            let r = s.state().rect(key)?;
+            let at = (r[0] + r[2] / 2., r[1] + r[3] / 2.);
+            Some(s.state().pressable(at)?.0)
+        })
     }
     /// Presses the secondary button on the control `key`, in its middle, and chooses `label` in
     /// the menu it opens. An empty key is the page where there is no control.
@@ -430,6 +480,13 @@ impl<'a, M: WindowModel> Story<'a, M> {
         }
     }
     fn press(&mut self, n: usize, key: &Key) {
+        let mut actions = self.hold(n, key);
+        let released = self.seen[n].host.release(Instant::now());
+        actions.extend(released.and_then(|(_, a)| a));
+        self.activated(n, actions);
+    }
+    /// The button goes down on `key` and stays down.
+    fn hold(&mut self, n: usize, key: &Key) -> Vec<Activated> {
         for (i, seen) in self.seen.iter_mut().enumerate() {
             if i != n {
                 seen.state_mut().blur();
@@ -439,13 +496,10 @@ impl<'a, M: WindowModel> Story<'a, M> {
         let r = seen.state().rect(key).unwrap_or_default();
         let at = (r[0] + r[2] / 2., r[1] + r[3] / 2.);
         seen.host.focus(Some(seen.id));
-        let now = Instant::now();
-        let mut actions = vec![];
-        actions.extend(seen.host.press(at, now).and_then(|(_, a)| a));
+        let pressed = seen.host.press(at, Instant::now()).and_then(|(_, a)| a);
+        let mut actions: Vec<_> = pressed.into_iter().collect();
         actions.extend(self.settle(n));
-        let seen = &mut self.seen[n];
-        actions.extend(seen.host.release(now).and_then(|(_, a)| a));
-        self.activated(n, actions);
+        actions
     }
     /// The components' own requests after an input, and what they told the app.
     fn settle(&mut self, n: usize) -> Vec<Activated> {

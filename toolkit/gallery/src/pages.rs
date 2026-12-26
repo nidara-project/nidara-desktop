@@ -59,7 +59,7 @@ fn status_text(s: &str) -> &'static str {
 }
 
 /// Each page: its id (what the check and `--page` name), its title and its glyph.
-pub const PAGES: [(&str, &str, &str); 55] = [
+pub const PAGES: [(&str, &str, &str); 56] = [
     // Overview
     ("status", "Status", "nd-emblem-default"),
     // Materials
@@ -75,6 +75,7 @@ pub const PAGES: [(&str, &str, &str); 55] = [
     ("slider", "Slider", "nd-display-brightness"),
     ("dropdown", "Dropdown", "nd-pan-down"),
     ("menu", "Menu", "nd-clipboard-list"),
+    ("drag", "Drag and drop", "nd-hand"),
     ("color", "Colour editor", "nd-view-grid"),
     // Toolkit: writing
     ("entry", "Text field", "nd-input-keyboard"),
@@ -176,6 +177,8 @@ pub struct Model {
     pub command: Option<usize>,
     pub menu_action: &'static str,
     pub menu_details: bool,
+    /// In which box each thing of the drag page is.
+    pub boxed: [Option<usize>; 3],
     pub long_title: bool,
     pub menu_compact: bool,
     /// The group of glass: what its capsule shows, and whether its buttons are away.
@@ -270,6 +273,7 @@ impl Default for Model {
             command: None,
             menu_action: "No command chosen",
             menu_details: false,
+            boxed: [None; 3],
             long_title:false,
             menu_compact: false,
             shows: 0,
@@ -561,6 +565,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "check" => checks(m, t),
         "dropdown" => dropdowns(m, t, k.dropdown),
         "menu" => menus(m, t, k.dropdown),
+        "drag" => dragging(m, t),
         "segmented" => segmenteds(m, t),
         "swatches" => swatches(m, t, k.colors),
         "row" => rows(m, t),
@@ -1751,6 +1756,56 @@ pub fn menu_bar(m: &Model) -> Option<nk::menu::Model> {
                 ],
             )
     })
+}
+
+const THINGS: [&str; 3] = ["Letter", "Photo", "Key"];
+const BOXES: [&str; 2] = ["Home", "Work"];
+
+/// What the drag page carries from the control `from`: one of its things.
+pub fn carried(from: &nk::Key) -> Option<nk::drag::Carried> {
+    let i: usize = from.0.strip_prefix("dg/thing/")?.parse().ok()?;
+    let icon = nk::Image::new("dg/carried", "nd-file", 16.);
+    let carried = nk::drag::Carried::new(THINGS[i]).icon(icon);
+    Some(carried.offer("text/plain", i.to_string()).movable())
+}
+/// The box a drop on `on` falls into.
+pub fn dropped_in(on: &nk::Key) -> Option<usize> {
+    on.0.strip_prefix("dg/box/")?.parse().ok()
+}
+
+fn dragging(m: &Model, t: &TypeScale) -> Vec<Node> {
+    let things = THINGS.iter().enumerate().map(|(i, name)| {
+        nk::Button::new(format!("dg/thing/{i}"), *name, "noop")
+            .enabled(m.boxed[i].is_none())
+            .into()
+    });
+    let boxes = BOXES.iter().enumerate().map(|(b, name)| {
+        let inside = (0..THINGS.len()).filter(|&i| m.boxed[i] == Some(b));
+        let inside: Vec<_> = inside.map(|i| THINGS[i]).collect();
+        let words = match inside.is_empty() {
+            true => format!("{name}: empty"),
+            false => format!("{name}: {}", inside.join(", ")),
+        };
+        nk::Button::new(format!("dg/box/{b}"), words, "noop")
+            .grow()
+            .into()
+    });
+    let row = |key: &str, of: Vec<Node>| nk::Row::new(key, of).gap(Space::S3).into();
+    vec![section(
+        "dg-things",
+        "Drag a thing onto a box: what it would be let go on is outlined",
+        t,
+        nk::Column::new(
+            "dg/col",
+            vec![
+                row("dg/things", things.collect()),
+                row("dg/boxes", boxes.collect()),
+                nk::Button::new("dg/reset", "Take them all out", "drag-reset").into(),
+            ],
+        )
+        .gap(Space::S3)
+        .into(),
+    )]
 }
 
 /// A menu of commands (`nk::shell::PopupMenu`): its rows as its popup shows them, on the same panel
@@ -5536,6 +5591,7 @@ mod catalogue_tests {
         public.insert("FileQuestion".into());
         public.insert("PopoverMenuBar".into());
         public.insert("menu::Item".into());
+        public.extend(["Carried", "Over", "Take", "Dropped"].map(|n| format!("drag::{n}")));
         public.insert("AuxiliaryWindow".into());
         public.extend(exported(lib, "shell_surface"));
         // What only the desktop uses is reached through `nk::shell`, and the catalogue says so.

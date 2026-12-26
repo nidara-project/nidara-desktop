@@ -146,7 +146,8 @@ the reader tree through the common Reveal, as in the existing Settings implement
 The command menu and its commands are in nk-view: `nk::shell::PopupMenu` holding
 `nk::MenuItem::{action, check, radio}` rows and `nk::MenuSeparator`s (VIEW.md §19, gallery
 page `menu`), which the dock's, the bar's and the tray's menus use. A window's context menu is one
-too: `WindowModel::context_menu` gives its commands (VIEW.md §41). Submenus, row icons and
+too: `WindowModel::context_menu` gives its commands (VIEW.md §41). Dragging and dropping is `WindowModel::drag`,
+`drop_over` and `dropped` (VIEW.md §41, gallery page `drag`). Submenus, row icons and
 accelerators, anchored content and the tooltip remain catalogue targets.
 
 ## Feedback & dialogs
