@@ -649,7 +649,12 @@ impl Launcher {
         });
         let side = self.icon_side() as u32;
         let icon = self.asset(&e).map(|asset| drag_icon(&asset.raw, side));
-        match w.start_drag(serial, vec![(drag::APP_MIME.to_string(), data)], icon) {
+        match w.start_drag(
+            serial,
+            vec![(drag::APP_MIME.to_string(), data)],
+            false,
+            icon,
+        ) {
             Ok(()) => {
                 self.dragging = true;
                 self.pressed = None;

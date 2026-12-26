@@ -315,6 +315,38 @@ pub fn file_uri(path: &Path) -> Option<String> {
     Some(uri)
 }
 
+/// The type files go by when they are dragged or copied from one app to another.
+pub const URI_LIST: &str = "text/uri-list";
+
+/// `paths` as `URI_LIST`: one to a line. A relative one is left out.
+pub fn uri_list<'a>(paths: impl IntoIterator<Item = &'a Path>) -> String {
+    let uris = paths.into_iter().filter_map(file_uri);
+    uris.map(|uri| uri + "\r\n").collect()
+}
+
+/// The files a `URI_LIST` names. None when it names something that is not a file here: some
+/// of what was given is never taken for all of it.
+pub fn uri_paths(list: &[u8]) -> Option<Vec<PathBuf>> {
+    let lines = std::str::from_utf8(list).ok()?.lines().map(str::trim);
+    let uris = lines.filter(|l| !l.is_empty() && !l.starts_with('#'));
+    let paths: Option<Vec<_>> = uris
+        .map(|uri| Url::parse(uri).ok()?.to_file_path().ok())
+        .collect();
+    paths.filter(|p| !p.is_empty())
+}
+
+#[cfg(test)]
+#[test]
+fn files_go_from_one_app_to_another_whole_or_not_at_all() {
+    let paths = [PathBuf::from("/a/two words.txt"), PathBuf::from("/a/ñ#1")];
+    let list = uri_list(paths.iter().map(PathBuf::as_path));
+    assert_eq!(uri_paths(list.as_bytes()), Some(paths.to_vec()));
+    let with = |line: &str| uri_paths(format!("{list}{line}\r\n").as_bytes());
+    assert_eq!(with("# a note"), Some(paths.to_vec()));
+    assert_eq!(with("https://example.org/a"), None);
+    assert_eq!(uri_paths(b""), None);
+}
+
 #[cfg(test)]
 #[test]
 fn an_apps_data_has_a_folder_of_its_own() {

@@ -135,6 +135,28 @@ impl Gallery {
     }
 
     /// What an activation asks of the model.
+    /// What the drag page gives and takes.
+    fn drags(&mut self, window: &mut Surface) {
+        const TEXT: &str = "text/plain";
+        if let Some(from) = self.window.drag_asked() {
+            let carried = pages::carried(&from.key);
+            self.window.start_drag(carried, window);
+        }
+        if let Some((on, over)) = self.window.drop_asked() {
+            // Only its own: a text from elsewhere is none of its things.
+            let ours = over.data(TEXT).is_some() && pages::dropped_in(&on.key).is_some();
+            let take = ours.then(|| nk::drag::Take::moving(TEXT));
+            self.window.answer_drop(take, window);
+        }
+        if let Some((on, what)) = self.window.take_dropped() {
+            let thing = String::from_utf8(what.data).ok();
+            let thing = thing.and_then(|t| t.parse::<usize>().ok());
+            if let Some(thing) = thing.and_then(|i| self.model.boxed.get_mut(i)) {
+                *thing = pages::dropped_in(&on.key);
+                self.show(self.model.page);
+            }
+        }
+    }
     fn activated(&mut self, a: Activated, window: &mut Surface) {
         let action = a.action.as_str();
         if let Some(id) = action.strip_prefix("page:") {
@@ -280,6 +302,7 @@ impl Gallery {
                 self.model.menu_details = false;
                 self.model.menu_compact = false;
             }
+            "drag-reset" => self.model.boxed = [None; 3],
             "menu-new" => self.model.menu_action = "Chose New document",
             "menu-print" => self.model.menu_action = "Chose Print",
             "menu-undo" => self.model.menu_action = "Chose Undo",
@@ -562,6 +585,7 @@ impl Application for Gallery {
         for a in self.window.idle()? {
             self.activated(a, window);
         }
+        self.drags(window);
         if PAGES[self.model.page].0 == "files" && self.model.files.poll() {
             self.rebuild();
         }
@@ -627,6 +651,7 @@ impl Application for Gallery {
             let rows = shown.then(|| pages::context_menu(&self.model));
             self.window.show_context_menu(rows.unwrap_or_default());
         }
+        self.drags(window);
         self.commit(window)
     }
     fn paint(&mut self, frame: Frame) -> Result<nk_wayland::Painted> {

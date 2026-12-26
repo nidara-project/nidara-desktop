@@ -324,3 +324,97 @@ fn the_gallery_has_one_picked_for_what_is_done_to_it() {
     app.keep_one_picked();
     assert_eq!(app.picked(), [app.folder.rows[0].path.clone()]);
 }
+
+/// The row of `name`, in the person's folder.
+fn row(app: &App, name: &str) -> String {
+    let path = app.sources.home.join(name);
+    let digits = path.as_os_str().as_encoded_bytes().iter();
+    let key: String = digits.map(|b| format!("{b:02x}")).collect();
+    format!("{}/item/{key}", app.list_key().0)
+}
+/// The entry of the sidebar for `path`.
+fn place(app: &App, path: &Path) -> String {
+    let at = app.places.iter().position(|p| p.path() == Some(path));
+    format!("places/place/{}", at.expect("a place"))
+}
+
+#[test]
+fn dragging_a_file_into_a_folder_moves_it_and_can_be_undone() {
+    let app = app();
+    let (letter, documents) = (row(&app, "letter.txt"), row(&app, "Documents"));
+    let story = Story::new("drag", window(), app)
+        .drag(letter.as_str(), documents.as_str(), false)
+        .until(still)
+        .sees_no("letter.txt");
+    let home = story.model().sources.home.clone();
+    assert!(home.join("Documents/letter.txt").exists());
+    let story = story.key("Tab").click("told/button").until(still);
+    assert!(home.join("letter.txt").exists());
+    assert!(!home.join("Documents/letter.txt").exists());
+    // Held down, Control leaves it where it is too.
+    let _ = story
+        .drag(letter.as_str(), documents.as_str(), true)
+        .until(still)
+        .sees("letter.txt");
+    assert!(home.join("Documents/letter.txt").exists());
+}
+
+#[test]
+fn several_chosen_are_dragged_together_and_to_the_trash() {
+    let app = with(|app| {
+        let home = app.sources.home.clone();
+        let both = [home.join("letter.txt"), home.join("notes.txt")];
+        app.folder.pick_paths(both);
+    });
+    let trash = place(&app, &trash_files(&app.sources));
+    let letter = row(&app, "letter.txt");
+    let story = Story::new("drag several", window(), app)
+        .drag(letter.as_str(), trash.as_str(), false)
+        .until(still)
+        .sees_no("letter.txt")
+        .sees_no("notes.txt");
+    assert_eq!(story.model().said.as_ref().map(|s| s.2.len()), Some(2));
+}
+
+#[test]
+fn what_is_dragged_never_goes_where_it_is_nor_into_itself() {
+    let app = app();
+    let at = |name: &str| {
+        let i = app.folder.rows.iter().position(|e| e.name == name);
+        Activated {
+            key: app.list_key(),
+            action: String::new(),
+            value: i.map(Value::Index),
+        }
+    };
+    let home = app.sources.home.clone();
+    let list = nk::files::uri_list([home.join("Documents").as_path()]);
+    let carried = nk::drag::Carried::new("").offer(nk::files::URI_LIST, list);
+    let landing = |on: Activated, copy| app.take(&on, &nk::drag::Over::of(&carried, copy));
+    assert_eq!(landing(at("Documents"), false), None);
+    assert_eq!(landing(at("Documents"), true), None);
+    // On a file it is on the folder shown, where it already is; a copy of it can be made.
+    assert_eq!(landing(at("letter.txt"), false), None);
+    assert!(landing(at("letter.txt"), true).is_some());
+    // Up by the path, and to the Trash only what is ours.
+    let up = Activated {
+        key: "".into(),
+        action: Do::Breadcrumb.into(),
+        value: Some(Value::Index(0)),
+    };
+    assert_eq!(
+        landing(
+            Activated {
+                key: "crumb".into(),
+                ..up
+            },
+            false
+        )
+        .map(|t| t.mime)
+        .as_deref(),
+        Some(nk::files::URI_LIST)
+    );
+    // From another app it is only copied.
+    let there = landing(at("Pictures"), false).unwrap();
+    assert_eq!(there.action, nk::drag::DropAction::Copy);
+}

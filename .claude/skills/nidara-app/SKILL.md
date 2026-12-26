@@ -65,6 +65,7 @@ the person does something → activate(action) changes the model → content() d
 | Which file to open, or where to save | `file_question`, answered in `file_answered` |
 | Keys for its actions | `shortcuts` |
 | A menu on the secondary button | `context_menu`: what can be done with what is under it |
+| Things dragged from one place to another, or to another app | `drag`, `drop_over` and `dropped` |
 | To ask before it closes | `close_requested`: keep the request, accept it later |
 | A message that goes by itself ("Deleted", with Undo) | `foot`: `nk::ToastOverlay::foot`, always returned |
 | Results from the background | `poll` |

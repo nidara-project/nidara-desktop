@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Work on files, off the window's thread: one job at a time, in the order asked.
-use crate::ops::{self, Trashed, Work};
+use crate::ops::{self, Away, Work};
 use std::{
     io,
     path::PathBuf,
@@ -15,14 +15,15 @@ pub enum Task {
     Copy { from: Vec<PathBuf>, to: PathBuf },
     Move { from: Vec<PathBuf>, to: PathBuf },
     Trash { from: Vec<PathBuf>, data: PathBuf },
-    Restore(Vec<Trashed>),
+    Restore(Vec<Away>),
 }
 
-/// What a job left: what it made, where; what went to the Trash; and what stopped it.
+/// What a job left: what it made, where; what went to the Trash or moved; and what stopped it.
 #[derive(Default)]
 pub struct Outcome {
     pub made: Vec<PathBuf>,
-    pub trashed: Vec<Trashed>,
+    pub trashed: Vec<Away>,
+    pub moved: Vec<Away>,
     pub restored: usize,
     pub error: Option<Trouble>,
 }
@@ -135,6 +136,10 @@ fn transfer(
         let target = ops::free_name(&to, name)?;
         if moves {
             ops::relocate(&path, &target, work)?;
+            out.moved.push(Away {
+                file: target.clone(),
+                from: path,
+            });
         } else {
             ops::copy(&path, &target, work)?;
         }

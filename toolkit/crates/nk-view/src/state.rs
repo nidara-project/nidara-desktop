@@ -359,6 +359,10 @@ pub struct ViewState {
     resting: Option<Key>,
     hover: Option<Key>,
     press: Option<Key>,
+    /// The press is on one of several chosen: it is chosen alone on the release.
+    pick_later: Option<((f64, f64), nk_wayland::PointerModifiers)>,
+    /// What a drag over the view would be let go on.
+    drop_on: Option<Key>,
     focus: Option<Key>,
     focus_visible: bool,
     ids: HashMap<Key, u32>,
@@ -450,6 +454,8 @@ impl ViewState {
             resting: None,
             hover: None,
             press: None,
+            pick_later: None,
+            drop_on: None,
             focus: None,
             focus_visible: false,
             ids: HashMap::new(),
@@ -2301,6 +2307,52 @@ impl ViewState {
         #[cfg(not(feature = "visual-inspector"))]
         self.press_or_release(pressed, now, modifiers)
     }
+    /// What is pressed is no longer: a drag took it.
+    pub(crate) fn let_go(&mut self) {
+        (self.press, self.drag, self.pick_later) = (None, None, None);
+        self.last_click = None;
+        self.pointer_leave();
+        self.pending = true;
+    }
+    /// What a press at `pt` would report, and the control it lands on. A list's row reports
+    /// the list and the row's index; the list where it has none, no value.
+    pub(crate) fn pressable(&self, pt: (f64, f64)) -> Option<(Activated, Key)> {
+        let i = self.hit(pt)?;
+        let key = self.placed[i].key.clone();
+        let member = self.placed[i].part()?.component().select_behavior();
+        let (owner, value) = match member {
+            Some(select) => {
+                let owner = self.index(&select.owner)?;
+                (owner, Some(Value::Index(select.item)))
+            }
+            None if self.placed[i].part()?.component().keeps_choice() => (i, None),
+            None => (i, self.typed_value(&key)),
+        };
+        let on = Activated {
+            key: self.placed[owner].key.clone(),
+            action: self.control(owner).action.clone(),
+            value,
+        };
+        Some((on, key))
+    }
+    /// The control what is dragged would be let go on, outlined. True when it changes.
+    pub(crate) fn set_drop_on(&mut self, key: Option<&Key>) -> bool {
+        // A list is outlined by its rows, never as a whole.
+        let one = key.and_then(|k| self.index(k)).filter(|&i| {
+            let part = self.placed[i].part();
+            part.is_some_and(|p| !p.component().keeps_choice())
+        });
+        let key = one.map(|i| self.placed[i].key.clone());
+        let changed = self.drop_on != key;
+        self.drop_on = key;
+        changed
+    }
+    /// The top and bottom of what scrolls at `pt`.
+    pub(crate) fn scrolls_between(&self, pt: (f64, f64)) -> Option<(f64, f64)> {
+        let s = self.regions().filter(|&s| self.over(s, pt)).last()?;
+        let r = self.placed[s].rect;
+        Some((r[1], r[1] + r[3]))
+    }
     /// The secondary button went down where the pointer is: the control there, or the list it is
     /// a row of, and what choosing it for a menu (`Component::context`) told the app.
     pub fn context_press(&mut self) -> (Option<Key>, Option<Activated>) {
@@ -2405,6 +2457,15 @@ impl ViewState {
                 let owner = self.index(&select.owner)?;
                 self.press = Some(key);
                 self.focus_visible = false;
+                let state = self.components.get(&select.owner);
+                let part = self.placed[owner].part()?;
+                self.pick_later = part
+                    .component()
+                    .keeps_picked(state, select.item, modifiers)
+                    .then_some((at, modifiers));
+                if self.pick_later.is_some() {
+                    return None;
+                }
                 let effects =
                     self.component_input(owner, |c, cx| c.pick(cx, select.item, at, modifiers))?;
                 return self.activated(owner, effects);
@@ -2455,9 +2516,14 @@ impl ViewState {
             .part()
             .is_some_and(|p| p.component().select_behavior().is_some())
         {
-            // The owner had it all on the press.
+            // The owner had it all on the press, but for one of several chosen.
             self.pending = true;
-            return None;
+            let (at, modifiers) = self.pick_later.take()?;
+            let select = self.placed[i].part()?.component().select_behavior()?;
+            let owner = self.index(&select.owner)?;
+            let effects =
+                self.component_input(owner, |c, cx| c.pick(cx, select.item, at, modifiers))?;
+            return self.activated(owner, effects);
         }
         let at = self.pointer.unwrap_or_default();
         let effects = self.component_input(i, |c, cx| {
@@ -3767,12 +3833,44 @@ impl ViewState {
             Some(&mut app_icons),
         )
     }
+    /// Where what is dragged would be let go: the accent over it and round it.
+    fn paint_drop(
+        &self,
+        canvas: &mut Canvas,
+        look: ComponentContext<'_>,
+        part: &dyn Fn(usize) -> bool,
+    ) {
+        let on = self.drop_on.as_ref().and_then(|key| self.index(key));
+        let Some(i) = on.filter(|&i| part(i) && self.shown(i)) else {
+            return;
+        };
+        let p = &self.placed[i];
+        let Some(seen) = p.visible() else { return };
+        let outline = p
+            .part()
+            .and_then(|part| part.component().focus_outline(&self.context(i)));
+        let inset = look.tokens.list.inset;
+        let (bounds, corners) = outline.map_or_else(
+            || {
+                let [x, y, w, h] = p.rect;
+                let within = [x + inset, y + inset, w - 2. * inset, h - 2. * inset];
+                (within, [look.tokens.radii.px(crate::Radius::Sm); 4])
+            },
+            |o| (o.bounds, o.corners),
+        );
+        let color = look.tokens.look.accent;
+        canvas.clip(rect(&seen));
+        canvas.rounded_rect(rect(&bounds), corners[0], color.with_alpha(0.22));
+        canvas.rounded_ring_corners(rect(&bounds), corners, look.tokens.focus.width, color);
+        canvas.pop_clip();
+    }
     fn paint_focus(
         &self,
         canvas: &mut Canvas,
         look: ComponentContext<'_>,
         part: &dyn Fn(usize) -> bool,
     ) {
+        self.paint_drop(canvas, look, part);
         for (i, p) in self.placed.iter().enumerate() {
             if !part(i)
                 || !matches!(p.what, What::Control(_))

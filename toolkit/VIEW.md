@@ -3525,6 +3525,34 @@ event and answers with `Window::show_context_menu`. No commands, no menu.
 - `Story::choose_in_menu(key, label)` presses the button on a control and chooses; an empty key is
   the page.
 
+### Drag and drop
+
+`nk::drag`. The window finds what the pointer took hold of and what it is over, draws both and
+scrolls near an edge; the model answers three questions:
+
+| `WindowModel` | Is asked | Returns |
+|---|---|---|
+| `drag(from)` | the pointer pulled `from` 6 px away with the button held | `Carried`: its data in each type (`offer`), the words and icon that go with the pointer, `movable` when it may leave |
+| `drop_over(on, over)` | what is dragged goes to something else, or Control changes | `Take::copy` or `Take::moving` with the type to read, or None: not here |
+| `dropped(on, what)` | it was let go there | whether the page changes |
+
+- `from` and `on` are what a press there reports: the control's key, action and value. A list's row
+  is the list's key and the row's index; the list where it has no row has no value; the page where
+  there is no control is an empty key. Over the header, only its own controls count.
+- A press on one of several chosen rows keeps them all until the release, so they are dragged
+  together. `activate` hears the press before `drag` is asked.
+- `over.data` is what this window itself carries. What comes from another window or app says its
+  types (`offers`) and is read only once dropped: decide again in `dropped`.
+- What is not `movable` arrives as a copy, whatever was asked. Whoever takes it does the moving.
+- The control that would take it wears the accent, a list only on its row. The pointer shows a
+  copy with a plus.
+- Drags of text inside a field, and those a component handles itself (a slider, tabs), are not
+  these.
+- Files go as `nk::files::URI_LIST`: `uri_list` writes it and `uri_paths` reads it.
+- `Story::drag(from, to, copy)` does it in a test. A host without a `WindowModel` answers
+  `drag_asked`, `drop_asked` and `take_dropped` of its `Window` after each event and each `idle`.
+- Dragging has no keys: offer the same with commands (cut and paste, a menu).
+
 ## 42. Constraint layout (#1079)
 
 Use `nk::ConstraintLayout` when a child's position or size follows the measured

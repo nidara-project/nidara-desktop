@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //! The window loop for a single page built from an application's model.
 
+use crate::drag;
 use crate::{
     Activated, Glyphs, Node, Space, Spacer, Window, WindowAppearance, WindowContent, WindowStyle,
 };
@@ -226,6 +227,24 @@ pub trait WindowModel {
         Self: Sized,
     {
         None
+    }
+
+    /// What dragging away from `from` carries, if anything: what a press on it reports (a
+    /// list's row: the list's key and the row's index), already told to `activate`. A row of
+    /// several chosen ones carries them all.
+    fn drag(&self, _from: &Activated) -> Option<drag::Carried> {
+        None
+    }
+    /// What letting go of what is dragged on `on` would do; None, nothing can be dropped
+    /// there. `on` is what a press there reports, with an empty key where there is nothing.
+    /// It is asked again as the pointer goes to something else, and what it is over is
+    /// outlined.
+    fn drop_over(&self, _on: &Activated, _over: &drag::Over<'_>) -> Option<drag::Take> {
+        None
+    }
+    /// It was let go on `on`. True when it changes the page.
+    fn dropped(&mut self, _on: Activated, _what: drag::Dropped) -> bool {
+        false
     }
 
     /// The files the person is being asked for (`nk::FileQuestion`), if any: which to open, or
@@ -466,6 +485,21 @@ impl<Model: WindowModel> WindowLoop<'_, Model> {
         }
     }
 
+    /// What the pointer drags out of the window or over it.
+    fn drags(&mut self, window: &mut Surface) {
+        if let Some(from) = self.host.drag_asked() {
+            let carried = self.model.drag(from);
+            self.host.start_drag(carried, window);
+        }
+        if let Some((on, over)) = self.host.drop_asked() {
+            let take = self.model.drop_over(on, &over);
+            self.host.answer_drop(take, window);
+        }
+        if let Some((on, what)) = self.host.take_dropped() {
+            self.dirty |= self.model.dropped(on, what);
+        }
+    }
+
     fn refresh_page(&mut self, window: &mut Surface) -> bool {
         self.dirty = false;
         self.host.set_menu_bar(self.model.menu_bar());
@@ -688,6 +722,7 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
         self.refresh_if_dirty(window)?;
         let actions = self.host.idle()?;
         self.actions(actions, None, window);
+        self.drags(window);
         self.commit(window)?;
         self.ask_files(window)?;
         self.ask(window)?;
@@ -744,6 +779,7 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
             let rows = self.model.context_menu(on);
             self.host.show_context_menu(rows);
         }
+        self.drags(window);
         self.commit(window)?;
         self.ask_files(window)?;
         self.ask(window)?;
