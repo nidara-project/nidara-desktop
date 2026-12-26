@@ -45,8 +45,10 @@ everything Hyprland did for us and where each piece went, is
 
 - **Compositor**: Hyalo, Nidara's own ([see above](#hyalo-a-compositor-of-its-own)) — floating and tiling per workspace, refractive glass, window controls of its own, animated windows and workspaces, its own idle, night light and lock, and X11 apps through Xwayland.
 - **Shell**: Rust, on **Nidara Kit**, the project's own toolkit — the bar, the dock, the panels, Settings and the system dialogs are all built from the same components.
-- **Bar**: System menu with power actions, the app's name and menu, workspace dots, system tray and clock; volume, Wi-Fi and battery open panels of their own.
+- **Bar**: System menu with power actions, the app's name and menu, the island (workspace dots, and the music while it plays), system tray and clock; volume, Wi-Fi and battery open panels of their own.
 - **Dock**: Hover magnification with spring physics, at the bottom, left or right. Drag to reorder, pin and unpin; files and folders in a section of their own before the Trash; minimized windows shown as pictures.
+- **Overview** (`Super + W`): the desktops zoomed out, with their real windows.
+- **Files**: the file explorer, made with the kit — list and icon views, search, drag and drop, and the Trash.
 - **App Launcher**: Apps, an app grid with search (tap `Super`).
 - **Control Center** (`Super + C`): volume (WirePlumber), brightness, Wi-Fi, Bluetooth, battery, media, clipboard history (text *and* images), screenshots and screen recording, with an edit mode to arrange it.
 - **Notification Center** (`Super + N`): notifications as separate cards, with inline actions and a history.
@@ -60,9 +62,8 @@ everything Hyprland did for us and where each piece went, is
 - **Internationalization**: The desktop ships in 12 languages — English, Spanish, French, German, Italian, Brazilian Portuguese, European Portuguese, Polish, Dutch, Russian, Simplified Chinese, and Japanese — chosen per user in Settings → Language & region.
 
 **Not in the Rust desktop yet**, though 0.13 had them: the built-in Assistant (`Super + A`), search
-(`Super + Space`), the workspace overview (`Super + W`), the Activity Island's other modes (media,
-recording, low battery; today it shows the workspaces), and the bar over a fullscreen window
-(`Super + B`).
+(`Super + Space`; Apps has a search of its own), the island's recording and low battery modes, and
+the bar over a fullscreen window (`Super + B`).
 
 ---
 
@@ -319,7 +320,8 @@ The shipped bindings are in `/usr/share/nidara/hyalo/hyalo.toml`; yours go in
 | `Super + Shift + F` | Toggle fullscreen |
 | `Super + Shift + P` | Toggle pseudo-tiling |
 | `Super + Left / Right / Up / Down` | Move focus |
-| `Alt + Tab` / `Alt + Shift + Tab` | Cycle windows on the workspace |
+| `Alt + Tab` / `Alt + Shift + Tab` | Switch between applications |
+| `Alt` + the key above `Tab` | Switch between the windows of the application in use |
 | `Super + Shift + Arrow` | Resize active window |
 | `Super + Mouse drag (left button)` | Move window |
 | `Super + Mouse drag (right button)` | Resize window |
@@ -340,12 +342,13 @@ The shipped bindings are in `/usr/share/nidara/hyalo/hyalo.toml`; yours go in
 | Shortcut | Action |
 | :--- | :--- |
 | `Super` (tap) | Apps |
+| `Super + W` | Overview of the desktops |
 | `Super + C` | Control Center |
 | `Super + N` | Notification Center |
 | `Super + S` | Open Settings |
 | `Super + P` | Choose how the screens are used (display selector) |
 | `Super + T` | Terminal (Kitty) |
-| `Super + E` | Files (Nautilus) |
+| `Super + E` | Nautilus |
 | `Super + L` | Lock screen |
 | `Super + Ctrl + D` | Move the keyboard to the dock |
 | `Super + Shift + G` | Toggle game mode |
@@ -393,6 +396,8 @@ nidara/
 │   ├── shell/                 # Bar, dock, Control Center, notifications, Apps, system dialogs
 │   ├── settings/              # Settings
 │   ├── lockscreen/            # The lock and login screen (nidara-lock)
+│   ├── files/                 # Files, the file explorer
+│   ├── installer/             # The live medium's installer
 │   └── file-chooser/          # The file chooser behind the portal
 ├── lib/                       # C libraries (PAM authentication, Wayland protocols)
 ├── bin/                       # Installed launchers and helpers (→ /usr/bin, /usr/lib/systemd)

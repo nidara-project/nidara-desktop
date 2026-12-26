@@ -36,8 +36,8 @@ See CONTRIBUTING.md for the personal-vs-global heuristic and conventions.
 ## Conventions checklist
 
 - [ ] I read `SKILL.md` and the relevant `references/` doc, and followed the conventions
-      (the "ten commandments": scoped CSS, no hardcoded colours, IPC via `ShellActions`,
-      `Status.ts` for visibility, no `transform: scale` on clickables, etc.).
+      (the "inviolable commandments": only kit components, no hardcoded colours or measures,
+      glass drawn only by the compositor, IPC via `nidara-ipc`, etc.).
 - [ ] The crate I touched builds and its tests pass (`cargo test -p <crate>` in its workspace:
       `toolkit/`, `session/` or `hyalo/`).
 - [ ] If this changes behaviour or conventions, I updated the relevant skill reference in
