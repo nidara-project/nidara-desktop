@@ -60,8 +60,8 @@ impl ListSource for Rows {
 
 /// A settings page: a group with a text field and two buttons, and three groups of rows
 /// ending in switches.
-fn page(name: &str, flipped: bool) -> Node {
-    let mut groups: Vec<Node> = (0..3)
+fn page(groups: usize, name: &str, flipped: bool) -> Node {
+    let mut groups: Vec<Node> = (0..groups)
         .map(|g| {
             let rows = (0..6)
                 .map(|r| {
@@ -147,6 +147,7 @@ struct Sample {
     boxed: f64,
     retained: f64,
     retained_box: f64,
+    drawn: f64,
 }
 
 fn median(v: &mut [f64]) -> f64 {
@@ -183,6 +184,7 @@ fn changed(before: &[u8], after: &[u8], width: usize) -> (f64, f64) {
 }
 
 fn main() -> Result<(), String> {
+    let mut apart = 0;
     let exports = Exports::load(&Exports::root())?;
     let appearance = Appearance {
         accent: [0., 136. / 255., 1.],
@@ -201,7 +203,7 @@ fn main() -> Result<(), String> {
     for (w, h, scale) in SIZES {
         let size = format!("{w}x{h}@{scale}");
         let (pw, ph) = ((w * scale).round() as u16, (h * scale).round() as u16);
-        for scene in ["page", "list"] {
+        for scene in ["page", "list", "sheet"] {
             let mut state = ViewState::new(100);
             state.set_reduced_motion(true);
             state.set_slides(false);
@@ -257,17 +259,20 @@ fn main() -> Result<(), String> {
                     }
                     Turn::Apart => flipped = !flipped,
                     Turn::Scroll => {
-                        state.scroll_region(
-                            &ListView::scroll_key(&"records".into()),
-                            ScrollBy::Pixels(height * 0.75),
-                        );
+                        let region = match scene {
+                            "sheet" => "sheet".into(),
+                            _ => ListView::scroll_key(&"records".into()),
+                        };
+                        state.scroll_region(&region, ScrollBy::Pixels(height * 0.75));
                     }
                 }
                 let start = Instant::now();
                 let mut passes = 0;
                 loop {
                     let node: Node = if scene == "page" {
-                        page(&name, flipped)
+                        page(3, &name, flipped)
+                    } else if scene == "sheet" {
+                        Scroll::new("sheet", page(20, &name, flipped)).into()
                     } else {
                         ListView::new("records", "Records", "select", &rows, 5000, 0, height)
                             .window(state.window(&ListView::scroll_key(&"records".into())))
@@ -300,6 +305,7 @@ fn main() -> Result<(), String> {
                 let (pixels, box_) = kept.paint((pw, ph), scale, 0, |c| {
                     state.paint(c, tokens, &mut |_, _| None, None)
                 })?;
+                let drawn = k.elapsed();
                 let mut sent = 0;
                 for [x, y, bw, bh] in box_ {
                     let stride = usize::from(pw) * 4;
@@ -310,9 +316,15 @@ fn main() -> Result<(), String> {
                     }
                 }
                 let retained = k.elapsed();
-                if *pixels != frame {
+                let off = (pixels.iter().zip(frame.iter()))
+                    .map(|(a, b)| a.abs_diff(*b))
+                    .max()
+                    .unwrap_or(0);
+                // What was moved was rasterized at another height: a rounding apart at most.
+                apart = apart.max(off);
+                if off > 2 {
                     return Err(format!(
-                        "{scene} {size}: the kept frame differs from the whole one"
+                        "{scene} {size}: the kept frame differs from the whole one by {off}"
                     ));
                 }
                 let retained_box = sent as f64 / frame.len() as f64;
@@ -321,7 +333,7 @@ fn main() -> Result<(), String> {
                     "{}",
                     serde_json::json!({"scene":scene,"size":size,"pixels":[pw,ph],"turn":turn.name(),
                         "layout_ms":ms(layout),"raster_ms":ms(raster),"copy_ms":ms(copied),
-                        "changed":px,"box":boxed,"retained_ms":ms(retained),"retained_box":retained_box})
+                        "changed":px,"box":boxed,"retained_ms":ms(retained),"drawn_ms":ms(drawn),"retained_box":retained_box})
                 );
                 summary
                     .entry((scene.to_owned(), size.clone(), turn.name()))
@@ -334,12 +346,13 @@ fn main() -> Result<(), String> {
                         boxed,
                         retained: ms(retained),
                         retained_box,
+                        drawn: ms(drawn),
                     });
             }
         }
     }
     eprintln!(
-        "{:<5} {:<16} {:<6} {:>9} {:>9} {:>8} {:>9} {:>8} {:>10} {:>8}",
+        "{:<5} {:<16} {:<6} {:>9} {:>9} {:>8} {:>9} {:>8} {:>10} {:>8} {:>8}",
         "scene",
         "size",
         "turn",
@@ -349,12 +362,13 @@ fn main() -> Result<(), String> {
         "changed",
         "box",
         "retained",
+        "drawn",
         "kept box"
     );
     for ((scene, size, turn), samples) in &summary {
         let col = |f: fn(&Sample) -> f64| median(&mut samples.iter().map(f).collect::<Vec<_>>());
         eprintln!(
-            "{:<5} {:<16} {:<6} {:>7.2}ms {:>7.2}ms {:>6.2}ms {:>8.2}% {:>7.2}% {:>8.2}ms {:>7.2}%",
+            "{:<5} {:<16} {:<6} {:>7.2}ms {:>7.2}ms {:>6.2}ms {:>8.2}% {:>7.2}% {:>8.2}ms {:>6.2}ms {:>7.2}%",
             scene,
             size,
             turn,
@@ -364,8 +378,10 @@ fn main() -> Result<(), String> {
             col(|s| s.changed) * 100.,
             col(|s| s.boxed) * 100.,
             col(|s| s.retained),
+            col(|s| s.drawn),
             col(|s| s.retained_box) * 100.,
         );
     }
+    eprintln!("kept frames and whole ones: {apart} of 255 apart at most");
     Ok(())
 }

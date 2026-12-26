@@ -8,7 +8,7 @@ pub use retained::{Kept, RetainedFrame};
 use nk_text::{GlyphRun, Layout, Rect};
 use std::{cell::RefCell, sync::Arc};
 use vello_cpu::{
-    Glyph, Pixmap, RasterizerSettings, RenderContext, Resources,
+    Glyph, Pixmap, PixmapMut, RasterizerSettings, RenderContext, Resources,
     color::AlphaColor,
     color::Srgb,
     kurbo::{Affine, BezPath, Cap, Join, Rect as BoxRect, Stroke},
@@ -144,6 +144,20 @@ impl Canvas {
         };
         recording.scope(command, transform);
         true
+    }
+
+    /// What is painted inside `r` (logical px) is a page scrolled down by `offset`. It draws
+    /// nothing: a frame that is kept (`RetainedFrame`) moves the pixels it has when only the
+    /// offset changed, and paints what came into view.
+    pub fn scrolled(&mut self, r: impl Into<Rect>, offset: f64) {
+        if !self.zoom.is_empty() {
+            return;
+        }
+        let r = self.base().transform_rect_bbox(rect(r.into()).abs());
+        let offset = offset * self.scale;
+        if let Some(recording) = &mut self.recording {
+            recording.scrolls.push((r, offset));
+        }
     }
 
     /// Everything painted until `pop_zoom` is scaled by `k` about `pivot` (logical px): a panel
@@ -594,10 +608,23 @@ impl Canvas {
         if width == 0 || height == 0 {
             return;
         }
-        let mut target = Pixmap::new(width, height);
+        // Rows without a gap are drawn where they stay: no second buffer to reserve and read
+        // back, which at 4K costs as much as the drawing.
+        let bytes_len = usize::from(width) * usize::from(height) * 4;
+        let whole_rows = stride == usize::from(width) * 4;
+        let mut apart = if whole_rows {
+            Vec::new()
+        } else {
+            vec![0; bytes_len]
+        };
+        let target = if whole_rows {
+            &mut bytes[..bytes_len]
+        } else {
+            &mut apart[..]
+        };
         RESOURCES.with(|resources| {
             self.context.render_with(
-                &mut target,
+                PixmapMut::new(width, height, target).expect("a buffer of the region's size"),
                 &mut resources.borrow_mut(),
                 RasterizerSettings {
                     offset: (-i32::from(x), -i32::from(y)),
@@ -605,25 +632,24 @@ impl Canvas {
                 },
             )
         });
-        let width = usize::from(width);
-        let write_pixels = |pixels: &[vello_cpu::color::PremulRgba8], bytes: &mut [u8]| {
-            let (words, _) = bytes.as_chunks_mut::<4>();
-            for (pixel, word) in pixels.iter().zip(words) {
-                *word = u32::from_be_bytes([pixel.a, pixel.r, pixel.g, pixel.b]).to_ne_bytes();
+        if whole_rows {
+            for pixel in target.as_chunks_mut::<4>().0 {
+                *pixel = argb(*pixel);
             }
-        };
-        if stride == width * 4 {
-            write_pixels(target.data(), bytes);
-        } else {
-            for (row, dst) in target
-                .data()
-                .chunks_exact(width)
-                .zip(bytes.chunks_mut(stride))
-            {
-                write_pixels(row, dst);
+            return;
+        }
+        let row = usize::from(width) * 4;
+        for (from, to) in apart.chunks_exact(row).zip(bytes.chunks_mut(stride)) {
+            let (from, to) = (from.as_chunks::<4>().0, to.as_chunks_mut::<4>().0);
+            for (from, to) in from.iter().zip(to) {
+                *to = argb(*from);
             }
         }
     }
+}
+/// A pixel of the raster (R, G, B, A) as wl_shm's native-endian ARGB8888.
+fn argb([r, g, b, a]: [u8; 4]) -> [u8; 4] {
+    u32::from_be_bytes([a, r, g, b]).to_ne_bytes()
 }
 fn bez(segments: &[nk_icons::Segment]) -> BezPath {
     use nk_icons::Segment as S;
