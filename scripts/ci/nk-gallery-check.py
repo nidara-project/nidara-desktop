@@ -29,12 +29,15 @@ LOG = Path(os.environ.get('NK_HARNESS_LOG', ROOT / 'toolkit/target/gallery-evide
 BIN = os.environ.get('NK_HARNESS_BIN', str(ROOT / 'toolkit/target/debug/nidara-kit-gallery'))
 MSG = [os.environ.get('HYALO_BIN', 'nidara-hyalo'), 'msg']
 TITLE = 'Nidara Kit Gallery'
-PAGES = [('status', 'Status'), ('button', 'Button'), ('switch', 'Switch'),
-         ('check', 'Checkbox and radio'), ('dropdown', 'Dropdown'),
-         ('segmented', 'Segmented control'), ('swatches', 'Colour swatches'), ('row', 'List row'), ('slider', 'Slider'),
-         ('glass', 'Glass and frames'), ('text', 'Text'), ('icons', 'Icons'), ('pictures', 'Pictures'),
-         ('layout', 'Layout'), ('scroll', 'Scroll'), ('overlay', 'Overlay'), ('constraints', 'Constraint layout'), ('grid', 'Grid'),
-         ('reveal', 'Reveal'), ('disclosure', 'Disclosure'), ('entry','Text field'), ('search','Search'), ('list','Long list')]
+# In the sidebar's order: a long list has only the rows near what is seen, so the next page is
+# one the walk can reach from the one before it.
+PAGES = [('status', 'Status'), ('glass', 'Glass and frames'), ('text', 'Text'), ('icons', 'Icons'),
+         ('button', 'Button'), ('switch', 'Switch'), ('check', 'Checkbox and radio'),
+         ('segmented', 'Segmented control'), ('slider', 'Slider'), ('dropdown', 'Dropdown'),
+         ('entry', 'Text field'), ('search', 'Search'), ('row', 'List row'), ('list', 'Long list'),
+         ('disclosure', 'Disclosure'), ('pictures', 'Pictures'), ('layout', 'Layout'), ('grid', 'Grid'),
+         ('scroll', 'Scroll'), ('overlay', 'Overlay'), ('constraints', 'Constraint layout'),
+         ('reveal', 'Reveal'), ('swatches', 'Colour swatches')]
 INSPECT = os.environ.get('NK_GALLERY_INSPECT') == '1'
 if INSPECT:
     run_dir = Path(os.environ['NK_HARNESS_RUN']).resolve()
@@ -168,11 +171,25 @@ def run(directory, fault=None, shots=True, editor_only=False, list_only=False):
                 raise InfrastructureError(f'gallery exited {process.returncode}: {log.read_text()}')
             return log.read_text()
 
+        def settled(quiet=.2):
+            last, since = text().count('A11Y_PUBLISHED'), time.monotonic()
+
+            def still():
+                nonlocal last, since
+                now = text().count('A11Y_PUBLISHED')
+                if now != last:
+                    last, since = now, time.monotonic()
+                return time.monotonic() - since >= quiet
+            barrier(still, 'the tree settles')
+
         def published(action):
+            # The kit drops a request made against an older tree, and what is still moving (the
+            # sidebar, a mark) publishes a new one at each step: ask only once it is still.
+            settled()
             before = text().count('A11Y_PUBLISHED')
             action()
             barrier(lambda: text().count('A11Y_PUBLISHED') > before, 'semantic publication')
-            pump(.1)
+            settled()
 
         def activate(name, role):
             node = barrier(lambda: find(root, name, role), f'{name} in the tree')
