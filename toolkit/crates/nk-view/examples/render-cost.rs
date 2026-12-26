@@ -6,7 +6,7 @@
 //! - **whole**, as the shell's surfaces and the lock screen do (`Canvas::finish`): the raster
 //!   of the whole frame, and a copy of the whole buffer (the least handing it over costs);
 //! - **retained**, as `nk::Window` does (`RetainedFrame`): the commands recorded and compared
-//!   with the last frame's, only the box that changed rastered again, and only that box copied.
+//!   with the last frame's, only the boxes that changed rastered again, and only those copied.
 //!
 //! For each turn it also records how much of the frame actually changed: the pixels that differ
 //! from the frame before, and the box around them.
@@ -60,18 +60,19 @@ impl ListSource for Rows {
 
 /// A settings page: a group with a text field and two buttons, and three groups of rows
 /// ending in switches.
-fn page(name: &str) -> Node {
+fn page(name: &str, flipped: bool) -> Node {
     let mut groups: Vec<Node> = (0..3)
         .map(|g| {
             let rows = (0..6)
                 .map(|r| {
-                    ListRow::new(format!("g{g}/r{r}"), format!("Setting {}", r + 1))
+                    let new = if flipped && g + r == 0 { "New s" } else { "S" };
+                    ListRow::new(format!("g{g}/r{r}"), format!("{new}etting {}", r + 1))
                         .subtitle("What this setting changes, in a few words")
                         .trailing(Switch::new(
                             format!("g{g}/r{r}/sw"),
                             format!("Setting {}", r + 1),
                             "noop",
-                            r % 2 == 0,
+                            (r % 2 == 0) != (flipped && g == 0 && r == 5),
                         ))
                         .into()
                 })
@@ -116,6 +117,10 @@ enum Turn {
     Type,
     /// The pointer moves from one row's switch to the next.
     Hover,
+    /// The focused field's caret goes out or comes back: one command more or fewer.
+    Blink,
+    /// A row's title at the left and a switch at the right, some rows down, change at once.
+    Apart,
     /// The long list scrolls by most of a row.
     Scroll,
 }
@@ -126,6 +131,8 @@ impl Turn {
             Turn::Cold => "cold",
             Turn::Type => "type",
             Turn::Hover => "hover",
+            Turn::Blink => "blink",
+            Turn::Apart => "apart",
             Turn::Scroll => "scroll",
         }
     }
@@ -204,11 +211,13 @@ fn main() -> Result<(), String> {
             };
             let height = look.tokens.row_height;
             let mut name = String::new();
+            let mut flipped = false;
+            let mut now = Instant::now();
             let mut last: Option<Vec<u8>> = None;
             let mut kept = nk_render::RetainedFrame::default();
             let turns: Vec<Turn> = std::iter::once(Turn::Cold)
                 .chain(match scene {
-                    "page" => [Turn::Type, Turn::Hover]
+                    "page" => [Turn::Type, Turn::Blink, Turn::Hover, Turn::Apart]
                         .into_iter()
                         .flat_map(|t| std::iter::repeat_n(t, TURNS))
                         .collect::<Vec<_>>(),
@@ -241,6 +250,12 @@ fn main() -> Result<(), String> {
                             state.pointer_motion(r[0] + r[2] / 2., r[1] + r[3] / 2.);
                         }
                     }
+                    Turn::Blink => {
+                        // Straight to its next change, or back to now once it stays for good.
+                        now = state.caret_deadline(now).unwrap_or_else(Instant::now);
+                        state.blink_caret(now);
+                    }
+                    Turn::Apart => flipped = !flipped,
                     Turn::Scroll => {
                         state.scroll_region(
                             &ListView::scroll_key(&"records".into()),
@@ -252,7 +267,7 @@ fn main() -> Result<(), String> {
                 let mut passes = 0;
                 loop {
                     let node: Node = if scene == "page" {
-                        page(&name)
+                        page(&name, flipped)
                     } else {
                         ListView::new("records", "Records", "select", &rows, 5000, 0, height)
                             .window(state.window(&ListView::scroll_key(&"records".into())))
@@ -286,7 +301,7 @@ fn main() -> Result<(), String> {
                     state.paint(c, tokens, &mut |_, _| None, None)
                 })?;
                 let mut sent = 0;
-                if let Some([x, y, bw, bh]) = box_ {
+                for [x, y, bw, bh] in box_ {
                     let stride = usize::from(pw) * 4;
                     for row in usize::from(y)..usize::from(y + bh) {
                         let at = row * stride + usize::from(x) * 4;

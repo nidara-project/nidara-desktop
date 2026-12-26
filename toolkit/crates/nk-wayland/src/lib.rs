@@ -365,24 +365,24 @@ struct Buffer {
     height: u16,
     busy: bool,
     /// What of it differs from the frame submitted last, `[x, y, width, height]` in buffer
-    /// pixels: the only part written again when it is reused (`None`: none does).
-    stale: Option<[u16; 4]>,
+    /// pixels: the only parts written again when it is reused (empty: none does).
+    stale: Vec<[u16; 4]>,
 }
 
 /// What `Application::paint` gives: every pixel of the frame (native-endian wl_shm
 /// ARGB8888, premultiplied), and, from a painter that keeps its last frame
-/// (`nk_render::RetainedFrame`), the rectangle that changed since the frame before. With
-/// that rectangle the surface neither compares the two frames nor copies what did not
+/// (`nk_render::RetainedFrame`), the rectangles that changed since the frame before. With
+/// them the surface neither compares the two frames nor copies what did not
 /// change; without it (`From<Vec<u8>>`) it compares them.
 pub struct Painted {
     bytes: std::sync::Arc<Vec<u8>>,
-    changed: Option<Option<[u16; 4]>>,
+    changed: Option<Vec<[u16; 4]>>,
 }
 impl Painted {
-    /// A kept frame: `changed` is `[x, y, width, height]` in device pixels, `None` when no
-    /// pixel changed, relative to the frame this painter gave last. The surface submits
+    /// A kept frame: `changed` is rectangles `[x, y, width, height]` in device pixels, empty
+    /// when no pixel changed, relative to the frame this painter gave last. The surface submits
     /// every frame it is given, so that frame is the one it shows.
-    pub fn kept(bytes: std::sync::Arc<Vec<u8>>, changed: Option<[u16; 4]>) -> Self {
+    pub fn kept(bytes: std::sync::Arc<Vec<u8>>, changed: Vec<[u16; 4]>) -> Self {
         Self {
             bytes,
             changed: Some(changed),
@@ -406,15 +406,27 @@ impl From<Vec<u8>> for Painted {
 }
 
 /// The smallest rectangle holding both (`[x, y, width, height]`).
-fn union(a: Option<[u16; 4]>, b: Option<[u16; 4]>) -> Option<[u16; 4]> {
-    match (a, b) {
-        (None, r) | (r, None) => r,
-        (Some([ax, ay, aw, ah]), Some([bx, by, bw, bh])) => {
-            let (x, y) = (ax.min(bx), ay.min(by));
-            let right = (ax + aw).max(bx + bw);
-            let bottom = (ay + ah).max(by + bh);
-            Some([x, y, right - x, bottom - y])
-        }
+fn union([ax, ay, aw, ah]: [u16; 4], [bx, by, bw, bh]: [u16; 4]) -> [u16; 4] {
+    let (x, y) = (ax.min(bx), ay.min(by));
+    let right = (ax + aw).max(bx + bw);
+    let bottom = (ay + ah).max(by + bh);
+    [x, y, right - x, bottom - y]
+}
+
+/// The rectangles a buffer remembers it missed; past these it is one around them all.
+const STALE: usize = 8;
+
+/// Adds `changed` to what a buffer in use is missing.
+fn miss(stale: &mut Vec<[u16; 4]>, changed: &[[u16; 4]]) {
+    stale.extend(
+        changed
+            .iter()
+            .filter(|r| !stale.contains(r))
+            .copied()
+            .collect::<Vec<_>>(),
+    );
+    if stale.len() > STALE {
+        *stale = stale.drain(..).reduce(union).into_iter().collect();
     }
 }
 
@@ -423,11 +435,12 @@ fn union(a: Option<[u16; 4]>, b: Option<[u16; 4]>) -> Option<[u16; 4]> {
 fn write_slot(
     bytes: &[u8],
     width_px: u16,
-    damage: Option<[u16; 4]>,
+    damage: &[[u16; 4]],
     map: &mut [u8],
-    stale: &mut Option<[u16; 4]>,
+    stale: &mut Vec<[u16; 4]>,
 ) {
-    if let Some(r) = union(stale.take(), damage) {
+    miss(stale, damage);
+    for r in stale.drain(..) {
         copy_rect(bytes, map, width_px, r);
     }
 }
@@ -435,10 +448,10 @@ fn write_slot(
 /// A buffer of a pool (the root surface's, or a layer's): its pixels, what of them is
 /// stale, and its size in pixels.
 trait Pooled {
-    fn parts(&mut self) -> (&mut [u8], &mut Option<[u16; 4]>, (u16, u16));
+    fn parts(&mut self) -> (&mut [u8], &mut Vec<[u16; 4]>, (u16, u16));
 }
 impl Pooled for Buffer {
-    fn parts(&mut self) -> (&mut [u8], &mut Option<[u16; 4]>, (u16, u16)) {
+    fn parts(&mut self) -> (&mut [u8], &mut Vec<[u16; 4]>, (u16, u16)) {
         (&mut self.map, &mut self.stale, (self.width, self.height))
     }
 }
@@ -451,14 +464,14 @@ fn write_pool(
     slot: usize,
     size: (u16, u16),
     bytes: &[u8],
-    changed: Option<[u16; 4]>,
+    changed: &[[u16; 4]],
 ) {
     for (i, b) in pool.iter_mut().enumerate() {
         let (map, stale, its) = b.parts();
         if i == slot {
             write_slot(bytes, size.0, changed, map, stale);
         } else if its == size {
-            *stale = union(*stale, changed);
+            miss(stale, changed);
         }
     }
 }
@@ -476,7 +489,7 @@ fn copy_rect(src: &[u8], dst: &mut [u8], width_px: u16, [x, y, w, h]: [u16; 4]) 
 struct PreparedRootBuffer {
     frame: Frame,
     slot: usize,
-    damage: Option<[u16; 4]>,
+    damage: Vec<[u16; 4]>,
 }
 struct Offer {
     proxy: wl_data_offer::WlDataOffer,
@@ -1312,7 +1325,8 @@ impl Surface {
     ) -> Result<PreparedRootBuffer> {
         let frame = self.frame()?;
         let chain = std::mem::take(&mut self.kept_chain);
-        let painted = app.paint(frame)?;
+        let mut painted = app.paint(frame)?;
+        let changed = painted.changed.take();
         let bytes = painted.bytes();
         if bytes.len() != usize::from(frame.pixel_width) * usize::from(frame.pixel_height) * 4 {
             return Err("renderer returned a buffer of the wrong length".into());
@@ -1347,14 +1361,17 @@ impl Surface {
         });
         // The compositor and client both read the submitted buffer here. Writes
         // only target the released slot: what of it is stale or changed now.
-        let damage = match (previous, painted.changed) {
+        let kept = changed.is_some();
+        let damage = match (previous, changed) {
             (Some(_), Some(changed)) if chain => changed,
-            (Some(buffer), _) => damage::changed(&buffer.map, bytes, frame.pixel_width),
-            (None, _) => Some([0, 0, frame.pixel_width, frame.pixel_height]),
+            (Some(buffer), _) => damage::changed(&buffer.map, bytes, frame.pixel_width)
+                .into_iter()
+                .collect(),
+            (None, _) => vec![[0, 0, frame.pixel_width, frame.pixel_height]],
         };
         let size = (frame.pixel_width, frame.pixel_height);
-        write_pool(&mut self.buffers, slot, size, bytes, damage);
-        self.kept_chain = painted.changed.is_some();
+        write_pool(&mut self.buffers, slot, size, bytes, &damage);
+        self.kept_chain = kept;
         Ok(PreparedRootBuffer {
             frame,
             slot,
@@ -1397,7 +1414,7 @@ impl Surface {
             }
         }
         surface.attach(Some(&b.proxy), 0, 0);
-        if let Some([x, y, width, height]) = damage {
+        for [x, y, width, height] in damage {
             surface.damage_buffer(x.into(), y.into(), width.into(), height.into());
         }
         self.submitted = Some((frame, b.proxy.id()));
@@ -1447,7 +1464,7 @@ impl Surface {
             width: frame.pixel_width,
             height: frame.pixel_height,
             busy: false,
-            stale: Some([0, 0, frame.pixel_width, frame.pixel_height]),
+            stale: vec![[0, 0, frame.pixel_width, frame.pixel_height]],
         })
     }
 }
@@ -3523,9 +3540,9 @@ mod tests {
 mod kept_frame_tests {
     use super::*;
 
-    struct Plain(Vec<u8>, Option<[u16; 4]>, (u16, u16));
+    struct Plain(Vec<u8>, Vec<[u16; 4]>, (u16, u16));
     impl Pooled for Plain {
-        fn parts(&mut self) -> (&mut [u8], &mut Option<[u16; 4]>, (u16, u16)) {
+        fn parts(&mut self) -> (&mut [u8], &mut Vec<[u16; 4]>, (u16, u16)) {
             (&mut self.0, &mut self.1, self.2)
         }
     }
@@ -3547,19 +3564,21 @@ mod kept_frame_tests {
         let mut frame = vec![0u8; len];
         // Two buffers, as each pool has, and a third of another size the pool still holds
         // until its release; a new one is stale everywhere.
-        let full = Some([0, 0, w, h]);
+        let full = || vec![[0, 0, w, h]];
         let mut pool = [
-            Plain(vec![9u8; len], full, (w, h)),
-            Plain(vec![9u8; len], full, (w, h)),
-            Plain(vec![9u8; 4], None, (1, 1)),
+            Plain(vec![9u8; len], full(), (w, h)),
+            Plain(vec![9u8; len], full(), (w, h)),
+            Plain(vec![9u8; 4], vec![], (1, 1)),
         ];
         for turn in 0..400 {
             // The next frame differs from the last one only inside `changed`.
-            let changed = (next(5) != 0).then(|| {
-                let (x, y) = (next(w), next(h));
-                [x, y, 1 + next(w - x), 1 + next(h - y)]
-            });
-            if let Some([x, y, cw, ch]) = changed {
+            let changed: Vec<_> = (0..next(5))
+                .map(|_| {
+                    let (x, y) = (next(w), next(h));
+                    [x, y, 1 + next(w - x), 1 + next(h - y)]
+                })
+                .collect();
+            for &[x, y, cw, ch] in &changed {
                 for row in y..y + ch {
                     for col in x..x + cw {
                         let i = (usize::from(row) * usize::from(w) + usize::from(col)) * 4;
@@ -3568,23 +3587,20 @@ mod kept_frame_tests {
                 }
             }
             let slot = usize::from(next(2));
-            write_pool(&mut pool, slot, (w, h), &frame, changed);
+            write_pool(&mut pool, slot, (w, h), &frame, &changed);
             assert!(pool[slot].0 == frame, "turn {turn}");
-            assert_eq!(pool[slot].1, None);
-            assert_eq!(pool[2].1, None, "another size is never written");
+            assert!(pool[slot].1.is_empty());
+            assert!(pool[2].1.is_empty(), "another size is never written");
         }
     }
 
     #[test]
     fn a_kept_painted_frame_hands_its_pixels_back_without_a_copy() {
         let pixels = std::sync::Arc::new(vec![1, 2, 3, 4]);
-        let painted = Painted::kept(std::sync::Arc::clone(&pixels), Some([0, 0, 1, 1]));
+        let painted = Painted::kept(std::sync::Arc::clone(&pixels), vec![[0, 0, 1, 1]]);
         assert!(std::ptr::eq(painted.bytes(), pixels.as_slice()));
         drop(pixels);
         assert_eq!(painted.into_vec(), vec![1, 2, 3, 4]);
-        assert_eq!(
-            union(Some([2, 3, 4, 5]), Some([0, 10, 1, 1])),
-            Some([0, 3, 6, 8])
-        );
+        assert_eq!(union([2, 3, 4, 5], [0, 10, 1, 1]), [0, 3, 6, 8]);
     }
 }
