@@ -38,6 +38,18 @@ const WINDOWS: &[(&str, &str)] = &[
     ("togglePin", "pin"),
     ("togglePseudo", "pseudo"),
 ];
+/// Routed, and refused by the shell: it has no such surface yet.
+const NO_SURFACE: &[&str] = &[
+    "togglePrism",
+    "toggleSearch",
+    "togglePlayer",
+    "toggleAgent",
+    "toggleAbout",
+    "toggleBarOverlay",
+    "toggleGameOverlay",
+    "focusBar",
+    "setIsland",
+];
 const DEFERRED: &[&str] = &[
     "queryUI",
     "widgetCatalog",
@@ -267,7 +279,7 @@ pub fn run(client: &Client, argv: &[String]) -> Result<String, Fault> {
         return Ok("ok".into());
     }
     let value = match cmd {
-        "listApps" | "launchApp" => {
+        "listApps" | "launchApp" | "openFolder" => {
             return crate::applications::run(client, cmd, a);
         }
         "listActions" => {
@@ -592,7 +604,7 @@ fn catalogue() -> Value {
             "Shell1",
             "openSettings toggleSettings settingsPage settingsApp focusBar focusDock captureArea setIsland",
         ),
-        ("Applications1", "listApps launchApp"),
+        ("Applications1", "listApps launchApp openFolder"),
         ("local", "disableComputerControl listActions dumpState"),
     ] {
         for name in names.split_whitespace() {
@@ -634,6 +646,10 @@ fn catalogue() -> Value {
         (
             "launchApp",
             "launchApp <name-or-id> [--new-window|--action=ID|URI...]; waits for dispatch, never focus confirmation",
+        ),
+        (
+            "openFolder",
+            "openFolder [path]: open a folder, or the home folder, in the person's own choice of file manager",
         ),
         (
             "listWindows",
@@ -734,6 +750,9 @@ fn catalogue() -> Value {
         ),
     ] {
         c[name]["desc"] = json!(description);
+    }
+    for name in NO_SURFACE {
+        c[*name]["available"] = json!(false);
     }
     for a in nidara_actions::ACTIONS {
         c[a.name]["risk"] = json!(a.risk.name());

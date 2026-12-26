@@ -4240,7 +4240,7 @@ PAM can, so restarting the daemon by hand never fixes either.
 | `Super+Ctrl+B` | Walk the bar's items (←/→ move, Enter/Space/↓ open, Esc back, Esc again leaves) |
 | `Super+Ctrl+D` | Walk the dock's icons (arrows along it move, Enter/Space open, ↑ or Menu the app menu, Esc leaves) |
 | `Super+T` | Kitty |
-| `Super+E` | Nautilus |
+| `Super+E` | The default folder application (`nidara-ipc openFolder`) |
 | `Super+L` | Lock |
 | `Super+B` | Bar overlay (bar above fullscreen) |
 | `Super+Shift+G` | Game mode |

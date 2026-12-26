@@ -151,7 +151,7 @@ fn the_ts_route_is_gone_and_native_never_calls_it() {
     assert!(out.status.success(), "{}", stderr(&out));
     let out = bus.cli(&["--session=rust", "settingsPage", "display"]);
     assert!(out.status.success());
-    for cmd in ["listApps", "launchApp", "queryUI"] {
+    for cmd in ["listApps", "launchApp", "openFolder", "queryUI"] {
         let out = bus.cli(&["--session=rust", cmd]);
         assert!(stderr(&out).contains("Unavailable"));
     }
