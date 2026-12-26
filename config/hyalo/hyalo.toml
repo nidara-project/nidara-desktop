@@ -192,7 +192,7 @@ inactive = { range = 12, offset = 2, color = "#00000033" }
 "Super+W" = "overview toggle"
 # Apps, launched as the shell launches them (uwsm app -t service: the session's
 # environment, and a unit name the portal can identify the app by).
-"Super+E" = "spawn uwsm app -t service -- org.gnome.Nautilus.desktop"
+"Super+E" = "spawn nidara-ipc openFolder"
 "Super+T" = "spawn uwsm app -t service -- kitty.desktop"
 # Windows.
 "Super+Q" = "close-window"

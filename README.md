@@ -345,7 +345,7 @@ The shipped bindings are in `/usr/share/nidara/hyalo/hyalo.toml`; yours go in
 | `Super + S` | Open Settings |
 | `Super + P` | Choose how the screens are used (display selector) |
 | `Super + T` | Terminal (Kitty) |
-| `Super + E` | Files (Nautilus) |
+| `Super + E` | Files, or the file manager you chose |
 | `Super + L` | Lock screen |
 | `Super + Ctrl + D` | Move the keyboard to the dock |
 | `Super + Shift + G` | Toggle game mode |

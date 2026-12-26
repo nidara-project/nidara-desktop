@@ -66,6 +66,11 @@ pub fn run(client: &Client, cmd: &str, args: &[String]) -> Result<String, Fault>
         let result=apps.iter().filter(|a|flag(a,"Visible")&&flag(a,"Launchable")).map(|a|Ok(json!({"id":text(a,"DesktopId")?,"name":text(a,"Name")?,"wmClass":text(a,"StartupWMClass")?}))).collect::<Result<Vec<_>,Fault>>()?;
         return Ok(json!(result).to_string());
     }
+    if cmd == "openFolder" {
+        let context = Dict::new();
+        let launch_id: String = p.call("OpenDirectory", &(epoch, folder(args)?, context))?;
+        return dispatched(&p, epoch, &launch_id, None);
+    }
     let query = args
         .first()
         .filter(|s| !s.trim().is_empty())
@@ -148,11 +153,40 @@ pub fn run(client: &Client, cmd: &str, args: &[String]) -> Result<String, Fault>
         );
     }
     let launch_id: String = p.call("Launch", &(epoch, id, generation, request))?;
+    dispatched(&p, epoch, &launch_id, Some(id))
+}
+/// The folder `openFolder` was given, or the person's own.
+fn folder(args: &[String]) -> Result<String, Fault> {
+    let path = match args {
+        [] => std::env::var_os("HOME").map(Into::into),
+        [path] => Some(std::path::PathBuf::from(path)),
+        _ => return Err(Fault::invalid("openFolder [path]")),
+    };
+    let path = path
+        .and_then(|p| std::path::absolute(p).ok())
+        .ok_or_else(|| Fault::new("Failed", "no home folder"))?;
+    let mut uri = String::from("file://");
+    for &b in std::os::unix::ffi::OsStrExt::as_bytes(path.as_os_str()) {
+        if b.is_ascii_alphanumeric() || b"/-._~".contains(&b) {
+            uri.push(b as char);
+        } else {
+            uri.push_str(&format!("%{b:02X}"));
+        }
+    }
+    Ok(uri)
+}
+/// Waits for a launch to be handed over, and says how it went.
+fn dispatched(
+    p: &Proxy<'_>,
+    epoch: u64,
+    launch_id: &str,
+    id: Option<&str>,
+) -> Result<String, Fault> {
     // Keep the original kernel-authenticated process alive while queued effects
     // revalidate it. This waits for dispatch, never for a window or focus.
     let until = std::time::Instant::now() + std::time::Duration::from_secs(12);
     let state = loop {
-        let state: Dict = p.call("GetLaunch", &(epoch, &launch_id))?;
+        let state: Dict = p.call("GetLaunch", &(epoch, launch_id))?;
         if flag(&state, "DispatchFinished") {
             break state;
         }
@@ -188,4 +222,22 @@ pub fn run(client: &Client, cmd: &str, args: &[String]) -> Result<String, Fault>
         .and_then(|v| <&str>::try_from(v).ok())
         .unwrap_or("none");
     Ok(json!({"launchId":launch_id,"desktopId":id,"state":phase,"windowConfirmed":flag(&state,"WindowConfirmed"),"focusConfirmed":flag(&state,"FocusConfirmed"),"causalConfirmed":flag(&state,"CausalConfirmed"),"correlation":correlation}).to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_is_told_as_an_address() {
+        let told = |path: &str| folder(&[path.into()]).unwrap();
+        assert_eq!(
+            told("/srv/My photos/año"),
+            "file:///srv/My%20photos/a%C3%B1o"
+        );
+        assert_eq!(told("/a#b?c%d"), "file:///a%23b%3Fc%25d");
+        assert!(told("here").starts_with("file:///"));
+        assert!(folder(&["/a".into(), "/b".into()]).is_err());
+        assert!(folder(&[]).unwrap().starts_with("file:///"));
+    }
 }
