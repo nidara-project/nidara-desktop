@@ -1276,7 +1276,7 @@ in an `Window`, in `nk::run_window` and on a shell surface, with no identifier t
   sidebar, the band, its blur) and every view the host lifts keep their frames the same way
   (`RetainedFrame::repaint_at`, `Surface::repaint_layer`): a layer whose pixels did not change
   keeps its buffer: no raster, copy, attach or damage (its position, material or size may
-  still be committed). One that did change lends its pixels to the layer (`Repainted` is an
+  still be committed). One that did change lends its pixels to the layer (`Kept` shares an
   `Arc`, never a copy) and the layer's buffer takes only what changed and what it missed
   while the other one was in use (E1).
   The window's own frame reaches the compositor the same way (`nk_wayland::Painted::kept`):
@@ -2391,48 +2391,47 @@ The accompanying cost probe uses 5,000 logical rows at scales 1 and 1.25. It rec
 build, component expansion, layout, paint/CPU raster time and TextCache::shaped deltas for
 scroll and selection, plus the actual output refresh interval and materialized-node counts.
 Results describe this machine and scene, not physical presentation or a throughput promise.
-Partial damage, retained layout and the GPU path remain decisions for the owner after the
-measurements; this step does not choose one of them.
+Retained layout and the GPU path are not decided by it.
 
-**What one change costs to draw (#1200 point 3).** `cargo run --release -p nk-view --example
-render-cost` lays out and paints a settings page (a text field, two buttons, three groups of rows
-with switches) and the 5,000-row list at four sizes, the two ways the kit's surfaces paint today:
-- **whole**, as the bar, Apps, the dock and the lock screen do (`Canvas::finish`): the whole
-  frame rastered, and the whole buffer copied (the least handing it over costs);
-- **retained**, as `nk::Window` does (`RetainedFrame`): the paint commands compared with the last
-  frame's, only the box that changed rastered again and copied.
+**What one change costs to draw (#1200 point 3, #1262).** `cargo run --release -p nk-view
+--example render-cost` lays out and paints a settings page (a text field, two buttons, three
+groups of rows with switches) and the 5,000-row list at four sizes, two ways:
+- **whole** (`Canvas::finish`): the whole frame rastered, and the whole buffer copied (the least
+  handing it over costs). No window and no surface of the shell paints this way; menus and
+  popovers do, at their small size;
+- **retained** (`RetainedFrame`), as every window, the bar, the dock, Apps and the lock screen do.
 
-It checks that both give the same pixels, and records how much of the frame really changed (the
-differing pixels and their box). Medians, release build, a Ryzen 5 5600X:
+It checks that both give the same pixels, and records how much of the frame really changed.
+Medians, release build, a Ryzen 5 5600X; in brackets, the part of the frame painted again:
 
 | Turn | 1272×688 @1 | 1280×720 @1.25 | 1920×1080 @2 (4K) | 3840×2160 @1 |
 |---|---|---|---|---|
-| Page, one character typed: layout | 0.20 ms | 0.23 ms | 0.30 ms | 0.30 ms |
-| — whole: raster + copy | 4.4 + 0.07 ms | 5.3 + 0.11 ms | 18.8 + 6.2 ms | 15.5 + 5.6 ms |
-| — retained: compare, raster and copy the box | 0.41 ms (2.9 %) | 0.54 ms (2.8 %) | 0.95 ms (1.8 %) | 0.63 ms (1.0 %) |
-| — pixels that really changed (their box) | 0.02 % | 0.02 % | 0.01 % | under 0.01 % |
-| List, scrolled by most of a row: layout | 0.16 ms | 0.24 ms | 0.38 ms | 0.51 ms |
-| — whole: raster + copy | 1.7 + 0.06 ms | 2.2 + 0.12 ms | 12.2 + 6.5 ms | 12.5 + 6.6 ms |
-| — retained | 0.81 ms (100 %) | 1.25 ms (100 %) | 9.4 ms (100 %) | 9.6 ms (100 %) |
-| — pixels that really changed (their box) | 5.3 % | 5.3 % | 3.5 % | 1.8 % |
-| Page, first frame (cold): layout | 68 ms | 50 ms | 65 ms | 52 ms |
+| Page, one character typed: layout | 0.19 ms | 0.25 ms | 0.33 ms | 0.32 ms |
+| — whole: raster + copy | 4.0 + 0.07 ms | 5.4 + 0.11 ms | 19.1 + 6.0 ms | 16.5 + 6.8 ms |
+| — retained | 0.39 ms (2.9 %) | 0.53 ms (2.8 %) | 0.98 ms (1.8 %) | 0.63 ms (1.0 %) |
+| Page, the text cursor blinks: retained | 0.38 ms (0.01 %) | 0.49 ms (0.01 %) | 0.86 ms (under 0.01 %) | 0.55 ms (under 0.01 %) |
+| Page, a title and a far switch change: retained | 0.40 ms (3.0 %) | 0.50 ms (2.7 %) | 0.98 ms (1.8 %) | 0.66 ms (1.0 %) |
+| List, scrolled by most of a row: retained | 0.94 ms (92 %) | 1.45 ms (92 %) | 10.9 ms (94 %) | 11.9 ms (97 %) |
+| Page, first frame (cold): layout | 69 ms | 51 ms | 54 ms | 53 ms |
+
+How a frame is compared with the last one (`nk-render`, `retained.rs`):
+- The paint commands are read as pieces side by side: a draw, or a scope (a clip, a fade, a zoom)
+  with all it holds. What is in both frames, in order, is not painted again. What came, went, moved
+  or changed is, where it was and where it is. A scope that stayed is looked into.
+- So one command more or fewer costs its own place. Before, any difference in how many commands
+  there were repainted the frame: a blinking text cursor repainted the whole window on each blink.
+- The change is told as up to four rectangles, not one around them all: two things far apart do
+  not repaint what lies between. They reach the buffer and `wl_surface.damage_buffer` as they are.
 
 What it says:
-- **Layout is not the cost.** After the first frame it takes under half a millisecond at every
-  size; the first frame's 50–70 ms is the text being shaped for the first time.
-- **Retained painting already works where it is used.** A typed character costs under a
-  millisecond in a window even at 4K, against about 25 ms painted whole. The box it repaints
-  (1–3 % of the frame) is a whole command's, wider than the pixels that changed, and cheap.
-- **The surfaces that paint whole pay the whole frame for every change.** The bar, Apps, the
-  dock and the lock screen (`Canvas::finish`): one keystroke on the lock screen's surface costs
-  a whole raster. Moving them to `RetainedFrame` is the next step.
-- **Scrolling defeats retained painting.** Every command moves, so the box is the whole frame and
-  a 4K scroll still costs about 9.5 ms. The fix is to move the pixels already drawn (a copy within
-  the buffer) and raster only the strip that comes into view; it comes after.
+- **Layout is not the cost.** After the first frame it takes about half a millisecond or less at
+  every size; the first frame's 50–70 ms is the text being shaped for the first time.
+- **Scrolling still repaints the list.** Every row moves. The fix is to move the pixels already
+  drawn (a copy within the buffer) and raster only the strip that comes into view; it comes next.
 - **A hover changes no pixel here.** Washes are Hyalo's (state regions); the kit paints them
   only as the fallback without the compositor's glass.
 - **The GPU** makes a whole raster cheaper but would still composite a whole frame per change;
-  it comes after these.
+  it comes after these, with the CPU kept as the fallback.
 
 The probe runs by hand; it is not in CI.
 

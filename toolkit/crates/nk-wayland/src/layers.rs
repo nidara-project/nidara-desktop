@@ -12,7 +12,7 @@ pub struct LayerId(u64);
 /// A layer's whole frame, with the buffer-pixel rectangle `[x, y, width, height]` that
 /// changed since the frame before (`Surface::repaint_layer`). Shared, not copied: the
 /// layer copies into its buffer only what changed and what that buffer had missed.
-pub type LayerPixels = (std::sync::Arc<Vec<u8>>, [u16; 4]);
+pub type LayerPixels = (std::sync::Arc<Vec<u8>>, Vec<[u16; 4]>);
 #[derive(Clone, Copy, Debug)]
 pub enum Property {
     Position,
@@ -257,13 +257,13 @@ impl Surface {
             let bytes = paint(frame)?;
             Ok(Some((
                 std::sync::Arc::new(bytes),
-                [0, 0, frame.pixel_width, frame.pixel_height],
+                vec![[0, 0, frame.pixel_width, frame.pixel_height]],
             )))
         })
     }
     /// `paint_layer` for a painter that keeps its last frame (`nk_render::RetainedFrame`):
     /// it gives every pixel of the layer, as a released buffer may hold any older frame,
-    /// with the rectangle that changed since the frame it gave last, in buffer pixels; or
+    /// with the rectangles that changed since the frame it gave last, in buffer pixels; or
     /// `None` when nothing did, and the layer keeps the buffer it shows without a commit.
     /// The damage is relative to the last frame the painter gave, so each one it gives must
     /// reach the layer: the painter is only called once a buffer is free for it. As on the
@@ -294,7 +294,7 @@ impl Surface {
         } else {
             return Ok(false);
         };
-        let Some((bytes, [x, y, width, height])) = paint(frame)? else {
+        let Some((bytes, changed)) = paint(frame)? else {
             // The pixels are the shown buffer's; the logical size may still have moved.
             self.layer(id)?.stage_destination(frame);
             return Ok(true);
@@ -304,20 +304,16 @@ impl Surface {
         if bytes.len() != b.map.len() {
             return Err("layer renderer returned the wrong buffer length".into());
         }
-        let inside = u32::from(x) + u32::from(width) <= u32::from(frame.pixel_width)
-            && u32::from(y) + u32::from(height) <= u32::from(frame.pixel_height);
-        if !inside {
+        let inside = |[x, y, width, height]: &[u16; 4]| {
+            u32::from(*x) + u32::from(*width) <= u32::from(frame.pixel_width)
+                && u32::from(*y) + u32::from(*height) <= u32::from(frame.pixel_height)
+        };
+        if !changed.iter().all(inside) {
             return Err("layer renderer reported a change outside its buffer".into());
         }
         let proxy = b.proxy.clone();
         let size = (frame.pixel_width, frame.pixel_height);
-        write_pool(
-            &mut l.buffers,
-            slot,
-            size,
-            &bytes,
-            Some([x, y, width, height]),
-        );
+        write_pool(&mut l.buffers, slot, size, &bytes, &changed);
         drop(bytes);
         // Before commit the buffer is only pending on this client. Several
         // invalidations can replace it; no release is sent for an attachment
@@ -326,12 +322,10 @@ impl Surface {
         l.stage_destination(frame);
         l.surface.set_buffer_scale(1);
         l.surface.attach(Some(&proxy), 0, 0);
-        l.surface.damage_buffer(
-            i32::from(x),
-            i32::from(y),
-            i32::from(width),
-            i32::from(height),
-        );
+        for [x, y, width, height] in changed {
+            l.surface
+                .damage_buffer(x.into(), y.into(), width.into(), height.into());
+        }
         l.pending = true;
         Ok(true)
     }

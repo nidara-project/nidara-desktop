@@ -153,9 +153,11 @@ fn new_data_repaints_only_the_slot() {
         let r = s.rect(&"chart".into()).unwrap();
         // The same data again, from a view built again: nothing to repaint.
         paint(&mut frame, &page(chart(vec![1., 0.5], seen.clone())), scale);
-        assert_eq!(frame.repainted(), None, "at {scale}");
+        assert!(frame.repainted().is_empty(), "at {scale}");
         let (_, px) = paint(&mut frame, &page(chart(vec![1., 0.25], seen)), scale);
-        let [x, y, w, h] = frame.repainted().expect("the bar changed");
+        let [[x, y, w, h]] = *frame.repainted() else {
+            panic!("only the bar changed: {:?}", frame.repainted());
+        };
         // Within the slot, in device pixels, with the antialiasing's edge on each side.
         let slot = [
             (r[0] * scale).floor() - 2.,

@@ -3,7 +3,7 @@
 //! come unchanged from nk-text; this crate never shapes or discovers fonts.
 mod retained;
 use retained::{Command, Recording};
-pub use retained::{Kept, Repainted, RetainedFrame};
+pub use retained::{Kept, RetainedFrame};
 
 use nk_text::{GlyphRun, Layout, Rect};
 use std::{cell::RefCell, sync::Arc};
@@ -570,7 +570,8 @@ impl Canvas {
 
     /// Omit a known-transparent left margin while rasterizing in scene coordinates.
     /// The omitted columns are transparent in the full-size output buffer.
-    pub fn finish_with_left_crop(self, left: u16) -> Vec<u8> {
+    pub fn finish_with_left_crop(mut self, left: u16) -> Vec<u8> {
+        self.context.flush();
         let width = self.context.width();
         let height = self.context.height();
         let left = left.min(width.saturating_sub(1));
@@ -587,13 +588,13 @@ impl Canvas {
     }
 
     /// Rasterize a device-pixel rectangle without translating the scene's
-    /// drawing coordinates. The destination starts at the rectangle's origin.
-    fn raster_region(mut self, [x, y, width, height]: [u16; 4], bytes: &mut [u8], stride: usize) {
+    /// drawing coordinates. The destination starts at the rectangle's origin. The
+    /// context is flushed first, once for all the rectangles of a frame.
+    fn raster_region(&self, [x, y, width, height]: [u16; 4], bytes: &mut [u8], stride: usize) {
         if width == 0 || height == 0 {
             return;
         }
         let mut target = Pixmap::new(width, height);
-        self.context.flush();
         RESOURCES.with(|resources| {
             self.context.render_with(
                 &mut target,
