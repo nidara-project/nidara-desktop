@@ -2021,7 +2021,12 @@ impl Hub {
                     .map_err(|e| e.to_string())
                 });
             }
-            Command::EmptyTrash => worker(crate::trash::empty),
+            Command::EmptyTrash => worker(|| {
+                crate::trash::empty().inspect_err(|why| {
+                    let label = "settings.dock.dockitem.empty-trash";
+                    crate::notice::failed("nd-user-trash-symbolic", label, why);
+                })
+            }),
             Command::Pref { key, value } => {
                 let Some(conn) = self.apps_conn.clone() else {
                     return;
@@ -2238,10 +2243,15 @@ fn launch(
 fn run_session_command(action: crate::menu::System) -> Result<(), String> {
     let argv = action.command().ok_or("unknown session command")?;
     eprintln!("nidara-shell: system menu: {action:?}");
-    std::process::Command::new(argv[0])
+    let ran = std::process::Command::new(argv[0])
         .args(&argv[1..])
-        .status()
-        .map_err(|e| format!("{}: {e}", argv[0]))?
+        .status();
+    // Ended by a signal, the session it was closing took it along: there is nobody to tell.
+    if !matches!(&ran, Ok(status) if status.success() || status.code().is_none()) {
+        let icon = format!("{}-symbolic", action.icon());
+        crate::notice::failed(&icon, action.label(), "");
+    }
+    ran.map_err(|e| format!("{}: {e}", argv[0]))?
         .success()
         .then_some(())
         .ok_or_else(|| format!("{} failed", argv[0]))

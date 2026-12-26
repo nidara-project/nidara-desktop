@@ -196,6 +196,9 @@ fn worker(rx: mpsc::Receiver<Job>, state: std::sync::Arc<Mutex<State>>) {
                     }),
                     Job::Stop => Ok(()),
                 };
+                if let Err(error) = &result {
+                    announce_recording(Err(error));
+                }
                 update(&state, |s| {
                     s.starting = false;
                     if let Err(error) = result {
@@ -220,16 +223,25 @@ fn worker(rx: mpsc::Receiver<Job>, state: std::sync::Arc<Mutex<State>>) {
             let detail = r.error.join().unwrap_or_default();
             let okay = done.is_ok_and(|status| status.success() || r.stops > 0)
                 && r.file.metadata().is_ok_and(|m| m.len() > 0);
+            let error = match (okay, detail.trim().is_empty()) {
+                (true, _) => String::new(),
+                (false, true) => "recording failed".into(),
+                (false, false) => detail,
+            };
+            if okay {
+                announce_recording(Ok(&r.file));
+            } else {
+                eprintln!("nidara-shell: no recording: {error}");
+                announce_recording(Err(&error));
+                // What was recorded before it failed is kept; an empty file says nothing.
+                if r.file.metadata().is_ok_and(|m| m.len() == 0) {
+                    let _ = std::fs::remove_file(&r.file);
+                }
+            }
             update(&state, |s| {
                 s.running = false;
                 s.since = None;
-                if !okay {
-                    s.error = if detail.is_empty() {
-                        "recording failed".into()
-                    } else {
-                        detail
-                    };
-                }
+                s.error = error;
             });
         }
     }
@@ -367,27 +379,27 @@ fn announce(result: &Result<String, String>) -> Result<(), String> {
             ("widget.screenshot.saved", name.to_string_lossy().into())
         }
     };
-    zbus::blocking::Connection::session()
-        .and_then(|bus| {
-            bus.call_method(
-                Some("org.freedesktop.Notifications"),
-                "/org/freedesktop/Notifications",
-                Some("org.freedesktop.Notifications"),
-                "Notify",
-                &(
-                    "Nidara",
-                    0u32,
-                    "nd-screenshot-symbolic",
-                    crate::i18n::text(key),
-                    body,
-                    Vec::<&str>::new(),
-                    hints,
-                    -1i32,
-                ),
-            )
-        })
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+    crate::notice::send("nd-screenshot-symbolic", key, body, hints)
+}
+/// The notification of a recording that is over: where it is, or that there is none. Nothing
+/// when the person let the area go.
+fn announce_recording(result: Result<&Path, &str>) {
+    let (key, body) = match result {
+        Err("") => return,
+        // The recorder writes how it went as it goes: the last line is why it stopped.
+        Err(e) => ("widget.screenrecord.failed", last_line(e)),
+        Ok(path) => {
+            let name = path.file_name().unwrap_or_default();
+            ("widget.screenrecord.saved", name.to_string_lossy().into())
+        }
+    };
+    if let Err(e) = crate::notice::send("nd-media-record-symbolic", key, body, Default::default()) {
+        eprintln!("nidara-shell: the recording was not announced: {e}");
+    }
+}
+fn last_line(text: &str) -> String {
+    let last = text.lines().map(str::trim).rfind(|l| !l.is_empty());
+    last.unwrap_or_default().chars().take(200).collect()
 }
 fn screenshot(copy: bool) -> Result<String, String> {
     let picked = choose(crate::area::Purpose::Picture { copy })?;
@@ -620,6 +632,11 @@ mod tests {
         ] {
             assert!(validate_geometry(s).is_err(), "{s}");
         }
+    }
+    #[test]
+    fn a_recording_that_fails_says_the_last_thing_the_recorder_did() {
+        assert_eq!(last_line("one\n  no such device \n\n"), "no such device");
+        assert_eq!(last_line(" \n"), "");
     }
     #[test]
     fn a_helper_that_never_finishes_is_killed_and_reaped() {
