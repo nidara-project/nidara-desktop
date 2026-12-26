@@ -86,5 +86,10 @@
   "erasing": "正在删除…",
   "close_ask": "停止并关闭？",
   "close_text": "操作尚未完成。已完成的会保留，其余保持原样。",
-  "stop_and_close": "停止并关闭"
+  "stop_and_close": "停止并关闭",
+  "drive_sized": "{size} 磁盘",
+  "eject": "弹出",
+  "ejecting": "正在完成对“{name}”的操作，请先不要拔出。",
+  "ejected": "现在可以拔出“{name}”了。",
+  "drive_busy": "“{name}”正在使用中。请关闭从中打开的内容，然后重试。"
 }

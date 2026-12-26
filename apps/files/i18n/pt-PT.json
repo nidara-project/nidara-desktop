@@ -96,5 +96,10 @@
   "erasing": "A eliminar…",
   "close_ask": "Parar e fechar?",
   "close_text": "A aplicação Ficheiros ainda não terminou. O que está feito mantém-se; o resto fica como estava.",
-  "stop_and_close": "Parar e fechar"
+  "stop_and_close": "Parar e fechar",
+  "drive_sized": "Disco de {size}",
+  "eject": "Ejetar",
+  "ejecting": "A terminar com “{name}”. Não o desligue ainda.",
+  "ejected": "Já pode desligar “{name}”.",
+  "drive_busy": "“{name}” está a ser utilizado. Feche o que estiver aberto a partir dele e tente novamente."
 }

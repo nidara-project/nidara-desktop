@@ -82,7 +82,8 @@ depends=(
   # the native image decoder linked by the Settings crate.
   libxkbcommon fontconfig dav1d
   # services the session talks to. `accountsservice` and `upower` are asked over D-Bus.
-  networkmanager bluez bluez-libs bluez-utils bluez-obex upower accountsservice
+  # `udisks2` too: Files shows, mounts and lets go of what is plugged in through it.
+  networkmanager bluez bluez-libs bluez-utils bluez-obex upower accountsservice udisks2
   # (no `cups`: nothing in the desktop talks to it — printing is system policy
   # and lives in nidara-system, which also enables cups.socket)
   # `libwireplumber`: the session daemon links it.

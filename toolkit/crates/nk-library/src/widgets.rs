@@ -969,6 +969,7 @@ pub struct SidebarEntry {
     shown: Option<FixedState>,
     enabled: bool,
     value: Option<Value>,
+    button: Option<Button>,
 }
 impl SidebarEntry {
     /// Its glyph by `nd-` name, `action` is reported when it is chosen.
@@ -990,7 +991,20 @@ impl SidebarEntry {
             shown: None,
             enabled: true,
             value: None,
+            button: None,
         }
+    }
+    /// A button at its end, for what is done to it and not in it (a disk's eject): `name` is
+    /// what a reader calls it. It reports `action` with the entry's value.
+    pub fn button(
+        mut self,
+        name: impl Into<String>,
+        glyph: impl Into<String>,
+        action: impl Into<String>,
+    ) -> Self {
+        let (name, key) = (name.into(), format!("{}/button", self.key.0));
+        self.button = Some(Button::icon(key, &name, glyph, action).tooltip(name));
+        self
     }
     /// It is the page shown.
     pub fn selected(mut self, on: bool) -> Self {
@@ -1017,7 +1031,12 @@ impl SidebarEntry {
 }
 impl From<SidebarEntry> for Node {
     fn from(s: SidebarEntry) -> Node {
+        let row = format!("{}/with-button", s.key.0);
         let mut n = sidebar_entry(s.key, s.entry).enabled(s.enabled);
+        let button = s.button.map(|b| match &s.value {
+            Some(value) => Node::from(b).value(value.clone()),
+            None => b.into(),
+        });
         if let Some(value) = s.value {
             n = n.value(value);
         }
@@ -1027,7 +1046,10 @@ impl From<SidebarEntry> for Node {
         if let Some(state) = s.shown {
             n = n.shown(state);
         }
-        n
+        match button {
+            Some(button) => Node::row(row, vec![n.grow(), button]).align(Align::Center),
+            None => n,
+        }
     }
 }
 /// A window's sidebar (`Gtk.StackSidebar`, Finder's and Settings' source list): its entries,

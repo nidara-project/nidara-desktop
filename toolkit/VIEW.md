@@ -1920,6 +1920,13 @@ sidebar's has (the header's, `WindowChromeStyle::icon`) and its title, in the ki
   elsewhere keeps the neutral selection wash.
 - **A reader hears a toggle**, checked when it is the page shown; choosing one reports
   `action`, and the app shows that page.
+- **`.button(name, glyph, action)`** puts a button at its end, for what is done to the entry and
+  not in it (a disk's eject). It stands beside the entry, a stop of its own, and reports its
+  `action` with the entry's value.
+
+`nk::assemblies::PlacesSidebar::eject(words, action)` gives that button to each
+`nk::files::Place` marked `removable`. A place whose location is `Location::Unmounted(id)` can be
+pressed like any other: the app mounts it by that name and goes there.
 
 ### 13.9 Dropdown
 

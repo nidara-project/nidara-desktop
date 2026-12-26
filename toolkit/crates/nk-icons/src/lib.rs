@@ -25,7 +25,7 @@ use std::sync::Arc;
 /// The spec version this toolkit implements (`assets/icons/nidara/SPEC.md`; CI keeps the two
 /// equal). A theme for an older version is still used: the names added since fall back to the
 /// reference.
-pub const ICON_SPEC_VERSION: u32 = 8;
+pub const ICON_SPEC_VERSION: u32 = 9;
 
 mod app_art;
 pub use app_art::read_app_icon;

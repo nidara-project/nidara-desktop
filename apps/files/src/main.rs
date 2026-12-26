@@ -2,6 +2,7 @@
 //! Files: the person's folders and what is in them, on the kit's own file views.
 mod about;
 mod drag;
+mod drives;
 mod folder;
 mod job;
 mod open;
@@ -9,6 +10,7 @@ mod ops;
 mod pictures;
 
 use about::{About, Size};
+use drives::{Drive, Refusal};
 use folder::Folder;
 use job::{Job, Outcome, Task, Trouble};
 use nk::assemblies::{
@@ -41,6 +43,7 @@ nk::strings!(
 nk::actions! {
     enum Do {
         Place = "place",
+        Eject = "eject",
         Breadcrumb = "breadcrumb",
         WritePath = "write-path",
         PathText = "path-text",
@@ -112,6 +115,11 @@ enum Naming {
 struct App {
     sources: Sources,
     places: Vec<Place>,
+    /// The disks, each time they change, and those there are. None: what is mounted is read.
+    news: Option<Receiver<Vec<Drive>>>,
+    drives: Option<Vec<Drive>>,
+    /// The disk that is being mounted.
+    mounting: Option<String>,
     folder: Folder,
     mime: Arc<nk::files::MimeDb>,
     view: View,
@@ -157,23 +165,27 @@ enum Errand {
     Opened(Result<(), String>),
     Openers(Vec<PathBuf>, Result<Vec<Opener>, String>),
     AddedUp(Vec<PathBuf>, Size),
+    Mounted(Result<PathBuf, Refusal>),
+    /// The disk's name.
+    Ejected(String, Result<(), Refusal>),
 }
 
 impl App {
     fn new(sources: Sources, start: Option<PathBuf>) -> Result<Self, String> {
-        let mut places = sources.places();
-        if let Some(home) = places.iter_mut().find(|p| p.kind == PlaceKind::Home) {
-            home.name = t("home").into();
-        }
-        places.push(Place {
-            kind: PlaceKind::Trash,
-            name: t("trash").into(),
-            location: Location::Local(trash_files(&sources)),
-        });
+        let places = places(&sources, None);
         let path = start.unwrap_or_else(|| sources.home.clone());
         let mime = Arc::new(sources.mime_db());
+        let mut folder = Folder::new(path, trash_files(&sources), mime.clone());
+        let disks = sources.clone();
+        folder.beside = Box::new(move || ops::other_trashes(&disks.mounts(true), &disks.data));
+        if folder.path == trash_files(&sources) {
+            folder.refresh();
+        }
         Ok(Self {
-            folder: Folder::new(path, trash_files(&sources), mime.clone()),
+            folder,
+            news: None,
+            drives: None,
+            mounting: None,
             mime,
             pictures: Pictures::new(sources.clone())?,
             sources,
@@ -282,6 +294,17 @@ impl App {
                     let all = !apps.iter().any(|a| a.fits);
                     self.choosing = Some(Choosing { paths, apps, all });
                 }
+                Errand::Mounted(done) => {
+                    self.mounting = None;
+                    match done {
+                        Ok(path) => self.folder.go(path),
+                        Err(why) => self.refused("", why),
+                    }
+                }
+                Errand::Ejected(name, Ok(())) => {
+                    self.say(tf("ejected", &[("name", &name)]), vec![]);
+                }
+                Errand::Ejected(name, Err(why)) => self.refused(&name, why),
                 Errand::AddedUp(paths, size) => {
                     if let Some(about) = self.about.as_mut().filter(|a| a.paths == paths) {
                         about.size = Some(size);
@@ -290,6 +313,50 @@ impl App {
             }
         }
         any
+    }
+
+    fn refused(&mut self, disk: &str, why: Refusal) {
+        let words = match why {
+            Refusal::Dismissed => return,
+            Refusal::Busy => tf("drive_busy", &[("name", disk)]),
+            Refusal::Other(why) => tf("failed", &[("why", &why)]),
+        };
+        self.say(words, vec![]);
+    }
+
+    /// The disks as they are now; true when that is news.
+    fn look_at_drives(&mut self) -> bool {
+        let Some(now) = (self.news.as_ref()).and_then(|news| news.try_iter().last()) else {
+            return false;
+        };
+        self.places = places(&self.sources, Some(&now));
+        self.drives = Some(now);
+        true
+    }
+
+    fn eject(&mut self, place: usize) {
+        let Some(place) = self.places.get(place).filter(|p| p.removable) else {
+            return;
+        };
+        let drive = (self.drives.iter().flatten()).find(|d| d.path.as_deref() == place.path());
+        let Some(Drive {
+            id,
+            name,
+            path: Some(path),
+            ..
+        }) = drive.cloned()
+        else {
+            return;
+        };
+        // Reading a folder in it would hold it.
+        if self.folder.path.starts_with(&path) {
+            self.folder.go(self.sources.home.clone());
+        }
+        self.say(tf("ejecting", &[("name", &name)]), vec![]);
+        self.ask(move || {
+            let done = drives::eject(&id);
+            Errand::Ejected(name, done)
+        });
     }
 
     fn work(&mut self, task: Task) {
@@ -976,6 +1043,26 @@ impl App {
     }
 }
 
+/// The places of the sidebar, with the disks `drives` tells of in place of those only seen
+/// mounted.
+fn places(sources: &Sources, drives: Option<&[Drive]>) -> Vec<Place> {
+    let mut places = sources.places();
+    if let Some(home) = places.iter_mut().find(|p| p.kind == PlaceKind::Home) {
+        home.name = t("home").into();
+    }
+    if let Some(drives) = drives {
+        places.retain(|p| p.kind != PlaceKind::Drive);
+        places.extend(drives.iter().map(Place::from));
+    }
+    places.push(Place {
+        kind: PlaceKind::Trash,
+        name: t("trash").into(),
+        location: Location::Local(trash_files(sources)),
+        removable: false,
+    });
+    places
+}
+
 fn trash_files(sources: &Sources) -> PathBuf {
     ops::home_trash(&sources.data).join("files")
 }
@@ -991,6 +1078,7 @@ impl WindowModel for App {
         Some(
             PlacesSidebar::new("places", &self.places, Do::Place)
                 .headings([t("places"), t("bookmarks"), t("drives")])
+                .eject(t("eject"), Do::Eject)
                 .current(&self.folder.path)
                 .into(),
         )
@@ -1196,8 +1284,15 @@ impl WindowModel for App {
                         let _ = std::fs::create_dir_all(&path);
                     }
                     self.folder.go(path);
+                } else if let Some(Location::Unmounted(id)) =
+                    self.places.get(i).map(|p| p.location.clone())
+                    && self.mounting.is_none()
+                {
+                    self.mounting = Some(id.clone());
+                    self.ask(move || Errand::Mounted(drives::mount(&id)));
                 }
             }
+            (Do::Eject, Some(Value::Index(i))) => self.eject(i),
             (Do::Breadcrumb, Some(Value::Index(i))) => {
                 if let Some(path) = PathBar::locations(&self.folder.path).into_iter().nth(i) {
                     self.folder.go(path);
@@ -1298,7 +1393,8 @@ impl WindowModel for App {
         if let (Some(these), DialogAnswer::Button(id)) = (these, answer)
             && id == "erase"
         {
-            let files = trash_files(&self.sources);
+            let mut files = vec![trash_files(&self.sources)];
+            files.extend((self.folder.beside)());
             self.work(Task::Erase { these, files });
         }
     }
@@ -1390,6 +1486,7 @@ impl WindowModel for App {
     fn poll(&mut self) -> bool {
         let mut changed = self.folder.poll();
         changed |= self.answers();
+        changed |= self.look_at_drives();
         if let Some(job) = &self.job {
             changed |= job.doing.is_some();
             if let Some(outcome) = job.poll() {
@@ -1446,7 +1543,14 @@ fn main() {
         .map_err(|e| e.to_string())
         .and_then(|sources| {
             let start = start.or_else(|| trash.then(|| trash_files(&sources)));
-            nk::run_window(window(), |_| App::new(sources, start))
+            nk::run_window(window(), |_| {
+                let home = sources.home.clone();
+                let mut app = App::new(sources, start)?;
+                app.news = Some(drives::watch(home, |bytes| {
+                    tf("drive_sized", &[("size", &drives::sold_as(bytes))])
+                }));
+                Ok(app)
+            })
         });
     if let Err(e) = run {
         eprintln!("nidara-files: {e}");

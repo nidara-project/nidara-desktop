@@ -186,6 +186,39 @@ pub fn home_trash(data: &Path) -> PathBuf {
     data.join("Trash")
 }
 
+/// The folders that hold what was thrown away on the other disks, those mounted at `tops`.
+pub fn other_trashes(tops: &[PathBuf], data: &Path) -> Vec<PathBuf> {
+    let user = rustix::process::getuid().as_raw();
+    let ours = |dir: &Path| {
+        let found = dir.symlink_metadata().ok()?;
+        (found.is_dir() && found.uid() == user).then(|| (found.dev(), found.ino()))
+    };
+    // One disk can be mounted in several places.
+    let mut known: Vec<_> = ours(&home_trash(data).join("files")).into_iter().collect();
+    let mut found = vec![];
+    for top in tops {
+        // The specification has two: one folder for everybody, made by who keeps the disk, and
+        // each person's own. For everybody it must be a real folder that keeps each to theirs.
+        let shared = top.join(".Trash");
+        let safe = (shared.symlink_metadata()).is_ok_and(|m| m.is_dir() && m.mode() & 0o1000 != 0);
+        let shared = safe.then(|| shared.join(user.to_string()));
+        for trash in shared
+            .into_iter()
+            .chain([top.join(format!(".Trash-{user}"))])
+        {
+            let files = trash.join("files");
+            if ours(&trash).is_some()
+                && let Some(id) = ours(&files)
+                && !known.contains(&id)
+            {
+                known.push(id);
+                found.push(files);
+            }
+        }
+    }
+    found
+}
+
 /// The folder `path`'s Trash is in, and the root its original paths are relative to (none in the
 /// home's).
 fn trash_for(path: &Path, data: &Path) -> io::Result<(PathBuf, Option<PathBuf>)> {
@@ -359,12 +392,26 @@ fn unlock(dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// Where `file`, in the home's Trash, came from.
+/// Where `file`, in a Trash, came from. Another disk's notes it from the top of that disk.
 pub fn origin(file: &Path) -> Option<PathBuf> {
     let trash = file.parent()?.parent()?;
     let info = fs::read_to_string(info_of(trash, file.file_name()?)).ok()?;
     let path = decode(info.lines().find_map(|l| l.strip_prefix("Path="))?);
-    path.is_absolute().then_some(path)
+    if path.is_absolute() {
+        return Some(path);
+    }
+    let user = rustix::process::getuid().as_raw().to_string();
+    let name = trash.file_name()?.to_str()?;
+    let top = if name.strip_prefix(".Trash-") == Some(&user) {
+        trash.parent()?
+    } else if name == user && trash.parent()?.ends_with(".Trash") {
+        trash.parent()?.parent()?
+    } else {
+        return None;
+    };
+    // A note cannot lead out of its disk.
+    let inside = (path.components()).all(|c| matches!(c, std::path::Component::Normal(_)));
+    inside.then(|| top.join(path))
 }
 
 /// Puts something back where it was, under a numbered name when that one is taken again.
@@ -408,6 +455,47 @@ mod tests {
         for bad in ["", ".", "..", "a/b"] {
             assert!(!valid_name(bad));
         }
+    }
+
+    #[test]
+    fn another_disk_s_trash_is_found_and_leads_back_into_that_disk() {
+        let dir = tempfile::tempdir().unwrap();
+        let user = rustix::process::getuid().as_raw();
+        let (data, top, other) = (
+            dir.path().join("data"),
+            dir.path().join("disk"),
+            dir.path().join("other"),
+        );
+        let trash = top.join(format!(".Trash-{user}"));
+        for folder in ["files", "info"] {
+            fs::create_dir_all(trash.join(folder)).unwrap();
+        }
+        // One that is a link somewhere else is not looked into.
+        fs::create_dir(&other).unwrap();
+        std::os::unix::fs::symlink(&trash, other.join(format!(".Trash-{user}"))).unwrap();
+        let tops = [top.clone(), top.clone(), other];
+        assert_eq!(other_trashes(&tops, &data), [trash.join("files")]);
+        // A folder for everybody counts only when it keeps each to their own.
+        let shared = top.join(".Trash");
+        fs::create_dir_all(shared.join(format!("{user}/files"))).unwrap();
+        assert_eq!(other_trashes(&tops, &data).len(), 1);
+        fs::set_permissions(&shared, fs::Permissions::from_mode(0o1777)).unwrap();
+        assert_eq!(other_trashes(&tops, &data).len(), 2);
+
+        let note = |name: &str, path: &str| {
+            fs::write(trash.join("files").join(name), name).unwrap();
+            let text = format!("[Trash Info]\nPath={path}\nDeletionDate=2026-12-26T10:00:00\n");
+            fs::write(info_of(&trash, OsStr::new(name)), text).unwrap();
+            origin(&trash.join("files").join(name))
+        };
+        assert_eq!(note("a", "in/a%20b"), Some(top.join("in/a b")));
+        assert_eq!(note("b", "../../etc/b"), None);
+        let away = Away {
+            file: trash.join("files/a"),
+            from: top.join("in/a b"),
+        };
+        assert_eq!(restore(&away).unwrap(), top.join("in/a b"));
+        assert!(!info_of(&trash, OsStr::new("a")).exists());
     }
 
     #[test]

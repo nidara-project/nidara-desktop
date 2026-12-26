@@ -1,6 +1,6 @@
 # Nidara icon spec
 
-**Version 8.** How to make an icon theme that changes Nidara's interface icons — the bar,
+**Version 9.** How to make an icon theme that changes Nidara's interface icons — the bar,
 the menus, the Control Centre, Settings, the login and lock screens.
 
 Nidara's interface asks for its own icon names, all starting with `nd-`. Only a theme that
@@ -135,6 +135,7 @@ check your drawing in place; it is not part of the contract and may grow.
 | `nd-input-gaming` | Games | Settings → Gaming |
 | `nd-input-keyboard` | A keyboard / keyboard layout | Settings → Input, login screen |
 | `nd-light-mode` | Light appearance | Dark-mode widget |
+| `nd-media-eject` | Eject a disk | Files |
 | `nd-media-playback-pause` | Pause | Media widget |
 | `nd-media-playback-start` | Play | Media widget |
 | `nd-media-playback-stop` | Stop | Screen recording |
@@ -198,6 +199,7 @@ check your drawing in place; it is not part of the contract and may grow.
 
 ## Changes
 
+- **9** — add `nd-media-eject` (Files lets go of a disk).
 - **8** — add the file views and commands (`nd-view-list`, `nd-view-gallery`, `nd-view-more`, `nd-edit-copy`, `nd-edit-cut`, `nd-edit-paste`, `nd-edit-undo`).
 - **7** — add `nd-preferences-desktop-wallpaper` (Settings' Wallpaper page, split from Appearance).
 - **6** — add `nd-view-reveal` and `nd-view-conceal` (show and hide a password).

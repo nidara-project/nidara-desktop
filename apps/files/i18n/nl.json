@@ -96,5 +96,10 @@
   "erasing": "Verwijderen…",
   "close_ask": "Stoppen en sluiten?",
   "close_text": "Bestanden is nog niet klaar. Wat gedaan is, blijft; de rest blijft zoals het was.",
-  "stop_and_close": "Stoppen en sluiten"
+  "stop_and_close": "Stoppen en sluiten",
+  "drive_sized": "Schijf van {size}",
+  "eject": "Uitwerpen",
+  "ejecting": "Bezig met afronden van ‘{name}’. Koppel nog niet los.",
+  "ejected": "Je kunt ‘{name}’ nu loskoppelen.",
+  "drive_busy": "‘{name}’ is in gebruik. Sluit wat ervan geopend is en probeer het opnieuw."
 }

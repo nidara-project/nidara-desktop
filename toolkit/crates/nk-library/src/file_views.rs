@@ -8,7 +8,7 @@ use nk_view::{
     Space, Type, TypeScale, TypeStyle, Value, Weight, prelude::*,
 };
 
-use nk_files::{Entry, Place, PlaceKind};
+use nk_files::{Entry, Location, Place, PlaceKind};
 use nk_text::TextStyle;
 use std::{
     collections::{BTreeSet, HashMap},
@@ -24,6 +24,7 @@ pub struct PlacesSidebar<'a> {
     action: String,
     current: Option<&'a Path>,
     headings: [&'a str; 3],
+    eject: Option<(&'a str, String)>,
 }
 
 impl<'a> PlacesSidebar<'a> {
@@ -35,6 +36,7 @@ impl<'a> PlacesSidebar<'a> {
             action: action.into(),
             current: None,
             headings: ["Places", "Bookmarks", "Drives"],
+            eject: None,
         }
     }
     pub fn current(mut self, path: &'a Path) -> Self {
@@ -43,6 +45,12 @@ impl<'a> PlacesSidebar<'a> {
     }
     pub fn headings(mut self, headings: [&'a str; 3]) -> Self {
         self.headings = headings;
+        self
+    }
+    /// A button on what can be taken out: `words` is what it is called, `action` is reported
+    /// with the place's index.
+    pub fn eject(mut self, words: &'a str, action: impl Into<String>) -> Self {
+        self.eject = Some((words, action.into()));
         self
     }
 }
@@ -72,7 +80,7 @@ impl From<PlacesSidebar<'_>> for Node {
                         PlaceKind::Drive => 2,
                     };
                     (group == section).then(|| {
-                        SidebarEntry::new(
+                        let entry = SidebarEntry::new(
                             format!("{}/place/{index}", sidebar.key.0),
                             &place.name,
                             glyph(place.kind),
@@ -83,8 +91,14 @@ impl From<PlacesSidebar<'_>> for Node {
                                 .path()
                                 .is_some_and(|path| Some(path) == sidebar.current),
                         )
-                        .enabled(place.path().is_some())
-                        .value(Value::Index(index))
+                        .enabled(!matches!(place.location, Location::Remote(_)))
+                        .value(Value::Index(index));
+                        match &sidebar.eject {
+                            Some((words, action)) if place.removable => {
+                                entry.button(*words, "nd-media-eject", action)
+                            }
+                            _ => entry,
+                        }
                     })
                 })
                 .collect::<Vec<_>>();

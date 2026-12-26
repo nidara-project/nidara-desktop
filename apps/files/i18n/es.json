@@ -96,5 +96,10 @@
   "erasing": "Eliminando…",
   "close_ask": "¿Parar y cerrar?",
   "close_text": "Archivos no ha terminado. Lo hecho se queda; el resto se deja como estaba.",
-  "stop_and_close": "Parar y cerrar"
+  "stop_and_close": "Parar y cerrar",
+  "drive_sized": "Disco de {size}",
+  "eject": "Expulsar",
+  "ejecting": "Terminando con «{name}». No lo desconectes todavía.",
+  "ejected": "Ya puedes desconectar «{name}».",
+  "drive_busy": "«{name}» se está usando. Cierra lo que tengas abierto de ahí y vuelve a intentarlo."
 }
