@@ -34,7 +34,9 @@ use std::{
     },
 };
 
-nk::strings!("en", "es");
+nk::strings!(
+    "en", "es", "de", "fr", "it", "ja", "nl", "pl", "pt-BR", "pt-PT", "ru", "zh-CN"
+);
 
 nk::actions! {
     enum Do {
