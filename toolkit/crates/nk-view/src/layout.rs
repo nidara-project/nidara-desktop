@@ -1162,8 +1162,13 @@ impl Layouter<'_> {
                 let min: Vec<f64> = s.children.iter().map(|c| self.min(c)).collect();
                 if !s.equal && s.children.iter().any(|c| c.grow) {
                     let available = (inner - gaps).max(0.);
+                    // Everything as wide as it wants to be when it all fits: only a short row
+                    // keeps a control to its share. A row measured at its own natural width
+                    // would otherwise cut a control that has room.
+                    let short = nat.iter().sum::<f64>() > available + 1e-6;
                     for (i, c) in s.children.iter().enumerate() {
-                        if !c.grow
+                        if short
+                            && !c.grow
                             && c.width.is_none()
                             && let Some(part) = crate::components::part(c)
                         {

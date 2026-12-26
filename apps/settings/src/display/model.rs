@@ -131,9 +131,25 @@ pub enum Preset {
     Extend,
     Mirror,
 }
-pub fn current_preset(snapshot: &Snapshot) -> Preset {
+/// The projections that say something different for the outputs there are: none for one
+/// monitor, and "internal" or "external only" just where there are both.
+pub fn offered(snapshot: &Snapshot) -> Vec<Preset> {
+    let usable = || snapshot.outputs.iter().filter(|o| !o.modes.is_empty());
+    if usable().count() < 2 {
+        return Vec::new();
+    }
+    let both = usable().any(|o| o.internal) && usable().any(|o| !o.internal);
+    let mut choices = vec![Preset::Extend, Preset::Mirror];
+    if both {
+        choices.splice(0..0, [Preset::Internal, Preset::External]);
+    }
+    choices.retain(|choice| preset(snapshot, *choice).is_ok());
+    choices
+}
+/// The projection the outputs are in, when it is one of those.
+pub fn current_preset(snapshot: &Snapshot) -> Option<Preset> {
     if !snapshot.layout.mirror_groups.is_empty() {
-        return Preset::Mirror;
+        return Some(Preset::Mirror);
     }
     let enabled: Vec<_> = snapshot
         .outputs
@@ -146,13 +162,18 @@ pub fn current_preset(snapshot: &Snapshot) -> Preset {
                 .any(|s| s.id == o.id && s.enabled)
         })
         .collect();
-    if enabled.iter().all(|o| o.internal) {
+    if !snapshot.outputs.iter().any(|o| o.internal) {
+        // Monitors only: some of them off is no projection.
+        let all = snapshot.outputs.iter().filter(|o| !o.modes.is_empty());
+        return (enabled.len() == all.count()).then_some(Preset::Extend);
+    }
+    Some(if enabled.iter().all(|o| o.internal) {
         Preset::Internal
     } else if enabled.iter().all(|o| !o.internal) {
         Preset::External
     } else {
         Preset::Extend
-    }
+    })
 }
 /// Presets are drafts only. Display1.Validate remains the authority and no client
 /// fallback changes the hardware after a refusal.
@@ -218,19 +239,16 @@ pub fn preset(snapshot: &Snapshot, choice: Preset) -> Result<Layout, String> {
     }
     Ok(layout)
 }
+/// The outputs that are on, from left to right.
+pub fn order(layout: &Layout) -> Vec<String> {
+    let mut on: Vec<_> = layout.outputs.iter().filter(|s| s.enabled).collect();
+    on.sort_by_key(|s| (s.x, s.y));
+    on.into_iter().map(|s| s.id.clone()).collect()
+}
 /// Keyboard order changes and pointer placement both leave a draft. Server
 /// Validate/Preview perform full connectivity/resource validation before mutation.
 pub fn reorder(layout: &mut Layout, outputs: &[Output], selected: &str, delta: isize) {
-    let mut order: Vec<_> = layout
-        .outputs
-        .iter()
-        .filter(|s| s.enabled)
-        .map(|s| s.id.clone())
-        .collect();
-    order.sort_by_key(|id| {
-        let s = layout.outputs.iter().find(|s| &s.id == id).unwrap();
-        (s.x, s.y)
-    });
+    let mut order = order(layout);
     if let Some(i) = order.iter().position(|id| id == selected) {
         let j = (i as isize + delta).clamp(0, order.len() as isize - 1) as usize;
         order.swap(i, j);

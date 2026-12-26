@@ -4680,6 +4680,38 @@ fn a_long_dropdown_fits_its_list_row_without_losing_options_or_the_title() {
     }
 }
 
+/// A row as wide as its content asks, not the page: half of that is less than the control
+/// needs, and there is room for all of it.
+#[test]
+fn a_dropdown_that_fits_beside_its_title_is_shown_whole() {
+    let mode = "2560 × 1440 · 60.000 Hz";
+    let view = Node::column(
+        "page",
+        vec![Node::list_row(
+            "row",
+            ListRow {
+                title: "Mode".into(),
+                title_style: style(14.).into(),
+                trailing: Some(Node::dropdown(
+                    "d",
+                    Dropdown {
+                        name: "Mode".into(),
+                        options: vec![mode.into()],
+                        chosen: 0,
+                        action: "mode".into(),
+                        disabled: false,
+                    },
+                )),
+                ..Default::default()
+            },
+        )],
+    )
+    .align(Align::Start);
+    let s = laid(&view, (800., 100.), 1.);
+    assert!(rect(&s, "d")[2] > rect(&s, "row")[2] / 2.);
+    assert_eq!(s.text().get(&"d/label".into()).unwrap().shown, mode);
+}
+
 #[test]
 fn a_reader_finds_a_combo_box_holding_its_options_the_chosen_one_selected() {
     let mut s = laid(&speed(&SPEEDS, 1, false), (400., 200.), 1.);

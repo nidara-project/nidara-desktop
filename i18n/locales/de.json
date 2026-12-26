@@ -595,6 +595,8 @@
     "settings.display.native.brightness": "Helligkeit",
     "settings.display.native.x": "Horizontale Position",
     "settings.display.native.y": "Vertikale Position",
+    "settings.display.native.less": "Verringern",
+    "settings.display.native.more": "Erhöhen",
     "settings.display.native.previous": "Nach vorne verschieben",
     "settings.display.native.next": "Nach hinten verschieben",
     "settings.display.native.identify": "Bildschirme identifizieren",

@@ -595,6 +595,8 @@
     "settings.display.native.brightness": "明るさ",
     "settings.display.native.x": "水平位置",
     "settings.display.native.y": "垂直位置",
+    "settings.display.native.less": "減らす",
+    "settings.display.native.more": "増やす",
     "settings.display.native.previous": "前に移動",
     "settings.display.native.next": "後に移動",
     "settings.display.native.identify": "画面を識別",

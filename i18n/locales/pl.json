@@ -595,6 +595,8 @@
     "settings.display.native.brightness": "Jasność",
     "settings.display.native.x": "Położenie poziome",
     "settings.display.native.y": "Położenie pionowe",
+    "settings.display.native.less": "Zmniejsz",
+    "settings.display.native.more": "Zwiększ",
     "settings.display.native.previous": "Przenieś przed",
     "settings.display.native.next": "Przenieś za",
     "settings.display.native.identify": "Identyfikuj ekrany",

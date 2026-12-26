@@ -595,6 +595,8 @@
     "settings.display.native.brightness": "亮度",
     "settings.display.native.x": "水平位置",
     "settings.display.native.y": "垂直位置",
+    "settings.display.native.less": "减少",
+    "settings.display.native.more": "增加",
     "settings.display.native.previous": "向前移动",
     "settings.display.native.next": "向后移动",
     "settings.display.native.identify": "识别显示器",
