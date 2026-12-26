@@ -3504,6 +3504,27 @@ heading owns the popup's items. The gallery's Menu page exercises actions,
 disabled rows, checks and radio choices. Run
 `NK_GALLERY_MENU_BAR=1 toolkit/gallery/check-headless.sh` for the focused check.
 
+### Context menu
+
+The secondary button, the Menu key and Shift+F10 open the menu of one thing. An app returns its
+commands from `WindowModel::context_menu(on)`, as `nk::menu::Item`s; the one chosen arrives at
+`activate`, as a button's. A host without a `WindowModel` reads `Window::context_asked` after each
+event and answers with `Window::show_context_menu`. No commands, no menu.
+
+- `on` is the key of the innermost control under the pointer, or of the control with the keyboard.
+  A list answers for its rows. On the page where there is no control it is empty.
+- The press first reaches the control through `Component::context`: a list picks the row there,
+  keeps what is picked when the row is part of it, and empties a selection of several where no row
+  is. `activate` hears that before `context_menu` is asked, so the menu is always about what is
+  chosen now.
+- It is a `PopupMenu` at the pointer, or at the focused row from the keyboard. The host owns its
+  grab, its keys and its reader's tree, as it does the menu bar's.
+- The secondary button never presses a control, and the middle button does nothing.
+- A command only a context menu has is hard to find: offer it in a menu button or the menu bar
+  too, and give it a shortcut.
+- `Story::choose_in_menu(key, label)` presses the button on a control and chooses; an empty key is
+  the page.
+
 ## 42. Constraint layout (#1079)
 
 Use `nk::ConstraintLayout` when a child's position or size follows the measured

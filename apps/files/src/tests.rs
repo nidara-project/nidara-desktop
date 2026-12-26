@@ -30,7 +30,7 @@ fn app() -> App {
     app
 }
 fn still(app: &App) -> bool {
-    app.job.is_none() && app.waiting.is_empty() && !app.folder.busy()
+    app.job.is_none() && app.waiting.is_empty() && app.errands.is_empty() && !app.folder.busy()
 }
 fn wait(app: &mut App) {
     while !still(app) {
@@ -51,6 +51,29 @@ fn pick(name: &'static str) -> impl FnOnce(&mut App) {
     }
 }
 
+fn about(app: &mut App) {
+    let picked = app.picked();
+    let paths = if picked.is_empty() {
+        vec![app.folder.path.clone()]
+    } else {
+        picked
+    };
+    let mut about = About::new(paths.clone(), &["text/plain".into()], &app.mime);
+    about.size = Some(about::add_up(&paths, &about.stop));
+    app.about = Some(about);
+}
+fn choosing(all: bool) -> Choosing {
+    Choosing {
+        paths: vec!["/a/letter.txt".into()],
+        apps: vec![
+            Opener::sample("Editor", true),
+            Opener::sample("Writer", true),
+            Opener::sample("Player", false),
+        ],
+        all,
+    }
+}
+
 nk::check_app!(window(), {
     "icons" => app(),
     "list" => with(|app| app.view = View::List),
@@ -67,6 +90,13 @@ nk::check_app!(window(), {
         app.folder.go(trash_files(&app.sources));
     }),
     "naming" => with(|app| app.naming = Some((Naming::Folder, "Documents".into(), Some("taken")))),
+    "about a file" => with(|app| {
+        pick("letter.txt")(app);
+        about(app);
+    }),
+    "about a folder" => with(about),
+    "opening with" => with(|app| app.choosing = Some(choosing(false))),
+    "opening with any" => with(|app| app.choosing = Some(choosing(true))),
     "said" => with(|app| app.say(t("no_permission").into(), vec![])),
 });
 
@@ -209,4 +239,88 @@ fn a_trash_never_used_is_empty_and_not_in_trouble() {
         .until(still)
         .sees(t("empty_trash"))
         .sees_no(t("cannot_read"));
+}
+
+#[test]
+fn the_secondary_buttons_menu_is_about_the_files_or_the_folder() {
+    let words = |app: &App, on: Key| -> Vec<String> {
+        (app.context_menu(&on).into_iter())
+            .map(|i| i.label)
+            .filter(|l| !l.is_empty())
+            .collect()
+    };
+    let mut one = app();
+    assert_eq!(
+        words(&one, "".into()),
+        ["New folder", "Paste", "Show hidden files", "Properties"]
+    );
+    assert!(words(&one, "path/edit".into()).is_empty());
+    pick("letter.txt")(&mut one);
+    assert_eq!(
+        words(&one, one.list_key()),
+        [
+            "Open",
+            "Open with…",
+            "Cut",
+            "Copy",
+            "Rename",
+            "Move to Trash",
+            "Properties"
+        ]
+    );
+    pick("Documents")(&mut one);
+    assert!(!words(&one, one.list_key()).contains(&"Open with…".into()));
+    one.folder.go(trash_files(&one.sources));
+    assert_eq!(words(&one, "".into()), ["Show hidden files", "Properties"]);
+}
+
+#[test]
+fn renaming_and_throwing_away_from_the_secondary_buttons_menu() {
+    let story = Story::new("menu", window(), app())
+        .change(pick("letter.txt"))
+        .choose_in_menu("", "Rename")
+        .write("name", "post.txt")
+        .answer("ok")
+        .until(still)
+        .sees("post.txt")
+        .choose_in_menu("", "Move to Trash")
+        .until(still)
+        .sees_no("post.txt")
+        .choose_in_menu("", "New folder")
+        .answer("cancel");
+    assert!(!story.model().sources.home.join("post.txt").exists());
+}
+
+#[test]
+fn what_a_folder_takes_is_said_once_it_is_added_up() {
+    Story::new("about", window(), app())
+        .change(pick("Documents"))
+        .key("<Alt>Return")
+        .sees("Folder")
+        .until(still)
+        .sees("1 B in 1 file")
+        .picture("about")
+        .answer("close")
+        .sees_no("1 B in 1 file");
+}
+
+#[test]
+fn other_apps_are_shown_when_asked() {
+    Story::new("open with", window(), app())
+        .change(|app| app.choosing = Some(choosing(false)))
+        .sees("Editor")
+        .sees_no("Player")
+        .picture("open-with")
+        .click("all")
+        .sees("Player")
+        .answer("cancel")
+        .sees_no("Editor");
+}
+
+#[test]
+fn the_gallery_has_one_picked_for_what_is_done_to_it() {
+    let mut app = app();
+    app.view = View::Gallery;
+    app.keep_one_picked();
+    assert_eq!(app.picked(), [app.folder.rows[0].path.clone()]);
 }

@@ -1755,6 +1755,17 @@ pub fn menu_bar(m: &Model) -> Option<nk::menu::Model> {
 
 /// A menu of commands (`nk::shell::PopupMenu`): its rows as its popup shows them, on the same panel
 /// glass as a dropdown's list. The dock's and the bar's menus open it.
+/// The menu page's own context menu.
+pub fn context_menu(m: &Model) -> Vec<nk::menu::Item> {
+    use nk::menu::Item;
+    vec![
+        Item::action("undo", "Undo", "menu-undo"),
+        Item::action("save", "Save", "menu-save").enabled(false),
+        Item::separator("line"),
+        Item::check("details", "Show details", "menu-details", m.menu_details),
+    ]
+}
+
 fn menus(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
     let rows = nk::shell::PopupMenu::drawn(
         "mn/menu",
@@ -1785,7 +1796,7 @@ fn menus(m: &Model, t: &TypeScale, dd: &DropdownStyle) -> Vec<Node> {
     vec![
         section(
             "mn-live",
-            "Try the menu bar above with F10 or Alt+F, Alt+E and Alt+V",
+            "Try the menu bar above (F10) and this page's own menu (secondary button)",
             t,
             nk::Row::new(
                 "mn/example",
@@ -5524,6 +5535,7 @@ mod catalogue_tests {
         public.insert("Window".into());
         public.insert("FileQuestion".into());
         public.insert("PopoverMenuBar".into());
+        public.insert("menu::Item".into());
         public.insert("AuxiliaryWindow".into());
         public.extend(exported(lib, "shell_surface"));
         // What only the desktop uses is reached through `nk::shell`, and the catalogue says so.

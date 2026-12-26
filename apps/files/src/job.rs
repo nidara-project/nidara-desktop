@@ -16,7 +16,6 @@ pub enum Task {
     Move { from: Vec<PathBuf>, to: PathBuf },
     Trash { from: Vec<PathBuf>, data: PathBuf },
     Restore(Vec<Trashed>),
-    Open(PathBuf),
 }
 
 /// What a job left: what it made, where; what went to the Trash; and what stopped it.
@@ -31,7 +30,6 @@ pub struct Outcome {
 pub enum Trouble {
     IntoItself,
     Io(io::Error),
-    Said(String),
 }
 impl From<io::Error> for Trouble {
     fn from(error: io::Error) -> Self {
@@ -103,7 +101,6 @@ fn run(task: Task, work: &Work, out: &mut Outcome) -> Result<(), Trouble> {
             }
             Ok(())
         }
-        Task::Open(path) => crate::open::open(&path).map_err(Trouble::Said),
     }
 }
 

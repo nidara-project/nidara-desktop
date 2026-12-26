@@ -66,6 +66,8 @@ impl Window {
     }
 }
 
+#[path = "context_menu.rs"]
+mod context_menu;
 #[path = "menu_bar.rs"]
 mod menu_bar;
 
@@ -266,6 +268,7 @@ pub struct Window {
     pending: Vec<Activated>,
     convergence: Convergence,
     bar: menu_bar::BarState,
+    context: context_menu::ContextState,
     /// What the turn asked of the list, done in `commit`.
     menu_request: Option<MenuRequest>,
     popover_request: Option<PopoverRequest>,
@@ -458,6 +461,7 @@ impl Window {
             pending: vec![],
             convergence: Convergence::default(),
             bar: Default::default(),
+            context: Default::default(),
             menu_request: None,
             popover_request: None,
             grab: None,
@@ -1071,7 +1075,9 @@ impl Window {
             };
             self.grab = None;
             self.keys = true;
-            if self.bar_reader(id, activate, &mut out) {
+            if self.context_reader(id, activate, &mut out)
+                || self.bar_reader(id, activate, &mut out)
+            {
                 continue;
             }
             let option = [self.page_view, self.band_view]
@@ -1297,8 +1303,12 @@ impl Window {
         }
         if self.views.list().is_none()
             && self.views.popover().is_none()
-            && self.bar_event(&event, &mut out)
+            && (self.context_event(&event, &mut out)
+                || (!self.context_open() && self.bar_event(&event, &mut out)))
         {
+            return Ok((true, out));
+        }
+        if self.other_button(&event, &mut out) {
             return Ok((true, out));
         }
         let history = match &event {
@@ -1549,6 +1559,7 @@ impl Window {
         // First the tooltip: a press that opens a list has quieted it, and the list's popup
         // opens only when no other is open.
         self.sync_tooltip(window);
+        self.sync_context(window);
         self.sync_bar(window);
         match self.menu_request.take() {
             Some(MenuRequest::Open {
@@ -2111,6 +2122,65 @@ impl Window {
     /// window coordinates, the row the keyboard is on focused in place of the owner.
     fn place_options(&self, tree: &mut nk_a11y::Tree, window: &Surface) {
         self.views.place_options(tree, window);
+    }
+
+    /// The buttons that are not the primary one: the secondary asks for a menu where it goes
+    /// down, and the rest do nothing.
+    fn other_button(&mut self, event: &Event, out: &mut Vec<Activated>) -> bool {
+        let (button, pressed, serial, view, at) = match *event {
+            Event::Button {
+                button,
+                pressed,
+                serial,
+                ..
+            } => {
+                let view = self.pointer.and_then(|p| self.views.at(p));
+                (button, pressed, serial, view, self.pointer)
+            }
+            Event::Layer {
+                id,
+                event:
+                    LayerEvent::Button {
+                        button,
+                        pressed,
+                        serial,
+                        x,
+                        y,
+                        ..
+                    },
+            } if Some(id) == self.band_layer => {
+                (button, pressed, serial, Some(self.band_view), Some((x, y)))
+            }
+            Event::Layer {
+                id,
+                event:
+                    LayerEvent::Button {
+                        button,
+                        pressed,
+                        serial,
+                        x,
+                        y,
+                        ..
+                    },
+            } if Some(id) == self.views.pane_layer(self.page_view) => {
+                let at = page_ref!(self).lifted_rect().map(|r| (x + r[0], y + r[1]));
+                (button, pressed, serial, Some(self.page_view), at)
+            }
+            _ => return false,
+        };
+        if button == context_menu::PRIMARY {
+            return false;
+        }
+        // One pressed while the primary holds something (a drag) waits for nothing.
+        if button == context_menu::SECONDARY
+            && pressed
+            && self.views.pressed().is_none()
+            && let (Some(view), Some(at)) = (view, at)
+        {
+            let page = view == self.page_view && matches!(event, Event::Button { .. });
+            self.ask_context(view, page, at, serial, out);
+        }
+        true
     }
 
     /// The pointer moved on the window's own surface: the host gives it to the view under it

@@ -264,7 +264,7 @@ impl ListSource for FileRows<'_> {
         let size = if entry.is_dir {
             "—".into()
         } else {
-            file_size(entry.size)
+            nk_files::size_text(entry.size)
         };
         let icon = Image::new(format!("{}/icon", key.0), &entry.icon, 20.)
             .app_theme(if entry.is_dir { "nd-folder" } else { "nd-file" })
@@ -311,21 +311,6 @@ fn columns(
     .gap(Space::S2)
     .align(Align::Center)
     .into()
-}
-
-fn file_size(bytes: u64) -> String {
-    let mut size = bytes as f64;
-    for unit in ["B", "KiB", "MiB", "GiB", "TiB", "PiB"] {
-        if size < 1024. || unit == "PiB" {
-            return if unit == "B" {
-                format!("{bytes} B")
-            } else {
-                format!("{size:.1} {unit}")
-            };
-        }
-        size /= 1024.;
-    }
-    unreachable!()
 }
 
 /// A virtualized, uniform-height file list. Its actions report indices into the supplied

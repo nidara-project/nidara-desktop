@@ -115,6 +115,10 @@ motion through `track_menu_headings`. Keep ordinary popup input barriers intact;
 they block owner motion and scrolling, never the owner's pointer leave (it only clears hover).
 Run `NK_GALLERY_MENU_BAR=1 toolkit/gallery/check-headless.sh` in the private harness.
 
+For what the secondary button opens, return `nk::menu::Item`s from `WindowModel::context_menu(on)`
+(VIEW.md §41, "Context menu"). A control that has something to choose first answers
+`Component::context`, as `LongList` does; never read the button in an app.
+
 For a modeless inspector or palette (VIEW.md §40), keep an `nk::AuxiliaryWindow` in
 the owner model. Use `present` from `activate`, collect completion with `poll` and use
 `request_close` for a cancellable close. Owner teardown ends the companion. Its

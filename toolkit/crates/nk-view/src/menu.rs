@@ -77,6 +77,15 @@ impl Item {
         self.enabled = enabled && self.kind != Kind::Separator;
         self
     }
+
+    /// What choosing it tells the app, if it can be chosen.
+    pub(crate) fn activated(&self) -> Option<Activated> {
+        (self.enabled && self.kind != Kind::Separator).then(|| Activated {
+            key: self.key.clone(),
+            action: self.action.clone(),
+            value: None,
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -173,12 +182,7 @@ impl Snapshot {
             return None;
         }
         let menu = self.0.menus.iter().find(|m| &m.key == heading)?;
-        let item = menu.rows.iter().find(|r| &r.key == key)?;
-        (item.enabled && item.kind != Kind::Separator).then(|| Activated {
-            key: key.clone(),
-            action: item.action.clone(),
-            value: None,
-        })
+        menu.rows.iter().find(|r| &r.key == key)?.activated()
     }
 }
 

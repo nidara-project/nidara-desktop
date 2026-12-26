@@ -115,6 +115,39 @@ impl<'a, M: WindowModel> Story<'a, M> {
         self.activated(n, actions);
         self
     }
+    /// Presses the secondary button on the control `key`, in its middle, and chooses `label` in
+    /// the menu it opens. An empty key is the page where there is no control.
+    #[track_caller]
+    pub fn choose_in_menu(self, key: impl Into<Key>, label: &str) -> Self {
+        let key = key.into();
+        let (mut story, on) = self.context(&key);
+        let rows = strings::heard(story.language, || story.model.context_menu(&on)).0;
+        let Some(row) = rows.iter().find(|r| r.label == label) else {
+            let labels: Vec<_> = rows.iter().map(|r| &r.label).collect();
+            story.stop(&format!("the menu has no \"{label}\", but {labels:?}"));
+        };
+        let Some(action) = row.activated() else {
+            story.stop(&format!("\"{label}\" is disabled"));
+        };
+        story.activated(0, vec![action]);
+        story
+    }
+    #[track_caller]
+    fn context(mut self, key: &Key) -> (Self, Key) {
+        if key.0.is_empty() {
+            self.nothing_waits();
+            return (self, "".into());
+        }
+        let (key, n) = self.control(key.clone());
+        let state = self.seen[n].state_mut();
+        let r = state.rect(&key).unwrap_or_default();
+        state.pointer_motion(r[0] + r[2] / 2., r[1] + r[3] / 2.);
+        let (on, told) = state.context_press();
+        let mut actions: Vec<_> = told.into_iter().collect();
+        actions.extend(self.settle(n));
+        self.activated(n, actions);
+        (self, on.unwrap_or(key))
+    }
     /// Replaces what the field `key` holds with `text`, as typed. The focus stays in it.
     #[track_caller]
     pub fn write(mut self, key: impl Into<Key>, text: &str) -> Self {

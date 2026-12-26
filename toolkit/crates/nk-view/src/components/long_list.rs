@@ -363,6 +363,24 @@ impl LongList {
             indices,
         });
     }
+    /// Where no row is: a selection of several is emptied, its place kept for the keyboard.
+    fn unpick(&self, cx: &mut Input<'_>) {
+        let Some(multi) = &self.multiple else { return };
+        cx.effects.handled = true;
+        cx.effects.focus = true;
+        if multi.selected.is_empty() {
+            return;
+        }
+        let cursor = self.current(cx.state.as_deref()).unwrap_or_default();
+        cx.effects.activate = true;
+        cx.effects.redraw = true;
+        cx.effects.action = Some(multi.changed.clone());
+        cx.effects.value = Some(Value::Selection {
+            cursor,
+            anchor: cursor,
+            indices: BTreeSet::new(),
+        });
+    }
     fn info(&self, index: usize) -> Option<&RowInfo> {
         self.rows
             .iter()
@@ -674,9 +692,25 @@ impl Component for LongList {
         at: (f64, f64),
         _modifiers: nk_wayland::PointerModifiers,
     ) {
-        if let Some(t) = &self.table {
-            self.table_press(t, cx, at);
+        if let Some(t) = &self.table
+            && self.table_press(t, cx, at)
+        {
+            return;
         }
+        self.unpick(cx);
+    }
+    /// A row not chosen is chosen; one of those chosen leaves them all. Where no row is,
+    /// nothing is chosen.
+    fn context(&self, cx: &mut Input<'_>, item: Option<usize>, _at: (f64, f64)) {
+        match item {
+            Some(i) if !self.is_selected(i, cx.state.as_deref()) => {
+                self.select(cx, i, Select::Replace);
+            }
+            Some(_) => {}
+            None => self.unpick(cx),
+        }
+        cx.effects.handled = true;
+        cx.effects.focus = true;
     }
     /// A row was pressed (`Select`): chosen, or with Ctrl and Shift added to the selection;
     /// a second click on the same row activates it.

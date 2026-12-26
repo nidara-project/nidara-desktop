@@ -622,6 +622,11 @@ impl Application for Gallery {
         for a in activated {
             self.activated(a, window);
         }
+        if self.window.context_asked().is_some() {
+            let shown = PAGES[self.model.page].0 == "menu";
+            let rows = shown.then(|| pages::context_menu(&self.model));
+            self.window.show_context_menu(rows.unwrap_or_default());
+        }
         self.commit(window)
     }
     fn paint(&mut self, frame: Frame) -> Result<nk_wayland::Painted> {
