@@ -180,6 +180,14 @@ mod menu {
             )
     }
 
+    // For the model's `context_menu`: what the secondary button opens on a control.
+    fn context_menu(on: &nk::Key, picked: bool) -> Vec<Item> {
+        match on.0.as_str() {
+            "notes" => vec![Item::action("delete", "Delete", "delete").enabled(picked)],
+            _ => vec![],
+        }
+    }
+
     // A menu of your own in a popover: its rows.
     fn rows(compact: bool) -> nk::Node {
         nk::column![

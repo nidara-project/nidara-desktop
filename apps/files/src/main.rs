@@ -1,27 +1,34 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Files: the person's folders and what is in them, on the kit's own file views.
+mod about;
 mod folder;
 mod job;
 mod open;
 mod ops;
 mod pictures;
 
+use about::{About, Size};
 use folder::Folder;
 use job::{Job, Outcome, Task, Trouble};
 use nk::assemblies::{DialogAnswer, DialogButton, FileList, PathBar, PlacesSidebar, SidebarLayout};
 use nk::files::{Location, Place, PlaceKind, Sort, Sources};
+use nk::menu::Item;
 use nk::prelude::*;
 use nk::{
     Activated, ActivationRequest, Align, EmptyState, Key, Node, Padding, Space, Toast, Value,
     Window, WindowContent, WindowDialog, WindowModel, WindowOptions, WindowShortcut, WindowStyle,
 };
+use open::Opener;
 use ops::Trashed;
 use pictures::{Job as Picture, Pictures};
 use std::{
     collections::{HashMap, VecDeque},
     io::ErrorKind,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{
+        Arc,
+        mpsc::{Receiver, TryRecvError, channel},
+    },
 };
 
 nk::strings!("en", "es");
@@ -37,6 +44,10 @@ nk::actions! {
         Cursor = "cursor",
         OpenRow = "open-row",
         Open = "open",
+        OpenWith = "open-with",
+        OpenIn = "open-in",
+        AllApps = "all-apps",
+        About = "about",
         AsList = "as-list",
         AsIcons = "as-icons",
         AsGallery = "as-gallery",
@@ -68,6 +79,9 @@ const TILE: f64 = 116.;
 /// From here on, the search has its field in the header beside the path; narrower, a button
 /// opens it in the path's place.
 const ROOMY: f64 = 900.;
+/// A row of the apps to open something with, and the most the list takes before it scrolls.
+const APP_ROW: f64 = 48.;
+const APPS: f64 = 320.;
 
 /// The side of a picture in the gallery's strip.
 const FILM: f64 = 72.;
@@ -92,6 +106,7 @@ struct App {
     sources: Sources,
     places: Vec<Place>,
     folder: Folder,
+    mime: Arc<nk::files::MimeDb>,
     view: View,
     /// The first picture that shows in the gallery's strip.
     film: usize,
@@ -102,6 +117,11 @@ struct App {
     /// Cut or copied here, until it is pasted.
     held: Option<(Vec<PathBuf>, bool)>,
     naming: Option<(Naming, String, Option<&'static str>)>,
+    /// The apps to open what is chosen with, while one is being chosen.
+    choosing: Option<Choosing>,
+    about: Option<About>,
+    /// What is asked of others meanwhile, each on a thread of its own.
+    errands: Vec<Receiver<Errand>>,
     job: Option<Job>,
     waiting: VecDeque<Task>,
     /// What has just been done or went wrong, said once, with what `Undo` puts back.
@@ -111,6 +131,21 @@ struct App {
     viewport: Option<(f64, f64)>,
     width: f64,
     height: f64,
+}
+
+/// Choosing the app that opens `paths`.
+struct Choosing {
+    paths: Vec<PathBuf>,
+    apps: Vec<Opener>,
+    /// Those that say nothing of files of this kind too.
+    all: bool,
+}
+
+/// What comes back from a thread.
+enum Errand {
+    Opened(Result<(), String>),
+    Openers(Vec<PathBuf>, Result<Vec<Opener>, String>),
+    AddedUp(Vec<PathBuf>, Size),
 }
 
 impl App {
@@ -125,8 +160,10 @@ impl App {
             location: Location::Local(trash_files(&sources)),
         });
         let path = start.unwrap_or_else(|| sources.home.clone());
+        let mime = Arc::new(sources.mime_db());
         Ok(Self {
-            folder: Folder::new(path, Arc::new(sources.mime_db())),
+            folder: Folder::new(path, mime.clone()),
+            mime,
             pictures: Pictures::new(sources.clone())?,
             sources,
             places,
@@ -136,6 +173,9 @@ impl App {
             searching: false,
             held: None,
             naming: None,
+            choosing: None,
+            about: None,
+            errands: vec![],
             job: None,
             waiting: VecDeque::new(),
             said: None,
@@ -182,7 +222,6 @@ impl App {
     fn trouble(&mut self, trouble: &Trouble) {
         let words = match trouble {
             Trouble::IntoItself => t("into_itself").into(),
-            Trouble::Said(why) => tf("failed", &[("why", why)]),
             Trouble::Io(e) => match e.kind() {
                 // Stopped by hand: the person knows.
                 ErrorKind::Interrupted => return,
@@ -195,6 +234,49 @@ impl App {
             },
         };
         self.say(words, vec![]);
+    }
+
+    /// Asks something of others without waiting for it.
+    fn ask(&mut self, errand: impl FnOnce() -> Errand + Send + 'static) {
+        let (send, done) = channel();
+        let asked = std::thread::Builder::new()
+            .name("files-errand".into())
+            .spawn(move || {
+                let _ = send.send(errand());
+            });
+        match asked {
+            Ok(_) => self.errands.push(done),
+            Err(e) => self.trouble(&e.into()),
+        }
+    }
+    fn answers(&mut self) -> bool {
+        let mut come = vec![];
+        self.errands.retain(|errand| match errand.try_recv() {
+            Ok(answer) => {
+                come.push(answer);
+                false
+            }
+            Err(e) => e == TryRecvError::Empty,
+        });
+        let any = !come.is_empty();
+        for answer in come {
+            match answer {
+                Errand::Opened(Ok(())) => {}
+                Errand::Opened(Err(why)) | Errand::Openers(_, Err(why)) => {
+                    self.say(tf("failed", &[("why", &why)]), vec![]);
+                }
+                Errand::Openers(paths, Ok(apps)) => {
+                    let all = !apps.iter().any(|a| a.fits);
+                    self.choosing = Some(Choosing { paths, apps, all });
+                }
+                Errand::AddedUp(paths, size) => {
+                    if let Some(about) = self.about.as_mut().filter(|a| a.paths == paths) {
+                        about.size = Some(size);
+                    }
+                }
+            }
+        }
+        any
     }
 
     fn work(&mut self, task: Task) {
@@ -238,7 +320,8 @@ impl App {
             [one] if folders.get(one) == Some(&true) => self.folder.go(one.clone()),
             _ => {
                 for path in picked.iter().filter(|p| folders.get(*p) == Some(&false)) {
-                    self.work(Task::Open(path.clone()));
+                    let path = path.clone();
+                    self.ask(move || Errand::Opened(open::open(&path)));
                 }
             }
         }
@@ -267,6 +350,7 @@ impl App {
     /// The menu's rows: what can be done now, each with its action.
     fn commands(&self) -> Vec<(&'static str, Do)> {
         let picked = self.folder.chosen().count();
+        let files = picked > 0 && self.folder.chosen().all(|e| !e.is_dir);
         let mut rows = vec![];
         let mut add = |when: bool, key, action| {
             if when {
@@ -275,6 +359,7 @@ impl App {
         };
         let trash = self.in_trash();
         add(picked > 0 && !trash, "open", Do::Open);
+        add(files && !trash, "open_with", Do::OpenWith);
         add(self.writable(), "new_folder", Do::NewFolder);
         add(self.writable() && self.held.is_some(), "paste", Do::Paste);
         add(picked > 0, "copy", Do::Copy);
@@ -282,7 +367,58 @@ impl App {
         add(picked == 1 && !trash, "rename", Do::Rename);
         add(picked > 0 && trash, "put_back", Do::PutBack);
         add(picked > 0 && !trash, "to_trash", Do::Trash);
+        add(true, "about", Do::About);
         rows
+    }
+
+    /// The secondary button's menu: what can be done with what is chosen or, where nothing is,
+    /// with the folder. The commands are the menu button's, in groups.
+    fn menu(&self) -> Vec<Item> {
+        const GROUPS: [&[Do]; 5] = [
+            &[Do::Open, Do::OpenWith, Do::PutBack],
+            &[Do::NewFolder],
+            &[Do::Cut, Do::Copy, Do::Paste],
+            &[Do::Rename, Do::Trash],
+            &[Do::About],
+        ];
+        let chosen = self.folder.chosen().next().is_some();
+        let commands = self.commands();
+        let mut rows: Vec<Item> = vec![];
+        for group in GROUPS {
+            let before = rows.len();
+            for action in group {
+                // What is for the folder is offered on the folder.
+                if chosen && matches!(action, Do::NewFolder | Do::Paste) {
+                    continue;
+                }
+                if let Some((words, _)) = commands.iter().find(|(_, a)| a == action) {
+                    let action: String = (*action).into();
+                    rows.push(Item::action(action.as_str(), *words, action.clone()));
+                } else if *action == Do::Paste && !chosen && self.writable() {
+                    rows.push(Item::action("paste", t("paste"), Do::Paste).enabled(false));
+                }
+            }
+            if before > 0 && rows.len() > before {
+                rows.insert(before, Item::separator(format!("line/{before}")));
+            }
+        }
+        if !chosen {
+            let at = rows.len().saturating_sub(1);
+            let hidden = self.folder.options.show_hidden;
+            rows.insert(at, Item::check("hidden", t("hidden"), Do::Hidden, hidden));
+        }
+        rows
+    }
+
+    /// In the gallery one is always the one shown large, and what is done is done to it.
+    fn keep_one_picked(&mut self) {
+        if self.view == View::Gallery
+            && !self.folder.loading()
+            && self.folder.chosen().next().is_none()
+            && let Some(first) = self.shown().map(|e| e.path.clone())
+        {
+            self.folder.pick_paths([first]);
+        }
     }
     const VIEWS: [(&'static str, Sort); 3] = [
         ("sort_name", Sort::Name),
@@ -306,6 +442,33 @@ impl App {
         let picked = self.picked();
         match action {
             Do::Open if !self.in_trash() => self.open_paths(&picked),
+            Do::OpenWith if !self.in_trash() && !picked.is_empty() => {
+                let mime = &self.mime;
+                let kinds: Vec<_> = (self.folder.chosen())
+                    .filter(|e| !e.is_dir)
+                    .map(|e| mime.kinds(&e.mime))
+                    .collect();
+                if kinds.len() == picked.len() {
+                    self.ask(move || Errand::Openers(picked, open::openers(&kinds)));
+                }
+            }
+            Do::About => {
+                let (paths, kinds) = if picked.is_empty() {
+                    (vec![self.folder.path.clone()], vec![])
+                } else {
+                    (
+                        picked,
+                        self.folder.chosen().map(|e| e.mime.clone()).collect(),
+                    )
+                };
+                let about = About::new(paths.clone(), &kinds, &self.mime);
+                let stop = about.stop.clone();
+                self.about = Some(about);
+                self.ask(move || {
+                    let size = about::add_up(&paths, &stop);
+                    Errand::AddedUp(paths, size)
+                });
+            }
             Do::Find => {
                 self.searching = true;
                 activation.focus("search");
@@ -332,6 +495,7 @@ impl App {
                     Do::AsIcons => View::Icons,
                     _ => View::Gallery,
                 };
+                self.keep_one_picked();
                 activation.focus(self.list_key());
             }
             Do::NewFolder if self.writable() => {
@@ -671,6 +835,64 @@ impl App {
         )
     }
 
+    /// The apps that open what is chosen: pressing one opens it there.
+    fn app_chooser(&self) -> WindowDialog<Self> {
+        let list = |choosing: &Choosing| -> Node {
+            let row = |(i, app): (usize, &Opener)| -> Node {
+                nk::ListRow::new(format!("app/{i}"), &app.name)
+                    .leading(
+                        nk::Image::new(format!("app/{i}/icon"), &app.icon, 24.)
+                            .app_theme("nd-rocket"),
+                    )
+                    .action(Do::OpenIn)
+                    .into()
+            };
+            let shown = (choosing.apps.iter().enumerate()).filter(|(_, a)| a.fits || choosing.all);
+            let rows: Vec<Node> = shown.map(row).collect();
+            let height = (rows.len() as f64 * APP_ROW).min(APPS);
+            let apps: Node = if rows.is_empty() {
+                nk::text(t("no_apps")).wrap().into()
+            } else {
+                let rows = nk::Group::new("apps", nk::Column::new("apps/rows", rows));
+                nk::Scroll::new("apps/scroll", rows).height(height).into()
+            };
+            nk::column![
+                nk::text(tn("open_with_which", choosing.paths.len() as u64)).wrap(),
+                apps,
+                (!choosing.all).then(|| nk::Button::new("all", t("all_apps"), Do::AllApps)),
+            ]
+            .gap(Space::S3)
+            .into()
+        };
+        WindowDialog::new("more", t("open_with"))
+            .content(move |app: &App, _| match &app.choosing {
+                Some(choosing) => list(choosing),
+                None => nk::Spacer::new("apps/closed").into(),
+            })
+            .changed(|app, action| match action.of() {
+                Some(Do::AllApps) => {
+                    if let Some(choosing) = &mut app.choosing {
+                        choosing.all = true;
+                    }
+                }
+                Some(Do::OpenIn) => {
+                    let row = action.key.0.strip_prefix("app/");
+                    let row: Option<usize> = row.and_then(|i| i.parse().ok());
+                    if let Some(Choosing {
+                        paths, mut apps, ..
+                    }) = app.choosing.take()
+                        && let Some(i) = row.filter(|&i| i < apps.len())
+                    {
+                        let opener = apps.swap_remove(i);
+                        app.ask(move || Errand::Opened(open::open_with(&opener, &paths)));
+                    }
+                }
+                _ => {}
+            })
+            .buttons(|_| vec![DialogButton::cancel("cancel", t("cancel"))])
+            .answered(|app, _| app.choosing = None)
+    }
+
     fn toast(&self) -> Option<Toast> {
         self.said.as_ref().map(|(id, words, undo)| {
             let toast = Toast::new(format!("said/{id}"), words, Do::Said, t("close"));
@@ -873,6 +1095,8 @@ impl WindowModel for App {
             ("Escape", Do::Leave),
             ("F2", Do::Rename),
             // check: allow, a key's name
+            ("<Alt>Return", Do::About),
+            // check: allow, a key's name
             ("Delete", Do::Trash),
             ("<Control>f", Do::Find),
             ("<Control>l", Do::WritePath),
@@ -885,6 +1109,15 @@ impl WindowModel for App {
         ]
         .map(|(keys, action)| WindowShortcut::new(keys, action))
         .into()
+    }
+
+    fn context_menu(&self, on: &Key) -> Vec<Item> {
+        // The files, or the page where there are none.
+        if on.0.is_empty() || *on == self.list_key() {
+            self.menu()
+        } else {
+            vec![]
+        }
     }
 
     fn activate(&mut self, action: Activated, activation: &mut ActivationRequest<'_>) -> bool {
@@ -951,6 +1184,20 @@ impl WindowModel for App {
     }
 
     fn dialog(&self) -> Option<WindowDialog<Self>> {
+        if self.about.is_some() {
+            return Some(
+                WindowDialog::new("more", t("about"))
+                    .content(|app: &App, _| match &app.about {
+                        Some(about) => about.form(),
+                        None => nk::Spacer::new("about/closed").into(),
+                    })
+                    .buttons(|_| vec![DialogButton::cancel("close", t("close"))])
+                    .answered(|app, _| app.about = None),
+            );
+        }
+        if self.choosing.is_some() {
+            return Some(self.app_chooser());
+        }
         let (what, ..) = self.naming.as_ref()?;
         let (title, field, go) = match what {
             Naming::Folder => (t("new_folder"), t("folder_name"), t("create")),
@@ -1003,7 +1250,7 @@ impl WindowModel for App {
     }
 
     fn poll_interval_ms(&self) -> u32 {
-        if self.folder.busy() || self.pictures.pending() {
+        if self.folder.busy() || self.pictures.pending() || !self.errands.is_empty() {
             16
         } else if self.job.is_some() {
             100
@@ -1014,6 +1261,7 @@ impl WindowModel for App {
 
     fn poll(&mut self) -> bool {
         let mut changed = self.folder.poll();
+        changed |= self.answers();
         if let Some(job) = &self.job {
             changed |= job.moving.is_some();
             if let Some(outcome) = job.poll() {
@@ -1021,6 +1269,9 @@ impl WindowModel for App {
                 self.finished(outcome);
                 changed = true;
             }
+        }
+        if changed {
+            self.keep_one_picked();
         }
         changed
     }

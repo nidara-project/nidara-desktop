@@ -457,6 +457,9 @@ pub trait Component: Any {
         _modifiers: nk_wayland::PointerModifiers,
     ) {
     }
+    /// The secondary button went down on it, or on a member of its selection (`item`): what a
+    /// menu there will be about is chosen. What was chosen already stays, all of it.
+    fn context(&self, _cx: &mut Input<'_>, _item: Option<usize>, _at: (f64, f64)) {}
     /// Whether an attached Press takes focus when armed.
     fn press_focus(&self) -> bool {
         false

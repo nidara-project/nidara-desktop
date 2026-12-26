@@ -7,7 +7,7 @@ mod places;
 mod thumbnails;
 
 pub use contents::{Version, read, save};
-pub use listing::{Entry, Listing, Options, Sort};
+pub use listing::{Entry, Listing, Options, Sort, size_text};
 pub use mime::{Filter, MimeDb};
 pub use places::{Location, Place, PlaceKind, Recent, Sources, data_dir, file_uri};
 pub use thumbnails::Preview;

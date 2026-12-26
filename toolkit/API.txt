@@ -1272,6 +1272,7 @@ nk::Window::CONTENT: &str
 nk::Window::fn cancel_menu(&mut self)
 nk::Window::fn captured(&self) -> Option<&Key>
 nk::Window::fn commit(&mut self, window: &mut Surface, rebuild: impl FnMut(&Self) -> WindowContent) -> Result<()>
+nk::Window::fn context_asked(&self) -> Option<&Key>
 nk::Window::fn dialog_enter(&mut self, key: &Key) -> Option<(bool, Vec<Activated>)>
 nk::Window::fn dismiss_popover(&mut self)
 nk::Window::fn edit_layout<L: WindowLayout>(&mut self, edit: impl FnOnce(&mut L))
@@ -1301,6 +1302,7 @@ nk::Window::fn set_navigation_visible(&mut self, visible: bool)
 nk::Window::fn set_page_fills_window(&mut self, fill: bool)
 nk::Window::fn set_pictures(&mut self, pictures: HashMap<String, Arc<Raster>>)
 nk::Window::fn show(&mut self, page: WindowContent)
+nk::Window::fn show_context_menu(&mut self, rows: Vec<Item>)
 nk::Window::fn sidebar_open(&self) -> bool
 nk::Window::fn to_top(&mut self)
 nk::Window::fn value(&self, key: &Key) -> Option<f64>
@@ -1371,6 +1373,7 @@ nk::WindowModel::fn answered(&mut self, answer: DialogAnswer)
 nk::WindowModel::fn close_requested(&mut self, request: CloseRequest)
 nk::WindowModel::fn configure_window(&self, window: Window) -> Window
 nk::WindowModel::fn content(&self, look: &WindowStyle) -> Node (required)
+nk::WindowModel::fn context_menu(&self, on: &Key) -> Vec<Item>
 nk::WindowModel::fn decorate(&self, look: &WindowStyle, page: &mut WindowContent)
 nk::WindowModel::fn dialog(&self) -> Option<WindowDialog<Self>>
 nk::WindowModel::fn file_answered(&mut self, answer: FileAnswer)
@@ -1639,6 +1642,7 @@ nk::check::Story (struct)<'a, M>
 nk::check::Story::fn answer(self, id: &str) -> Self
 nk::check::Story::fn change(self, change: impl FnOnce(&mut M)) -> Self
 nk::check::Story::fn choose(self, key: impl Into<Key>, label: &str) -> Self
+nk::check::Story::fn choose_in_menu(self, key: impl Into<Key>, label: &str) -> Self
 nk::check::Story::fn click(self, key: impl Into<Key>) -> Self
 nk::check::Story::fn close(self) -> Self
 nk::check::Story::fn file(self, path: impl Into<PathBuf>) -> Self
@@ -1703,6 +1707,8 @@ nk::files::Location (enum)
 nk::files::Location::Local(PathBuf)
 nk::files::Location::Remote(String)
 nk::files::MimeDb (struct)
+nk::files::MimeDb::fn description(&self, kind: &str, language: &str) -> Option<String>
+nk::files::MimeDb::fn kinds(&self, kind: &str) -> Vec<String>
 nk::files::MimeDb::fn load(roots: impl IntoIterator<Item = impl AsRef<Path>>) -> Self
 nk::files::Options (struct)
 nk::files::Options.descending: bool
@@ -1755,6 +1761,7 @@ nk::files::data_dir = fn data_dir(app_id: &str) -> Result<PathBuf>
 nk::files::file_uri = fn file_uri(path: &Path) -> Option<String>
 nk::files::read = fn read(path: &Path) -> Result<(Vec<u8>, Version)>
 nk::files::save = fn save(path: &Path, bytes: &[u8]) -> Result<Version>
+nk::files::size_text = fn size_text(bytes: u64) -> String
 nk::menu::Heading (struct)
 nk::menu::Heading.key: Key
 nk::menu::Heading.label: String

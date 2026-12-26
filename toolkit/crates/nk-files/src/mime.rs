@@ -3,7 +3,7 @@ use glob::{MatchOptions, Pattern};
 use std::{
     collections::{HashMap, HashSet},
     fs,
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 /// Portal filter rules are alternatives: (0, glob) or (1, MIME).
@@ -58,6 +58,8 @@ impl Filter {
 pub struct MimeDb {
     globs: Vec<MimeGlob>,
     icons: HashMap<String, String>,
+    parents: HashMap<String, Vec<String>>,
+    roots: Vec<PathBuf>,
 }
 
 #[derive(Debug)]
@@ -109,6 +111,12 @@ impl MimeDb {
                     .entry(kind.to_owned())
                     .or_insert_with(|| icon.to_owned());
             }
+            let parents = fs::read_to_string(root.join("subclasses")).unwrap_or_default();
+            for (kind, parent) in parents.lines().filter_map(|line| line.split_once(' ')) {
+                let known = db.parents.entry(kind.to_owned()).or_default();
+                known.push(parent.to_owned());
+            }
+            db.roots.push(root.to_owned());
         }
         db.globs.sort_by_key(|rule| {
             (
@@ -117,6 +125,48 @@ impl MimeDb {
             )
         });
         db
+    }
+
+    /// `kind` and what it is also: a Markdown document is plain text, so what opens text opens
+    /// it. The nearest first, each once.
+    pub fn kinds(&self, kind: &str) -> Vec<String> {
+        let mut kinds = vec![kind.to_owned()];
+        let mut at = 0;
+        while let Some(kind) = kinds.get(at).cloned() {
+            let text = (kind.starts_with("text/")).then(|| "text/plain".to_owned());
+            let parents = self.parents.get(&kind).into_iter().flatten().cloned();
+            for parent in parents.chain(text) {
+                if !kinds.contains(&parent) {
+                    kinds.push(parent);
+                }
+            }
+            at += 1;
+        }
+        kinds
+    }
+
+    /// What a person calls files of this kind, in `language` (`"es"`) or, without it, in
+    /// English. It reads one small file.
+    pub fn description(&self, kind: &str, language: &str) -> Option<String> {
+        let safe = kind.split('/').count() == 2 && !kind.contains("..");
+        let file = |root: &PathBuf| fs::read_to_string(root.join(format!("{kind}.xml"))).ok();
+        let text = self.roots.iter().filter(|_| safe).find_map(file)?;
+        let said = |tag: String| {
+            let (_, rest) = text.split_once(&tag)?;
+            let words = rest.split_once("</comment>")?.0;
+            let plain = [
+                ("&lt;", "<"),
+                ("&gt;", ">"),
+                ("&quot;", "\""),
+                ("&amp;", "&"),
+            ];
+            Some(
+                plain
+                    .iter()
+                    .fold(words.to_owned(), |w, (a, b)| w.replace(a, b)),
+            )
+        };
+        said(format!("<comment xml:lang=\"{language}\">")).or_else(|| said("<comment>".into()))
     }
 
     pub(crate) fn guess(&self, name: &str) -> &str {
@@ -148,4 +198,32 @@ impl MimeDb {
             }
         })
     }
+}
+
+#[test]
+fn a_kind_is_also_what_it_descends_from_and_has_a_name() {
+    let root = tempfile::tempdir().unwrap();
+    let write = |name: &str, text: &str| fs::write(root.path().join(name), text).unwrap();
+    write(
+        "subclasses",
+        "text/x-readme text/markdown\nimage/svg+xml application/xml\n",
+    );
+    fs::create_dir(root.path().join("text")).unwrap();
+    write(
+        "text/markdown.xml",
+        "<comment>Notes &amp; marks</comment>\n<comment xml:lang=\"es\">Notas</comment>",
+    );
+    let db = MimeDb::load([root.path()]);
+    assert_eq!(
+        db.kinds("text/x-readme"),
+        ["text/x-readme", "text/markdown", "text/plain"]
+    );
+    assert_eq!(
+        db.kinds("image/svg+xml"),
+        ["image/svg+xml", "application/xml"]
+    );
+    let said = |language| db.description("text/markdown", language);
+    assert_eq!(said("es").as_deref(), Some("Notas"));
+    assert_eq!(said("fr").as_deref(), Some("Notes & marks"));
+    assert_eq!(db.description("../markdown", "es"), None);
 }

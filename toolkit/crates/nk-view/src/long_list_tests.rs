@@ -921,3 +921,68 @@ fn long_list_keeps_its_ends_clear_and_reveals_below_what_floats_over_it() {
     let (up, _) = show(&mut s, 50);
     assert_eq!(up.unwrap()[1], 72., "brought down to below what floats");
 }
+
+#[test]
+fn the_secondary_button_picks_the_row_there_and_leaves_what_is_picked_already() {
+    let mut s = ViewState::new(100);
+    let source = Source::default();
+    lay_multiple(&mut s, &source, &[1, 3], 3);
+    s.pointer_motion(30., 16. + 32. * 3.);
+    let (on, told) = s.context_press();
+    assert_eq!(on, Some("list".into()));
+    assert!(told.is_none(), "both stay");
+    assert_eq!(s.focus(), Some(&Key::from("list")));
+    s.pointer_motion(30., 16. + 32. * 5.);
+    let (_, told) = s.context_press();
+    assert_eq!(
+        told.and_then(|a| a.value),
+        Some(Value::Selection {
+            cursor: 5,
+            anchor: 5,
+            indices: [5].into(),
+        })
+    );
+    // From the keyboard, at the row with the ring.
+    lay_multiple(&mut s, &source, &[5], 5);
+    let (on, at) = s.context_at_focus().unwrap();
+    assert_eq!(on, "list".into());
+    let row = s.rect(&"list/item/record-5".into()).unwrap();
+    assert!(at[1] >= row[1] && at[1] + at[3] <= row[1] + row[3]);
+}
+
+#[test]
+fn a_press_where_no_row_is_empties_a_selection_of_several() {
+    let source = Source::default();
+    let empty = |s: &mut ViewState| {
+        let mut list = LongList::new(2, 0, 32.);
+        list.multiple = Some(MultipleSelection {
+            selected: [0].into(),
+            anchor: Some(0),
+            changed: "selection".into(),
+        });
+        let n = list.node("list", "Records", "select", Some((0., 256.)), &source);
+        s.layout(
+            &n,
+            (320., 256.),
+            1.,
+            crate::tests::tokens().with_types(&crate::tests::types()),
+            &mut crate::tests::backend(),
+            Instant::now(),
+        );
+        s.pointer_motion(30., 200.);
+    };
+    let none = Some(Value::Selection {
+        cursor: 0,
+        anchor: 0,
+        indices: [].into(),
+    });
+    let mut s = ViewState::new(100);
+    empty(&mut s);
+    let told = s.button(true, Instant::now());
+    assert_eq!(told.and_then(|a| a.value), none);
+    s.button(false, Instant::now());
+    empty(&mut s);
+    let (on, told) = s.context_press();
+    assert_eq!(on, Some("list".into()));
+    assert_eq!(told.and_then(|a| a.value), none);
+}

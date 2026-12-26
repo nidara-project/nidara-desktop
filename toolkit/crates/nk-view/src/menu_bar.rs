@@ -8,7 +8,7 @@ use crate::{
 };
 use nk_wayland::PopupSide;
 
-fn local_row(item: &Item) -> Node {
+pub(super) fn local_row(item: &Item) -> Node {
     let (key, label) = (item.key.clone(), item.label.clone());
     // PopupMenu reports the key. Resolve the real command against the installed revision.
     let row = match item.kind {
@@ -328,7 +328,9 @@ impl Window {
             }
             self.lay(Instant::now());
         }
-        if let Some(Held::Menu(menu)) = self.views.held_mut() {
+        if self.bar.open.is_some()
+            && let Some(Held::Menu(menu)) = self.views.held_mut()
+        {
             match menu.sync(window, &self.look, self.text.as_mut()) {
                 Ok(changed) => self.changed |= changed,
                 Err(error) => {

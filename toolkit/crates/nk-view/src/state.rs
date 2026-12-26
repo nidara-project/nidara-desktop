@@ -2301,6 +2301,52 @@ impl ViewState {
         #[cfg(not(feature = "visual-inspector"))]
         self.press_or_release(pressed, now, modifiers)
     }
+    /// The secondary button went down where the pointer is: the control there, or the list it is
+    /// a row of, and what choosing it for a menu (`Component::context`) told the app.
+    pub fn context_press(&mut self) -> (Option<Key>, Option<Activated>) {
+        self.last_click = None;
+        let Some(i) = self.pointer.and_then(|pt| self.hit(pt)) else {
+            return (None, None);
+        };
+        let at = self.pointer.unwrap_or_default();
+        let member = self.placed[i]
+            .part()
+            .and_then(|p| p.component().select_behavior());
+        let (owner, item) = match member {
+            Some(select) => match self.index(&select.owner) {
+                Some(owner) => (owner, Some(select.item)),
+                None => return (None, None),
+            },
+            None => (i, None),
+        };
+        let key = self.placed[owner].key.clone();
+        self.focus_visible = false;
+        let activated = self
+            .component_input(owner, |c, cx| c.context(cx, item, at))
+            .and_then(|effects| self.activated(owner, effects));
+        (Some(key), activated)
+    }
+
+    /// What a reader calls the control `key`.
+    pub(crate) fn name(&self, key: &Key) -> Option<&str> {
+        match &self.placed[self.index(key)?].what {
+            What::Control(c) => Some(&c.name),
+            _ => None,
+        }
+    }
+
+    /// The control with the keyboard and where its menu opens: what its focus is drawn round.
+    pub fn context_at_focus(&self) -> Option<(Key, Rect)> {
+        let key = self.focus.clone()?;
+        let i = self.index(&key)?;
+        let outline = self.placed[i]
+            .part()
+            .and_then(|p| p.component().focus_outline(&self.context(i)));
+        let r = outline.map_or(self.placed[i].rect, |o| o.bounds);
+        let seen = self.placed[i].visible()?;
+        Some((key, crate::layout::intersect(r, seen).unwrap_or(seen)))
+    }
+
     fn press_or_release(
         &mut self,
         pressed: bool,

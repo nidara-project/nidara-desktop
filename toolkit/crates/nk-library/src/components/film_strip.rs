@@ -225,6 +225,12 @@ impl Component for FilmStrip {
         cx.effects.focus = true;
         Self::choose(cx, i);
     }
+    fn context(&self, cx: &mut Input<'_>, _: Option<usize>, at: (f64, f64)) {
+        cx.effects.focus = true;
+        if let Some(i) = self.at(cx, at).filter(|&i| Some(i) != self.selected) {
+            Self::choose(cx, i);
+        }
+    }
     fn key(&self, cx: &mut Input<'_>, key: KeyInput) {
         let Some(last) = self.films.len().checked_sub(1) else {
             return;

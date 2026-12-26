@@ -171,6 +171,23 @@ pub trait WindowModel {
     fn shortcuts(&self) -> Vec<WindowShortcut> {
         vec![]
     }
+    /// The menu of what the secondary button is pressed on, or of the control with the keyboard
+    /// (the Menu key, Shift+F10). `on` is the key of the control there, a list's for its rows,
+    /// and empty on the page where there is none. A list has already chosen the row and `activate` heard it,
+    /// so the menu is about what is chosen now. The command chosen arrives at `activate`, as a
+    /// button's. Empty, as it is by default, no menu opens.
+    ///
+    /// ```ignore
+    /// fn context_menu(&self, on: &nk::Key) -> Vec<nk::menu::Item> {
+    ///     match on.0.as_str() {
+    ///         "notes" => vec![nk::menu::Item::action("delete", "Delete", "delete")],
+    ///         _ => vec![],
+    ///     }
+    /// }
+    /// ```
+    fn context_menu(&self, _on: &crate::Key) -> Vec<crate::menu::Item> {
+        vec![]
+    }
     fn content(&self, look: &WindowStyle) -> Node;
     fn activate(&mut self, action: Activated, activation: &mut ActivationRequest<'_>) -> bool;
 
@@ -723,6 +740,10 @@ impl<Model: WindowModel> Application for WindowLoop<'_, Model> {
             actions.extend(asked);
         }
         self.actions(actions, serial, window);
+        if let Some(on) = self.host.context_asked() {
+            let rows = self.model.context_menu(on);
+            self.host.show_context_menu(rows);
+        }
         self.commit(window)?;
         self.ask_files(window)?;
         self.ask(window)?;

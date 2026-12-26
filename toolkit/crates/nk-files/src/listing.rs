@@ -256,6 +256,22 @@ fn name_key(name: &str) -> String {
     key
 }
 
+/// A size as a list of files writes it: `1.4 MiB`.
+pub fn size_text(bytes: u64) -> String {
+    let mut size = bytes as f64;
+    for unit in ["B", "KiB", "MiB", "GiB", "TiB", "PiB"] {
+        if size < 1024. || unit == "PiB" {
+            return if unit == "B" {
+                format!("{bytes} B")
+            } else {
+                format!("{size:.1} {unit}")
+            };
+        }
+        size /= 1024.;
+    }
+    unreachable!()
+}
+
 #[cfg(test)]
 mod name_tests {
     use super::name_key;
