@@ -79,7 +79,7 @@ and say here what they mean on the kit.
 7. **A window that is an APPLICATION window declares its own app-id.** Nidara's regular windows (Settings, About, their dialogs) pass their app id in the kit's window options (`WindowOptions::new("nidara-about", …)`), so Hyalo's rules and the dock file them under a name the desktop registry actually has. `scripts/ci/window-rules-check.mjs` checks that the ids Hyalo's rules name exist.
 8. **Settings and About exit on close**: each is a separate application, relaunched on demand (#571).
 9. **Never scale or move what can be pressed by painting it elsewhere**: the press would land where it no longer is. Motion is Hyalo's (`nidara-layers-v1`, see `references/design-system.md`).
-10. **No hardcoded colors. No emoji as iconography.** Resolve against `--nidara-*` tokens; use SVGs in `assets/nidara/assets/scalable/` or the `nd-*-symbolic` icon set — interface icons are asked for ONLY by `nd-` names of the Nidara icon spec (`assets/icons/nidara/SPEC.md`), never by freedesktop names; those are for APP icons.
+10. **No hardcoded colors. No emoji as iconography.** Resolve against `--nidara-*` tokens; use SVGs in `assets/icons/nidara/scalable/` or the `nd-*-symbolic` icon set — interface icons are asked for ONLY by `nd-` names of the Nidara icon spec (`assets/icons/nidara/SPEC.md`), never by freedesktop names; those are for APP icons.
 
 11. **Our look, whole. Nothing by default.** (Owner's decision, 2026-09-20, tech-debt #107, a
     STANDING DECISION.) A piece enters the kit WITH its look and all its states, or it does not
@@ -199,7 +199,7 @@ Before doing anything that touches code:
 - **Writing or changing a WIDGET** (a bar item / CC tile) → in the Rust shell, `apps/shell/BAR.md`
   → "Sources" and `apps/shell/CC.md` (the tile registry). `references/writing-a-widget.md` is the
   old TS shell's page; its rule still holds.
-- **Working on independent Settings** → `references/architecture.md` → "Settings is its own application" (the bus entry, process role, IPC, rollback). It is the Rust app since #1103 8z; `bin/nidara-settings` starts it.
+- **Working on independent Settings** → `references/architecture.md` → "Settings is its own application" (the bus entry, process role, IPC, rollback). It is the Rust app since #1103 8z; `/usr/bin/nidara-settings` starts it.
 - **Changing dock/bar/CC behaviour** → the Rust shell, `apps/shell/` (its `SESSION.md`, `ICONS.md`, `B3.*.md`) and `toolkit/VIEW.md`; `references/architecture.md` and `references/state-and-ipc.md` for IPC and the rules that outlived the TS shell.
 - **Restyling anything, working on the design tokens** → `toolkit/tokens/` (the steps everything is built from, text sizes, spaces, radii, motion, are `scale.json`; one file per piece beside it) and `references/design-system.md`.
 - **Anything about how the glass behaves** (its kinds, shadows, veil, a control's answer to its backdrop) → `toolkit/GLASS.md`, the one page: the kinds and their exceptions, and which colour each piece takes; the values in `toolkit/tokens/glass.json`. Do not give a piece behaviour of its own.
@@ -211,8 +211,7 @@ Before doing anything that touches code:
   a package. Follow it for any app, and change it when an app needed something it does not say.
 - **Porting an existing GTK or SwiftUI app to the Kit** (by hand, with an agent, or translating `.ui`/Blueprint) → `references/porting.md`, with `toolkit/gallery/catalogue.json` as the component map.
 - **Debugging something weird, or considering a refactor** → check `references/tech-debt.md` first — it might already be a known issue, or a **standing decision** telling you not to do what you were about to do. It holds only what is still owed; the bodies of resolved items live beside it in `references/tech-debt-resolved.md` (same numbers, never reused, indexed at the bottom of the live file).
-- **Working on Hyalo** (`hyalo/`, the compositor of our own — a preview session until #685),
-  or on anything in the shell that must work on BOTH compositors → `references/hyalo.md`.
+- **Working on Hyalo** (`hyalo/`, the compositor of our own) → `references/hyalo.md`.
 - **Adding an event a user's scripts can react to, or asked "can I run something when X happens?"** → `references/user-hooks.md`. The event table lives in `bin/nidara-hook` and nowhere else.
 - **Helping a user customize their OWN installed copy** (not the canonical repo) → read `references/agent-contribution.md` FIRST. It tells you whether a change is personal (→ config layer), should become a Setting, or is a global improvement worth proposing back upstream as a PR.
 - **The Rust shell** (bar, dock, NC, CC, Applications1, the shell's IPC client) → `references/rust-shell.md`.
@@ -237,7 +236,7 @@ journalctl --user -u nidara-shell -u 'wayland-wm@*' -f   # the shell's and Hyalo
 killall nidara-shell                              # nuke a stuck shell when the restart misbehaves
 node scripts/export-tokens.mjs            # after changing toolkit/tokens/: writes build/settings-data (strings: export-settings-data.mjs)
 nidara-ipc listActions                  # discover the shell's IPC surface (JSON)
-nidara-ipc dumpState                    # live shell state as JSON (overlays, version, effective compositor layout `compositorLayout`…)
+nidara-ipc dumpState                    # live state as JSON: shell (panels, capabilities, notifications), windows, workspaces, monitors
 nidara-ipc describeConfig               # agent-facing settings: schema + current values (JSON)
 nidara-ipc setConfig <key> <value>      # change a setting officially through Config1 (validated; refused unless Settings → AI allows agents to change settings, a switch only the installed Settings can flip)
 nidara-ipc screenshot [path]            # capture the focused monitor → PNG path (visual verification; gated)
