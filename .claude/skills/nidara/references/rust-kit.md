@@ -648,7 +648,8 @@ write also clears runtime modes so Settings wins, as TS did.
 Read session/daemon/src/config/README.md for homes, followers, keyboard catalogue and
 physical-session limits. A closed dropdown measures the selected text. Use
 `.reserve_widest()` when choices must keep the trigger stable. Beside a growing
-row title, `row_width_limit` caps its preference at half the usable width. Keep
+row title that leaves it short of room, `row_width_limit` caps its preference at half the
+usable width; where both fit, both are whole. Keep
 the arrow visible, allow ellipsis and preserve the full menu and semantic labels.
 The popup measures its own rows. apps/settings/README.md distinguishes 7a fixture evidence
 from 7b native-service checks. Reuse Session/Client,
