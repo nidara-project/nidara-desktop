@@ -69,8 +69,8 @@ pub struct BarFrame {
     pub dock_slots: Vec<crate::geometry::Slot>,
     pub locked: bool,
     pub output_size: (u32, u32),
-    /// The focused window's app, when that window is on this output.
-    pub app: Option<String>,
+    /// The focused window and its app, when that window is on this output.
+    pub app: Option<crate::menu::AppWindow>,
     pub workspaces: Arc<Vec<crate::hyalo::Workspace>>,
     pub tokens: Option<Arc<serde_json::Value>>,
     pub reduce_transparency: bool,
@@ -334,6 +334,8 @@ pub struct Bar {
     /// The frame's tray icons, ready to draw, and the tray they were made for.
     /// The open tray menu's session and its item.
     tray_menu: Option<(String, usize)>,
+    /// The window the open app menu acts on.
+    app_menu: Option<crate::menu::AppWindow>,
     tray_replies: (Sender<TrayReply>, Receiver<TrayReply>),
     cc: crate::cc::Cc,
     /// The Control Center appearing and going: its glass forms, its content comes after
@@ -527,6 +529,7 @@ impl Bar {
             shape: vec![],
             origin,
             tray_menu: None,
+            app_menu: None,
             tray_replies: std::sync::mpsc::channel(),
             cc: crate::cc::Cc::new(),
             cc_appear: nk::Transition::new(nk::TransitionStyle::POP, false),
@@ -565,39 +568,51 @@ impl Bar {
         m::clock(&self.frame.region, &moment, self.order)
     }
 
-    fn style(&self) -> Option<TextStyle> {
+    /// The bar's text: the app's name (`true`) is the strongest on it, above the options that
+    /// go beside it; the clock is between the two.
+    fn style(&self, name: bool) -> Option<TextStyle> {
+        let weight = if name {
+            nk::Weight::Bold
+        } else {
+            nk::Weight::Medium
+        };
         Some(
             self.look
                 .as_ref()?
                 .window
                 .types
-                .style(nk::Type::Caption, nk::Weight::Regular),
+                .style(nk::Type::Small, weight),
         )
     }
 
     /// A text's width as drawn.
-    fn measure(&mut self, text: &str) -> f64 {
-        let Some(style) = self.style() else {
+    fn measure(&mut self, text: &str, name: bool) -> f64 {
+        let Some(style) = self.style(name) else {
             return 0.;
         };
         let Some(look) = self.look.as_mut() else {
             return 0.;
         };
-        look.text
-            .layout(text, &style, f32::MAX)
+        // A font without the weight is drawn at its regular one, and is that wide.
+        let regular = look
+            .window
+            .types
+            .style(nk::Type::Small, nk::Weight::Regular);
+        (look.text.layout(text, &style, f32::MAX))
+            .or_else(|_| look.text.layout(text, &regular, f32::MAX))
             .map_or(0., |l| f64::from(l.measured_size().width))
     }
 
     /// `text` cut to `room`, an ellipsis where it is cut.
-    fn fit(&mut self, text: &str, room: f64) -> String {
-        if self.measure(text) <= room {
+    fn fit(&mut self, text: &str, room: f64, name: bool) -> String {
+        if self.measure(text, name) <= room {
             return text.to_string();
         }
         let mut cut = text.to_string();
         while let Some((at, _)) = cut.grapheme_indices(true).next_back() {
             cut.truncate(at);
             let candidate = format!("{}…", cut.trim_end());
-            if self.measure(&candidate) <= room || cut.is_empty() {
+            if self.measure(&candidate, name) <= room || cut.is_empty() {
                 return candidate;
             }
         }
@@ -608,7 +623,7 @@ impl Bar {
         let width = self.width;
         let dots = m::dots(&self.frame.workspaces, &self.name);
         let clock = self.clock.clone();
-        let clock_w = self.measure(&clock);
+        let clock_w = self.measure(&clock, false);
         let visible_tray: Vec<_> = (0..self.frame.tray.len())
             .filter(|&index| self.frame.tray_visible(index))
             .collect();
@@ -627,31 +642,32 @@ impl Bar {
                 let bare = m::island_span(m::media_width(0.), going.chips.len());
                 let room = (width - flanks - bare).clamp(0., m::MEDIA_TITLE);
                 let media = self.frame.status.media.clone().unwrap_or_default();
-                track = self.fit(&media.title, room);
-                m::media_width(self.measure(&track))
+                track = self.fit(&media.title, room, false);
+                m::media_width(self.measure(&track, false))
             }
         };
         let span = m::island_span(island_w, going.chips.len());
         let room = m::title_room(width, span, &[Content::Icon]);
         let title = self.frame.prefs.show_title.then(|| {
             if let Some(app) = self.frame.app.clone() {
-                return self.fit(&app, room);
+                return self.fit(&app.app, room, true);
             }
             let title =
                 |key| m::desktop_title(&self.frame.workspaces, &self.name, &crate::i18n::text(key));
             let full = title("overview.workspace");
             let short = title("shell.bar.workspace-short");
             if full == short {
-                return self.fit(&full, room);
+                return self.fit(&full, room, true);
             }
             for text in [full, short] {
-                if self.measure(&text) <= room {
+                if self.measure(&text, true) <= room {
                     return text;
                 }
             }
             String::new()
         });
-        let (left, left_items) = m::left_group(title.as_ref().map(|title| self.measure(title)));
+        let (left, left_items) =
+            m::left_group(title.as_ref().map(|title| self.measure(title, true)));
         let (island, chips) = m::island(width, island_w, going.chips.len());
         let (right, right_items) = m::group(width - m::MARGIN - right_w, &right_content);
         let n = tray + shown.len();
@@ -715,7 +731,7 @@ impl Bar {
     /// its style read again when the appearance changed. Over a fullscreen window or locked it
     /// takes no pointer (its reader nodes say it is hidden).
     fn relayout_row(&mut self) {
-        let Some(style) = self.style() else {
+        let (Some(name), Some(style)) = (self.style(true), self.style(false)) else {
             return;
         };
         let scale = self.cc.detail_scale.max(1.);
@@ -748,6 +764,8 @@ impl Bar {
             status: &self.frame.status,
             tray: &self.frame.tray,
             launcher: self.row_launcher,
+            name,
+            opens: self.frame.app.is_some(),
             style,
             width: self.width,
             shown,
@@ -1521,6 +1539,7 @@ impl Bar {
     }
 
     fn close_popup(&mut self, w: &mut Surface) {
+        self.app_menu = None;
         if self.menu.take().is_some() {
             self.host.close_held(w);
             w.redraw();
@@ -1749,11 +1768,11 @@ impl Bar {
             look,
             crate::popup::Request {
                 rows: &rows,
-                title: &crate::i18n::text(if under == Item::Logo {
-                    "settings.about.group.system"
-                } else {
-                    "shell.bar.tray"
-                }),
+                title: &match (under, &self.frame.app) {
+                    (Item::Title, Some(w)) => w.app.clone(),
+                    (Item::Logo, _) => crate::i18n::text("settings.about.group.system"),
+                    _ => crate::i18n::text("shell.bar.tray"),
+                },
                 anchor: None,
                 rect: [
                     r[0].round() as i32,
@@ -1793,6 +1812,15 @@ impl Bar {
         match outcome {
             Ok(Outcome::None) => {}
             Ok(Outcome::Closed) => self.dismiss_panel(BarPanel::Menu, w),
+            Ok(Outcome::Chosen(Command::Desktops, serial)) => {
+                // The desktops open in the menu's place, for the window it was opened for.
+                if let Some(app) = self.app_menu.clone() {
+                    let rows = crate::menu::desktops_menu(&app, m::WORKSPACES);
+                    if self.open_menu(w, rows, serial, Item::Title) {
+                        self.app_menu = Some(app);
+                    }
+                }
+            }
             Ok(Outcome::Chosen(command, serial)) => {
                 // A submenu uses this menu's session and interaction until its rows are ready.
                 if !matches!(&command, Command::Tray { submenu: true, .. }) {
@@ -2011,6 +2039,18 @@ impl Bar {
                     });
                 }
             }
+            Command::AppSettings(_) => {
+                if let Some(serial) = serial
+                    && let Ok(t) = w.request_activation_token(serial, Some("nidara-settings"))
+                {
+                    self.pending = Some((t, command));
+                } else {
+                    self.send(command, None);
+                }
+            }
+            Command::Window { .. } | Command::CloseAll(_) | Command::MoveTo { .. } => {
+                self.send(command, None)
+            }
             _ => {}
         }
     }
@@ -2023,7 +2063,7 @@ impl Bar {
 
     fn click(&mut self, item: Item, serial: Option<u32>, w: &mut Surface) {
         let opens_panel = match item {
-            Item::Logo | Item::ControlCenter | Item::Clock => true,
+            Item::Logo | Item::Title | Item::ControlCenter | Item::Clock => true,
             item if item.own_panel().is_some() => true,
             Item::Tray(i) => self
                 .frame
@@ -2037,13 +2077,25 @@ impl Bar {
         }
         match item {
             Item::Logo => {
-                let system = self.menu.is_some() && self.tray_menu.is_none();
+                let system =
+                    self.menu.is_some() && self.tray_menu.is_none() && self.app_menu.is_none();
                 if system {
                     self.dismiss_panel(BarPanel::Menu, w);
                 } else {
                     self.end_tray_menu();
                     let rows = crate::menu::system_menu(self.frame.can_settings);
                     self.open_menu(w, rows, serial, Item::Logo);
+                }
+            }
+            Item::Title => {
+                if self.menu.is_some() && self.app_menu.is_some() {
+                    self.dismiss_panel(BarPanel::Menu, w);
+                } else if let Some(app) = self.frame.app.clone() {
+                    self.end_tray_menu();
+                    let rows = crate::menu::window_menu(&app, self.frame.can_settings);
+                    if self.open_menu(w, rows, serial, Item::Title) {
+                        self.app_menu = Some(app);
+                    }
                 }
             }
             // The dots open the desktops' overview, which Hyalo draws (#1105).
@@ -3182,6 +3234,13 @@ impl Application for Bar {
                         .tray_menu
                         .as_ref()
                         .is_some_and(|(_, index)| !f.tray_visible(*index))
+                    {
+                        self.dismiss_panel(BarPanel::Menu, w);
+                    }
+                    // The menu acts on one window: with another in its place, or with it gone,
+                    // it would name one and act on the other.
+                    if let Some(open) = &self.app_menu
+                        && f.app.as_ref().map(|a| a.id) != Some(open.id)
                     {
                         self.dismiss_panel(BarPanel::Menu, w);
                     }

@@ -111,7 +111,11 @@ pub struct Content<'a> {
     pub tray: &'a [crate::tray::TrayItem],
     /// The launcher's own picture is ready: it shows instead of the mark.
     pub launcher: bool,
+    /// The app's name, and the rest of the bar's text.
+    pub name: TextStyle,
     pub style: TextStyle,
+    /// The name opens the app's menu: it is a window's, not the desktop's.
+    pub opens: bool,
     pub width: f64,
     /// How shown each capsule is, in `glass`'s order: the overview's strip takes the middle
     /// one's place and lies over the others (overview.rs).
@@ -325,10 +329,10 @@ fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
             .into();
     }
     let pill = m::pill(b);
-    let text = |text: &str, key: &str| -> nk::Node {
+    let text = |text: &str, key: &str, style: &TextStyle| -> nk::Node {
         nk::Row::new(
             format!("{key}/box"),
-            vec![nk::Label::new(key, text).style(c.style.clone()).into()],
+            vec![nk::Label::new(key, text).style(style.clone()).into()],
         )
         .padding(nk::Padding {
             left: Some(nk::Space::S3),
@@ -340,11 +344,12 @@ fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
         .height(pill[3])
         .into()
     };
-    if item == Item::Title {
-        return text(c.title, &key);
+    if item == Item::Title && !c.opens {
+        return text(c.title, &key, &c.name);
     }
     let glyph: nk::Node = match item {
-        Item::Clock => text(c.clock, &format!("{key}/text")),
+        Item::Clock => text(c.clock, &format!("{key}/text"), &c.style),
+        Item::Title => text(c.title, &format!("{key}/text"), &c.name),
         Item::Logo if c.launcher => nk::Image::new(format!("{key}/glyph"), LAUNCHER, m::ICON)
             .picture()
             .into(),
@@ -368,9 +373,9 @@ fn button(item: Item, b: [f64; 4], c: &Content<'_>) -> nk::Node {
                 .height(m::ICON)
                 .into(),
         },
-        Item::Title | Item::Island(_) | Item::Chip(_) => unreachable!(),
+        Item::Island(_) | Item::Chip(_) => unreachable!(),
     };
-    let content: nk::Node = if item == Item::Clock {
+    let content: nk::Node = if matches!(item, Item::Clock | Item::Title) {
         glyph
     } else {
         nk::Row::new(format!("{key}/box"), vec![glyph])
@@ -448,13 +453,15 @@ pub fn semantics(
         .keys()
         .filter_map(|id| Some((item(&view.key_of(*id)?.0)?, *id)))
         .collect();
-    // The title is the row's one label outside a button: the kit names controls by key, and
-    // a label by what it says.
-    if let Some(id) = kit
-        .nodes
-        .values()
-        .find(|n| n.role == nk_a11y::Role::Label)
-        .map(|n| n.id)
+    // The desktop's name is the row's one label outside a button: the kit names controls by
+    // key, and a label by what it says.
+    let opens_menu = by_key.contains_key(&Item::Title);
+    if !opens_menu
+        && let Some(id) = kit
+            .nodes
+            .values()
+            .find(|n| n.role == nk_a11y::Role::Label)
+            .map(|n| n.id)
     {
         by_key.insert(Item::Title, id);
     }
@@ -481,6 +488,7 @@ pub fn semantics(
                     }
                     // The clock opens the Notification Center/calendar.
                     Item::Clock => node.states.expandable = true,
+                    Item::Title => node.states.expandable = opens_menu,
                     // Its own panel says it is open where the panel's semantics join.
                     item => node.states.expandable = item.own_panel().is_some(),
                 }
@@ -556,10 +564,15 @@ mod tests {
             status,
             tray: &[],
             launcher: false,
+            name: TextStyle {
+                size: 12.,
+                ..TextStyle::default()
+            },
             style: TextStyle {
                 size: 12.,
                 ..TextStyle::default()
             },
+            opens: false,
             width,
             shown: [1.; 3],
         })

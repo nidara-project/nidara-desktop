@@ -1725,9 +1725,31 @@ impl Hub {
                 .iter()
                 .filter(mine)
                 .find(|w| w.window.focused && !w.window.minimized)
-                .map(|w| match crate::model::resolved_app(apps, &w.window) {
-                    Some(i) if !apps[i].name.is_empty() => apps[i].name.clone(),
-                    _ => w.window.app_id.clone(),
+                .map(|w| {
+                    let entry = crate::model::resolved_app(apps, &w.window);
+                    let same = |other: &&HyaloWindow| match entry {
+                        Some(_) => crate::model::resolved_app(apps, &other.window) == entry,
+                        None => other.window.app_id == w.window.app_id,
+                    };
+                    let named = entry.map(|i| &apps[i]);
+                    crate::menu::AppWindow {
+                        id: w.window.id,
+                        app: named
+                            .map(|a| a.name.clone())
+                            .filter(|n| !n.is_empty())
+                            .unwrap_or_else(|| w.window.app_id.clone()),
+                        settings: named.filter(|a| a.visible).map(|a| a.id.clone()),
+                        maximized: w.maximized,
+                        floating: w.floating,
+                        pinned: w.pinned,
+                        workspace: w.workspace,
+                        all: self
+                            .windows
+                            .iter()
+                            .filter(same)
+                            .map(|w| w.window.id)
+                            .collect(),
+                    }
                 });
             let fullscreen = self
                 .windows
@@ -2006,7 +2028,17 @@ impl Hub {
                 };
                 worker(move || crate::prefs::apply(&conn, key, &value));
             }
-            Command::DockSettings => self.open_settings(Some("dock"), token),
+            Command::DockSettings => self.open_settings(&["page", "dock"], token),
+            Command::AppSettings(id) => self.open_settings(&["app", &id], token),
+            // The bar opens the list of desktops itself.
+            Command::Desktops => {}
+            Command::MoveTo { id, desktop } => {
+                if self.windows.iter().any(|w| w.window.id == id) {
+                    worker(move || {
+                        crate::hyalo::run(format!("move-to-workspace-silent {desktop} {id}"))
+                    });
+                }
+            }
             Command::System {
                 action,
                 confirmed: false,
@@ -2068,17 +2100,17 @@ impl Hub {
                         .ok_or_else(|| format!("nidara-about: {status}"))
                 });
             }
-            System::Settings => self.open_settings(None, token),
+            System::Settings => self.open_settings(&[], token),
             _ => worker(move || run_session_command(action)),
         }
     }
 
-    fn open_settings(&self, page: Option<&'static str>, token: Option<String>) {
+    fn open_settings(&self, ask: &[&str], token: Option<String>) {
         let Some(conn) = self.apps_conn.clone() else {
             return;
         };
+        let mut args: Vec<String> = ask.iter().map(|a| (*a).to_owned()).collect();
         worker(move || {
-            let mut args = page.map_or_else(Vec::new, |id| vec!["page".into(), id.into()]);
             if let Some(t) = token {
                 args.extend(["--xdg-activation-token".into(), t]);
             }
@@ -2239,6 +2271,7 @@ mod tests {
             fullscreen: false,
             pid: None,
             moving: false,
+            ..Default::default()
         }
     }
     fn icon_memory() -> (

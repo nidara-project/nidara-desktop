@@ -6,14 +6,14 @@ B1"). The early switch (#1017, owner 2026-11-05) activates it in Hyalo with
 for remaining panels and installation limits.
 
 B1 is the bar's row, one layer along the top of each output, with the TS "B" bar's
-measures (owner, 2026-10-06: 36 strip, 32 capsule, one 4 px rhythm, 12 px text, 18 px
-icons). Three pieces of glass, declared to Hyalo as the `control` piece of the exported
+measures (owner, 2026-10-06: 36 strip, 32 capsule, one 4 px rhythm, 18 px icons; its text is
+the scale's Small, the app's name in Bold and the clock in Medium). Three pieces of glass, declared to Hyalo as the `control` piece of the exported
 material (the shell is always dark: white ink). Each is a true capsule, circular ends
 (exponent 2), never the dock's squircle (owner, 2026-11-02):
 
 | Group | Items, left to right | A click |
 |---|---|---|
-| Left | Nidara's mark · the focused app's name, or the desktop's ("Desktop 3") | mark: the system menu |
+| Left | Nidara's mark · the focused app's name, or the desktop's ("Desktop 3") | mark: the system menu; name: the app's menu (`menu::window_menu`: the window's size and place, the desktops it can go to, the app's page in Settings, close, quit). The desktop's name opens nothing. The menu closes when another window takes the focus |
 | Centre | the island ("The island"): five workspace dots (active wide, occupied dim, empty faint), or what plays; what else is going on waits beside it as a chip | dots: the desktops' overview, the capsule grows into its strip ("The overview"); music: the player, its own panel under the capsule; a chip: it changes places with the capsule |
 | Right | tray icons · focus · battery · Wi-Fi · volume · Control Center · clock | tray: below; focus: Do Not Disturb off; volume: its own panel under the capsule (`bar_panel.rs`: mute, the level, its value), never the Control Center (#1305); battery, Wi-Fi: their own panel too, holding the page TS showed there (the Control Center's page for it, `ccdetail.rs`, with no Back row) on its own glass; it never opens the centre; Control Center: its panel, the only item that opens it (`CC.md`); clock: Notification Center/calendar (`B3.2.md`) |
 
@@ -42,7 +42,7 @@ against the same items.
 | `status.rs` | The widgets' sources (below), each on a watcher thread |
 | `tray.rs` | The tray host (below) |
 | `hub.rs` | One `BarFrame` per bar: the focused app on that output, the workspaces, hidden (locked, or a fullscreen window there), the widgets' status, the tray |
-| `menu.rs` | `system_menu`, `confirm_menu`, `Command::System`, `Command::Tray` |
+| `menu.rs` | `system_menu`, `window_menu` and `desktops_menu`, `confirm_menu`, `Command::System`, `Command::Tray` |
 
 `main.rs` starts the bar before the dock on each output, and the widget and tray watchers,
 only with `--bar`.
