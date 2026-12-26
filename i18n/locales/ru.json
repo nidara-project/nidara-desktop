@@ -595,6 +595,8 @@
     "settings.display.native.brightness": "Яркость",
     "settings.display.native.x": "Положение по горизонтали",
     "settings.display.native.y": "Положение по вертикали",
+    "settings.display.native.less": "Уменьшить",
+    "settings.display.native.more": "Увеличить",
     "settings.display.native.previous": "Переместить перед",
     "settings.display.native.next": "Переместить после",
     "settings.display.native.identify": "Определить экраны",

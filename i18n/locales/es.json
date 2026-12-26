@@ -551,6 +551,8 @@
     "settings.display.native.brightness": "Brillo",
     "settings.display.native.x": "Posición horizontal",
     "settings.display.native.y": "Posición vertical",
+    "settings.display.native.less": "Disminuir",
+    "settings.display.native.more": "Aumentar",
     "settings.display.native.previous": "Mover antes",
     "settings.display.native.next": "Mover después",
     "settings.display.native.identify": "Identificar pantallas",

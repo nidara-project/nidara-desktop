@@ -144,31 +144,27 @@ try:
     native=next(w for w in msg('windows')['windows'] if w['pid']==process.pid)
     msg('do',f"set-workspace-mode {native['workspace']} tiling")
     chord();selector=wait(lambda:next((w for w in msg('windows')['windows'] if w['app_id']=='nidara-display-selector'),None),'Super+P selector')
-    wait(lambda:node('Display','External only'),'selector semantics')
+    wait(lambda:next((n for n in nodes('Display') if n.get_name().startswith('1 ·')),None),'selector semantics')
     selector=next(w for w in msg('windows')['windows'] if w['id']==selector['id'])
     assert selector['floating'],'selector entered the tiling layout'
     output=display()[3][0];mode=next(m for m in output[11] if m[0]==output[12])
     logical_width=round(mode[1]/output[13]);logical_height=round(mode[2]/output[13])
     assert abs(selector['x']+selector['width']/2-output[15]-logical_width/2)<=2,'selector not horizontally centered'
     assert abs(selector['y']+selector['height']/2-output[16]-logical_height/2)<=36,'selector not vertically centered'
-    duplicate=node('Display','Duplicate',Atspi.Role.LIST_ITEM);assert duplicate and not duplicate.get_state_set().contains(Atspi.StateType.ENABLED),'unsupported mirror was enabled'
+    # One output has no projections to choose between; the choices for several, and one
+    # previewed with the alert, are nidara-settings' own display tests.
+    for choice in ('Internal only','External only','Extend','Duplicate'):
+        assert not node('Display',choice,Atspi.Role.LIST_ITEM),choice+' offered for one output'
     assert display()[4]==confirmed and not pending(),'opening selector mutated outputs'
     native=next(w for w in msg('windows')['windows'] if w['pid']==process.pid)
     msg('do',f"focus-window {native['id']}");chord()
     wait(lambda:next((w for w in msg('windows')['windows'] if w['id']==selector['id'] and w['focused']),None),'repeat shortcut focus')
     assert len([w for w in msg('windows')['windows'] if w['app_id']=='nidara-display-selector'])==1
     screenshot('selector')
-    # The keyboard starts on the projection in use. One nested output has no other to
-    # preview (each one it can take is the same layout); a chosen projection previewed with
-    # the alert is the_selector_previews_a_chosen_projection_at_once, on two outputs.
-    current=wait(lambda:next((n for n in nodes('Display') if n.get_role()==Atspi.Role.LIST_ITEM
-                              and n.get_state_set().contains(Atspi.StateType.FOCUSED)),None),
-                 'keyboard on the projection in use')
-    assert current.get_state_set().contains(Atspi.StateType.SELECTED),current.get_name()
     control('key 1')
     wait(lambda:not any(w['app_id']=='nidara-display-selector' for w in msg('windows')['windows']),'selector close')
     assert display()[4]==confirmed and not pending(),'the selector changed outputs'
-    report('ok: factory Super+P binding, floating/centered on a tiling workspace, app-id, accessible choices, unsupported projection refusal, repeated activation, keyboard on the projection in use, Escape close')
+    report('ok: factory Super+P binding, floating/centered on a tiling workspace, app-id, no projections for one output, repeated activation, Escape close')
     (OUT/'result.json').write_text(json.dumps({'passed':True,'scope':'private rust-session/winit/AT-SPI; no hardware/Orca/installation acceptance'},indent=2))
 finally:
     for child in (process, shell):

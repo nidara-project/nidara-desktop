@@ -595,6 +595,8 @@
     "settings.display.native.brightness": "Helderheid",
     "settings.display.native.x": "Horizontale positie",
     "settings.display.native.y": "Verticale positie",
+    "settings.display.native.less": "Verlagen",
+    "settings.display.native.more": "Verhogen",
     "settings.display.native.previous": "Naar voren verplaatsen",
     "settings.display.native.next": "Naar achteren verplaatsen",
     "settings.display.native.identify": "Schermen identificeren",

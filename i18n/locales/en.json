@@ -523,6 +523,8 @@
     "settings.display.native.brightness": "Brightness",
     "settings.display.native.x": "Horizontal position",
     "settings.display.native.y": "Vertical position",
+    "settings.display.native.less": "Decrease",
+    "settings.display.native.more": "Increase",
     "settings.display.native.previous": "Move before",
     "settings.display.native.next": "Move after",
     "settings.display.native.identify": "Identify displays",

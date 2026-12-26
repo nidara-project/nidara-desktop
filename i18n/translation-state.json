@@ -525,6 +525,8 @@
     "settings.display.native.brightness": "e1a2b65d",
     "settings.display.native.x": "12b3b6f3",
     "settings.display.native.y": "f2a31e6a",
+    "settings.display.native.less": "67e19d8b",
+    "settings.display.native.more": "5a7fecfd",
     "settings.display.native.previous": "0affa75e",
     "settings.display.native.next": "7dd5c7c0",
     "settings.display.native.identify": "497bd93d",
@@ -1469,68 +1471,68 @@
   },
   "locales": {
     "de": {
-      "translated": 1465,
-      "of": 1465,
+      "translated": 1467,
+      "of": 1467,
       "untranslated": [],
       "stale": []
     },
     "es": {
-      "translated": 1465,
-      "of": 1465,
+      "translated": 1467,
+      "of": 1467,
       "untranslated": [],
       "stale": []
     },
     "fr": {
-      "translated": 1465,
-      "of": 1465,
+      "translated": 1467,
+      "of": 1467,
       "untranslated": [],
       "stale": []
     },
     "it": {
-      "translated": 1465,
-      "of": 1465,
+      "translated": 1467,
+      "of": 1467,
       "untranslated": [],
       "stale": []
     },
     "ja": {
-      "translated": 1465,
-      "of": 1465,
+      "translated": 1467,
+      "of": 1467,
       "untranslated": [],
       "stale": []
     },
     "nl": {
-      "translated": 1465,
-      "of": 1465,
+      "translated": 1467,
+      "of": 1467,
       "untranslated": [],
       "stale": []
     },
     "pl": {
-      "translated": 1465,
-      "of": 1465,
+      "translated": 1467,
+      "of": 1467,
       "untranslated": [],
       "stale": []
     },
     "pt-BR": {
-      "translated": 1465,
-      "of": 1465,
+      "translated": 1467,
+      "of": 1467,
       "untranslated": [],
       "stale": []
     },
     "pt-PT": {
-      "translated": 1465,
-      "of": 1465,
+      "translated": 1467,
+      "of": 1467,
       "untranslated": [],
       "stale": []
     },
     "ru": {
-      "translated": 1465,
-      "of": 1465,
+      "translated": 1467,
+      "of": 1467,
       "untranslated": [],
       "stale": []
     },
     "zh-CN": {
-      "translated": 1465,
-      "of": 1465,
+      "translated": 1467,
+      "of": 1467,
       "untranslated": [],
       "stale": []
     }

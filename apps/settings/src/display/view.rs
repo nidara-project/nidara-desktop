@@ -25,12 +25,19 @@ const TRANSFORMS: [&str; 8] = [
     "flipped-270",
 ];
 const VRR: [&str; 3] = ["off", "on", "games"];
-const PRESETS: [(&str, Preset, &str); 4] = [
-    ("internal", Preset::Internal, "Internal only"),
-    ("external", Preset::External, "External only"),
-    ("extend", Preset::Extend, "Extend"),
-    ("mirror", Preset::Mirror, "Duplicate"),
-];
+/// How far − and + move a monitor, in logical pixels: a pixel at a time is what typing is for.
+const POSITION_STEP: f64 = 10.;
+const POSITION_LIMIT: f64 = 32_767.;
+
+/// A projection's text, and its English for a selector without texts.
+fn projection_text(choice: Preset) -> (&'static str, &'static str) {
+    match choice {
+        Preset::Internal => ("native.internal", "Internal only"),
+        Preset::External => ("native.external", "External only"),
+        Preset::Extend => ("native.extend", "Extend"),
+        Preset::Mirror => ("native.mirror", "Duplicate"),
+    }
+}
 
 #[derive(Default)]
 pub struct Display {
@@ -40,7 +47,8 @@ pub struct Display {
     draft: Option<Layout>,
     busy: bool,
     drag: Option<Drag>,
-    coordinates: [Option<String>; 2],
+    /// A position written in the draft and not applied yet.
+    placing: bool,
 }
 
 struct Drag {
@@ -151,7 +159,7 @@ impl Display {
                     && state.owned.is_none());
             if replace_draft {
                 self.draft = new.map(|snapshot| snapshot.layout.clone());
-                self.coordinates = Default::default();
+                self.placing = false;
                 self.drag = None;
             }
             if let Some(snapshot) = new
@@ -164,7 +172,7 @@ impl Display {
                     .outputs
                     .first()
                     .map_or_else(String::new, |output| output.id.clone());
-                self.coordinates = Default::default();
+                self.placing = false;
             }
             self.state = state;
         }
@@ -235,15 +243,14 @@ impl Display {
         if let ("output", Some(Value::Index(index))) = (action_name, &action.value) {
             if let Some(output) = snapshot.outputs.get(*index) {
                 self.selected.clone_from(&output.id);
-                self.coordinates = Default::default();
+                self.placing = false;
                 self.drag = None;
             }
             return true;
         }
-        // The selector's list: a projection chosen is previewed at once, and the session's
-        // alert asks to keep it, as Apply's preview is.
+        // A projection chosen is previewed at once, and the session's alert asks to keep it.
         if let ("projection", Some(Value::Index(index))) = (action_name, &action.value) {
-            if let Some((_, choice, _)) = PRESETS.get(*index)
+            if let Some(choice) = offered(snapshot).get(*index)
                 && !self.locked(snapshot)
                 && let Ok(layout) = preset(snapshot, *choice)
                 && layout != snapshot.layout
@@ -265,7 +272,7 @@ impl Display {
         };
         if let Some(id) = action_name.strip_prefix("diagram:") {
             self.selected = id.to_owned();
-            self.coordinates = Default::default();
+            self.placing = false;
             if let Some(Value::Displacement(dx, dy)) = action.value
                 && !locked
                 && layout.mirror_groups.is_empty()
@@ -331,18 +338,8 @@ impl Display {
                 }
                 return true;
             }
-            // Enter in X or Y: what was typed there is applied below.
+            // What was written in X and Y is applied below.
             "position" => {}
-            action_name if action_name.starts_with("preset:") => {
-                if let Some((_, choice, _)) = PRESETS
-                    .iter()
-                    .find(|(key, ..)| Some(*key) == action_name.strip_prefix("preset:"))
-                    && let Ok(next) = preset(snapshot, *choice)
-                {
-                    *layout = next;
-                    self.coordinates = Default::default();
-                }
-            }
             _ => {
                 if let Err(error) = edit(
                     layout,
@@ -350,7 +347,7 @@ impl Display {
                     &self.selected,
                     action_name,
                     action.value.as_ref(),
-                    &mut self.coordinates,
+                    &mut self.placing,
                 ) {
                     self.state.error = Some(error);
                     return true;
@@ -358,11 +355,12 @@ impl Display {
             }
         }
         // A change is applied as it is made, and the session's alert asks to keep it, as the
-        // TS Settings did: there is no Apply. Only typing in X or Y waits, for Enter.
-        if applies(action_name)
-            && valid_coordinates(&self.coordinates)
-            && *layout != snapshot.layout
-        {
+        // TS Settings did. Only a position written in X or Y waits, for its own button.
+        if applies(action_name) && std::mem::take(&mut self.placing) {
+            // Monitors touch: a gap or an overlap would be refused.
+            snap(layout, &snapshot.outputs, &self.selected);
+        }
+        if applies(action_name) && *layout != snapshot.layout {
             let command = Command::PreviewWithAlert {
                 owner: self.state.owner.clone(),
                 epoch: snapshot.epoch,
@@ -389,11 +387,35 @@ impl Display {
         applies(name)
     }
 
-    /// The projection the outputs are in now, as the selector's list counts them: what its
+    /// The projection the outputs are in now, as the list counts them: what the selector's
     /// keyboard focus starts on.
     pub fn current_projection(&self) -> Option<usize> {
-        let current = current_preset(self.state.snapshot.as_ref()?);
-        PRESETS.iter().position(|(_, choice, _)| *choice == current)
+        let snapshot = self.state.snapshot.as_ref()?;
+        let current = current_preset(snapshot)?;
+        offered(snapshot).iter().position(|c| *c == current)
+    }
+
+    /// The projections as one list, on Settings' page and in the selector; `None` where there
+    /// is nothing to choose between.
+    fn projections(&self, snapshot: &Snapshot, e: &Exports) -> Option<Node> {
+        let choices: Vec<_> = offered(snapshot)
+            .into_iter()
+            .map(|choice| {
+                let (key, fallback) = projection_text(choice);
+                nk::ListBoxOption::new(label_or(e, key, fallback))
+            })
+            .collect();
+        (!choices.is_empty()).then(|| {
+            nk::ListBox::new(
+                PROJECTION,
+                label_or(e, "native.projection", "Projection mode"),
+                format!("{PREFIX}projection"),
+                choices,
+            )
+            .selected(self.current_projection())
+            .enabled(!self.locked(snapshot))
+            .into()
+        })
     }
 
     pub fn cancel_drag(&mut self) -> bool {
@@ -412,8 +434,8 @@ impl Display {
     }
 }
 
-/// The page's actions that change the layout and are applied at once: all of them but typing
-/// in X or Y (applied on Enter, `position`), the drag (applied on drop) and Identify.
+/// The page's actions that change the layout and are applied at once: all of them but writing
+/// in X or Y (applied by `position`), the drag (applied on drop) and Identify.
 fn applies(action: &str) -> bool {
     matches!(
         action,
@@ -426,14 +448,8 @@ fn applies(action: &str) -> bool {
             | "before"
             | "after"
             | "position"
-    ) || action.starts_with("preset:")
-}
-
-fn valid_coordinates(coordinates: &[Option<String>; 2]) -> bool {
-    coordinates.iter().flatten().all(|text| {
-        text.parse::<i32>()
-            .is_ok_and(|number| (-1_000_000..=1_000_000).contains(&number))
-    })
+            | "projection"
+    )
 }
 
 fn has(snapshot: &Snapshot, capability: &str) -> bool {
@@ -459,11 +475,11 @@ fn edit(
     selected: &str,
     action: &str,
     value: Option<&Value>,
-    coordinates: &mut [Option<String>; 2],
+    placing: &mut bool,
 ) -> Result<(), String> {
     if let ("enabled", Some(Value::Bool(enabled))) = (action, value) {
         set_enabled(layout, &snapshot.outputs, selected, *enabled)?;
-        *coordinates = Default::default();
+        *placing = false;
         return Ok(());
     }
     let Some(output) = snapshot.outputs.iter().find(|output| output.id == selected) else {
@@ -487,7 +503,7 @@ fn edit(
                 selected,
                 if action == "before" { -1 } else { 1 },
             );
-            *coordinates = Default::default();
+            *placing = false;
         }
         ("mode", Some(Value::Index(index))) => {
             if let Some(mode) = output.modes.get(*index) {
@@ -509,17 +525,15 @@ fn edit(
                 setting.vrr = (*value).into();
             }
         }
-        ("x" | "y", Some(Value::Text(text))) if !follows => {
-            let axis = usize::from(action == "y");
-            coordinates[axis] = Some(text.clone());
-            if let Ok(value) = text.parse::<i32>()
-                && (-1_000_000..=1_000_000).contains(&value)
-            {
-                if axis == 0 {
-                    setting.x = value;
+        ("x" | "y", Some(value)) if !follows => {
+            if let Some(number) = value.number() {
+                let place = if action == "x" {
+                    &mut setting.x
                 } else {
-                    setting.y = value;
-                }
+                    &mut setting.y
+                };
+                *place = number.clamp(-POSITION_LIMIT, POSITION_LIMIT) as i32;
+                *placing = true;
             }
         }
         _ => {}
@@ -622,6 +636,8 @@ impl Display {
             );
         }
         let locked = self.locked(snapshot);
+        // One monitor has nothing to be arranged with, told from or switched off for.
+        let several = snapshot.outputs.len() > 1;
         let primary_text = label(e, "native.primary-label")?;
         let off_text = label(e, "vrr.off")?;
         let options = snapshot
@@ -645,74 +661,94 @@ impl Display {
                 nk::ListBoxOption::new(name)
             })
             .collect();
-        rows.push(
-            nk::ListBox::new(
-                "display/output",
-                label(e, "group.all")?,
-                "display:output",
-                options,
-            )
-            .selected(
-                snapshot
-                    .outputs
-                    .iter()
-                    .position(|item| item.id == self.selected),
-            )
-            .into(),
-        );
-
-        // The diagram and the presets that rearrange it are one section: a heading over a
-        // card, like every titled group of the page.
-        let (size, inset) = diagram_metrics(host);
-        let items = diagram_items(
-            snapshot,
-            layout,
-            &self.selected,
-            !locked && layout.mirror_groups.is_empty(),
-        );
-        let mut arrangement = Vec::new();
-        if !items.is_empty() {
-            let projection = self.drag.as_ref().map_or_else(
-                || ArrangementProjection::fit(&items, size, inset),
-                |drag| drag.projection,
-            );
-            arrangement.push(Arrangement::view(
-                "display/diagram",
-                size,
-                projection,
-                items,
-            ));
-        }
-        let presets = PRESETS
-            .iter()
-            .map(|(key, preset_kind, _)| {
-                button(
-                    &format!("preset:{key}"),
-                    &format!("native.{key}"),
-                    !locked && preset(snapshot, *preset_kind).is_ok(),
+        if several {
+            rows.push(
+                nk::ListBox::new(
+                    "display/output",
+                    label(e, "group.all")?,
+                    "display:output",
+                    options,
                 )
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        arrangement.push(
-            nk::Row::new("display/presets", presets)
-                .gap(Space::S2)
+                .selected(
+                    snapshot
+                        .outputs
+                        .iter()
+                        .position(|item| item.id == self.selected),
+                )
                 .into(),
-        );
-        rows.push(
-            nk::Section::new(
-                "display/arrangement/section",
-                label(e, "native.arrangement")?,
-                nk::Group::new(
-                    "display/arrangement",
-                    nk::Column::new("display/arrangement/rows", arrangement)
-                        .gap(Space::S3)
-                        .align(nk::Align::Center)
-                        .padding(nk::Padding::all(Space::S3)),
-                ),
-            )
-            .footer(label(e, "native.arrangement-hint")?)
-            .into(),
-        );
+            );
+            // The diagram and what rearranges it are one section: a heading over a
+            // card, like every titled group of the page.
+            let (size, inset) = diagram_metrics(host);
+            let items = diagram_items(
+                snapshot,
+                layout,
+                &self.selected,
+                !locked && layout.mirror_groups.is_empty(),
+            );
+            let mut arrangement = Vec::new();
+            if !items.is_empty() {
+                let projection = self.drag.as_ref().map_or_else(
+                    || ArrangementProjection::fit(&items, size, inset),
+                    |drag| drag.projection,
+                );
+                arrangement.push(Arrangement::view(
+                    "display/diagram",
+                    size,
+                    projection,
+                    items,
+                ));
+            }
+            if layout.mirror_groups.is_empty() {
+                let order = order(layout);
+                let place = order.iter().position(|id| *id == self.selected);
+                let moves = |ok: bool| !locked && ok;
+                arrangement.push(
+                    nk::Row::new(
+                        "display/reorder",
+                        vec![
+                            button(
+                                "before",
+                                "native.previous",
+                                moves(place.is_some_and(|i| i > 0)),
+                            )?,
+                            button(
+                                "after",
+                                "native.next",
+                                moves(place.is_some_and(|i| i + 1 < order.len())),
+                            )?,
+                        ],
+                    )
+                    .gap(Space::S2)
+                    .into(),
+                );
+            }
+            rows.push(
+                nk::Section::new(
+                    "display/arrangement/section",
+                    label(e, "native.arrangement")?,
+                    nk::Group::new(
+                        "display/arrangement",
+                        nk::Column::new("display/arrangement/rows", arrangement)
+                            .gap(Space::S3)
+                            .align(nk::Align::Center)
+                            .padding(nk::Padding::all(Space::S3)),
+                    ),
+                )
+                .footer(label(e, "native.arrangement-hint")?)
+                .into(),
+            );
+            if let Some(projections) = self.projections(snapshot, e) {
+                rows.push(
+                    nk::Section::new(
+                        "display/projection/section",
+                        label(e, "native.projection")?,
+                        nk::Group::new("display/projection/group", projections),
+                    )
+                    .into(),
+                );
+            }
+        }
 
         if let Some((output, setting)) = snapshot
             .outputs
@@ -725,7 +761,11 @@ impl Display {
                     .find(|setting| setting.id == self.selected),
             )
         {
-            let output_title = format!("{} · {}", output.number, output.connector);
+            let output_title = if several {
+                format!("{} · {}", output.number, output.connector)
+            } else {
+                format!("{} {} · {}", output.make, output.model, output.connector)
+            };
             let enabled = label(e, "native.enabled")?;
             let edit = !locked && setting.enabled;
             let position = edit && !follower(layout, &output.id);
@@ -737,27 +777,33 @@ impl Display {
                         .filter(|output| output.enabled)
                         .count()
                         > 1);
-            let mut settings = vec![row(
-                "enabled",
-                enabled,
-                nk::Switch::new(
-                    "display/enabled",
+            let mut settings = Vec::new();
+            // The only monitor, off, can still be switched on.
+            if several || !setting.enabled {
+                settings.push(row(
+                    "enabled",
                     enabled,
-                    "display:enabled",
-                    setting.enabled,
-                )
-                .enabled(set_enabled)
-                .into(),
-            )];
-            settings.push(row(
-                "primary",
-                label(e, "native.primary-label")?,
-                button(
+                    nk::Switch::new(
+                        "display/enabled",
+                        enabled,
+                        "display:enabled",
+                        setting.enabled,
+                    )
+                    .enabled(set_enabled)
+                    .into(),
+                ));
+            }
+            if several {
+                settings.push(row(
                     "primary",
-                    "native.primary",
-                    position && layout.primary != output.id,
-                )?,
-            ));
+                    label(e, "native.primary-label")?,
+                    button(
+                        "primary",
+                        "native.primary",
+                        position && layout.primary != output.id,
+                    )?,
+                ));
+            }
             if !output.modes.is_empty() {
                 let mode_labels = output
                     .modes
@@ -828,25 +874,25 @@ impl Display {
                     edit && !mirrored(layout, &output.id),
                 ));
             }
-            for (axis, (id, coordinate)) in
-                [("x", setting.x), ("y", setting.y)].into_iter().enumerate()
-            {
-                let name = label(e, &format!("native.{id}"))?;
-                settings.push(row(
-                    id,
-                    name,
-                    nk::Entry::new(
-                        format!("display/{id}"),
+            if several {
+                for (id, coordinate) in [("x", setting.x), ("y", setting.y)] {
+                    let name = label(e, &format!("native.{id}"))?;
+                    settings.push(row(
+                        id,
                         name,
-                        format!("{PREFIX}{id}"),
-                        self.coordinates[axis]
-                            .clone()
-                            .unwrap_or_else(|| coordinate.to_string()),
-                    )
-                    .submit(format!("{PREFIX}position"))
-                    .enabled(position)
-                    .into(),
-                ));
+                        nk::NumberField::new(
+                            format!("display/{id}"),
+                            name,
+                            format!("{PREFIX}{id}"),
+                            coordinate.into(),
+                        )
+                        .range(-POSITION_LIMIT, POSITION_LIMIT)
+                        .step(POSITION_STEP)
+                        .step_names(label(e, "native.less")?, label(e, "native.more")?)
+                        .enabled(position)
+                        .into(),
+                    ));
+                }
             }
             if let Some((_, device)) = self.brightness() {
                 let text = label(e, "native.brightness")?;
@@ -872,36 +918,36 @@ impl Display {
                 )
                 .into(),
             );
-            let reorder = edit && layout.mirror_groups.is_empty();
+            if self.placing {
+                rows.push(
+                    nk::Row::new(
+                        "display/position/row",
+                        vec![button("position", "native.apply", position)?],
+                    )
+                    .justify(nk::Justify::End)
+                    .into(),
+                );
+            }
+        }
+        if several {
             rows.push(
-                nk::Column::new(
-                    "display/reorder",
-                    vec![
-                        button("before", "native.previous", reorder)?,
-                        button("after", "native.next", reorder)?,
-                    ],
+                nk::Row::new(
+                    "display/actions",
+                    vec![button(
+                        "identify",
+                        "native.identify",
+                        !locked && has(snapshot, "identify"),
+                    )?],
                 )
-                .gap(Space::S1)
+                .gap(Space::S2)
                 .into(),
             );
         }
-        rows.push(
-            nk::Row::new(
-                "display/actions",
-                vec![button(
-                    "identify",
-                    "native.identify",
-                    !locked && has(snapshot, "identify"),
-                )?],
-            )
-            .gap(Space::S2)
-            .into(),
-        );
         Ok(rows)
     }
 
     /// The selector's page: its state, refresh, the monitors and the projections as one
-    /// list, each previewed when chosen; one the outputs cannot take is dimmed.
+    /// list, each previewed when chosen.
     pub fn selector_rows(&self, host: &Window, e: &Exports) -> Vec<Node> {
         let types = &host.look().types;
         let body = || types.style(Type::Body, Weight::Regular);
@@ -950,7 +996,6 @@ impl Display {
         if !snapshot.pending.token.is_empty() {
             rows.push(note("busy", display_busy(e)).into());
         }
-        let locked = self.locked(snapshot);
         let monitors = snapshot
             .outputs
             .iter()
@@ -976,35 +1021,22 @@ impl Display {
             )
             .into(),
         );
-        let projection = label_or(e, "native.projection", "Projection mode");
-        rows.push(
-            nk::Label::new("display/projection-title", projection)
+        if let Some(projections) = self.projections(snapshot, e) {
+            rows.push(
+                nk::Label::new(
+                    "display/projection-title",
+                    label_or(e, "native.projection", "Projection mode"),
+                )
                 .style((Type::Body, Weight::Medium))
                 .into(),
-        );
-        let choices = PRESETS
-            .iter()
-            .map(|(key, choice, fallback)| {
-                nk::ListBoxOption::new(label_or(e, &format!("native.{key}"), fallback))
-                    .enabled(preset(snapshot, *choice).is_ok())
-            })
-            .collect();
-        rows.push(
-            nk::ListBox::new(
-                PROJECTION,
-                projection,
-                format!("{PREFIX}projection"),
-                choices,
-            )
-            .selected(self.current_projection())
-            .enabled(!locked)
-            .into(),
-        );
+            );
+            rows.push(projections);
+        }
         rows
     }
 }
 
-/// The selector's list of projections; its row `n` is `display/projection/<n>`.
+/// The list of projections; its row `n` is `display/projection/<n>`.
 pub(crate) const PROJECTION: &str = "display/projection";
 
 #[cfg(test)]
@@ -1012,26 +1044,14 @@ mod tests {
     use super::*;
     use crate::display::tests::{Fixture, wait};
 
-    /// The diagram and the presets that rearrange it sit in one card under their heading, as
-    /// every titled group of Settings does, and the chosen display's settings are a section.
-    #[test]
-    fn the_arrangement_is_a_card_holding_its_diagram_and_presets() {
-        use nk::shell::ViewState;
-        use nk_platform::portal::Appearance;
-        use nk_text::{FontSet, ParleyBackend};
-        use std::sync::Arc;
-        let fixture = Fixture::new();
-        let mut page = Display {
-            client: Some(fixture.client()),
-            ..Display::default()
-        };
-        wait(|| {
-            page.poll();
-            page.state.snapshot.is_some() && page.draft.is_some()
-        });
-        let exports = Exports::load(&Exports::root()).unwrap();
+    use nk::shell::ViewState;
+    use nk_platform::portal::Appearance;
+    use nk_text::{FontSet, ParleyBackend};
+    use std::sync::Arc;
+
+    fn host(exports: &Exports) -> Window {
         let look = nk::WindowStyle::load(
-            &exports,
+            exports,
             &Appearance {
                 accent: [0., 136. / 255., 1.],
                 dark: true,
@@ -1045,8 +1065,7 @@ mod tests {
         )
         .unwrap();
         let fonts = Arc::new(FontSet::discover_required().unwrap());
-        let mut text = ParleyBackend::with_system_fonts(fonts.clone()).unwrap();
-        let host = Window::new(
+        Window::new(
             look,
             "Display",
             Box::new(ParleyBackend::with_system_fonts(fonts).unwrap()),
@@ -1054,8 +1073,12 @@ mod tests {
                 nk_icons::Icons::new("", &[], &crate::exports::icon_reference()).unwrap(),
             ),
             true,
-        );
-        let content: Node = nk::Column::new("display/page", page.rows(&host, &exports).unwrap())
+        )
+    }
+    fn laid_out(page: &Display, host: &Window, exports: &Exports) -> ViewState {
+        let fonts = Arc::new(FontSet::discover_required().unwrap());
+        let mut text = ParleyBackend::with_system_fonts(fonts).unwrap();
+        let content: Node = nk::Column::new("display/page", page.rows(host, exports).unwrap())
             .gap(nk::Section::SPACING)
             .into();
         let look = host.look();
@@ -1068,6 +1091,136 @@ mod tests {
             &mut text,
             std::time::Instant::now(),
         );
+        state
+    }
+
+    /// One monitor is offered nothing that takes two; "internal only" needs a panel and a
+    /// monitor beside it.
+    #[test]
+    fn the_page_offers_what_the_outputs_there_can_do() {
+        let exports = Exports::load(&Exports::root()).unwrap();
+        let host = host(&exports);
+        let page = |internal: &[bool]| {
+            let mut snapshot = crate::display::tests::snapshot();
+            snapshot.outputs.truncate(internal.len());
+            snapshot.layout.outputs.truncate(internal.len());
+            for (output, internal) in snapshot.outputs.iter_mut().zip(internal) {
+                output.internal = *internal;
+            }
+            Display {
+                selected: snapshot.outputs[0].id.clone(),
+                draft: Some(snapshot.layout.clone()),
+                state: State {
+                    snapshot: Some(snapshot),
+                    ..State::default()
+                },
+                ..Display::default()
+            }
+        };
+        let several = [
+            "display/output",
+            "display/arrangement",
+            "display/before",
+            "display/after",
+            "display/enabled",
+            "display/primary",
+            "display/x",
+            "display/y",
+            "display/identify",
+            PROJECTION,
+        ];
+        use Preset::*;
+        for (internal, projections, current) in [
+            (&[false][..], vec![], None),
+            (&[true], vec![], None),
+            (
+                &[true, false],
+                vec![Internal, External, Extend, Mirror],
+                Some(2),
+            ),
+            (&[false, false], vec![Extend, Mirror], Some(0)),
+        ] {
+            let page = page(internal);
+            assert_eq!(
+                offered(page.state.snapshot.as_ref().unwrap()),
+                projections,
+                "{internal:?}"
+            );
+            assert_eq!(page.current_projection(), current, "{internal:?}");
+            let state = laid_out(&page, &host, &exports);
+            for key in several {
+                assert_eq!(
+                    state.rect(&key.into()).is_some(),
+                    internal.len() > 1,
+                    "{key} for {internal:?}"
+                );
+            }
+            for key in ["display/mode", "display/scale", "display/rotation"] {
+                assert!(state.rect(&key.into()).is_some(), "{key} for {internal:?}");
+            }
+            assert!(state.rect(&"display/position".into()).is_none());
+        }
+        // The only monitor, off, can be switched on again.
+        let mut off = page(&[false]);
+        off.draft.as_mut().unwrap().outputs[0].enabled = false;
+        let state = laid_out(&off, &host, &exports);
+        assert!(state.rect(&"display/enabled".into()).is_some());
+        // Of two monitors, one off is no projection.
+        let mut one = page(&[false, false]);
+        one.state.snapshot.as_mut().unwrap().layout.outputs[1].enabled = false;
+        assert_eq!(one.current_projection(), None);
+    }
+
+    /// − and + leave the position waiting for its button, which brings the monitor back in
+    /// touch with the others: a gap would be refused.
+    #[test]
+    fn a_written_position_waits_and_is_applied_in_touch() {
+        let fixture = Fixture::new();
+        let mut page = Display {
+            client: Some(fixture.client()),
+            ..Display::default()
+        };
+        wait(|| {
+            page.poll();
+            page.state.snapshot.is_some()
+        });
+        let activate = |page: &mut Display, name: &str, value| {
+            let action = Activated {
+                key: name.into(),
+                action: format!("display:{name}"),
+                value,
+            };
+            assert!(page.activate(&action, false, (300., 150.), 12., None));
+        };
+        activate(&mut page, "output", Some(Value::Index(1)));
+        activate(&mut page, "x", Some(Value::Number(1300.)));
+        activate(&mut page, "y", Some(Value::Number(40.)));
+        let exports = Exports::load(&Exports::root()).unwrap();
+        let state = laid_out(&page, &host(&exports), &exports);
+        assert!(state.rect(&"display/position".into()).is_some());
+        assert!(!page.busy);
+        activate(&mut page, "position", None);
+        assert!(page.busy, "the position was not sent");
+        let placed = &page.draft.as_ref().unwrap().outputs[1];
+        assert_eq!((placed.x, placed.y), (1200, 40));
+        assert!(!page.placing);
+    }
+
+    /// The diagram and the buttons that move a display sit in one card under their heading, as
+    /// every titled group of Settings does, and the chosen display's settings are a section.
+    #[test]
+    fn the_arrangement_is_a_card_holding_its_diagram() {
+        let fixture = Fixture::new();
+        let mut page = Display {
+            client: Some(fixture.client()),
+            ..Display::default()
+        };
+        wait(|| {
+            page.poll();
+            page.state.snapshot.is_some() && page.draft.is_some()
+        });
+        let exports = Exports::load(&Exports::root()).unwrap();
+        let state = laid_out(&page, &host(&exports), &exports);
         let rect = |key: &str| state.rect(&key.into()).unwrap_or_else(|| panic!("{key}"));
         let inside = |outer: [f64; 4], inner: [f64; 4]| {
             inner[0] > outer[0]
@@ -1086,13 +1239,17 @@ mod tests {
             "the diagram is in the card"
         );
         assert!(
-            inside(card, rect("display/presets")),
-            "the presets are in the card"
+            inside(card, rect("display/after")),
+            "the moves are in the card"
         );
         let hint = rect("display/arrangement/section/note");
         assert!(
             card[1] + card[3] <= hint[1],
             "the hint is a note under the card"
+        );
+        assert!(
+            hint[1] + hint[3] < rect(PROJECTION)[1],
+            "the projections are a section of their own"
         );
         // Refresh is as wide as its button and sits at the page's end.
         let refresh = rect("display/refresh");
@@ -1168,7 +1325,7 @@ mod tests {
             "before",
             "after",
             "position",
-            "preset:extend",
+            "projection",
         ] {
             assert!(Display::previews(&action(name, None), false), "{name}");
         }
@@ -1246,8 +1403,8 @@ mod tests {
             assert!(page.activate(&action, false, (300., 150.), 12., None));
         };
         activate(&mut page, "output", Some(Value::Index(1)));
-        // Typing in X waits for Enter: nothing is sent yet.
-        activate(&mut page, "x", Some(Value::Text("1300".into())));
+        // A position written waits for its button: nothing is sent yet.
+        activate(&mut page, "x", Some(Value::Number(1300.)));
         assert_eq!(page.draft.as_ref().unwrap().outputs[1].x, 1300);
         assert!(!page.busy);
         assert!(fixture.fake.calls.lock().unwrap().is_empty());
