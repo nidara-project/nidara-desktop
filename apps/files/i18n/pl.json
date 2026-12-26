@@ -113,5 +113,8 @@
   "erased.few": "Usunięto {n} elementy",
   "erased.many": "Usunięto {n} elementów",
   "erased.other": "Usunięto {n} elementów",
-  "erasing": "Usuwanie…"
+  "erasing": "Usuwanie…",
+  "close_ask": "Zatrzymać i zamknąć?",
+  "close_text": "Praca jeszcze trwa. To, co zrobiono, zostanie; reszta pozostanie bez zmian.",
+  "stop_and_close": "Zatrzymaj i zamknij"
 }

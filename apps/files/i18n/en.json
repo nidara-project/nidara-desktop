@@ -93,5 +93,8 @@
   "erase_text": "This cannot be undone.",
   "erased.one": "{n} item deleted",
   "erased.other": "{n} items deleted",
-  "erasing": "Deleting…"
+  "erasing": "Deleting…",
+  "close_ask": "Stop and close?",
+  "close_text": "Files has not finished. What is done stays; the rest is left as it was.",
+  "stop_and_close": "Stop and close"
 }

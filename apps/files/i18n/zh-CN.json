@@ -83,5 +83,8 @@
   "erase_these.other": "要永久删除 {n} 项吗？",
   "erase_text": "此操作无法撤销。",
   "erased.other": "已删除 {n} 项",
-  "erasing": "正在删除…"
+  "erasing": "正在删除…",
+  "close_ask": "停止并关闭？",
+  "close_text": "操作尚未完成。已完成的会保留，其余保持原样。",
+  "stop_and_close": "停止并关闭"
 }
