@@ -464,6 +464,10 @@ pub struct Placed {
     pub pane: Option<usize>,
     /// The kind of glass it is or lies in: whose colours it takes (`Tokens::on`).
     pub glass_kind: crate::GlassKind,
+    /// The group of glass it is or lies in (`Node::glass_group`).
+    pub(crate) glass_group: Option<usize>,
+    /// What a group of glass shows, on the group's own node.
+    pub(crate) glass_change: Option<String>,
     /// The nearest control this node lies in (itself for a control).
     pub control: Option<usize>,
     /// What of it may show: the reveals it lies in, intersected. None: all of it.
@@ -546,6 +550,7 @@ struct Ctx {
     parent: Option<usize>,
     pane: Option<usize>,
     glass_kind: crate::GlassKind,
+    glass_group: Option<usize>,
     control: Option<usize>,
     clip: Option<Rect>,
     focus_clip: Option<Rect>,
@@ -659,6 +664,7 @@ impl Layouter<'_> {
             parent: None,
             pane: None,
             glass_kind: crate::GlassKind::Panel,
+            glass_group: None,
             control: None,
             clip: None,
             focus_clip: None,
@@ -1426,6 +1432,8 @@ impl Layouter<'_> {
                 Kind::Frame(p) if p.glass => p.kind,
                 _ => ctx.glass_kind,
             },
+            glass_group: n.glass_group.as_ref().map(|_| index).or(ctx.glass_group),
+            glass_change: n.glass_group.clone(),
             control: if matches!(n.kind, Kind::Control(_)) {
                 Some(index)
             } else {
@@ -1441,6 +1449,7 @@ impl Layouter<'_> {
         });
         let mut inner = Ctx {
             parent: Some(index),
+            glass_group: out[index].glass_group,
             ..ctx
         };
         match &n.kind {

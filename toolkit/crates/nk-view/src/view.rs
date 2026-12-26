@@ -68,6 +68,10 @@ pub struct Node {
     /// the layout; what it leaves unset is its parent's default.
     #[serde(default, skip_serializing_if = "Place::is_default")]
     pub place: Place,
+    /// The glass in it is one group (`nk::GlassGroup`), and what the group shows now: when
+    /// this differs from the last build's, the group changes shape.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glass_group: Option<String>,
     pub kind: Kind,
 }
 
@@ -801,6 +805,7 @@ impl Node {
             tooltip: None,
             tooltip_points: false,
             place: Place::default(),
+            glass_group: None,
             kind,
         }
     }

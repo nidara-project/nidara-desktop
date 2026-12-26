@@ -18,6 +18,21 @@ mod glass {
         .glass()
         .into()
     }
+
+    use nk::prelude::*;
+    // Pieces that become one when what they show changes. `playing` is the app's own.
+    fn status(playing: bool) -> nk::Node {
+        let words = if playing {
+            "Clair de lune"
+        } else {
+            "Nothing playing"
+        };
+        let capsule = nk::Frame::new("status", nk::Corner::Pill, nk::text(words)).glass();
+        let next = nk::Button::icon("next", "Next", "nd-media-skip-forward", "next").glass();
+        nk::GlassGroup::new(nk::row![capsule, next].gap(nk::Space::S2))
+            .change(words)
+            .into()
+    }
 }
 
 mod text {

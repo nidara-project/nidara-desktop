@@ -97,6 +97,7 @@ pub(crate) struct MotionState {
     decks: HashMap<Key, DeckFade>,
     slides: HashMap<Key, Slide>,
     swipes: HashMap<Key, Swipe>,
+    pub groups: crate::glass_group::GlassGroups,
     pub reduced: bool,
 }
 
@@ -257,7 +258,11 @@ impl MotionState {
             self.slides.clear();
             return;
         }
-        for p in after.iter().filter(|p| matches!(p.what, What::Pane(_))) {
+        // A group of glass moves its own panes (`GlassGroups`).
+        for p in after
+            .iter()
+            .filter(|p| matches!(p.what, What::Pane(_)) && p.glass_group.is_none())
+        {
             if let Some(old) = before.get(&p.key) {
                 let offset = (old[0] - p.rect[0], old[1] - p.rect[1]);
                 if offset.0.abs() >= 0.5 || offset.1.abs() >= 0.5 {
@@ -312,6 +317,7 @@ impl MotionState {
 
     pub fn animating(&self) -> bool {
         !self.slides.is_empty()
+            || self.groups.animating()
             || self.reveals.values().any(|s| s.ease.is_some())
             || self.decks.values().any(|d| d.ease.is_some())
             || self

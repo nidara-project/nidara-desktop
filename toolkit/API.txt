@@ -369,6 +369,11 @@ nk::Frame::fn new(key: impl Into<Key>, corner: Corner, child: impl Into<Node>) -
 nk::Frame::fn notice(self, name: impl Into<String>, description: impl Into<String>, alert: bool) -> Self
 nk::Frame::fn opacity(self, o: f64) -> Self
 nk::Frame::fn over_content(self) -> Self
+nk::GlassGroup (struct)
+nk::GlassGroup: From<GlassGroup>
+nk::GlassGroup: Widget
+nk::GlassGroup::fn change(self, shows: impl Into<String>) -> Self
+nk::GlassGroup::fn new(content: impl Into<Node>) -> Self
 nk::GlassKind (enum)
 nk::GlassKind::ControlCenter
 nk::GlassKind::Panel
@@ -633,6 +638,7 @@ nk::NavigationStack::fn new(key: impl Into<Key>, path: Vec<NavigationPage>) -> S
 nk::NavigationStack::fn with_header(key: impl Into<Key>, path: Vec<NavigationPage>, back: impl Into<String>) -> Self
 nk::Node (struct)
 nk::Node.glass: bool
+nk::Node.glass_group: Option<String>
 nk::Node.glass_over: bool
 nk::Node.grow: bool
 nk::Node.height: Option<f64>
@@ -665,6 +671,7 @@ nk::Node: From<Entry>
 nk::Node: From<Expander>
 nk::Node: From<FlowBox>
 nk::Node: From<Frame>
+nk::Node: From<GlassGroup>
 nk::Node: From<Grid>
 nk::Node: From<Group>
 nk::Node: From<Image>
@@ -1151,6 +1158,7 @@ nk::Tokens.dropdown: DropdownStyle
 nk::Tokens.entry: EntryStyle
 nk::Tokens.focus: FocusStyle
 nk::Tokens.frame: FrameStyle
+nk::Tokens.glass_group: GlassGroupStyle
 nk::Tokens.list: ListStyle
 nk::Tokens.look: InkStyle
 nk::Tokens.motion: Motion

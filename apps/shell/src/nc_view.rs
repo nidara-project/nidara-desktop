@@ -855,6 +855,7 @@ impl View {
                     continue;
                 };
                 groups.push(Group {
+                    fusion: None,
                     clip: Some(MaterialRect {
                         x: band[0],
                         y: band[1],

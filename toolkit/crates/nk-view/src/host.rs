@@ -58,6 +58,7 @@ impl Tokens {
             table: crate::tokens::table_from(&set.components["table"])?,
             tabs: crate::tokens::tabs_from(&set.components["tabs"])?,
             tooltip: crate::tokens::tooltip_from(&set.components["tooltip"])?,
+            glass_group: crate::tokens::glass_group_from(&set.components["glassGroup"])?,
             popover: crate::tokens::popover_from(&set.components["popover"])?,
             bar: crate::tokens::bar_from(&set.components["bar"])?,
             color: crate::tokens::color_from(&set.components["color"])?,

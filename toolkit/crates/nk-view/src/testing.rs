@@ -105,6 +105,13 @@ pub fn tokens() -> Tokens {
             .unwrap()["default"],
         )
         .unwrap(),
+        glass_group: crate::tokens::glass_group_from(
+            &serde_json::from_str::<serde_json::Value>(include_str!(
+                "../../../tokens/glass-group.json"
+            ))
+            .unwrap()["default"],
+        )
+        .unwrap(),
         popover: crate::tokens::popover_from(
             &serde_json::from_str::<serde_json::Value>(include_str!(
                 "../../../tokens/popover.json"

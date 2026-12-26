@@ -78,6 +78,7 @@ const structure = JSON.parse(readFileSync(join(repo, "toolkit/tokens/structure.j
 const adaptive = JSON.parse(readFileSync(join(repo, "toolkit/tokens/adaptive.json"), "utf8"))
 const table = JSON.parse(readFileSync(join(repo, "toolkit/tokens/table.json"), "utf8"))
 const tabs = JSON.parse(readFileSync(join(repo, "toolkit/tokens/tabs.json"), "utf8"))
+const glassGroup = JSON.parse(readFileSync(join(repo, "toolkit/tokens/glass-group.json"), "utf8"))
 const tooltip = JSON.parse(readFileSync(join(repo, "toolkit/tokens/tooltip.json"), "utf8"))
 const popover = JSON.parse(readFileSync(join(repo, "toolkit/tokens/popover.json"), "utf8"))
 const chooser = JSON.parse(readFileSync(join(repo, "toolkit/tokens/chooser.json"), "utf8"))
@@ -148,6 +149,7 @@ for (const dark of [true, false])
             table: variantFor(table, dark, reduceTransparency),
             tabs: variantFor(tabs, dark, reduceTransparency),
             tooltip: variantFor(tooltip, dark, reduceTransparency),
+            glassGroup: variantFor(glassGroup, dark, reduceTransparency),
             popover: variantFor(popover, dark, reduceTransparency),
             chooser: variantFor(chooser, dark, reduceTransparency),
             cropper: variantFor(cropper, dark, reduceTransparency),

@@ -2205,6 +2205,7 @@ mod tests {
             let b = view.bounds();
             Some(ViewGlass::new(
                 vec![Group {
+                    fusion: None,
                     clip: None,
                     opacity: 1.,
                     tone,

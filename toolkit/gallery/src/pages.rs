@@ -178,6 +178,9 @@ pub struct Model {
     pub menu_details: bool,
     pub long_title: bool,
     pub menu_compact: bool,
+    /// The group of glass: what its capsule shows, and whether its buttons are away.
+    pub shows: usize,
+    pub shows_alone: bool,
     /// The toggles menu's rows that are on.
     pub toggles: Vec<usize>,
     /// The live segmented choice's.
@@ -269,6 +272,8 @@ impl Default for Model {
             menu_details: false,
             long_title:false,
             menu_compact: false,
+            shows: 0,
+            shows_alone: false,
             toggles: Vec::new(),
             size: 1,
             deck: 0,
@@ -560,7 +565,7 @@ fn page(id: &str, m: &Model, cat: &Catalogue, t: &TypeScale, k: &Measures) -> Ve
         "swatches" => swatches(m, t, k.colors),
         "row" => rows(m, t),
         "slider" => sliders(m, t),
-        "glass" => glass(t),
+        "glass" => glass(m, t),
         "text" => {
             let mut nodes = text(t);
             nodes.push(crate::shortcut_page::hints(t));
@@ -2821,7 +2826,56 @@ fn passwords() -> Node {
     .into()
 }
 
-fn glass(t: &TypeScale) -> Vec<Node> {
+/// What the group of glass can show, by its glyph and its words.
+const SHOWS: [(&str, &str, &str); 3] = [
+    ("desktops", "nd-view-grid", "Desktop 2"),
+    ("music", "nd-audio-x-generic", "Clair de lune"),
+    ("focus", "nd-notifications-disabled", "Do Not Disturb"),
+];
+/// A capsule that shows one thing, and a button for each of the others.
+fn glass_group(m: &Model) -> Node {
+    let (id, glyph, words) = SHOWS[m.shows];
+    let shown = nk::Row::new(
+        format!("g/group/{id}"),
+        vec![
+            nk::Image::new(format!("g/group/{id}/glyph"), glyph, 18.).into(),
+            nk::Label::new(format!("g/group/{id}/words"), words)
+                .style((Type::Body, Weight::Medium))
+                .into(),
+        ],
+    )
+    .gap(Space::S2)
+    .align(Align::Center)
+    .padding(Padding::symmetric(Space::S2, Space::S4));
+    let mut row: Vec<Node> = vec![
+        nk::Frame::new("g/group/capsule", Corner::Pill, shown)
+            .glass()
+            .into(),
+    ];
+    if !m.shows_alone {
+        row.extend(SHOWS.iter().enumerate().filter(|(i, _)| *i != m.shows).map(
+            |(i, (id, glyph, words))| {
+                nk::Button::icon(
+                    format!("g/group/to/{id}"),
+                    *words,
+                    *glyph,
+                    format!("shows:{i}"),
+                )
+                .corner(Corner::Pill)
+                .glass()
+                .into()
+            },
+        ));
+    }
+    nk::GlassGroup::new(
+        nk::Row::new("g/group/row", row)
+            .gap(Space::S2)
+            .align(Align::Center),
+    )
+    .change(id)
+    .into()
+}
+fn glass(m: &Model, t: &TypeScale) -> Vec<Node> {
     let card = |k: &str, label: &str, corner: Corner| {
         let text = nk::Label::new(format!("g/{k}/text"), label).style((Type::Body, Weight::Medium));
         nk::Frame::new(
@@ -2878,6 +2932,30 @@ fn glass(t: &TypeScale) -> Vec<Node> {
                         .collect(),
                 ),
             ),
+        ),
+        section(
+            "g-group",
+            "A group of glass: press a button and it trades places with the capsule",
+            t,
+            nk::Column::new(
+                "g/group/sample",
+                vec![
+                    over_picture("g/group", (640., 150.), glass_group(m)),
+                    nk::Button::new(
+                        "g/group/alone",
+                        if m.shows_alone {
+                            "Bring the buttons out"
+                        } else {
+                            "Take the buttons in"
+                        },
+                        "shows-alone",
+                    )
+                    .into(),
+                ],
+            )
+            .gap(Space::S3)
+            .align(Align::Start)
+            .into(),
         ),
         // A pane formed part-way is not a lighter material: it is how every pane looks while
         // it reveals, and how an edit mode shows a free cell.

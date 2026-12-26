@@ -81,6 +81,8 @@ pub struct BarFrame {
     pub prefs: Arc<crate::prefs::Bar>,
     pub launcher_generation: u64,
     pub status: crate::status::Status,
+    /// The window in use shows what plays.
+    pub media_in_front: bool,
     /// The Control Center's grid as stored.
     pub cc_layout: Arc<crate::cclayout::Stored>,
     pub tray: Arc<Vec<crate::tray::TrayItem>>,
@@ -102,6 +104,19 @@ impl BarFrame {
         })
     }
 
+    /// The playing track's cover, as the island shows it.
+    fn cover_asset(&self, scale: f64) -> Option<Arc<crate::icon_memory::Asset>> {
+        let key = crate::icon_memory::Key::Image {
+            namespace: "bar-cover".into(),
+            generation: 0,
+            path: self.status.media.as_ref()?.art.clone()?,
+            side: (m::COVER * scale).ceil().clamp(1., 1024.) as u32,
+        };
+        let memory = crate::icon_memory::global()?;
+        memory.request(key.clone());
+        memory.get(&key)
+    }
+
     fn launcher_asset(&self, scale: f64) -> Option<Arc<crate::icon_memory::Asset>> {
         let key = self.launcher_key(scale)?;
         let memory = crate::icon_memory::global()?;
@@ -117,8 +132,10 @@ pub enum Item {
     Logo,
     /// The focused app's name, or the desktop's.
     Title,
-    /// The workspace dots.
-    Island,
+    /// The island's capsule, by what it shows: the workspace dots, or what plays.
+    Island(crate::island::Activity),
+    /// What else is going on, beside the capsule.
+    Chip(crate::island::Activity),
     /// A tray item, by its place in the frame's tray: the apps' icons come first.
     Tray(usize),
     /// One of the default widgets, before the Control Center.
@@ -127,6 +144,17 @@ pub enum Item {
     ControlCenter,
     /// The clock: the notifications.
     Clock,
+}
+
+impl Item {
+    /// The panel of its own it opens under its capsule.
+    pub(crate) fn own_panel(self) -> Option<crate::bar_panel::Which> {
+        match self {
+            Item::Widget(w) => w.own_panel(),
+            Item::Island(crate::island::Activity::Media) => Some(crate::bar_panel::Which::Media),
+            _ => None,
+        }
+    }
 }
 
 /// The TS bar's four default widgets, in its order (category, then `barOrder`): focus
@@ -187,7 +215,13 @@ struct Layout {
     title: String,
     clock: String,
     dots: Vec<Dot>,
+    /// The track's title, cut to the island's room.
+    track: String,
 }
+
+/// The bars in the island move this often, by this much: as motion at their size, and no more.
+const BARS_MS: u32 = 100;
+const BARS_STEP: f64 = 0.35;
 
 type CcLayer = (nk_wayland::LayerId, (u32, u32), [f64; 4]);
 pub struct Bar {
@@ -206,6 +240,17 @@ pub struct Bar {
     row_glyphs: Option<nk::Glyphs>,
     /// The launcher's picture was ready when the row was built.
     row_launcher: bool,
+    /// So was the track's cover.
+    row_cover: bool,
+    /// Which of the things going on the island shows (`island.rs`).
+    island: crate::island::Island,
+    island_shown: crate::island::Shown,
+    /// The bars that move with the music: how far they are, and when they moved.
+    bars: (f64, Option<Instant>),
+    /// When the player's panel was last told where the track is.
+    panel_told: Instant,
+    /// A chip pressed that also opens what it stands for, once it is the capsule.
+    chip_due: Option<(crate::island::Activity, Instant)>,
     /// Which item each of the row's reader ids is, as last published.
     row_items: std::collections::HashMap<NodeId, Item>,
     banner_id: nk::shell::ViewId,
@@ -465,6 +510,12 @@ impl Bar {
             width: 0.,
             pointer: (-1., -1.),
             layout: Layout::default(),
+            row_cover: false,
+            island: Default::default(),
+            island_shown: Default::default(),
+            bars: (0., None),
+            chip_due: None,
+            panel_told: Instant::now(),
             clock: String::new(),
             order,
             input: vec![],
@@ -556,8 +607,32 @@ impl Bar {
     fn relayout(&mut self) {
         let width = self.width;
         let dots = m::dots(&self.frame.workspaces, &self.name);
-        let island_w = m::island_width(&dots);
-        let room = m::title_room(width, island_w, &[Content::Icon]);
+        let clock = self.clock.clone();
+        let clock_w = self.measure(&clock);
+        let visible_tray: Vec<_> = (0..self.frame.tray.len())
+            .filter(|&index| self.frame.tray_visible(index))
+            .collect();
+        let tray = visible_tray.len();
+        let shown = widgets(&self.frame.status);
+        let mut right_content = vec![Content::Icon; tray + shown.len()];
+        right_content.extend([Content::Icon, Content::Text(clock_w)]);
+        let right_w: f64 = m::group(0., &right_content).0[2];
+        self.follow_island();
+        let going = self.island_shown.clone();
+        let mut track = String::new();
+        let island_w = match going.front {
+            crate::island::Activity::Desktops => m::island_width(&dots),
+            crate::island::Activity::Media => {
+                let flanks = 2. * (m::MARGIN + right_w + m::ISLAND_GAP);
+                let bare = m::island_span(m::media_width(0.), going.chips.len());
+                let room = (width - flanks - bare).clamp(0., m::MEDIA_TITLE);
+                let media = self.frame.status.media.clone().unwrap_or_default();
+                track = self.fit(&media.title, room);
+                m::media_width(self.measure(&track))
+            }
+        };
+        let span = m::island_span(island_w, going.chips.len());
+        let room = m::title_room(width, span, &[Content::Icon]);
         let title = self.frame.prefs.show_title.then(|| {
             if let Some(app) = self.frame.app.clone() {
                 return self.fit(&app, room);
@@ -577,22 +652,7 @@ impl Bar {
             String::new()
         });
         let (left, left_items) = m::left_group(title.as_ref().map(|title| self.measure(title)));
-        let island = [
-            ((width - island_w) / 2.).round(),
-            m::TOP,
-            island_w,
-            m::CAPSULE_H,
-        ];
-        let clock = self.clock.clone();
-        let clock_w = self.measure(&clock);
-        let visible_tray: Vec<_> = (0..self.frame.tray.len())
-            .filter(|&index| self.frame.tray_visible(index))
-            .collect();
-        let tray = visible_tray.len();
-        let shown = widgets(&self.frame.status);
-        let mut right_content = vec![Content::Icon; tray + shown.len()];
-        right_content.extend([Content::Icon, Content::Text(clock_w)]);
-        let right_w: f64 = m::group(0., &right_content).0[2];
+        let (island, chips) = m::island(width, island_w, going.chips.len());
         let (right, right_items) = m::group(width - m::MARGIN - right_w, &right_content);
         let n = tray + shown.len();
         self.layout = Layout {
@@ -600,7 +660,8 @@ impl Bar {
             items: [Item::Logo, Item::Title]
                 .into_iter()
                 .zip(left_items)
-                .chain([(Item::Island, island)])
+                .chain([(Item::Island(going.front), island)])
+                .chain(going.chips.iter().copied().map(Item::Chip).zip(chips))
                 .chain(
                     visible_tray
                         .into_iter()
@@ -621,6 +682,7 @@ impl Bar {
             title: title.unwrap_or_default(),
             clock,
             dots,
+            track,
         };
         self.lay_overview();
         self.relayout_row();
@@ -658,6 +720,8 @@ impl Bar {
         };
         let scale = self.cc.detail_scale.max(1.);
         self.row_launcher = self.frame.launcher_asset(scale).is_some();
+        self.row_cover = self.frame.cover_asset(scale).is_some();
+        let bars = self.bars_move().then_some(self.bars.0);
         if self.look.is_none() {
             return;
         }
@@ -678,6 +742,9 @@ impl Bar {
             title: &self.layout.title,
             clock: &self.layout.clock,
             dots: &self.layout.dots,
+            track: &self.layout.track,
+            cover: self.row_cover,
+            bars,
             status: &self.frame.status,
             tray: &self.frame.tray,
             launcher: self.row_launcher,
@@ -687,6 +754,55 @@ impl Bar {
         };
         let tree = crate::bar_row::tree(&content);
         view.show(&tree, [0., 0., self.width, m::BAR_H], scale, &mut look.text);
+    }
+
+    /// What the island shows now, from what the player does.
+    fn follow_island(&mut self) {
+        let now = Instant::now();
+        let media = self.frame.status.media.as_deref();
+        let next = crate::island::Playing {
+            track: media.is_some_and(|m| !m.title.is_empty()),
+            playing: media.is_some_and(|m| m.playing),
+            in_front: self.frame.media_in_front,
+            panel: self.player_open(),
+        };
+        self.island.follow(next, now);
+        self.island_shown = self.island.shown(now);
+    }
+
+    /// The player hangs from the island.
+    fn player_open(&self) -> bool {
+        use crate::bar_panel::Which;
+        self.widget_open()
+            && self
+                .widget_panel
+                .as_ref()
+                .is_some_and(|p| p.which == Which::Media)
+    }
+
+    /// The bars in the island move: it shows a track that plays, and someone can see it.
+    fn bars_move(&self) -> bool {
+        self.island_shown.front == crate::island::Activity::Media
+            && self.frame.status.media.as_ref().is_some_and(|m| m.playing)
+            && !self.frame.hidden
+            && !self.overview.visible(Instant::now())
+            && self
+                .look
+                .as_ref()
+                .is_some_and(|l| !l.appearance.reduced_motion)
+    }
+
+    /// The chip's turn in the capsule, and, where the person chose so, what it opens after.
+    fn pick_chip(&mut self, a: crate::island::Activity, w: &mut Surface) {
+        self.island.pick(a);
+        if self.frame.prefs.chip_opens {
+            let turn = self
+                .look
+                .as_ref()
+                .map(|l| l.window.tokens.glass_group.duration);
+            self.chip_due = Some((a, Instant::now() + turn.unwrap_or_default()));
+        }
+        self.refresh(w);
     }
 
     /// How shown the bar's three capsules are: the overview's strip takes the middle one's
@@ -1086,6 +1202,7 @@ impl Bar {
         let (Some(look), panel) = (self.look.as_mut(), &mut self.widget_panel) else {
             return;
         };
+        self.cc.supply_cover(&self.frame.status, &mut look.glyphs);
         // No compositor glass: an opaque base of its own (D5).
         let fallback = (!self.root_material).then_some(look.window.tokens.dropdown.menu.background);
         let painted = self
@@ -1907,7 +2024,7 @@ impl Bar {
     fn click(&mut self, item: Item, serial: Option<u32>, w: &mut Surface) {
         let opens_panel = match item {
             Item::Logo | Item::ControlCenter | Item::Clock => true,
-            Item::Widget(widget) => widget.own_panel().is_some(),
+            item if item.own_panel().is_some() => true,
             Item::Tray(i) => self
                 .frame
                 .tray
@@ -1930,7 +2047,8 @@ impl Bar {
                 }
             }
             // The dots open the desktops' overview, which Hyalo draws (#1105).
-            Item::Island => crate::hyalo::toggle_overview(),
+            Item::Island(crate::island::Activity::Desktops) => crate::hyalo::toggle_overview(),
+            Item::Chip(a) => self.pick_chip(a, w),
             Item::Tray(i) => self.tray_click(i, LEFT_BUTTON, serial, w),
             Item::Widget(Widget::Focus) => {
                 let on = !self.frame.status.dnd;
@@ -1942,7 +2060,7 @@ impl Bar {
                         }
                     });
             }
-            Item::Widget(widget) if let Some(which) = widget.own_panel() => {
+            item if let Some(which) = item.own_panel() => {
                 self.toggle_widget_panel(which, item, w);
             }
             Item::ControlCenter => self.toggle_cc(w),
@@ -2388,6 +2506,7 @@ impl Bar {
             )
             .ok_or("missing CC material")?;
             material.groups = vec![nk_wayland::Group {
+                fusion: None,
                 tone: material.tone,
                 shadow: material.shadow,
                 shapes: std::mem::take(&mut material.shapes),
@@ -2548,7 +2667,7 @@ impl Bar {
         {
             let which = panel.which;
             let opener = self.row_items.iter().find_map(|(id, item)| match item {
-                Item::Widget(widget) if widget.own_panel() == Some(which) => Some(*id),
+                item if item.own_panel() == Some(which) => Some(*id),
                 _ => None,
             });
             if let Some(n) = opener.and_then(|id| tree.nodes.get_mut(&id)) {
@@ -2986,6 +3105,8 @@ impl Application for Bar {
             8
         } else if self.switcher.waiting || self.overview.waiting {
             50
+        } else if self.bars_move() {
+            BARS_MS
         } else if let Some(left) = crate::indicator::Panel::left(self.frame.indicator.as_ref()) {
             left.as_millis() as u32 + 1
         } else {
@@ -3697,7 +3818,12 @@ impl Application for Bar {
                 .tick(&mut look.text)
                 .is_some()
         {
+            // The island's pieces take the pointer where they are, not where they were.
+            self.sync_input(w);
             w.redraw();
+            if !self.host.view(self.row_id).animating() {
+                self.publish_semantics(w);
+            }
         }
         if self.cc_detail_animating()
             && let (Some(d), Some(look)) = (self.cc.detail.as_mut(), self.look.as_mut())
@@ -3753,6 +3879,43 @@ impl Application for Bar {
         let capture = crate::capture::state();
         if capture != self.frame.status.capture {
             Arc::make_mut(&mut self.frame).status.capture = capture;
+            self.refresh(w);
+        }
+
+        let at = Instant::now();
+        if self.chip_due.is_some_and(|(_, due)| at >= due)
+            && let Some((a, _)) = self.chip_due.take()
+            && self.island_shown.front == a
+        {
+            self.click(Item::Island(a), None, w);
+        }
+        // A pause grew long, or the player's panel closed: the island shows something else.
+        if self.island.shown(at) != self.island_shown {
+            self.refresh(w);
+        }
+        if !self.bars_move() {
+            self.bars.1 = None;
+        } else if self
+            .bars
+            .1
+            .is_none_or(|t| at.duration_since(t).as_millis() >= u128::from(BARS_MS))
+        {
+            self.bars = (self.bars.0 + BARS_STEP, Some(at));
+            self.relayout_row();
+            w.redraw();
+        }
+        // Where the track is, once a second: its clock counts no less.
+        if self.widget_open()
+            && self
+                .widget_panel
+                .as_ref()
+                .is_some_and(|p| p.running(&self.frame.status))
+            && at.duration_since(self.panel_told) >= std::time::Duration::from_secs(1)
+        {
+            self.panel_told = at;
+            self.refresh(w);
+        }
+        if self.frame.cover_asset(w.scale()).is_some() != self.row_cover {
             self.refresh(w);
         }
 
@@ -3816,6 +3979,7 @@ impl Application for Bar {
         {
             glyphs.set_pictures(crate::bar_row::pictures(
                 self.frame.launcher_asset(f.scale).as_ref(),
+                self.frame.cover_asset(f.scale).as_ref(),
                 &self.frame.tray,
             ));
         }
@@ -3949,8 +4113,10 @@ impl Application for Bar {
             .layout
             .glass
             .iter()
-            .filter(|_| !self.frame.hidden)
-            .map(|g| Pane {
+            .enumerate()
+            // The island is the row's own group of glass (below), wherever its pieces are.
+            .filter(|(n, _)| !self.frame.hidden && *n != 1)
+            .map(|(_, g)| Pane {
                 x: g[0],
                 y: g[1],
                 width: g[2],
@@ -3966,13 +4132,11 @@ impl Application for Bar {
         if !self.frame.hidden && self.overview.visible(now) {
             let shown = self.shown_groups();
             let strip = self.host.view(self.strip_id).bounds();
-            let row = std::mem::take(&mut panes);
-            for (n, pane) in row.into_iter().enumerate() {
-                match shown.get(n) {
-                    _ if n == 1 => panes.insert(0, self.overview.pane(strip, now)),
-                    Some(s) if *s < 1. => fading.push((pane, *s)),
-                    _ => panes.push(pane),
-                }
+            let sides = std::mem::take(&mut panes);
+            panes.push(self.overview.pane(strip, now));
+            match shown[0] {
+                s if s < 1. => fading.extend(sides.into_iter().map(|p| (p, s))),
+                _ => panes.extend(sides),
             }
         }
         // Over a fullscreen window the bar's capsules are gone: the first banner, or the
@@ -4006,12 +4170,19 @@ impl Application for Bar {
         material.shapes = panes;
         for (pane, opacity) in fading.into_iter().filter(|(_, o)| *o > 0.) {
             material.groups.push(nk_wayland::Group {
+                fusion: None,
                 clip: None,
                 opacity,
                 tone: material.tone,
                 shadow: material.shadow,
                 shapes: vec![pane],
             });
+        }
+        if !self.frame.hidden && !self.overview.visible(now) {
+            let row = self.host.view(self.row_id);
+            let (groups, _) = row.glass(material.tone, material.shadow);
+            let island = groups.into_iter().filter(|g| g.fusion.is_some());
+            material.groups.extend(island);
         }
         let reduce = self.frame.reduce_transparency;
         let nc_piece =

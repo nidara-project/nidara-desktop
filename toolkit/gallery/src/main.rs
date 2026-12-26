@@ -178,6 +178,10 @@ impl Gallery {
                 return self.rebuild();
             }
         }
+        if let Some(i) = action.strip_prefix("shows:").and_then(|i| i.parse().ok()) {
+            self.model.shows = i;
+            return self.rebuild();
+        }
         if let Some(id) = action.strip_prefix("win-side:") {
             self.model.window_side = id.into();
             return self.rebuild();
@@ -471,6 +475,7 @@ impl Gallery {
                     self.model.speed = v as usize;
                 }
             }
+            "shows-alone" => self.model.shows_alone = !self.model.shows_alone,
             "command" => {
                 if let Some(nk::Value::Index(n)) = a.value {
                     self.model.command = Some(n);

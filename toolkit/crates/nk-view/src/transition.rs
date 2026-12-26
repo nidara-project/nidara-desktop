@@ -382,6 +382,7 @@ mod tests {
             pointer: None,
         };
         let mut groups = vec![Group {
+            fusion: None,
             clip: None,
             opacity: 1.,
             tone: Tone {

@@ -276,6 +276,16 @@ back. A dialog counts as the window it belongs to.
 - `apps/shell/check-switcher-headless.sh` drives the whole gesture in a private Hyalo (`HYALO_BIN`
   must have the switcher) and leaves captures in `NK_HARNESS_LOG`.
 
+## The island (#966)
+
+The capsule in the middle shows the most pressing thing going on and the rest are chips beside it:
+`apps/shell/BAR.md` → "The island". To add an activity: a value of `island::Activity`, its rule in
+`island.rs` (with a test), its width in `barmodel.rs`, its content and its chip's glyph in
+`bar_row.rs`, and what a press opens in `Item::own_panel`. The pieces are one `nk::GlassGroup`; never
+give a chip glass outside it. To see it privately, `Media1` needs a player on the private bus: any
+`org.mpris.MediaPlayer2.*` name that says `Playing` (`cc_check.py`'s `MPRIS`).
+`NK_HARNESS_REDUCED_MOTION=1` makes the harness's portal ask for no motion.
+
 ## The overview (#1105)
 
 `overview.rs`, on the bar's own surface. Hyalo draws the desktops, windows and miniatures and

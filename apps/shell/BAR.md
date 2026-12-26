@@ -14,11 +14,11 @@ material (the shell is always dark: white ink). Each is a true capsule, circular
 | Group | Items, left to right | A click |
 |---|---|---|
 | Left | Nidara's mark · the focused app's name, or the desktop's ("Desktop 3") | mark: the system menu |
-| Centre | the island: five workspace dots (active wide, occupied dim, empty faint) | the desktops' overview: the capsule grows into its strip ("The overview") |
+| Centre | the island ("The island"): five workspace dots (active wide, occupied dim, empty faint), or what plays; what else is going on waits beside it as a chip | dots: the desktops' overview, the capsule grows into its strip ("The overview"); music: the player, its own panel under the capsule; a chip: it changes places with the capsule |
 | Right | tray icons · focus · battery · Wi-Fi · volume · Control Center · clock | tray: below; focus: Do Not Disturb off; volume: its own panel under the capsule (`bar_panel.rs`: mute, the level, its value), never the Control Center (#1305); battery, Wi-Fi: their own panel too, holding the page TS showed there (the Control Center's page for it, `ccdetail.rs`, with no Back row) on its own glass; it never opens the centre; Control Center: its panel, the only item that opens it (`CC.md`); clock: Notification Center/calendar (`B3.2.md`) |
 
 Left out of B1 (the owner's list): the overflow `»`, editing and reordering, the island's
-other modes, the search icon (Prism is not in the Rust shell). The bar keeps the default order and widget placement.
+recording, assistant and battery, the search icon (Prism is not in the Rust shell). The bar keeps the default order and widget placement.
 
 The GLib bar preferences watcher follows `org.nidara.bar` and `org.nidara.widgets`
 change signals from any writer (#1177). Turning off `show-app-title` removes its
@@ -37,6 +37,7 @@ against the same items.
 |---|---|
 | `barmodel.rs` | Pure and unit-tested: the measures, the dots, the groups' boxes, the title's room, the clock's text by `org.nidara.region` and the locale's date order |
 | `bar.rs` | One bar per output on its own thread (`run_layer`, `nidara-bar`, Top, exclusive 36): layout, paint, input region (the glass only: `Host::input_region` and the CC's panel), menus, the reader tree |
+| `island.rs` | Pure and unit-tested: what the island shows and which chips wait beside it |
 | `bar_row.rs` | The row of capsules as a view of the bar's `nk::Host` (#1296 step 2b): its tree (three panes, each item a kit `Button`), its keys, its pictures and its reader nodes |
 | `status.rs` | The widgets' sources (below), each on a watcher thread |
 | `tray.rs` | The tray host (below) |
@@ -70,13 +71,34 @@ items stayed where they were while the glass moved, until the view was ticked.
   `nk::Glyphs`), the launcher's and the tray's pictures (`Image::picture`, supplied each frame
   through `Glyphs::set_pictures`), the title and the clock (`Label`), the battery and the dots
   (painted `Slot`s). The hover is no longer painted: the row's washes are Hyalo's state regions,
-  added to the bar's material (commandment 12). The island opens nothing yet: its button has
-  `Wash::None`.
+  added to the bar's material (commandment 12). The island's button has
+  `Wash::None`: the capsule is never lit.
 - **Reader.** `bar_row::semantics` hoists each item straight under the bar's root, in the order
   drawn, as the harness reads them (`bar_point('Control Center')`); the panes and rows that
   place them are not published. Ids come from the kit, from 2 up, and the bar maps them back to
-  items (`row_items`). The title is the row's one plain label; the island is disabled for a
-  reader, with no action.
+  items (`row_items`). The title is the row's one plain label; the island and its
+  chips are buttons.
+
+## The island
+
+`island.rs` decides, `bar_row.rs` draws, `bar.rs` tells it what the player does (`Media1`).
+
+- **What it shows.** The desktops' dots are always there. A track that plays takes the capsule from
+  them (cover, title of at most 160 px, bars that move) and they wait as a chip. A pause shorter than
+  12 s keeps it; a player that goes takes it away at once. While the window in use shows the track
+  already (the player's own; for a browser, the page that plays and not another tab:
+  `island::in_front`) the dots have the capsule and the music is the chip.
+- **A chip pressed** changes places with the capsule and stays until the music starts again after
+  having gone. `org.nidara.bar chip-opens-panel` also opens what it stands for, once it is there.
+- **The capsule and its chips are one `nk::GlassGroup`** (VIEW.md): they join into one shape and part
+  as they change. The group is centred on the output, not the capsule. Its glass is the row view's
+  own (`fusion`), since only the view knows where its pieces are on the way; the other two capsules'
+  is barmodel's. The input region is taken again on every step of that motion, or a chip is not
+  pressed where it lies.
+- **While the overview is open** the group keeps only its capsule's room, and the chips come out of it
+  when the strip has gone back.
+- **The moving bars** step ten times a second, only while they are seen, and stay still with Reduce
+  motion. The player's panel is laid out again once a second.
 
 ## Sources
 
@@ -181,7 +203,8 @@ on the kit's reader. It applies the refreshed look between menus.
 ## Accessibility
 
 A window "Bar" with its items in the order drawn: the mark ("System menu"), the title (a
-label), the island ("Desktops", "desktop N of 5"), each tray item by its title
+label), the island ("Desktops", "desktop N of 5"; with music, "Media", its title
+and artist) and its chips, each tray item by its title
 (with the Tray1 tooltip title, then SNI Id as fallbacks), each
 widget with its state ("Wi-Fi", "connected, signal 3 of 3"), the Control Center (its
 panel and tiles, `CC.md`) and the clock (Notification Center/calendar). An open menu's rows join under the root, as on the
@@ -194,7 +217,7 @@ open. Activate does what a click does, without a token.
 `apps/shell/check-bar-headless.sh` runs the dock's nested check with the bar
 (`NK_SHELL_BAR=1`): a private sessiond with `--power-read-only --tray`, a stand-in Network1
 and a stand-in tray item. It checks the bar's layer and reader tree; the system menu, the
-log-out confirmation and Cancel (nothing ends); the island disabled; the widgets this
+log-out confirmation and Cancel (nothing ends); the island; the widgets this
 machine has; Do Not Disturb on and its click turning it off; the Wi-Fi icon following
 `Updated`; and the tray item's icon, its click, its menu with a checkmark, the submenu in
 place and the row clicked through dbusmenu. Shots land in `$NK_HARNESS_LOG` (`bar*.png`).

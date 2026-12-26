@@ -1706,6 +1706,17 @@ impl Hub {
             "nc":self.nc_output,"historyCount":if self.locked {0}else{self.history.entries.len()},
             "banners":self.notifications.entries.iter().map(|b| serde_json::json!({"id":b.notice.id,"instance":b.instance,"content":b.content,"output":b.output,"summary":b.notice.summary,"critical":b.notice.critical(),"hovered":b.hovered,"deadline":b.deadline,"error":b.error})).collect::<Vec<_>>()
         }).to_string();
+        let media_in_front = self.widgets.media.as_ref().is_some_and(|m| {
+            let d = &self.widgets.details;
+            let player = d.players.iter().find(|p| p.path == d.selected);
+            let track = crate::island::Track {
+                entry: player.map_or("", |p| &p.entry),
+                player: player.map_or("", |p| &p.name),
+                title: &m.title,
+                artist: &m.artist,
+            };
+            crate::island::in_front(apps, self.windows.iter().map(|w| &w.window), track)
+        });
         for bar in self.bars.values() {
             let mine = |w: &&HyaloWindow| w.output == bar.name;
             // The app of the window that holds the focus, when it is on this output.
@@ -1776,6 +1787,7 @@ impl Hub {
                 prefs: self.bar_prefs.clone(),
                 launcher_generation: self.launcher_generation,
                 status: self.widgets.clone(),
+                media_in_front,
                 cc_layout: self.cc_layout.clone(),
                 tray: self.tray.clone(),
             });
