@@ -171,11 +171,25 @@ def run(directory, fault=None, shots=True, editor_only=False, list_only=False):
                 raise InfrastructureError(f'gallery exited {process.returncode}: {log.read_text()}')
             return log.read_text()
 
+        def settled(quiet=.2):
+            last, since = text().count('A11Y_PUBLISHED'), time.monotonic()
+
+            def still():
+                nonlocal last, since
+                now = text().count('A11Y_PUBLISHED')
+                if now != last:
+                    last, since = now, time.monotonic()
+                return time.monotonic() - since >= quiet
+            barrier(still, 'the tree settles')
+
         def published(action):
+            # The kit drops a request made against an older tree, and what is still moving (the
+            # sidebar, a mark) publishes a new one at each step: ask only once it is still.
+            settled()
             before = text().count('A11Y_PUBLISHED')
             action()
             barrier(lambda: text().count('A11Y_PUBLISHED') > before, 'semantic publication')
-            pump(.1)
+            settled()
 
         def activate(name, role):
             node = barrier(lambda: find(root, name, role), f'{name} in the tree')
