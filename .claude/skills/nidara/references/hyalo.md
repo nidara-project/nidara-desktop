@@ -2008,6 +2008,7 @@ trait that only knows window ids and rectangles, so a new layout is a file plus 
   including an enter delayed until source MIME metadata is ready). A new surface
   visit resets intent/action; old serials cannot affect reentry. Drop, cancel or
   writer destruction clears Alias. Without the global, ordinary Copy remains.
+  Escape during a drag never reaches an app: Hyalo ends the grab, which cancels it.
   XML, Hyalo, nk-wayland and lib/nidara-wl ship together; it grants no effect
   permission and changes no negotiated data action. At the end `end_dnd_cursor`
   restores the arrow until the client sets its own; nk-wayland sets it on enter.

@@ -44,6 +44,7 @@ enum KeyAction {
     Swallow,
     /// A key for the open overview (wm/overview.rs).
     Overview(crate::wm::overview::Key),
+    CancelDrag,
     Switch(nidara_hyalo_ipc::SwitchStep),
 }
 
@@ -279,6 +280,11 @@ impl Hyalo {
                 data.keys.swallowed.push(raw);
                 return FilterResult::Intercept(a);
             }
+            // Something being dragged: Escape gives it up, whoever drags it.
+            if data.dnd_started.is_some() && handle.modified_sym().raw() == keysyms::KEY_Escape {
+                data.keys.swallowed.push(raw);
+                return FilterResult::Intercept(KeyAction::CancelDrag);
+            }
             // Alt+Tab held (wm/switcher.rs): its bindings and its keys; nothing else runs.
             if data.switching() {
                 if let Some(b) = binds::find_key(&data.binds, Mods::from(mods), sym, raw).filter(|b| matches!(b.action, Action::Switch(_))) {
@@ -339,6 +345,11 @@ impl Hyalo {
             }
             Some(KeyAction::Overview(key)) => self.overview_key(key),
             Some(KeyAction::Switch(step)) => self.switch_key(step),
+            Some(KeyAction::CancelDrag) => {
+                if let Some(pointer) = self.seat.get_pointer() {
+                    pointer.unset_grab(self, serial, time);
+                }
+            }
             Some(KeyAction::Swallow) | None => {}
         }
         self.switch_released();
