@@ -2445,8 +2445,13 @@ What it says:
   is memory: the page moved, then copied to the surface's buffer.
 - **A hover changes no pixel here.** Washes are Hyalo's (state regions); the kit paints them
   only as the fallback without the compositor's glass.
-- **The GPU** makes a whole raster cheaper but would still composite a whole frame per change;
-  it comes after these, with the CPU kept as the fallback.
+- **The kit stays on the CPU for now.** The long page drawn whole at 60 Hz on a Radeon RX 5700 XT,
+  the app's own work per frame at 1272×688 and at 4K: `vello_cpu` 2.7 and 12.9 ms, `vello_hybrid` 0.2
+  2.5 and 10.3 ms, `vello` 0.12 (compute) 0.6 and 0.95 ms, ready after 3.2 and 4.4 ms. The GPU ones
+  add about 40 ms to an app's start (90 to 120 with no shader cache) and 46–107 MB or 207–236 MB of
+  graphics memory to each program. A kept frame already costs less than the hybrid one. The compute
+  one wins only where the whole of a large surface changes on every frame.
+- Not measured: handing a GPU frame to Hyalo (dmabuf), nor what uploading `wl_shm` pixels costs it.
 
 The probe runs by hand; it is not in CI.
 

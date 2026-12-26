@@ -185,6 +185,8 @@ geometry. A group with no clip and opacity 1 retains the original transport.
 - Experiment 6 (not a gate) is the GPU path: dmabuf buffers, the same scene through Vello on
   the GPU, delivered to Hyalo. It decides the renderer for phase 1 (#818 triage, point 10):
   formats, synchronisation, fractional scale, and what it costs against the CPU path.
+  The raster was compared (`VIEW.md` → "What one change costs to draw"): the CPU stays for now.
+  The dmabuf half is still to do.
 - Premultiplied alpha, sRGB. Glyphs rasterised here from `nk-text`'s runs.
 - Each paint creates a fresh canvas and uses the existing font blob identity.
   Vello's resources belong to the paint thread and serve all of its canvases.
