@@ -1432,7 +1432,8 @@ The Kit supplies the window loop, fonts, glyphs, appearance refresh and recovery
 For a window with a sidebar, attach the layout once in `configure_window`
 (`SidebarLayout::new(SidebarLabels::system())`), return an `nk::SidebarList` from `sidebar` and
 the page's name from `title`. `SidebarLayout::page_width` is the least the page needs beside the
-sidebar: in a narrower window the sidebar opens over the page. `Window::with_full_page` gives the
+sidebar: in a narrower window the sidebar opens over the page. `SidebarLayout::split` gives page
+and sidebar a room each instead of one layer (§13.2). `Window::with_full_page` gives the
 page the window's height, for one that grows to it. `decorate` still supplies the history state.
 
 `shortcuts` returns the window's keys, each an `nk::WindowShortcut::new("<Control>s", Do::Save)`;
@@ -1553,8 +1554,17 @@ reference. What it does:
   for a path, a `SearchEntry` in the glass field), what does different work in different
   capsules. The band is a view like the page: its menus, tooltips and fields work, Tab goes on
   from the page's end to it and back, and a field pressed there takes the keyboard.
+- **The page is one layer, the sidebar over it.** The page's scroll region is the size of the
+  window and keeps the open sidebar's room clear inside it (`Scroll::starts_in`), so an app lays
+  its page out as if it began there. What draws past that edge (a row of pictures scrolled
+  across, a shadow, a ring) goes on under the sidebar's glass instead of being cut; a scroll
+  region inside the page that begins right there does the same. Never put a control there: it
+  would lie under the sidebar.
+- **`SidebarLayout::split`** is the other form: the two side by side, each in its own room. The
+  page is cut where the sidebar's room ends and nothing passes under it. Take it for panes that
+  are read apart. One window has one form; the buttons, the narrow mode and the slide are the same.
 - **A page to the window's edges** (`Window::with_page_to_edges`): the page starts at the
-  window's top and left edge, under the header and the sidebar, and keeps clear of both by
+  window's top edge too, under the header, and keeps clear of it by
   itself (`ListView::clear`, `FileList::clear` with `look.frame.page_top()`: the first row
   starts below the header and scrolls under it). The header's graded blur and fade come in with
   the scroll (`WindowChromeStyle::edge`): at rest there is nothing under the header and nothing
@@ -3094,7 +3104,7 @@ The kit's window names say what each piece is, not who used it first (owner, 202
 |---|---|---|
 | `nk::Window` | The kit's ordinary window, for an app or a system dialog | `AppWindow` |
 | `nk::WindowContent` | What a window shows: sidebar, content, title, back and forward | `Page` |
-| `nk::assemblies::SidebarLayout`, `Window::with_layout` | Adds a split layout with a sidebar and back and forward controls to a window | `Window::with_sidebar(SidebarLabels)` is a shortcut for constructing and installing the assembly |
+| `nk::assemblies::SidebarLayout`, `Window::with_layout` | Adds a sidebar over the page, with back and forward controls, to a window; `split` puts the two side by side | `Window::with_sidebar(SidebarLabels)` is a shortcut for constructing and installing the assembly |
 | `nk::SidebarLabels` | The names of the sidebar's toggle and back and forward, for readers | `Labels` |
 | `Window::fit_size`, `fit_height` | A window fitted to its content | `single_page_size`, `single_page_height` |
 | `nk::run_window`, `WindowModel`, `WindowOptions` | The loop that runs a window from an app's model | `run_single_page`, `SinglePage…` |

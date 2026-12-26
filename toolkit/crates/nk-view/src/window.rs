@@ -586,7 +586,7 @@ impl Window {
     /// The page takes the whole window, under its header too: a list there keeps
     /// `WindowChromeStyle::page_top` clear before its first row (`ListView::clear`) and its
     /// rows pass under the header's glass. Beside an open sidebar the page starts where the
-    /// sidebar ends, and only what draws past its own edge goes under it (`nk::FilmStrip`).
+    /// sidebar ends, as every page does.
     pub fn with_page_to_edges(mut self) -> Self {
         self.page_fills_window = true;
         self.page_to_edges = true;
@@ -2200,7 +2200,8 @@ impl Window {
     /// compositor's glass and layers (D5), all of it on an opaque base of our own.
     pub fn paint(&mut self, frame: Frame) -> Result<nk_wayland::Painted> {
         // The sidebar and band paint on their own layers. The root has only
-        // the page, clipped to its viewport, and transparent pixels to its left.
+        // the page, clipped to its viewport: from the window's edge when it goes under the
+        // sidebar, with transparent pixels to its left when the two are split.
         let left = if frame.material
             && self.has_band()
             && self.views.pane_layer(self.page_view).is_some()

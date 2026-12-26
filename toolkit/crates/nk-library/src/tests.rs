@@ -47,6 +47,11 @@ fn a_badge_is_a_pill_around_its_text_that_readers_hear_and_tab_passes_by() {
     }
 }
 
+/// Where the page starts to be read, beside the sidebar.
+fn page_edge(s: &ViewState) -> f64 {
+    rect(s, WindowChromeStyle::PAGE)[0]
+}
+
 #[test]
 fn the_window_frame_floats_the_sidebar_and_lets_the_content_reach_the_edges() {
     let f = frame_style();
@@ -68,9 +73,10 @@ fn the_window_frame_floats_the_sidebar_and_lets_the_content_reach_the_edges() {
     );
     assert_eq!(
         rect(&s, "frame/content"),
-        [250., 0., 850., 700.],
-        "to the window's top, right and bottom edges"
+        [0., 0., 1100., 700.],
+        "one layer, to every edge of the window"
     );
+    assert_eq!(page_edge(&s), 250., "clear of the sidebar");
     assert_eq!(
         rect(&s, "frame/content/top")[3],
         64.,
@@ -84,15 +90,15 @@ fn the_window_frame_floats_the_sidebar_and_lets_the_content_reach_the_edges() {
     // Half way out, the sidebar and the page's edge move together.
     let s = open(0.5, false);
     assert_eq!(rect(&s, "frame/side")[0], 8. - 125.);
-    assert_eq!(rect(&s, "frame/content")[0], 125.);
+    assert_eq!(page_edge(&s), 125.);
     // Closed: no glass, the page from the window's edge.
     let mut s = open(0., false);
     assert!(s.frame(&tokens(), Instant::now()).panes.is_empty());
-    assert_eq!(rect(&s, "frame/content")[0], 0.);
+    assert_eq!(page_edge(&s), 0.);
     // Narrow: open over the page, which keeps the whole width.
     let s = open(1., true);
     assert_eq!(rect(&s, "frame/side")[0], 8.);
-    assert_eq!(rect(&s, "frame/content")[0], 0.);
+    assert_eq!(page_edge(&s), 0.);
     // Over the page the band's buttons still start past the sidebar's glass, never over it:
     // the band follows the sidebar's edge (`slid`), not the page's room, which is none.
     let side = rect(&s, "frame/side");
@@ -370,7 +376,7 @@ fn a_frame_stepped_by_its_slide_puts_the_glass_where_it_says_only_with_slides_of
         s.set_slides(slides);
         let at = Instant::now();
         step(&mut s, 1., at);
-        let pill = rect(&s, "pill")[0] - rect(&s, "frame/content")[0];
+        let pill = rect(&s, "pill")[0] - page_edge(&s);
         let mut worst: f64 = 0.;
         for (n, shown) in [0.9, 0.75, 0.5, 0.25].into_iter().enumerate() {
             step(
@@ -379,7 +385,7 @@ fn a_frame_stepped_by_its_slide_puts_the_glass_where_it_says_only_with_slides_of
                 at + Duration::from_millis(16 * (n as u64 + 1)),
             );
             let side = 8. - (250. - (250. * shown).round());
-            let edge = rect(&s, "frame/content")[0];
+            let edge = page_edge(&s);
             worst = worst
                 .max((rect(&s, "frame/side")[0] - side).abs())
                 .max((rect(&s, "frame/side")[2] - 234.).abs())

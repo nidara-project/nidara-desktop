@@ -297,7 +297,8 @@ columns are. No sidebar piece takes a glyph size: it is the kit's.
 window with one row of controls is made: `WindowModel::header` with `nk::HeaderCapsule` and
 `PathBar::glass`, `Window::with_page_to_edges` with `.clear(page_top, …)`, and `nk::FilmStrip` for
 pictures that pass under the sidebar (VIEW.md → "A header of the app's own controls", "A page to
-the window's edges"). Opened with `trash:///` it shows the Trash.
+the window's edges"). In every window the page is one layer that goes under the sidebar;
+`SidebarLayout::split` puts them side by side. Opened with `trash:///` it shows the Trash.
 File type icons use the application theme; places use the `nd-` interface spec.
 The date column currently uses a local calendar date in ISO order.
 `nidara-file-chooser` hosts the FileChooser portal (OpenFile, SaveFile, SaveFiles) in a separate process. Hyalo exports and

@@ -670,6 +670,11 @@ mod sidebar {
         window.with_layout(SidebarLayout::new(SidebarLabels::system()).page_width(480.))
     }
 
+    // …or the two side by side, with nothing of the page under the sidebar.
+    fn configure_split(window: Window) -> Window {
+        window.with_layout(SidebarLayout::new(SidebarLabels::system()).split())
+    }
+
     // …and its list, from the model's `sidebar`.
     fn sidebar(page: usize) -> nk::Node {
         let entries = [("Notes", "nd-clipboard-list"), ("Trash", "nd-user-trash")];

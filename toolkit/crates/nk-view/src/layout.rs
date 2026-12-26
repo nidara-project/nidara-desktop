@@ -561,6 +561,9 @@ struct Ctx {
     exact: bool,
     /// The top a scroll region's lines fade at (`Scroll::soft_top`).
     soft_top: Option<f64>,
+    /// Where the page starts beside a sidebar over it, and the edge it draws up to
+    /// (`Scroll::starts_in`).
+    under: Option<(f64, f64)>,
 }
 impl Ctx {
     fn clipped(mut self, bounds: Rect, focus_bounds: Rect) -> Self {
@@ -673,6 +676,7 @@ impl Layouter<'_> {
             scroll: None,
             exact: false,
             soft_top: None,
+            under: None,
         };
         self.place(root, &m, bounds, ctx, &mut out);
         let live: std::collections::HashSet<Key> = out.iter().map(|p| p.key.clone()).collect();
@@ -1509,7 +1513,16 @@ impl Layouter<'_> {
                     floating,
                     follows_choice,
                 };
-                inner = inner.clipped(rect, rect);
+                let mut shows = rect;
+                if let Some((start, edge)) = inner.under
+                    && (rect[0] - start).abs() < 1.
+                {
+                    shows = [edge, rect[1], rect[0] + rect[2] - edge, rect[3]];
+                }
+                if sc.starts_in > 0. {
+                    inner.under = Some((rect[0] + sc.starts_in, rect[0]));
+                }
+                inner = inner.clipped(shows, shows);
                 inner.scroll = Some(index);
                 if sc.soft_top {
                     inner.soft_top = Some(rect[1]);

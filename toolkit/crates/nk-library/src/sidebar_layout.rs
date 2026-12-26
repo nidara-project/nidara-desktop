@@ -35,12 +35,17 @@ impl SidebarLabels {
 }
 
 /// A floating sidebar, its toggle and the navigation actions for the content it accompanies.
+///
+/// The page is one layer the size of the window, with the sidebar over it: it keeps the
+/// sidebar's room clear, and what draws past that (a row of pictures scrolled across, a
+/// shadow, a ring) goes on under the glass. `split` gives the two a room each instead.
 #[derive(Clone, Debug)]
 pub struct SidebarLayout {
     labels: SidebarLabels,
     state: Sidebar,
     navigation: bool,
     history_buttons: bool,
+    split: bool,
 }
 
 impl SidebarLayout {
@@ -56,7 +61,16 @@ impl SidebarLayout {
             state: Sidebar::default(),
             navigation: true,
             history_buttons: true,
+            split: false,
         }
+    }
+
+    /// The page and the sidebar side by side, each in its own room: the page is cut where the
+    /// sidebar's ends and nothing passes under it. For panes that are read apart, as a list
+    /// and its detail are.
+    pub fn split(mut self) -> Self {
+        self.split = true;
+        self
     }
 
     /// Keep the sidebar toggle but omit the history pair when the page owns navigation.
@@ -110,7 +124,12 @@ impl WindowLayout for SidebarLayout {
         bar: Option<Node>,
     ) -> Node {
         let shown = self.shown(time);
-        let main = frame.page_view(frame.room(shown, self.state.narrow()), page.content, bar);
+        let room = frame.room(shown, self.state.narrow());
+        let main = if self.split {
+            frame.split_page_view(room, page.content, bar)
+        } else {
+            frame.page_view(room, page.content, bar)
+        };
         beside_sidebar(frame, size, shown, page.sidebar, main)
     }
     fn title_band(
@@ -211,8 +230,8 @@ pub trait SidebarBand {
     fn slid(&self, shown: f64) -> f64;
     /// The window's view at `size`: `sidebar` in the floating glass sidebar, under the room
     /// its top keeps for the band, `shown` of the way in (`Sidebar::shown`); `content` in
-    /// the scroll region `frame/content`, which reaches the window's edges and starts its
-    /// rows below the band.
+    /// the scroll region `frame/content`, which reaches every edge of the window, the one
+    /// under the sidebar too, and keeps clear of both it and the band.
     fn view(
         &self,
         size: (f64, f64),
