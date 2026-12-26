@@ -29,12 +29,15 @@ LOG = Path(os.environ.get('NK_HARNESS_LOG', ROOT / 'toolkit/target/gallery-evide
 BIN = os.environ.get('NK_HARNESS_BIN', str(ROOT / 'toolkit/target/debug/nidara-kit-gallery'))
 MSG = [os.environ.get('HYALO_BIN', 'nidara-hyalo'), 'msg']
 TITLE = 'Nidara Kit Gallery'
-PAGES = [('status', 'Status'), ('button', 'Button'), ('switch', 'Switch'),
-         ('check', 'Checkbox and radio'), ('dropdown', 'Dropdown'),
-         ('segmented', 'Segmented control'), ('swatches', 'Colour swatches'), ('row', 'List row'), ('slider', 'Slider'),
-         ('glass', 'Glass and frames'), ('text', 'Text'), ('icons', 'Icons'), ('pictures', 'Pictures'),
-         ('layout', 'Layout'), ('scroll', 'Scroll'), ('overlay', 'Overlay'), ('constraints', 'Constraint layout'), ('grid', 'Grid'),
-         ('reveal', 'Reveal'), ('disclosure', 'Disclosure'), ('entry','Text field'), ('search','Search'), ('list','Long list')]
+# In the sidebar's order: a long list has only the rows near what is seen, so the next page is
+# one the walk can reach from the one before it.
+PAGES = [('status', 'Status'), ('glass', 'Glass and frames'), ('text', 'Text'), ('icons', 'Icons'),
+         ('button', 'Button'), ('switch', 'Switch'), ('check', 'Checkbox and radio'),
+         ('segmented', 'Segmented control'), ('slider', 'Slider'), ('dropdown', 'Dropdown'),
+         ('entry', 'Text field'), ('search', 'Search'), ('row', 'List row'), ('list', 'Long list'),
+         ('disclosure', 'Disclosure'), ('pictures', 'Pictures'), ('layout', 'Layout'), ('grid', 'Grid'),
+         ('scroll', 'Scroll'), ('overlay', 'Overlay'), ('constraints', 'Constraint layout'),
+         ('reveal', 'Reveal'), ('swatches', 'Colour swatches')]
 INSPECT = os.environ.get('NK_GALLERY_INSPECT') == '1'
 if INSPECT:
     run_dir = Path(os.environ['NK_HARNESS_RUN']).resolve()
