@@ -48,7 +48,7 @@ fn count(trash: &gio::File) -> Option<u32> {
 
 /// Empties the Trash through GIO's `trash:///` (every volume's), as `gio trash --empty`
 /// does: each top-level entry deleted by the backend, no path of our own ever removed.
-/// The first failure stops it and is reported.
+/// What cannot be deleted does not keep the rest; the first failure is reported.
 pub fn empty() -> Result<(), String> {
     let trash = gio::File::for_uri("trash:///");
     if count(&trash).is_none() {
@@ -61,14 +61,14 @@ pub fn empty() -> Result<(), String> {
             gio::Cancellable::NONE,
         )
         .map_err(|e| e.to_string())?;
+    let mut failed = None;
     for info in entries {
         let info = info.map_err(|e| e.to_string())?;
-        trash
-            .child(info.name())
-            .delete(gio::Cancellable::NONE)
-            .map_err(|e| format!("{}: {e}", info.name().display()))?;
+        if let Err(e) = trash.child(info.name()).delete(gio::Cancellable::NONE) {
+            failed.get_or_insert(format!("{}: {e}", info.name().display()));
+        }
     }
-    Ok(())
+    failed.map_or(Ok(()), Err)
 }
 
 /// Runs forever on its own thread: sends the state at start and at every change.

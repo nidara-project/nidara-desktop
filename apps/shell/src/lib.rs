@@ -34,6 +34,7 @@ pub mod menu;
 pub mod model;
 pub mod nc;
 pub mod nc_view;
+mod notice;
 pub mod notification_card;
 pub mod notification_wire;
 pub mod notifications;

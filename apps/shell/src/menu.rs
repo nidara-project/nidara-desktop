@@ -126,8 +126,20 @@ pub enum System {
     Shutdown,
 }
 impl System {
+    /// The text of its row.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            System::About => "bar.system-menu.about",
+            System::Settings => "bar.system-menu.settings",
+            System::Lock => "bar.system-menu.lock",
+            System::Suspend => "bar.system-menu.suspend",
+            System::Logout => "bar.system-menu.logout",
+            System::Restart => "bar.system-menu.restart",
+            System::Shutdown => "bar.system-menu.shutdown",
+        }
+    }
     /// The glyph before its row (the icon spec, `assets/icons/nidara/SPEC.md`).
-    fn icon(self) -> &'static str {
+    pub(crate) fn icon(self) -> &'static str {
         match self {
             System::About => "nd-dialog-information",
             System::Settings => "nd-preferences-desktop",
@@ -147,11 +159,11 @@ impl System {
 /// The system menu: about, settings, lock and suspend, then the three that end
 /// something. About opens a separate window. Settings is offered when it can be reached.
 pub fn system_menu(can_settings: bool) -> Vec<Row> {
-    let sys = |key, action: System, enabled| Row {
+    let sys = |action: System, enabled| Row {
         enabled,
         icon: Some(action.icon()),
         ..row(
-            Label::Key(key),
+            Label::Key(action.label()),
             Command::System {
                 action,
                 confirmed: !action.asks(),
@@ -159,16 +171,16 @@ pub fn system_menu(can_settings: bool) -> Vec<Row> {
         )
     };
     vec![
-        sys("bar.system-menu.about", System::About, true),
+        sys(System::About, true),
         separator(),
-        sys("bar.system-menu.settings", System::Settings, can_settings),
+        sys(System::Settings, can_settings),
         separator(),
-        sys("bar.system-menu.lock", System::Lock, true),
-        sys("bar.system-menu.suspend", System::Suspend, true),
+        sys(System::Lock, true),
+        sys(System::Suspend, true),
         separator(),
-        sys("bar.system-menu.logout", System::Logout, true),
-        sys("bar.system-menu.restart", System::Restart, true),
-        sys("bar.system-menu.shutdown", System::Shutdown, true),
+        sys(System::Logout, true),
+        sys(System::Restart, true),
+        sys(System::Shutdown, true),
     ]
 }
 
