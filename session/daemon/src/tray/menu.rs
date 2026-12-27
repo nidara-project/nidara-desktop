@@ -378,18 +378,14 @@ impl Tray {
         self.menu(e.token, caller)?;
         Ok(())
     }
-    pub(super) async fn invalidate_menus(&self, owner: &str, path: &str) {
+    /// Retires the rows of the menus noted stale, and tells their hosts.
+    pub(super) async fn invalidate_menus(&self) {
         let changes = {
             let mut s = self.state.write().unwrap();
-            let handles = s
-                .items
-                .values()
-                .filter(|i| i.owner == owner)
-                .map(|i| i.handle.clone())
-                .collect::<BTreeSet<_>>();
+            let stale = std::mem::take(&mut s.stale_menus);
             s.menus
                 .iter_mut()
-                .filter(|(_, m)| handles.contains(&m.handle) && m.path == path)
+                .filter(|(t, _)| stale.contains(*t))
                 .map(|(t, m)| {
                     m.revision = m.revision.saturating_add(1);
                     m.nodes.clear();
