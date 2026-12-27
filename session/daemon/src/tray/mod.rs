@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Opt-in SNI watcher and bounded model. The Rust host owns presentation/focus.
 mod bus;
+mod listen;
 mod menu;
 mod model;
 use futures_util::StreamExt;
@@ -10,7 +11,8 @@ use std::{
     sync::{Arc, RwLock},
     time::Duration,
 };
-use tokio::sync::{Mutex, Semaphore};
+use tokio::sync::{Mutex, Notify, Semaphore};
+use tokio::time::Instant;
 use zbus::{
     Connection, Proxy,
     message::Header,
@@ -27,6 +29,9 @@ const ITEM_IFACES: [&str; 2] = [
     "org.freedesktop.StatusNotifierItem",
 ];
 type Props = HashMap<String, OwnedValue>;
+/// Nothing an item does is passed on oftener than this: how often one item is read, our
+/// clients are told, and open menus are retired. The first of each goes at once.
+const INTERVAL: Duration = Duration::from_millis(250);
 #[derive(Debug, zbus::DBusError)]
 #[zbus(prefix = "org.nidara.Tray1.Error")]
 pub enum Error {
@@ -98,6 +103,10 @@ struct State {
     pending: BTreeMap<String, BTreeSet<String>>,
     busy: BTreeSet<String>,
     menus: BTreeMap<String, menu::Session>,
+    /// Tokens of menus whose app announced another layout, until they are retired.
+    stale_menus: BTreeSet<String>,
+    /// When each item was last read, for as long as that holds back its next read.
+    read_at: BTreeMap<String, Instant>,
 }
 impl Default for State {
     fn default() -> Self {
@@ -111,6 +120,8 @@ impl Default for State {
             pending: Default::default(),
             busy: Default::default(),
             menus: Default::default(),
+            stale_menus: Default::default(),
+            read_at: Default::default(),
         }
     }
 }
@@ -119,18 +130,40 @@ impl State {
         self.serial = self.serial.checked_add(1).expect("tray serial exhausted");
         self.serial
     }
+    /// The next item to read again with its fields; or, with none due, when one will be.
+    fn job(&mut self) -> Result<(String, BTreeSet<String>), Option<Instant>> {
+        let now = Instant::now();
+        self.read_at.retain(|_, at| *at + INTERVAL > now);
+        let waiting =
+            |k: &&String| !self.busy.contains(*k) && self.items.get(*k).is_some_and(|i| i.ready);
+        let due = |k: &&String| !self.read_at.contains_key(*k);
+        let Some(k) = self.pending.keys().filter(waiting).find(due).cloned() else {
+            let reads = self.pending.keys().filter(waiting);
+            return Err(reads
+                .filter_map(|k| self.read_at.get(k))
+                .min()
+                .map(|at| *at + INTERVAL));
+        };
+        let fields = self.pending.remove(&k).unwrap();
+        self.busy.insert(k.clone());
+        self.read_at.insert(k.clone(), now);
+        Ok((k, fields))
+    }
 }
 #[derive(Clone)]
 struct Tray {
     conn: Connection,
     state: Arc<RwLock<State>>,
-    publish: Arc<Mutex<()>>,
     calls: Arc<Semaphore>,
     registrations: Arc<Mutex<()>>,
     registration_workers: Arc<Semaphore>,
     registration_queue: Arc<Semaphore>,
     /// Wakes the refresh worker when a job may have become runnable (#1054).
-    jobs: Arc<tokio::sync::Notify>,
+    jobs: Arc<Notify>,
+    /// Wakes `publishing`; however often it is noted meanwhile, that is one publication.
+    changes: Arc<Notify>,
+    /// Wakes `retiring`, for `State::stale_menus`.
+    menu_changes: Arc<Notify>,
 }
 impl Tray {
     fn item(&self, handle: &str, generation: u64) -> Result<Item, Error> {
@@ -150,8 +183,25 @@ impl Tray {
             .try_acquire_owned()
             .map_err(|_| Error::Busy("tray call limit".into()))
     }
-    async fn changed(&self) {
-        let _order = self.publish.lock().await;
+    /// The items or hosts are not what our clients were last told.
+    fn changed(&self) {
+        self.changes.notify_one();
+    }
+    async fn publishing(self) {
+        loop {
+            self.changes.notified().await;
+            self.publish().await;
+            tokio::time::sleep(INTERVAL).await;
+        }
+    }
+    async fn retiring(self) {
+        loop {
+            self.menu_changes.notified().await;
+            self.invalidate_menus().await;
+            tokio::time::sleep(INTERVAL).await;
+        }
+    }
+    async fn publish(&self) {
         let (revision, retired) = {
             let mut s = self.state.write().unwrap();
             let retired = s
@@ -378,7 +428,7 @@ impl Tray {
                     tokio::spawn(crate::config::remember_tray(id, title, icon, apps));
                     self.watcher_signal("StatusNotifierItemRegistered", Some(&r))
                         .await;
-                    self.changed().await;
+                    self.changed();
                 }
                 Ok(())
             }
@@ -414,7 +464,7 @@ impl Tray {
                 None,
             )
             .await;
-            self.changed().await;
+            self.changed();
         }
         Ok(())
     }
@@ -461,7 +511,7 @@ impl Tray {
                 .await;
         }
         if host || !items.is_empty() {
-            self.changed().await;
+            self.changed();
         }
     }
     async fn action(
@@ -543,7 +593,7 @@ impl Tray {
                     }
                 };
                 if updated {
-                    self.changed().await;
+                    self.changed();
                 }
             }
         }
@@ -581,24 +631,21 @@ pub async fn serve(conn: &Connection) -> zbus::Result<()> {
     let tray = Tray {
         conn: conn.clone(),
         state: Default::default(),
-        publish: Default::default(),
         calls: Arc::new(Semaphore::new(8)),
         registrations: Default::default(),
         registration_workers: Arc::new(Semaphore::new(8)),
         registration_queue: Arc::new(Semaphore::new(model::MAX_ITEMS)),
         jobs: Default::default(),
+        changes: Default::default(),
+        menu_changes: Default::default(),
     };
     conn.object_server()
         .at(ROOT, bus::Root(tray.clone()))
         .await?;
     let dbus = zbus::fdo::DBusProxy::new(conn).await?;
     let mut owners = dbus.receive_name_owner_changed().await?;
-    // Match at the bus, before any registration/snapshot. Unrelated apps'
-    // signals must not wake this service or cause a refresh storm on overflow.
-    let mut events = futures_util::stream::SelectAll::new();
-    for rule in signal_rules()? {
-        events.push(zbus::MessageStream::for_match_rule(rule, conn, Some(256)).await?);
-    }
+    // Subscribed before any registration/snapshot.
+    let link = listen::Link::open().await?;
     // Applications react to NameOwnerChanged immediately. Export first and
     // hold registration calls until both names and subscriptions are ready.
     let startup = tray.registrations.lock().await;
@@ -621,7 +668,7 @@ pub async fn serve(conn: &Connection) -> zbus::Result<()> {
                 }
                 tray.state.write().unwrap().reason =
                     format!("watcher name {name} unavailable: {result:?}");
-                tray.changed().await;
+                tray.publish().await;
                 return Ok(());
             }
         }
@@ -632,95 +679,30 @@ pub async fn serve(conn: &Connection) -> zbus::Result<()> {
         s.reason.clear();
     }
     drop(startup);
+    tokio::spawn(listen::run(tray.clone(), link));
+    tokio::spawn(tray.clone().publishing());
+    tokio::spawn(tray.clone().retiring());
     let observed = tray.clone();
     tokio::spawn(async move {
-        loop {
-            tokio::select! {
-                Some(event)=owners.next()=> {
-                    if let Ok(a)=event.args() && let Some(old)=a.old_owner().as_ref() {
-                        observed.departed(a.name().as_str(),old.as_str()).await;
-                    }
-                }
-                Some(message)=events.next()=> {
-                    let Ok(msg)=message else {
-                        let mut s=observed.state.write().unwrap();
-                        let keys=s.items.keys().cloned().collect::<Vec<_>>();
-                        for k in keys {s.pending.entry(k).or_default().extend(FIELDS.iter().map(|f|f.to_string()));}
-                        observed.jobs.notify_one();
-                        continue;
-                    };
-                    let h=msg.header();
-                    let (Some(owner),Some(path),Some(iface),Some(member))=(h.sender(),h.path(),h.interface(),h.member()) else {continue};
-                    let iface=iface.as_str();let member=member.as_str();
-                    if iface=="com.canonical.dbusmenu" {
-                        if matches!(member,"LayoutUpdated"|"ItemsPropertiesUpdated") {
-                            observed.invalidate_menus(owner.as_str(),path.as_str()).await;
-                        }
-                        continue;
-                    }
-                    let mut fields=BTreeSet::new();
-                    let mut inline=Props::new();
-                    if ITEM_IFACES.contains(&iface) {
-                        fields.extend(model::fields(member).iter().map(|s|s.to_string()));
-                        if member=="NewStatus" && let Ok((status,))=msg.body().deserialize::<(String,)>() {
-                            fields.remove("Status");inline.insert("Status".into(),val(status));
-                        }
-                        if member=="XAyatanaNewLabel" && let Ok((label,guide))=msg.body().deserialize::<(String,String)>() {
-                            fields.clear();inline.insert("XAyatanaLabel".into(),val(label));inline.insert("XAyatanaLabelGuide".into(),val(guide));
-                        }
-                    }
-                    if iface=="org.freedesktop.DBus.Properties" && member=="PropertiesChanged"
-                        && let Ok((item_iface,changed,invalidated))=msg.body().deserialize::<(String,Props,Vec<String>)>()
-                        && ITEM_IFACES.contains(&item_iface.as_str()) {
-                        inline.extend(changed.into_iter().filter(|(k,_)|FIELDS.contains(&k.as_str())));
-                        fields.extend(invalidated.into_iter().filter(|s|FIELDS.contains(&s.as_str())));
-                    }
-                    if fields.is_empty() && inline.is_empty() {continue;}
-                    let updated={
-                        let mut s=observed.state.write().unwrap();
-                        let keys=s.items.iter().filter(|(_,i)|i.owner==owner.as_str() && i.path==path.as_str())
-                            .map(|(k,_)|k.clone()).collect::<Vec<_>>();
-                        let mut updated=false;
-                        for k in keys {
-                            let other=s.items.iter().filter(|(key,_)|**key!=k).map(|(_,i)|i.bytes()).sum();
-                            if let Some(i)=s.items.get_mut(&k) {
-                                i.version+=1;
-                                for field in inline.keys().chain(fields.iter()) {i.field_versions.insert(field.clone(),i.version);}
-                                i.apply(inline.clone(),other);updated|=i.ready && !inline.is_empty();
-                            }
-                            if let Some(pending)=s.pending.get_mut(&k) {for field in inline.keys() {pending.remove(field);}}
-                            if !fields.is_empty() {s.pending.entry(k).or_default().extend(fields.clone());}
-                        }
-                        if !fields.is_empty() {observed.jobs.notify_one();}
-                        updated
-                    };
-                    if updated {observed.changed().await;}
-
-                }
-                else=>break,
+        while let Some(event) = owners.next().await {
+            if let Ok(a) = event.args()
+                && let Some(old) = a.old_owner().as_ref()
+            {
+                observed.departed(a.name().as_str(), old.as_str()).await;
             }
         }
     });
     let worker = tray.clone();
     tokio::spawn(async move {
-        // Event-driven: a queued field, a hydrated item, or a finished call wakes it.
+        // Event-driven: a queued field, a hydrated item, or a finished call wakes it, and
+        // so does the turn of an item read too recently.
         loop {
-            loop {
-                let Ok(slot) = worker.slot() else { break };
-                let job = {
-                    let mut s = worker.state.write().unwrap();
-                    let k = s
-                        .pending
-                        .keys()
-                        .find(|k| !s.busy.contains(*k) && s.items.get(*k).is_some_and(|i| i.ready))
-                        .cloned();
-                    k.map(|k| {
-                        let fields = s.pending.remove(&k).unwrap();
-                        s.busy.insert(k.clone());
-                        (k, fields)
-                    })
+            let next = loop {
+                let Ok(slot) = worker.slot() else { break None };
+                let (k, fields) = match worker.state.write().unwrap().job() {
+                    Ok(job) => job,
+                    Err(next) => break next,
                 };
-                let Some((k, fields)) = job else { break };
                 let t = worker.clone();
                 tokio::spawn(async move {
                     t.refresh(k, fields).await;
@@ -728,11 +710,17 @@ pub async fn serve(conn: &Connection) -> zbus::Result<()> {
                     drop(slot);
                     t.jobs.notify_one();
                 });
-            }
-            worker.jobs.notified().await;
+            };
+            let turn = async {
+                match next {
+                    Some(at) => tokio::time::sleep_until(at).await,
+                    None => std::future::pending().await,
+                }
+            };
+            tokio::select! { _ = worker.jobs.notified() => {}, _ = turn => {} }
         }
     });
-    tray.changed().await;
+    tray.changed();
     Ok(())
 }
 #[cfg(test)]

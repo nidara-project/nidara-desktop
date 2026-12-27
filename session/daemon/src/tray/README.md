@@ -70,6 +70,27 @@ Rust host + Hyalo: verified exact PID, then bounded process ancestry, then SNI
 Activate when no window matches. Sessiond provides the owner PID from the bus;
 it does not use sender titles as proof of process identity or access Hyalo.
 
+## A connection of its own, and a bounded rate
+
+`listen.rs` hears the items on a second bus connection; Tray1, the watcher and every call to an
+item stay on the session's. An item may signal without end, and zbus stops reading a whole
+connection while one of its streams is full (`media/README.md` has the case that happened).
+Passed on one for one, 10900 signals in three seconds became 7500 of ours, each a snapshot or a
+menu for the shell to read again.
+
+- The task that reads the signals only notes what changed. It awaits nothing else.
+- Each of these happens at once the first time, then at most every 250 ms (`INTERVAL`): reading
+  one item again, `Changed` with its PropertiesChanged, and retiring the open menus whose layout
+  changed (`MenuChanged`). What comes meanwhile is one more turn, so the last state always gets
+  through.
+- So a snapshot may already hold what the next `Changed` is about to announce, and a menu's rows
+  may be up to one turn older than the app's last LayoutUpdated.
+- If the bus drops this connection, it is opened again (1 s, doubling to 60 s), every item is read
+  again and every open menu retired.
+
+`an_item_that_floods_the_bus_blocks_nothing` (tests.rs) is the check, with a fake item on a
+private bus.
+
 ## Menus
 
 RegisterHost is required. `OpenMenu(sti handle,generation,parentId=0)` returns
@@ -107,7 +128,8 @@ startup bursts wait instead of losing icons with Busy or starving actions. The
 registration mutex covers resolution/reservation only, not app hydration. No
 unbounded work queue is created. Property refresh
 requests coalesce by item/field; the refresh worker sleeps until a field is
-queued, an item becomes ready or a call slot frees (#1054). RPCs and whole refresh
+queued, an item becomes ready, a call slot frees (#1054) or the turn of an item read less
+than 250 ms ago comes. RPCs and whole refresh
 batches have a two-second deadline. Item strings are at most 4096 UTF-8 bytes.
 At most 16 pixmaps/property, each <=512x512 with exact checked byte length;
 retained pixmaps <=4 MiB/item and 32 MiB total. Menus: eight tokens/host,

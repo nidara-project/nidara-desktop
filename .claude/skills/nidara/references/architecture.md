@@ -946,7 +946,8 @@ connection from the loop that reads the stream waits for a reply that cannot arr
 queues without limit until the user's quota is spent, and drops connections that did nothing
 wrong (2026-12-27: a media player's signals took the daemon and then the shell). Note what
 changed, coalesced, and act from another task; signals that any app can send without end get a
-connection of their own (`session/daemon/src/media/players.rs`).
+connection of their own (`session/daemon/src/media/players.rs`, `tray/listen.rs`), and what we
+announce because of them goes out at a bounded rate, or the flood reaches the shell through us.
 
 **A lost bus connection is an error exit**, in the daemon (`session/daemon/src/bus_loss.rs`) and
 in the shell (`apps/shell/src/bus_loss.rs`): `Restart=on-failure` brings each back whole. The
