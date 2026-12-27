@@ -280,16 +280,20 @@ pub async fn watch(m: Media) -> zbus::Result<()> {
         .path_namespace(AUDIO_ROOT)?
         .build();
     let mut events = zbus::MessageStream::for_match_rule(rule, &m.conn, Some(128)).await?;
+    // Reading and answering are two tasks: a refresh can wait for a slow player, and a full
+    // stream would stop the connection every service shares.
+    let own = m.conn.unique_name().map(|name| name.to_string());
+    let changed = Arc::new(tokio::sync::Notify::new());
+    let (unplugged, mut pauses) = tokio::sync::mpsc::unbounded_channel();
+    let wake = changed.clone();
     tokio::spawn(async move {
-        refresh(&m).await;
         let mut last = 0;
         while let Some(Ok(msg)) = events.next().await {
-            if msg.header().sender().map(|s| s.as_str()) != m.conn.unique_name().map(|s| s.as_str())
-            {
+            let header = msg.header();
+            if header.sender().map(|s| s.as_str()) != own.as_deref() {
                 continue;
             }
-            if msg
-                .header()
+            if header
                 .member()
                 .is_some_and(|s| s.as_str() == "HeadphoneFallback")
                 && let Ok((id, _old, _new, affected, _reason)) =
@@ -298,9 +302,19 @@ pub async fn watch(m: Media) -> zbus::Result<()> {
                 && id > last
             {
                 last = id;
-                pause_affected(&m, id, &affected).await;
+                let _ = unplugged.send((id, affected));
             }
-            refresh(&m).await;
+            wake.notify_one();
+        }
+    });
+    tokio::spawn(async move {
+        refresh(&m).await;
+        loop {
+            tokio::select! {
+                biased;
+                Some((id, affected)) = pauses.recv() => pause_affected(&m, id, &affected).await,
+                _ = changed.notified() => refresh(&m).await,
+            }
         }
     });
     Ok(())

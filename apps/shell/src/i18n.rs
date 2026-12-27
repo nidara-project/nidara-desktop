@@ -149,6 +149,7 @@ pub fn watch(mut changed: impl FnMut()) {
         let bus = zbus::blocking::connection::Builder::session()?
             .method_timeout(Duration::from_secs(3))
             .build()?;
+        crate::bus_loss::exit_on_loss(&bus, "the language");
         // The initial catalogue comes from LANG. Only later Config1 changes
         // can override it in this process.
         observe_language(language_changes(&bus)?, |lang| {

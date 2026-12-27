@@ -2,7 +2,7 @@
 //! `nidara-shell`: the supervisor (DOCK.md §2). It watches the outputs, gives each one a
 //! dock on its own thread and connection, and joins a dock before anything else happens
 //! to its output. The sources and the hub run on threads of their own.
-use nidara_shell::{apps, bar, dock, hub, hyalo, material, prefs, shell1, trash};
+use nidara_shell::{apps, bar, bus_loss, dock, hub, hyalo, material, prefs, shell1, trash};
 use nk_wayland::{OutputEvent, OutputId, OutputInfo, Waker};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -187,6 +187,7 @@ fn main() {
     let mut apps_conn = None;
     match apps::connect() {
         Ok(conn) => {
+            bus_loss::exit_on_loss(&conn, "the session's services");
             let memory = nidara_shell::icon_memory::install(conn.clone());
             let t = hub_tx.clone();
             let subscription = memory.subscribe(move || {
@@ -245,6 +246,9 @@ fn main() {
     let shell1 = shell1::serve(status.clone(), hub_tx.clone())
         .map_err(|e| eprintln!("nidara-shell: Shell1 not served: {e}"))
         .ok();
+    if let Some(conn) = &shell1 {
+        bus_loss::exit_on_loss(conn, "org.nidara.Shell");
+    }
     if bar_wanted() {
         let t = hub_tx.clone();
         spawn("notification-policy", move || {

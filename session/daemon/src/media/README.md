@@ -76,6 +76,23 @@ StaleSelection, Unavailable, Busy, Timeout and Failed. Provider D-Bus errors can
 also propagate; the key helper independently verifies *our* service is absent
 before considering fallback.
 
+## A connection of its own
+
+`players.rs` hears and calls the players on a second bus connection; Media1 itself is served on
+the session's. A player may signal without end (GNOME Showtime 50.1.1: some 700 a second for half
+an hour), and zbus stops reading a whole connection while one of its streams is full: on the
+shared connection that silenced every service, and the bus's memory quota, spent on what was
+unread, then cost the shell its connection too.
+
+- The task that reads the signals only notes who changed. It never awaits a player.
+- A second task reads each noted player again: its first change at once, then at most every
+  250 ms. However much a player says, there is one note per player, and the last state is read.
+- If the bus drops this connection, it is opened again (1 s, doubling to 60 s) and the roster is
+  brought up to date. Media1 and its objects stay.
+
+`a_player_that_floods_the_bus_blocks_nothing` (tests.rs) is the check, with a fake player on a
+private bus.
+
 ## Volume and headphones
 
 Prefer a published MPRIS Volume (write policy 0..1; actual readings above 1 stay

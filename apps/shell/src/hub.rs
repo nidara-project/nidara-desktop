@@ -294,6 +294,8 @@ pub struct Hub {
     model: Model,
     pending_unpins: Vec<PendingUnpin>,
     apps: Option<AppsState>,
+    /// Why there is no catalogue, as last logged.
+    apps_unavailable: Option<String>,
     windows: Vec<HyaloWindow>,
     /// Windows the application service has not answered for yet: when each was first seen
     /// without an answer, or None once [`IDENTITY_WAIT`] passed and it is shown as unknown.
@@ -461,6 +463,7 @@ impl Hub {
             model: Model::default(),
             pending_unpins: vec![],
             apps: None,
+            apps_unavailable: None,
             windows: vec![],
             identity_wait: HashMap::new(),
             hyalo_epoch: 0,
@@ -879,11 +882,16 @@ impl Hub {
                     memory.update(Some(&s));
                 }
                 self.apps = Some(s);
+                self.apps_unavailable = None;
                 self.apply_window_matches();
                 self.request_icons();
             }
             HubEvent::Apps(AppsUpdate::Unavailable(why)) => {
-                eprintln!("nidara-shell: Applications1 unavailable: {why}");
+                // Said once per reason: the reader retries for as long as it lasts.
+                if self.apps_unavailable.as_ref() != Some(&why) {
+                    eprintln!("nidara-shell: Applications1 unavailable: {why}");
+                    self.apps_unavailable = Some(why);
+                }
                 self.apps = None;
                 self.apply_window_matches();
                 self.icons.clear();

@@ -28,6 +28,7 @@ Each folder has its own `README.md`.
 | A service belongs here, never inside a window | 2026-10-26 | Restarting the shell loses nothing |
 | One place recognises which app a window belongs to | 2026-11-09 | Dock, switcher and notifications name it alike |
 | One place keeps the app icons | 2026-11-07 | |
+| Without its bus connection the daemon ends with an error, and so does the shell | 2026-12-27 | systemd starts them again; neither lives on unable to answer |
 
 ## What it gives, and who relies on it
 

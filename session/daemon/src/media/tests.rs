@@ -416,35 +416,173 @@ async fn run() {
     drop(c);
     let _ = wait(|| Some(())).await;
 }
+/// Runs the test called `name` again in a child on a bus and a home of its own; true in
+/// that child, which then does the work.
+pub(crate) fn on_private_bus(name: &str) -> bool {
+    if std::env::var_os("NIDARA_MEDIA_TEST_CHILD").is_some() {
+        return true;
+    }
+    let home =
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/media-test-home");
+    std::fs::create_dir_all(&home).unwrap();
+    assert!(
+        std::process::Command::new("dbus-run-session")
+            .arg("--")
+            .arg(std::env::current_exe().unwrap())
+            .args(["--exact", name, "--nocapture"])
+            .env("NIDARA_MEDIA_TEST_CHILD", "1")
+            .env("GIO_USE_VFS", "local")
+            .env("GSETTINGS_BACKEND", "memory")
+            .env("HOME", &home)
+            .env("XDG_CONFIG_HOME", home.join("config"))
+            .env("XDG_CACHE_HOME", home.join("cache"))
+            .env("XDG_DATA_HOME", home.join("data"))
+            .status()
+            .unwrap()
+            .success()
+    );
+    false
+}
 #[test]
 fn private_bus_mpris_contract() {
-    if std::env::var_os("NIDARA_MEDIA_TEST_CHILD").is_none() {
-        let home = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/media-test-home");
-        std::fs::create_dir_all(&home).unwrap();
-        assert!(
-            std::process::Command::new("dbus-run-session")
-                .arg("--")
-                .arg(std::env::current_exe().unwrap())
-                .args([
-                    "--exact",
-                    "media::tests::private_bus_mpris_contract",
-                    "--nocapture"
-                ])
-                .env("NIDARA_MEDIA_TEST_CHILD", "1")
-                .env("GIO_USE_VFS", "local")
-                .env("GSETTINGS_BACKEND", "memory")
-                .env("HOME", &home)
-                .env("XDG_CONFIG_HOME", home.join("config"))
-                .env("XDG_CACHE_HOME", home.join("cache"))
-                .env("XDG_DATA_HOME", home.join("data"))
-                .status()
-                .unwrap()
-                .success()
-        );
-        return;
+    if on_private_bus("media::tests::private_bus_mpris_contract") {
+        tokio::runtime::Runtime::new().unwrap().block_on(run());
     }
-    tokio::runtime::Runtime::new().unwrap().block_on(run());
+}
+
+/// A player that never stops announcing changes (GNOME Showtime 50.1.1 sent about 700 a
+/// second for half an hour) costs its own refreshes only: the connection every other
+/// service answers on stays free, and the player is read at a bounded rate.
+#[test]
+fn a_player_that_floods_the_bus_blocks_nothing() {
+    if on_private_bus("media::tests::a_player_that_floods_the_bus_blocks_nothing") {
+        tokio::runtime::Runtime::new().unwrap().block_on(flood());
+    }
+}
+async fn flood() {
+    const FLOOD: Duration = Duration::from_secs(3);
+    let fixture = Fake {
+        data: Arc::new(RwLock::new(("Playing".into(), "First".into(), 0, 1.0))),
+        calls: Default::default(),
+    };
+    let player = zbus::connection::Builder::session()
+        .unwrap()
+        .name("org.mpris.MediaPlayer2.fixture")
+        .unwrap()
+        .serve_at(MPRIS_PATH, FakeRoot)
+        .unwrap()
+        .serve_at(MPRIS_PATH, fixture.clone())
+        .unwrap()
+        .build()
+        .await
+        .unwrap();
+    let conn = zbus::connection::Builder::session()
+        .unwrap()
+        .name("org.nidara.Session")
+        .unwrap()
+        .build()
+        .await
+        .unwrap();
+    let service = start(&conn).await.unwrap();
+    let client = Connection::session().await.unwrap();
+    let rule = zbus::MatchRule::builder()
+        .msg_type(zbus::message::Type::Signal)
+        .sender("org.nidara.Session")
+        .unwrap()
+        .path_namespace(ROOT)
+        .unwrap()
+        .build();
+    let mut told = zbus::MessageStream::for_match_rule(rule, &client, Some(100_000))
+        .await
+        .unwrap();
+
+    let data = fixture.data.clone();
+    let flooding = tokio::spawn(async move {
+        let end = tokio::time::Instant::now() + FLOOD;
+        let mut sent = 0u32;
+        while tokio::time::Instant::now() < end {
+            let status = ["Paused", "Playing"][sent as usize % 2];
+            data.write().unwrap().0 = status.into();
+            player
+                .emit_signal(
+                    None::<&str>,
+                    MPRIS_PATH,
+                    "org.freedesktop.DBus.Properties",
+                    "PropertiesChanged",
+                    &(
+                        PLAYER,
+                        HashMap::from([("PlaybackStatus", Value::from(status))]),
+                        Vec::<String>::new(),
+                    ),
+                )
+                .await
+                .unwrap();
+            sent += 1;
+            if sent.is_multiple_of(50) {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        }
+        // The last word, which must not be lost among the coalesced ones.
+        data.write().unwrap().1 = "Last".into();
+        player
+            .emit_signal(
+                None::<&str>,
+                MPRIS_PATH,
+                "org.freedesktop.DBus.Properties",
+                "PropertiesChanged",
+                &(
+                    PLAYER,
+                    HashMap::<String, OwnedValue>::new(),
+                    vec!["Metadata"],
+                ),
+            )
+            .await
+            .unwrap();
+        (player, sent)
+    });
+    // Any service on the same connection: here the bus's own Peer interface.
+    let mut slowest = Duration::ZERO;
+    while !flooding.is_finished() {
+        let asked = std::time::Instant::now();
+        tokio::time::timeout(
+            Duration::from_secs(1),
+            client.call_method(
+                Some("org.nidara.Session"),
+                "/",
+                Some("org.freedesktop.DBus.Peer"),
+                "Ping",
+                &(),
+            ),
+        )
+        .await
+        .expect("the session's connection answers during the flood")
+        .unwrap();
+        slowest = slowest.max(asked.elapsed());
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let (_player, sent) = flooding.await.unwrap();
+    wait(|| {
+        service
+            .roster
+            .read()
+            .unwrap()
+            .selected()
+            .is_some_and(|p| p.title == "Last")
+            .then_some(())
+    })
+    .await;
+    let mut published = 0;
+    while let Ok(Some(_)) = tokio::time::timeout(Duration::from_millis(300), told.next()).await {
+        published += 1;
+    }
+    eprintln!("{sent} signals sent, {published} published, slowest answer {slowest:?}");
+    assert!(sent > 2000, "a flood was sent: {sent}");
+    // Each refresh publishes its player, and the root when the selection changes.
+    let refreshes = FLOOD.as_millis() / 250 + 3;
+    assert!(
+        published <= 2 * refreshes,
+        "the flood is not passed on to our own clients: {published}"
+    );
 }
 
 async fn artwork_fixture() {
