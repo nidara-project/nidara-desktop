@@ -940,6 +940,19 @@ graphical target also belongs to other desktops. There is deliberately **no D-Bu
 activation file** for the public notification name. Shell reloads restart only
 `nidara.service`; logout stops both. See dev-workflow.md for builds and integration.
 
+⚠️ **A `MessageStream` must always be drained by a task that waits for nothing else.** zbus
+stops reading the whole connection while any one of its streams is full, so a call made on that
+connection from the loop that reads the stream waits for a reply that cannot arrive. The bus then
+queues without limit until the user's quota is spent, and drops connections that did nothing
+wrong (2026-12-27: a media player's signals took the daemon and then the shell). Note what
+changed, coalesced, and act from another task; signals that any app can send without end get a
+connection of their own (`session/daemon/src/media/players.rs`).
+
+**A lost bus connection is an error exit**, in the daemon (`session/daemon/src/bus_loss.rs`) and
+in the shell (`apps/shell/src/bus_loss.rs`): `Restart=on-failure` brings each back whole. The
+daemon also asks the bus for an answer every 30 s, because dbus-broker waits for a dropped
+connection to read what it is owed, so one that is stuck never hears that it was dropped.
+
 ### Native tray service (`--tray`, #959 A)
 
 `session/daemon/src/tray/README.md` is the Tray1 wire/lifecycle contract. The

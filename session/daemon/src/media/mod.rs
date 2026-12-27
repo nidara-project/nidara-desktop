@@ -4,6 +4,7 @@ mod art;
 mod audio;
 mod bus;
 mod model;
+mod players;
 mod prefs;
 use futures_util::StreamExt;
 use model::{Player, Roster};
@@ -90,7 +91,10 @@ struct Media {
     audio: Arc<RwLock<audio::Snapshot>>,
     art: art::Art,
     art_jobs: Arc<Mutex<BTreeMap<String, tokio::task::AbortHandle>>>,
+    /// Where Media1 is served, beside every other service of the session.
     conn: Connection,
+    /// Where the players are heard and called (`players.rs`); replaced when it is lost.
+    players: Arc<RwLock<Connection>>,
     roster: Arc<RwLock<Roster>>,
     serial: Arc<std::sync::atomic::AtomicU64>,
     epoch: u64,
@@ -100,6 +104,9 @@ struct Media {
     syncs: Arc<Mutex<std::collections::BTreeSet<String>>>,
 }
 impl Media {
+    fn players(&self) -> Connection {
+        self.players.read().unwrap().clone()
+    }
     fn get(&self, p: &str) -> Result<Player, Error> {
         self.roster
             .read()
@@ -120,7 +127,7 @@ impl Media {
         Ok(p.clone())
     }
     async fn proxy<'a>(&'a self, p: &'a Player, iface: &'a str) -> Result<Proxy<'a>, Error> {
-        Ok(Proxy::new(&self.conn, p.owner.as_str(), MPRIS_PATH, iface).await?)
+        Ok(Proxy::new(&self.players(), p.owner.as_str(), MPRIS_PATH, iface).await?)
     }
     async fn transport(&self, p: Player, method: &str) -> Result<(), Error> {
         let allowed = match method {
@@ -311,8 +318,9 @@ impl Media {
                 now(),
             )
         });
+        let players = self.players();
         let props = Proxy::new(
-            &self.conn,
+            &players,
             owner,
             MPRIS_PATH,
             "org.freedesktop.DBus.Properties",
@@ -412,7 +420,7 @@ impl Media {
             p.art_path.clear();
             p.art_error.clear();
         }
-        let dbus = zbus::fdo::DBusProxy::new(&self.conn).await?;
+        let dbus = zbus::fdo::DBusProxy::new(&players).await?;
         if dbus
             .get_name_owner(
                 zbus::names::BusName::try_from(bus).map_err(|e| Error::Failed(e.to_string()))?,
@@ -519,12 +527,14 @@ pub async fn serve(conn: &Connection) -> zbus::Result<()> {
     Ok(())
 }
 async fn start(conn: &Connection) -> zbus::Result<Media> {
+    let (watch, players) = players::Watch::open().await?;
     let m = Media {
         errors: Default::default(),
         audio: Default::default(),
         art: art::Art::new(),
         art_jobs: Default::default(),
         conn: conn.clone(),
+        players: Arc::new(RwLock::new(players)),
         roster: Default::default(),
         serial: Arc::new(std::sync::atomic::AtomicU64::new(1)),
         epoch: now(),
@@ -537,66 +547,10 @@ async fn start(conn: &Connection) -> zbus::Result<Media> {
         .at(ROOT, zbus::fdo::ObjectManager)
         .await?;
     conn.object_server().at(ROOT, bus::Root(m.clone())).await?;
-    let rules = zbus::MatchRule::builder()
-        .msg_type(zbus::message::Type::Signal)
-        .path(MPRIS_PATH)?
-        .build();
-    let mut signals = zbus::MessageStream::for_match_rule(rules, conn, Some(256)).await?;
-    let dbus = zbus::fdo::DBusProxy::new(conn).await?;
-    let mut owners = dbus.receive_name_owner_changed().await?;
-    let list = dbus.list_names().await?;
-    for name in list {
-        if name.as_str().starts_with("org.mpris.MediaPlayer2.")
-            && let Ok(owner) = dbus.get_name_owner(name.clone().into()).await
-        {
-            let _ = m.refresh(name.as_str(), owner.as_str()).await;
-        }
-    }
+    watch.start(&m).await?;
     audio::watch(m.clone()).await?;
-    let service = m.clone();
-    tokio::spawn(async move {
-        loop {
-            tokio::select! {
-                Some(event) = owners.next() => {
-                    if let Ok(args)=event.args() {
-                        let name=args.name().as_str();
-                        if name.starts_with("org.mpris.MediaPlayer2.") {
-                            if let Some(old)=args.old_owner().as_ref() {
-                                let _=m.remove(name,old.as_str()).await;
-                            }
-                            if let Some(new)=args.new_owner().as_ref() {
-                                let _=m.refresh(name,new.as_str()).await;
-                            }
-                        }
-                    }
-                }
-                Some(Ok(message)) = signals.next() => {
-                    let header=message.header();
-                    if let Some(sender)=header.sender() {
-                        let players=m.roster.read().unwrap().players.values()
-                            .filter(|p|p.owner==sender.as_str()).cloned().collect::<Vec<_>>();
-                        for player in players {
-                            if header.interface().is_some_and(|i|i.as_str()==PLAYER)
-                                && header.member().is_some_and(|s|s.as_str()=="Seeked") {
-                                if let Ok((position,))=message.body().deserialize::<(i64,)>() {
-                                    let _guard=m.updates.lock().await;
-                                    if let Some(live)=m.roster.write().unwrap().players.get_mut(&player.path) {
-                                        live.anchor(position,now());
-                                    }
-                                    let _=bus::publish(&m).await;
-                                }
-                            } else if header.interface().is_some_and(|i|i.as_str()=="org.freedesktop.DBus.Properties") {
-                                let _=m.refresh(&player.bus,&player.owner).await;
-                            }
-                        }
-                    }
-                }
-                else => break,
-            }
-        }
-    });
-    Ok(service)
+    Ok(m)
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

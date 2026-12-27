@@ -4,6 +4,7 @@
 mod applications;
 mod audio;
 mod bluetooth;
+mod bus_loss;
 mod config;
 mod hyalo;
 mod media;
@@ -747,7 +748,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
-    tokio::select! { _ = term.recv() => {}, _ = tokio::signal::ctrl_c() => {} }
+    tokio::select! {
+        _ = term.recv() => {},
+        _ = tokio::signal::ctrl_c() => {},
+        why = bus_loss::wait(&conn, bus_loss::EVERY, bus_loss::PATIENCE) => {
+            // Nothing served here can be reached any more. An error exit has systemd start
+            // a daemon that can (Restart=on-failure), and frees what the bus still holds
+            // for this one.
+            eprintln!("[sessiond] the session bus connection is lost ({why}); exiting");
+            std::process::exit(1);
+        }
+    }
     maintenance.abort(); // Persistence failures never gate the live notification model.
     Ok(())
 }

@@ -148,6 +148,9 @@ fn run(
                 }
                 continue;
             }
+            // News of a catalogue that could not be read waits for the retry: a service that
+            // is failing is not asked again, nor reported, once per change it announces.
+            Some(Poke::Changed { .. }) if retry.is_some_and(|at| at > Instant::now()) => continue,
             // A new owner, a newer revision, or a retry: read again.
             _ => {}
         }
@@ -504,6 +507,34 @@ mod tests {
             [
                 Update::Unavailable("no".into()),
                 Update::Snapshot(snapshot(1, 1))
+            ]
+        );
+    }
+
+    #[test]
+    fn a_burst_of_changes_does_not_hurry_a_failed_read() {
+        let (tx, rx) = channel();
+        for revision in 1..=500 {
+            tx.send(Poke::Changed { epoch: 1, revision }).unwrap();
+        }
+        // A new owner is a new service: read at once, whatever the wait.
+        tx.send(Poke::Owner(":1.9".into())).unwrap();
+        drop(tx);
+        let reads = RefCell::new(vec![Err("lost".to_string()), Ok(snapshot(2, 1))]);
+        let seen = RefCell::new(vec![]);
+        run(
+            &rx,
+            || reads.borrow_mut().remove(0),
+            |u| {
+                seen.borrow_mut().push(u);
+                true
+            },
+        );
+        assert_eq!(
+            seen.into_inner(),
+            [
+                Update::Unavailable("lost".into()),
+                Update::Snapshot(snapshot(2, 1))
             ]
         );
     }

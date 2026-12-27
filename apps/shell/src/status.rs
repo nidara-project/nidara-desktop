@@ -294,6 +294,7 @@ pub fn watch(conn: &Connection, emit: Sender<Update>) {
             let result = Connection::session()
                 .map_err(|e| e.to_string())
                 .and_then(|conn| {
+                    crate::bus_loss::exit_on_loss(&conn, "sound");
                     nk_platform::audio::watch(&conn, |graph| {
                         audio
                             .send(graph.map_or(Update::Volume(None), audio_update))
@@ -312,6 +313,7 @@ pub fn watch(conn: &Connection, emit: Sender<Update>) {
             let result = Connection::session()
                 .map_err(|e| e.to_string())
                 .and_then(|conn| {
+                    crate::bus_loss::exit_on_loss(&conn, "the network");
                     nk_platform::network::watch(&conn, |snapshot| {
                         network
                             .send(snapshot.map_or_else(

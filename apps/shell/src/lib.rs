@@ -11,6 +11,7 @@ pub mod bar;
 pub mod bar_panel;
 pub mod bar_row;
 pub mod barmodel;
+pub mod bus_loss;
 mod capture;
 pub mod cc;
 mod ccauth;
